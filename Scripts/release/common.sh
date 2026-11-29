@@ -16,6 +16,8 @@ BUNDLE_ID="com.rafaeltorres.rasc"
 ENTITLEMENTS_PATH="${ROOT_DIR}/Rasc/Rasc.entitlements"
 VOICE_DOWNLOADER_ENTITLEMENTS="${ROOT_DIR}/VoiceModelDownloader/VoiceModelDownloader.entitlements"
 VOICE_DOWNLOADER_XPC_REL="Contents/XPCServices/com.rafaeltorres.rasc.VoiceModelDownloader.xpc"
+VOICE_INSERTION_ENTITLEMENTS="${ROOT_DIR}/VoiceInsertionService/VoiceInsertionService.entitlements"
+VOICE_INSERTION_XPC_REL="Contents/XPCServices/com.rafaeltorres.rasc.VoiceInsertionService.xpc"
 SHARED_SOURCE_PACKAGES_DIR="${ROOT_DIR}/.derivedData/Rasc/SourcePackages"
 
 SHARED_SOURCE_PACKAGES_ARGS=()
@@ -190,6 +192,29 @@ sign_voice_downloader_xpc() {
   verify_voice_downloader_entitlements "${xpc_path}"
 }
 
+verify_voice_insertion_entitlements() {
+  local xpc_path="$1"
+  local ent_out
+  ent_out="$(codesign -d --entitlements :- "${xpc_path}" 2>/dev/null)"
+  if grep -q '<key>com.apple.security\.' <<< "${ent_out}"; then
+    echo "error: VoiceInsertionService.xpc must not carry security entitlements" >&2
+    exit 1
+  fi
+}
+
+sign_voice_insertion_xpc() {
+  local app_path="$1"
+  local identity="${2:--}"
+  local xpc_path="${app_path}/${VOICE_INSERTION_XPC_REL}"
+  if [[ ! -d "${xpc_path}" || ! -f "${VOICE_INSERTION_ENTITLEMENTS}" ]]; then
+    echo "error: VoiceInsertionService.xpc or its entitlements are missing" >&2
+    exit 1
+  fi
+  echo "==> Signing VoiceInsertionService.xpc inside-out..."
+  codesign_with_identity "${identity}" --entitlements "${VOICE_INSERTION_ENTITLEMENTS}" "${xpc_path}"
+  verify_voice_insertion_entitlements "${xpc_path}"
+}
+
 sign_loose_framework_dylibs() {
   local app_path="$1"
   local identity="${2:--}"
@@ -212,6 +237,7 @@ sign_app_inside_out() {
   local llc_plist="${4:-}"
 
   sign_voice_downloader_xpc "${app_path}" "${identity}"
+  sign_voice_insertion_xpc "${app_path}" "${identity}"
   sign_loose_framework_dylibs "${app_path}" "${identity}"
 
   local sign_args=(--entitlements "${app_entitlements}")
@@ -225,4 +251,5 @@ sign_app_inside_out() {
   if [[ -d "${xpc_path}" ]]; then
     verify_voice_downloader_entitlements "${xpc_path}"
   fi
+  verify_voice_insertion_entitlements "${app_path}/${VOICE_INSERTION_XPC_REL}"
 }

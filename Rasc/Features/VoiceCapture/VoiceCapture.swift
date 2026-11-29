@@ -155,7 +155,7 @@ final class VoiceCapture: ObservableObject {
     private let accessibilitySettingsOpener: @MainActor @Sendable () -> Void
     private let promptSettlingDelay: Duration
     private let pasteboard: NSPasteboard
-    private let insertText: @MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result
+    private let insertText: @MainActor @Sendable (String, NSRunningApplication?, VoiceTextInsertion.FocusedTarget?, NSPasteboard) async -> VoiceTextInsertion.Result
     private let insertInCurrentApp: @MainActor @Sendable (String, NSWindow?, NSResponder?) -> Bool
     private let isCurrentAppFrontmost: @MainActor @Sendable () -> Bool
     private let frontmostApplicationProvider: @MainActor @Sendable () -> NSRunningApplication?
@@ -237,8 +237,8 @@ final class VoiceCapture: ObservableObject {
         },
         promptSettlingDelay: Duration = .seconds(1.2),
         pasteboard: NSPasteboard = .general,
-        insertText: @escaping @MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result = {
-            VoiceTextInsertion.insert($0, target: $1, pasteboard: $2)
+        insertText: @escaping @MainActor @Sendable (String, NSRunningApplication?, VoiceTextInsertion.FocusedTarget?, NSPasteboard) async -> VoiceTextInsertion.Result = {
+            await VoiceInsertionBridge.shared.insert($0, pasteboard: $3)
         },
         insertInCurrentApp: @escaping @MainActor @Sendable (String, NSWindow?, NSResponder?) -> Bool = { text, capturedWindow, capturedResponder in
             guard NSApp.isActive,
@@ -857,9 +857,9 @@ final class VoiceCapture: ObservableObject {
             targetApplication = nil
             targetEditorWindow = NSApp.keyWindow
             if let responder = NSApp.keyWindow?.firstResponder {
-                // A SwiftUI TextField's first responder can be the NSTextField;
-                // remember its actual field editor before any HUD appears.
-                targetEditorResponder = (responder as? NSTextField)?.currentEditor() ?? responder
+                // Field editors can be reused by multiple controls. Keep their
+                // owning field so a later focus change cannot reuse the editor.
+                targetEditorResponder = (responder as? NSTextView)?.delegate as? NSTextField ?? responder
             } else {
                 targetEditorResponder = nil
             }
@@ -869,10 +869,20 @@ final class VoiceCapture: ObservableObject {
             targetEditorResponder = nil
         }
         transition(.checking)
-        if presentWindows { windows.showStatus() }
         observeResources()
 
         operation = Task {
+            if presentWindows, activeIntent == .dictate, dictationDelivery == .insertAtCursor,
+               let targetApplication {
+                let captureStatus = await VoiceInsertionBridge.shared.capture(targetApplication)
+                guard owns(token) else { return }
+                if captureStatus == "secure" {
+                    windows.showStatus()
+                    transition(.issue(.secureInputBlocked))
+                    return
+                }
+            }
+            if presentWindows { windows.showStatus() }
             let available = await Task.detached(operation: speech.assetsAvailable).value
             guard owns(token) else { return }
             guard available else {
@@ -909,7 +919,7 @@ final class VoiceCapture: ObservableObject {
             if targetApplication == nil, !isCurrentAppFrontmost(),
                let frontmost = frontmostApplicationProvider(), frontmost != .current {
                 targetApplication = frontmost
-                targetEditorWindow = nil
+                    targetEditorWindow = nil
                 targetEditorResponder = nil
             }
             let input = self.input
@@ -1143,14 +1153,13 @@ final class VoiceCapture: ObservableObject {
     }
 
     /// Dictation started for an external app must never land in a different
-    /// app if focus moved while recording. When Rasc was frontmost at the
-    /// start, following an intentional switch to another app is allowed.
+    /// app if focus moved while recording, including when Rasc was the target.
     static func focusChangedDuringCapture(
         startedWithExternalTarget: NSRunningApplication?,
         currentTarget: NSRunningApplication?,
         rascIsFrontmost: Bool
     ) -> Bool {
-        guard let started = startedWithExternalTarget else { return false }
+        guard let started = startedWithExternalTarget else { return !rascIsFrontmost }
         return rascIsFrontmost || currentTarget != started
     }
 
@@ -1188,12 +1197,15 @@ final class VoiceCapture: ObservableObject {
                     // Rasc is frontmost with no editable field in focus; never leak into a background app.
                     copyFallback(text, reason: .noFocusedTextField)
                 } else {
-                    let result = insertText(text, app, pasteboard)
+                    let result = await insertText(text, app, nil, pasteboard)
+                    guard owns(token) else { return }
                     switch result {
                     case .inserted:
                         commitInsertion(text, owner: token)
                     case .copiedToClipboard(let reason):
                         copyFallback(text, reason: reason)
+                    case .cancelled:
+                        return
                     case .blockedBySecureInput:
                         canRetryAudio = false
                         transition(.issue(.secureInputBlocked))
@@ -1426,6 +1438,7 @@ final class VoiceCapture: ObservableObject {
         targetApplication = nil
         targetEditorWindow = nil
         targetEditorResponder = nil
+        if presentWindows { VoiceInsertionBridge.shared.reset() }
         modifierMonitor.reset()
         GlobalModifierDispatcher.shared.reset()
         resetInput()

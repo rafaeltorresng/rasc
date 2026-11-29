@@ -25,6 +25,7 @@ enum VoiceFallbackPresentation {
         case .focusChanged: "Focus changed — copied"
         case .noFocusedTextField: "No field focused — copied"
         case .insertionFailed: "Can't insert here — copied"
+        case .deliveryUnconfirmed: "Check field — copied"
         case .noTargetApplication: "No target app — copied"
         case .noAccessibilityPermission, .emptyText, .none: nil
         }

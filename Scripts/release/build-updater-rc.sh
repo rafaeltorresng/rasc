@@ -182,6 +182,7 @@ echo "==> Copying app to ${RC_APP_PATH}..."
 ditto "${BUILT_APP}" "${RC_APP_PATH}"
 
 sign_voice_downloader_xpc "${RC_APP_PATH}" "${SIGNING_IDENTITY}"
+sign_voice_insertion_xpc "${RC_APP_PATH}" "${SIGNING_IDENTITY}"
 
 embed_and_sign_sparkle() {
   local app="$1"
@@ -344,6 +345,7 @@ if [[ -d "${RC_APP_PATH}/${VOICE_DOWNLOADER_XPC_REL}" ]]; then
   echo "==> Confirming VoiceModelDownloader.xpc network entitlement after LLC re-sign..."
   verify_voice_downloader_entitlements "${RC_APP_PATH}/${VOICE_DOWNLOADER_XPC_REL}"
 fi
+verify_voice_insertion_entitlements "${RC_APP_PATH}/${VOICE_INSERTION_XPC_REL}"
 
 echo "==> Packaging DMG..."
 package_dmg "${RC_APP_PATH}" "${DMG_PATH}" "${RC_STAGING_DIR}"
