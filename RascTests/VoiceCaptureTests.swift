@@ -207,9 +207,7 @@ struct VoiceCaptureTests {
         let response = await withCheckedContinuation { (continuation: CheckedContinuation<String, Never>) in
             let reply = XPCReplyProbe(continuation)
             DispatchQueue.global().asyncAfter(deadline: .now() + 3) { reply.finish("timeout") }
-            guard let service = connection.remoteObjectProxyWithErrorHandler({ _ in
-                reply.finish("connection error")
-            }) as? VoiceInsertionProtocol else {
+            guard let service = connection.remoteObjectProxyWithErrorHandler(reply.connectionFailed) as? VoiceInsertionProtocol else {
                 reply.finish("invalid proxy")
                 return
             }
@@ -1742,6 +1740,8 @@ private final class XPCReplyProbe: @unchecked Sendable {
     private var continuation: CheckedContinuation<String, Never>?
 
     init(_ continuation: CheckedContinuation<String, Never>) { self.continuation = continuation }
+
+    func connectionFailed(_ error: Error) { finish("connection error") }
 
     func finish(_ value: String) {
         let pending = lock.withLock {

@@ -17,7 +17,7 @@ final class VoiceInsertionBridge {
         let status: String = await withCheckedContinuation { continuation in
             let once = VoiceInsertionReply(continuation)
             DispatchQueue.global().asyncAfter(deadline: .now() + 2) { once.resume("unavailable") }
-            guard let proxy = connection.remoteObjectProxyWithErrorHandler({ _ in once.resume("unavailable") }) as? VoiceInsertionProtocol else {
+            guard let proxy = connection.remoteObjectProxyWithErrorHandler(once.errorHandler("unavailable")) as? VoiceInsertionProtocol else {
                 once.resume("unavailable")
                 return
             }
@@ -39,7 +39,7 @@ final class VoiceInsertionBridge {
             let once = VoiceInsertionReply(continuation)
             // The service may have accepted a write before disconnecting: never retry it.
             DispatchQueue.global().asyncAfter(deadline: .now() + 3) { once.resume("unconfirmed") }
-            guard let proxy = connection.remoteObjectProxyWithErrorHandler({ _ in once.resume("unconfirmed") }) as? VoiceInsertionProtocol else {
+            guard let proxy = connection.remoteObjectProxyWithErrorHandler(once.errorHandler("unconfirmed")) as? VoiceInsertionProtocol else {
                 once.resume("unconfirmed")
                 return
             }
@@ -70,6 +70,10 @@ private final class VoiceInsertionReply<Value: Sendable>: @unchecked Sendable {
     private var continuation: CheckedContinuation<Value, Never>?
 
     init(_ continuation: CheckedContinuation<Value, Never>) { self.continuation = continuation }
+
+    func errorHandler(_ fallback: Value) -> @Sendable (Error) -> Void {
+        { [self] _ in resume(fallback) }
+    }
 
     func resume(_ value: Value) {
         let continuation = lock.withLock {

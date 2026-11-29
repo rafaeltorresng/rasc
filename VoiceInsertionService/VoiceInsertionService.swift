@@ -10,11 +10,6 @@ final class VoiceInsertionMain: NSObject, NSXPCListenerDelegate {
         let listener = NSXPCListener.service()
         listener.delegate = delegate
         listener.resume()
-        // The listener does not install a source on this run loop. Keep the
-        // main thread alive for AppKit and MainActor work between XPC calls.
-        let keepAlive = Timer(timeInterval: 3600, repeats: true) { _ in }
-        RunLoop.current.add(keepAlive, forMode: .default)
-        RunLoop.current.run()
     }
 
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
