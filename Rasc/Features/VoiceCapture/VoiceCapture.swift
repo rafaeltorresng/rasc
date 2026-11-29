@@ -1217,12 +1217,12 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    /// Honest fallback: the transcript is on the clipboard and the capsule stays
-    /// up until dismissed so the user knows exactly why insertion did not happen.
+    /// Keep the transcript on the clipboard while briefly explaining the fallback.
     private func copyFallback(_ text: String, reason: VoiceTextInsertion.Reason) {
         VoiceTextInsertion.copy(text, to: pasteboard)
         lastFallbackReason = reason
         transition(.copiedFallback)
+        scheduleDeliveryDismiss(.copiedFallback, after: .seconds(4))
     }
 
     /// Saves a copy in Rasc's local store only when the user asked for standalone history.

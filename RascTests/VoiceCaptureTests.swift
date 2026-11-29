@@ -91,6 +91,22 @@ struct VoiceCaptureTests {
         try await wait { capture.phase == .idle }
     }
 
+    @Test func fallbackDismissesAfterFourSecondsAndKeepsClipboard() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(presentWindows: false, pasteboard: pasteboard)
+        capture.setOutput(.insertAtCursor)
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .copiedFallback }
+        try await Task.sleep(for: .seconds(4.3))
+        #expect(capture.phase == .idle)
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+    }
+
     @Test func insertModeTransitionsToInsertedAndAllowsImmediateRestart() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

@@ -537,7 +537,7 @@ struct OnboardingView: View {
                 }
 
                 if voiceCapture.enabled
-                    && voiceCapture.setup == .installed
+                    && (voiceCapture.setup == .installed || voiceCapture.setup == .preparing)
                     && coordinator.environment.isMicrophoneAuthorized
                     && globalShortcuts.trigger(for: .voiceDictate) != nil {
                     VStack(alignment: .leading, spacing: 4) {
