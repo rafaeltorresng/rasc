@@ -194,9 +194,10 @@ enum VoiceTextInsertion {
             }
         }
         let preparedText = textWithSmartLeadingSpace(text, precedingCharacter: precedingCharacter(in: snapshot))
-        // Cursor's Electron editor acknowledges AXSelectedText without applying
-        // it. A single Unicode key event follows its normal edit/Undo path.
-        if app.bundleIdentifier == "com.todesktop.230313mzl4w4u92" {
+        // These Electron editors acknowledge AXSelectedText without applying
+        // it. A single Unicode key event follows their normal edit/Undo path.
+        if app.bundleIdentifier == "com.todesktop.230313mzl4w4u92" ||
+            app.bundleIdentifier == "com.t3tools.t3code" {
             for _ in 0..<50 {
                 if CGEventSource.flagsState(.hidSystemState)
                     .intersection([.maskAlternate, .maskCommand, .maskControl, .maskShift]).isEmpty { break }
