@@ -198,6 +198,26 @@ struct VoiceCaptureTests {
         #expect(pasteboard.string(forType: .string) == "Próprio app")
     }
 
+    @Test func insertionServiceRepliesWhenRejectingItsOwnClient() async {
+        let connection = NSXPCConnection(serviceName: VoiceInsertionServiceConstants.serviceName)
+        connection.remoteObjectInterface = NSXPCInterface(with: VoiceInsertionProtocol.self)
+        connection.resume()
+        defer { connection.invalidate() }
+
+        let response = await withCheckedContinuation { (continuation: CheckedContinuation<String, Never>) in
+            let reply = XPCReplyProbe(continuation)
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3) { reply.finish("timeout") }
+            guard let service = connection.remoteObjectProxyWithErrorHandler({ _ in
+                reply.finish("connection error")
+            }) as? VoiceInsertionProtocol else {
+                reply.finish("invalid proxy")
+                return
+            }
+            service.captureTarget(ProcessInfo.processInfo.processIdentifier) { reply.finish($0) }
+        }
+        #expect(response == "unavailable")
+    }
+
     @Test func outputNeedsAccessibilityTracksOutputAndTrustState() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -1714,6 +1734,22 @@ struct VoiceCaptureTests {
             capture.connect(repository: repository)
             return capture
         }
+    }
+}
+
+private final class XPCReplyProbe: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<String, Never>?
+
+    init(_ continuation: CheckedContinuation<String, Never>) { self.continuation = continuation }
+
+    func finish(_ value: String) {
+        let pending = lock.withLock {
+            let pending = continuation
+            continuation = nil
+            return pending
+        }
+        pending?.resume(returning: value)
     }
 }
 

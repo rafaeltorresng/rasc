@@ -6,6 +6,7 @@ import Foundation
 final class VoiceInsertionBridge {
     static let shared = VoiceInsertionBridge()
     private var connection: NSXPCConnection?
+    private var captureFailure: VoiceTextInsertion.Reason?
 
     func capture(_ app: NSRunningApplication) async -> String {
         reset()
@@ -22,8 +23,9 @@ final class VoiceInsertionBridge {
             }
             proxy.captureTarget(app.processIdentifier) { once.resume($0) }
         }
-        if status == "unavailable" || Task.isCancelled {
+        if status == "unavailable" || status == "permission" || Task.isCancelled {
             if self.connection === connection { reset() }
+            if status == "permission" { captureFailure = .noAccessibilityPermission }
         }
         return status
     }
@@ -31,7 +33,7 @@ final class VoiceInsertionBridge {
     func insert(_ text: String, pasteboard: NSPasteboard) async -> VoiceTextInsertion.Result {
         guard let connection else {
             VoiceTextInsertion.copy(text, to: pasteboard)
-            return .copiedToClipboard(.insertionFailed)
+            return .copiedToClipboard(captureFailure ?? .insertionFailed)
         }
         let result: String = await withCheckedContinuation { continuation in
             let once = VoiceInsertionReply(continuation)
@@ -59,6 +61,7 @@ final class VoiceInsertionBridge {
     func reset() {
         connection?.invalidate()
         connection = nil
+        captureFailure = nil
     }
 }
 
