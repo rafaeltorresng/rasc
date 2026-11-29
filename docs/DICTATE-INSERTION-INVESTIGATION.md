@@ -1,6 +1,6 @@
 # Dictate insertion investigation
 
-Status: **release blocker; investigation in progress**. The current sandboxed release configuration must not be treated as having validated external Dictate insertion. No sandbox or production storage change has been made.
+Status: **release blocker; investigation in progress**. The current sandboxed release configuration must not be treated as having validated external Dictate insertion. No production sandbox entitlement change or storage migration has been made.
 
 ## Evidence
 
