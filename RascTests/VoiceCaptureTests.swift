@@ -91,6 +91,22 @@ struct VoiceCaptureTests {
         try await wait { capture.phase == .idle }
     }
 
+    @Test func fallbackDismissesAfterFourSecondsAndKeepsClipboard() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(presentWindows: false, pasteboard: pasteboard)
+        capture.setOutput(.insertAtCursor)
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .copiedFallback }
+        try await Task.sleep(for: .seconds(4.3))
+        #expect(capture.phase == .idle)
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+    }
+
     @Test func insertModeTransitionsToInsertedAndAllowsImmediateRestart() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -165,20 +181,20 @@ struct VoiceCaptureTests {
         #expect(notes.map(\.content) == ["Talvez não fazer o deploy ainda."])
     }
 
-    @Test func voiceTextInsertionHandlesEmptyTrustAndMissingTarget() {
+    @Test func voiceTextInsertionHandlesEmptyTrustAndMissingTarget() async {
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
 
-        #expect(VoiceTextInsertion.insert("", target: nil, pasteboard: pasteboard, isTrusted: { true }) == .copiedToClipboard(.emptyText))
+        #expect(await VoiceTextInsertion.insert("", target: nil, pasteboard: pasteboard, isTrusted: { true }) == .copiedToClipboard(.emptyText))
         #expect(pasteboard.string(forType: .string) == nil)
 
-        #expect(VoiceTextInsertion.insert("Sem permissão", target: nil, pasteboard: pasteboard, isTrusted: { false }) == .copiedToClipboard(.noAccessibilityPermission))
+        #expect(await VoiceTextInsertion.insert("Sem permissão", target: nil, pasteboard: pasteboard, isTrusted: { false }) == .copiedToClipboard(.noAccessibilityPermission))
         #expect(pasteboard.string(forType: .string) == "Sem permissão")
 
-        #expect(VoiceTextInsertion.insert("Sem alvo", target: nil, pasteboard: pasteboard, isTrusted: { true }) == .copiedToClipboard(.noTargetApplication))
+        #expect(await VoiceTextInsertion.insert("Sem alvo", target: nil, pasteboard: pasteboard, isTrusted: { true }) == .copiedToClipboard(.noTargetApplication))
         #expect(pasteboard.string(forType: .string) == "Sem alvo")
 
-        #expect(VoiceTextInsertion.insert("Próprio app", target: .current, pasteboard: pasteboard, isTrusted: { true }) == .copiedToClipboard(.noTargetApplication))
+        #expect(await VoiceTextInsertion.insert("Próprio app", target: .current, pasteboard: pasteboard, isTrusted: { true }) == .copiedToClipboard(.noTargetApplication))
         #expect(pasteboard.string(forType: .string) == "Próprio app")
     }
 
@@ -1193,11 +1209,11 @@ struct VoiceCaptureTests {
             ),
             accessibilityTrusted: { false },
             pasteboard: pasteboard,
-            insertText: { _, _, _ in
+            insertText: { _, _, _, _ in
                 Issue.record("External AX fallback should not run when in-app editor accepted text")
                 return .copiedToClipboard(.noTargetApplication)
             },
-            insertInCurrentApp: { text in
+            insertInCurrentApp: { text, _, _ in
                 VoiceTextInsertion.insertIntoWindowEditor(text, window: window)
             }
         )
@@ -1339,11 +1355,11 @@ struct VoiceCaptureTests {
             ),
             accessibilityTrusted: { true },
             pasteboard: pasteboard,
-            insertText: { _, _, _ in
+            insertText: { _, _, _, _ in
                 Issue.record("Background target app must not receive dictation when Rasc is frontmost")
                 return .inserted
             },
-            insertInCurrentApp: { _ in false },
+            insertInCurrentApp: { _, _, _ in false },
             isCurrentAppFrontmost: { true }
         )
         capture.setEnabled(true)
@@ -1365,7 +1381,7 @@ struct VoiceCaptureTests {
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
 
-        let directResult = VoiceTextInsertion.insert(
+        let directResult = await VoiceTextInsertion.insert(
             "s3cr3t",
             target: nil,
             pasteboard: pasteboard,
@@ -1398,6 +1414,140 @@ struct VoiceCaptureTests {
         try await wait { capture.phase == .idle }
     }
 
+    @Test func fallbackCapsuleOnlyOffersAccessibilityWhenPermissionIsMissing() {
+        #expect(VoiceFallbackPresentation.showsAccessibilityAction(
+            reason: .noAccessibilityPermission,
+            hasAccessibilityAccess: false
+        ))
+        #expect(!VoiceFallbackPresentation.showsAccessibilityAction(
+            reason: .noAccessibilityPermission,
+            hasAccessibilityAccess: true
+        ))
+        #expect(!VoiceFallbackPresentation.showsAccessibilityAction(
+            reason: .insertionFailed,
+            hasAccessibilityAccess: false
+        ))
+        #expect(VoiceFallbackPresentation.fallbackTitle(
+            reason: .noAccessibilityPermission,
+            hasAccessibilityAccess: false,
+            reachedLimit: false
+        ) == "Accessibility needed — copied")
+        #expect(VoiceFallbackPresentation.fallbackTitle(
+            reason: .focusChanged,
+            hasAccessibilityAccess: true,
+            reachedLimit: false
+        ) == "Focus changed — copied")
+        #expect(VoiceFallbackPresentation.fallbackTitle(
+            reason: .noFocusedTextField,
+            hasAccessibilityAccess: true,
+            reachedLimit: false
+        ) == "No field focused — copied")
+        #expect(VoiceFallbackPresentation.fallbackTitle(
+            reason: .insertionFailed,
+            hasAccessibilityAccess: true,
+            reachedLimit: false
+        ) == "Can't insert here — copied")
+        #expect(VoiceFallbackPresentation.fallbackTitle(
+            reason: .noTargetApplication,
+            hasAccessibilityAccess: true,
+            reachedLimit: false
+        ) == "No target app — copied")
+        #expect(VoiceFallbackPresentation.fallbackTitle(
+            reason: nil,
+            hasAccessibilityAccess: true,
+            reachedLimit: true
+        ) == "2 min limit — ⌘V to paste")
+        #expect(VoiceFallbackPresentation.fallbackTitle(
+            reason: nil,
+            hasAccessibilityAccess: true,
+            reachedLimit: false
+        ) == "Copied — press ⌘V")
+        #expect(VoiceFallbackPresentation.fallbackTitle(
+            reason: .noAccessibilityPermission,
+            hasAccessibilityAccess: false,
+            reachedLimit: false,
+            needsManualGrant: true
+        ) == "Add this build in Accessibility")
+    }
+
+    @Test func accessibilityRequestGuidesManualGrantWhenPromptIsSuppressed() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let flow = AccessibilityFlowBox()
+
+        let capture = VoiceCapture(
+            preferences: fixture.defaults,
+            supported: true,
+            input: .init(
+                authorization: { .authorized },
+                requestAccess: { true },
+                start: { id, route in await fixture.input.start(id, audible: true, route: route) },
+                stop: { id in await fixture.input.stop(id) }
+            ),
+            accessibilityTrusted: { false },
+            accessibilityPrompt: { flow.prompts += 1 },
+            accessibilitySettingsOpener: { flow.settingsOpens += 1 },
+            promptSettlingDelay: .milliseconds(10)
+        )
+
+        capture.requestAccessibilityForInsertion()
+        try await wait { capture.accessibilitySetupGuidance && flow.settingsOpens == 1 }
+        #expect(flow.prompts == 1)
+        #expect(flow.settingsOpens == 1)
+        #expect(capture.accessibilitySetupInstructions.contains(Bundle.main.bundleURL.path))
+    }
+
+    @Test func externalTargetRequiresSameFieldTextAndSelection() {
+        let initial = VoiceTextInsertion.AXTextSnapshot(value: "before", rangeLocation: 3, rangeLength: 2)
+        #expect(initial.matchesCapturedPosition(initial, sameElement: true))
+        #expect(!initial.matchesCapturedPosition(initial, sameElement: false))
+        #expect(!initial.matchesCapturedPosition(.init(value: "before", rangeLocation: 4, rangeLength: 0), sameElement: true))
+        #expect(!initial.matchesCapturedPosition(.init(value: "changed", rangeLocation: 3, rangeLength: 2), sameElement: true))
+        let unreadableSelection = VoiceTextInsertion.AXTextSnapshot(value: nil, rangeLocation: nil, rangeLength: nil)
+        #expect(!unreadableSelection.matchesCapturedPosition(unreadableSelection, sameElement: true))
+    }
+
+    @Test func insertionConfirmationHandlesCursorEmptyFieldSentinel() {
+        let blank = VoiceTextInsertion.AXTextSnapshot(value: "\n", rangeLocation: 0, rangeLength: 0)
+        let inserted = VoiceTextInsertion.AXTextSnapshot(value: "Teste.", rangeLocation: 6, rangeLength: 0)
+        #expect(blank.confirmsInsertion("Teste.", after: inserted))
+        let unchanged = VoiceTextInsertion.AXTextSnapshot(value: "\n", rangeLocation: 0, rangeLength: 0)
+        #expect(!blank.confirmsInsertion("Teste.", after: unchanged))
+        let existing = VoiceTextInsertion.AXTextSnapshot(value: "alpha beta", rangeLocation: 6, rangeLength: 4)
+        let replaced = VoiceTextInsertion.AXTextSnapshot(value: "alpha Teste.", rangeLocation: 12, rangeLength: 0)
+        #expect(existing.confirmsInsertion("Teste.", after: replaced))
+        #expect(!existing.confirmsInsertion("Teste.", after: inserted))
+    }
+
+    @Test func focusChangePolicyProtectsCapturedTarget() {
+        let target = NSRunningApplication.current
+        #expect(VoiceCapture.focusChangedDuringCapture(
+            startedWithExternalTarget: nil,
+            currentTarget: target,
+            rascIsFrontmost: false
+        ))
+        #expect(!VoiceCapture.focusChangedDuringCapture(
+            startedWithExternalTarget: nil,
+            currentTarget: nil,
+            rascIsFrontmost: true
+        ))
+        #expect(!VoiceCapture.focusChangedDuringCapture(
+            startedWithExternalTarget: target,
+            currentTarget: target,
+            rascIsFrontmost: false
+        ))
+        #expect(VoiceCapture.focusChangedDuringCapture(
+            startedWithExternalTarget: target,
+            currentTarget: nil,
+            rascIsFrontmost: false
+        ))
+        #expect(VoiceCapture.focusChangedDuringCapture(
+            startedWithExternalTarget: target,
+            currentTarget: target,
+            rascIsFrontmost: true
+        ))
+    }
+
     @Test func smartLeadingSpaceCoversWordBoundariesPunctuationAndInAppEditor() {
         #expect(VoiceTextInsertion.textWithSmartLeadingSpace("hello", precedingCharacter: "a") == " hello")
         #expect(VoiceTextInsertion.textWithSmartLeadingSpace("hello", precedingCharacter: ".") == " hello")
@@ -1421,6 +1571,45 @@ struct VoiceCaptureTests {
         let inserted = VoiceTextInsertion.insertIntoWindowEditor("world", window: window)
         #expect(inserted)
         #expect(textView.string == "Hello world")
+    }
+
+    @Test func dictationFindsTheFieldEditorOfAnNSTextFieldFirstResponder() throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 120),
+            styleMask: [.titled], backing: .buffered, defer: false
+        )
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 120))
+        field.isEditable = true
+        field.stringValue = "Hello"
+        window.contentView = field
+        window.makeFirstResponder(field)
+
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        editor.string = "Hello"
+        editor.setSelectedRange(NSRange(location: 5, length: 0))
+        let inserted = VoiceTextInsertion.insertIntoWindowEditor(
+            " world",
+            window: window,
+            responder: field
+        )
+        #expect(inserted)
+        #expect(editor.string == "Hello world")
+    }
+
+    @Test func inAppInsertionRejectsAChangedFirstResponder() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 120),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        let container = NSView(frame: window.contentRect(forFrameRect: window.frame))
+        let original = NSTextView(frame: NSRect(x: 0, y: 0, width: 150, height: 100))
+        let other = NSTextView(frame: NSRect(x: 160, y: 0, width: 150, height: 100))
+        container.addSubview(original)
+        container.addSubview(other)
+        window.contentView = container
+        window.makeFirstResponder(other)
+
+        #expect(!VoiceTextInsertion.insertIntoWindowEditor("test", window: window, responder: original))
+        #expect(original.string.isEmpty)
+        #expect(other.string.isEmpty)
     }
 
     private func wait(until predicate: () -> Bool) async throws {
@@ -1472,12 +1661,12 @@ struct VoiceCaptureTests {
         ) -> VoiceCapture {
             defaults.set(enabled, forKey: VoiceCapture.preferenceKey)
             let resolvedAccessibilityTrusted: @Sendable () -> Bool = { accessibilityTrusted }
-            let resolvedInsertText: @MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result =
+            let resolvedInsertText: @MainActor @Sendable (String, NSRunningApplication?, VoiceTextInsertion.FocusedTarget?, NSPasteboard) async -> VoiceTextInsertion.Result =
                 if let insertResult {
-                    { @MainActor _, _, _ in insertResult }
+                    { @MainActor _, _, _, _ in insertResult }
                 } else {
-                    { @MainActor text, target, pasteboard in
-                        VoiceTextInsertion.insert(
+                    { @MainActor text, target, _, pasteboard in
+                        await VoiceTextInsertion.insert(
                             text,
                             target: target,
                             pasteboard: pasteboard,
@@ -1485,6 +1674,16 @@ struct VoiceCaptureTests {
                         )
                     }
                 }
+            // In insertion-result tests, capture and delivery must refer to the
+            // same external process. The test host may itself be frontmost.
+            let externalTarget = insertResult == nil ? nil : (
+                NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+                ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
+                ?? NSWorkspace.shared.runningApplications.first { $0 != .current && !$0.isTerminated }
+            )
+            if insertResult != nil {
+                precondition(externalTarget != nil, "Insertion tests require a running external application")
+            }
             let capture = VoiceCapture(
                 preferences: defaults, supported: true,
                 input: .init(
@@ -1505,13 +1704,22 @@ struct VoiceCaptureTests {
                 accessibilityTrusted: resolvedAccessibilityTrusted,
                 pasteboard: pasteboard,
                 insertText: resolvedInsertText,
-                insertInCurrentApp: { _ in insertInCurrentApp },
-                isCurrentAppFrontmost: { isCurrentAppFrontmost }
+                insertInCurrentApp: { _, _, _ in insertInCurrentApp },
+                isCurrentAppFrontmost: { isCurrentAppFrontmost },
+                frontmostApplicationProvider: {
+                    if insertResult != nil { return externalTarget }
+                    return NSWorkspace.shared.frontmostApplication
+                }
             )
             capture.connect(repository: repository)
             return capture
         }
     }
+}
+
+private final class AccessibilityFlowBox: @unchecked Sendable {
+    nonisolated(unsafe) var prompts = 0
+    nonisolated(unsafe) var settingsOpens = 0
 }
 
 private actor FakeMicrophone {

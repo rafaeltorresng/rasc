@@ -165,6 +165,12 @@
 		0B00000000000000000000B2 /* VoiceTextInsertion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000B1 /* VoiceTextInsertion.swift */; };
 		0B00000000000000000000D2 /* UnifiedShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000D1 /* UnifiedShortcuts.swift */; };
 		0B00000000000000000000D4 /* UnifiedShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000D3 /* UnifiedShortcutTests.swift */; };
+		F50000000000000000000001 /* VoiceInsertionProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000010 /* VoiceInsertionProtocol.swift */; };
+		F50000000000000000000002 /* VoiceInsertionProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000010 /* VoiceInsertionProtocol.swift */; };
+		F50000000000000000000003 /* VoiceInsertionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000011 /* VoiceInsertionService.swift */; };
+		F50000000000000000000004 /* com.rafaeltorres.rasc.VoiceInsertionService.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = F50000000000000000000014 /* com.rafaeltorres.rasc.VoiceInsertionService.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		F50000000000000000000007 /* VoiceInsertionBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000018 /* VoiceInsertionBridge.swift */; };
+		F50000000000000000000008 /* VoiceTextInsertion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000B1 /* VoiceTextInsertion.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -182,6 +188,13 @@
 			remoteGlobalIDString = F40000000000000000000020;
 			remoteInfo = VoiceModelDownloader;
 		};
+		F50000000000000000000005 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 090000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F50000000000000000000020;
+			remoteInfo = VoiceInsertionService;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -192,6 +205,7 @@
 			dstSubfolderSpec = 1;
 			files = (
 				F40000000000000000000004 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc in Embed XPC Services */,
+				F50000000000000000000004 /* com.rafaeltorres.rasc.VoiceInsertionService.xpc in Embed XPC Services */,
 			);
 			name = "Embed XPC Services";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -358,6 +372,12 @@
 		0B00000000000000000000B1 /* VoiceTextInsertion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/VoiceTextInsertion.swift; sourceTree = SOURCE_ROOT; };
 		0B00000000000000000000D1 /* UnifiedShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/UnifiedShortcuts.swift; sourceTree = SOURCE_ROOT; };
 		0B00000000000000000000D3 /* UnifiedShortcutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedShortcutTests.swift; sourceTree = "<group>"; };
+		F50000000000000000000010 /* VoiceInsertionProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/VoiceInsertionProtocol.swift; sourceTree = SOURCE_ROOT; };
+		F50000000000000000000011 /* VoiceInsertionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceInsertionService.swift; sourceTree = "<group>"; };
+		F50000000000000000000012 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F50000000000000000000013 /* VoiceInsertionService.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VoiceInsertionService.entitlements; sourceTree = "<group>"; };
+		F50000000000000000000014 /* com.rafaeltorres.rasc.VoiceInsertionService.xpc */ = {isa = PBXFileReference; explicitFileType = wrapper.xpc-service; includeInIndex = 0; path = com.rafaeltorres.rasc.VoiceInsertionService.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
+		F50000000000000000000018 /* VoiceInsertionBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/VoiceInsertionBridge.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -387,6 +407,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F50000000000000000000016 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -396,6 +423,7 @@
 				050000000000000000000002 /* Rasc */,
 				050000000000000000000003 /* RascTests */,
 				F40000000000000000000015 /* VoiceModelDownloader */,
+				F50000000000000000000015 /* VoiceInsertionService */,
 				050000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -412,6 +440,8 @@
 				F20000000000000000000003 /* VoiceCapture.swift */,
 				F20000000000000000000002 /* VoiceModel.swift */,
 				F40000000000000000000010 /* VoiceModelDownloadProtocol.swift */,
+				F50000000000000000000010 /* VoiceInsertionProtocol.swift */,
+				F50000000000000000000018 /* VoiceInsertionBridge.swift */,
 				F20000000000000000000001 /* VoiceMicrophone.swift */,
 				020000000000000000000006 /* PanelController.swift */,
 				020000000000000000000007 /* ScratchpadView.swift */,
@@ -583,8 +613,19 @@
 				020000000000000000000003 /* Rasc.app */,
 				020000000000000000000004 /* RascTests.xctest */,
 				F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */,
+				F50000000000000000000014 /* com.rafaeltorres.rasc.VoiceInsertionService.xpc */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		F50000000000000000000015 /* VoiceInsertionService */ = {
+			isa = PBXGroup;
+			children = (
+				F50000000000000000000011 /* VoiceInsertionService.swift */,
+				F50000000000000000000012 /* Info.plist */,
+				F50000000000000000000013 /* VoiceInsertionService.entitlements */,
+			);
+			path = VoiceInsertionService;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -603,6 +644,7 @@
 			);
 			dependencies = (
 				F40000000000000000000021 /* PBXTargetDependency */,
+				F50000000000000000000021 /* PBXTargetDependency */,
 			);
 			name = Rasc;
 			packageProductDependencies = (
@@ -649,6 +691,22 @@
 			productReference = F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */;
 			productType = "com.apple.product-type.xpc-service";
 		};
+		F50000000000000000000020 /* VoiceInsertionService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F50000000000000000000024 /* Build configuration list for PBXNativeTarget "VoiceInsertionService" */;
+			buildPhases = (
+				F50000000000000000000017 /* Sources */,
+				F50000000000000000000016 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = VoiceInsertionService;
+			productName = VoiceInsertionService;
+			productReference = F50000000000000000000014 /* com.rafaeltorres.rasc.VoiceInsertionService.xpc */;
+			productType = "com.apple.product-type.xpc-service";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -693,6 +751,7 @@
 				080000000000000000000001 /* Rasc */,
 				080000000000000000000002 /* RascTests */,
 				F40000000000000000000020 /* VoiceModelDownloader */,
+				F50000000000000000000020 /* VoiceInsertionService */,
 			);
 		};
 /* End PBXProject section */
@@ -729,6 +788,8 @@
 				F30000000000000000000003 /* VoiceCapture.swift in Sources */,
 				F30000000000000000000002 /* VoiceModel.swift in Sources */,
 				F40000000000000000000001 /* VoiceModelDownloadProtocol.swift in Sources */,
+				F50000000000000000000001 /* VoiceInsertionProtocol.swift in Sources */,
+				F50000000000000000000007 /* VoiceInsertionBridge.swift in Sources */,
 				F30000000000000000000001 /* VoiceMicrophone.swift in Sources */,
 				010000000000000000000005 /* PanelController.swift in Sources */,
 				010000000000000000000006 /* ScratchpadView.swift in Sources */,
@@ -888,6 +949,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F50000000000000000000017 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F50000000000000000000002 /* VoiceInsertionProtocol.swift in Sources */,
+				F50000000000000000000003 /* VoiceInsertionService.swift in Sources */,
+				F50000000000000000000008 /* VoiceTextInsertion.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -900,6 +971,11 @@
 			isa = PBXTargetDependency;
 			target = F40000000000000000000020 /* VoiceModelDownloader */;
 			targetProxy = F40000000000000000000005 /* PBXContainerItemProxy */;
+		};
+		F50000000000000000000021 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F50000000000000000000020 /* VoiceInsertionService */;
+			targetProxy = F50000000000000000000005 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1152,6 +1228,48 @@
 			};
 			name = Release;
 		};
+		F50000000000000000000022 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = VoiceInsertionService/VoiceInsertionService.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 22;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = VoiceInsertionService/Info.plist;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.16;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rafaeltorres.rasc.VoiceInsertionService;
+				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		F50000000000000000000023 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = VoiceInsertionService/VoiceInsertionService.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 22;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = VoiceInsertionService/Info.plist;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.16;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rafaeltorres.rasc.VoiceInsertionService;
+				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1187,6 +1305,15 @@
 			buildConfigurations = (
 				0B0000000000000000000001 /* Debug */,
 				0B0000000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F50000000000000000000024 /* Build configuration list for PBXNativeTarget "VoiceInsertionService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F50000000000000000000022 /* Debug */,
+				F50000000000000000000023 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
