@@ -1674,6 +1674,16 @@ struct VoiceCaptureTests {
                         )
                     }
                 }
+            // In insertion-result tests, capture and delivery must refer to the
+            // same external process. The test host may itself be frontmost.
+            let externalTarget = insertResult == nil ? nil : (
+                NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+                ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
+                ?? NSWorkspace.shared.runningApplications.first { $0 != .current && !$0.isTerminated }
+            )
+            if insertResult != nil {
+                precondition(externalTarget != nil, "Insertion tests require a running external application")
+            }
             let capture = VoiceCapture(
                 preferences: defaults, supported: true,
                 input: .init(
@@ -1695,7 +1705,11 @@ struct VoiceCaptureTests {
                 pasteboard: pasteboard,
                 insertText: resolvedInsertText,
                 insertInCurrentApp: { _, _, _ in insertInCurrentApp },
-                isCurrentAppFrontmost: { isCurrentAppFrontmost }
+                isCurrentAppFrontmost: { isCurrentAppFrontmost },
+                frontmostApplicationProvider: {
+                    if insertResult != nil { return externalTarget }
+                    return NSWorkspace.shared.frontmostApplication
+                }
             )
             capture.connect(repository: repository)
             return capture
