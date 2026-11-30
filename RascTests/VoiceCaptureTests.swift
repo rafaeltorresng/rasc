@@ -77,13 +77,17 @@ struct VoiceCaptureTests {
         defer { fixture.cleanUp() }
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
-        let capture = fixture.capture(presentWindows: false, pasteboard: pasteboard)
+        let capture = fixture.capture(
+            presentWindows: false,
+            pasteboard: pasteboard,
+            insertResult: .copiedToClipboard(.noAccessibilityPermission)
+        )
         capture.setOutput(.insertAtCursor)
         capture.setStandaloneKeepsHistory(false)
         capture.activate()
         try await wait { capture.phase == .listening }
         capture.finish()
-        // No accessible target application in tests; must fall back cleanly.
+        // The insertion client reports missing permission; fallback must preserve the transcript.
         try await wait { capture.phase == .copiedFallback }
         #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
         #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
@@ -198,6 +202,9 @@ struct VoiceCaptureTests {
         #expect(pasteboard.string(forType: .string) == "Próprio app")
     }
 
+    #if !SWIFT_PACKAGE
+    // The domain-test executable has no app bundle or embedded XPC service.
+    // This integration test runs in the Rasc-hosted native Xcode test suite.
     @Test func insertionServiceRepliesWhenRejectingItsOwnClient() async {
         let connection = NSXPCConnection(serviceName: VoiceInsertionServiceConstants.serviceName)
         connection.remoteObjectInterface = NSXPCInterface(with: VoiceInsertionProtocol.self)
@@ -215,6 +222,7 @@ struct VoiceCaptureTests {
         }
         #expect(response == "unavailable")
     }
+    #endif
 
     @Test func outputNeedsAccessibilityTracksOutputAndTrustState() throws {
         let fixture = try Fixture()
