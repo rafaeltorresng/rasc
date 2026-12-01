@@ -103,6 +103,37 @@ on macOS 26.5.1. The preceding DMGs have been retained.
 Use the documented Open Anyway flow after verifying the checksum.
 [Install guide](INSTALL-UNSIGNED.md), [Independent checklist](NATIVE-UI-VALIDATION.md#independent-reliability-candidate-pass)
 
+### Direct-distribution candidate (`0.1.16`, build `31`)
+
+This is the direct-distribution candidate: App Sandbox is removed from the main
+app, Hardened Runtime is retained, Dictate inserts in the main process, and the
+Direct/Development stores are separate. It is retained at
+`build/updater-rc/0.1.16-direct-31` and is not published; the production appcast
+at `https://rasc.app/appcast.xml` is unchanged. Verify with
+`shasum -a 256 -c Rasc-0.1.16-updater.dmg.sha256` from that directory.
+
+| Field | Value |
+|---|---|
+| Build source | `521a740f1933d669df7faf814ec7b845a256a9bc`; docs recording this artifact follow in a docs-only commit |
+| Build override | `RASC_RC_BUILD=31`; project version remains `0.1.16` build `22` |
+| Bundle | `com.rafaeltorres.rasc`, arm64, deployment target macOS 14.0 |
+| DMG | `13,850,125 B` (`13.21 MiB`), SHA-256 `5a51f6e64e76a1d61a6b929d295ece82639d3ebb75432c3b408f2ebf119cce74` |
+| App bundle | `46,961,277 B` (`44.79 MiB`), optional speech model stored separately |
+| Signing | Ad-hoc, Hardened Runtime (`flags=0x10002(adhoc,runtime)`), unnotarized |
+| Main-app entitlements | `audio-input` and `cs.disable-library-validation`; no App Sandbox, no network entitlement |
+| XPC helper | `VoiceModelDownloader.xpc` retains App Sandbox and `network.client` only |
+| LLC pins | `Sparkle` (`0e66f4ed0b19cb8b52fd8063740ba80e1481366a`), `libswiftCompatibilitySpan.dylib` (`c3228a12b0782b9b402391c99f9627f4c9e2456b`) |
+| Feed | `https://rasc.app/appcast.xml`; Ed25519 public key stamped from keychain account `rasc-sparkle` |
+
+Verification on macOS 26.5.1: `codesign --verify --deep --strict` passed for the
+built and mounted app; the checksum and read-only mount matched; no `.xctest`,
+SQLite database, eval corpus or debug harness string was present; `spctl` rejects
+the ad-hoc, unnotarized app as expected. The Dictate validation used the DEBUG
+build 30 harness described in
+[NATIVE-UI-VALIDATION.md](NATIVE-UI-VALIDATION.md#direct-distribution-dictate-pass-0116-build-30);
+capture, focus guards, insertion and clipboard fallback were production code.
+Developer ID signing and notarization were not performed.
+
 ## Prerequisites
 
 The prerequisites below apply to the optional Developer ID/notarization path. The

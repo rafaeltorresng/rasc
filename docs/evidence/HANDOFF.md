@@ -2,7 +2,7 @@
 
 Rasc is a native macOS scratchpad for unfinished thoughts. Capture, Keep, Home search and Markdown export work with local SQLite. Voice Capture and Dictate use a separate, opt-in speech pack. Refine uses Apple Foundation Models when available and lets the author review a suggested edit before accepting it.
 
-The published artifact in this evidence set is **v0.1.15 build 21**. The **0.1.16 build 22** DMG is retained from source `30c5c14`. **0.1.16 build 25** was the isolated, ad-hoc signed candidate for the feature-freeze pass. **0.1.16 build 30** is the direct-distribution candidate that removes App Sandbox, inserts Dictate in the main process, and separates the Direct/Development stores. Its checksum and artifact details, once built, belong in the release runbook; source, test harness, DMG and device results carry separate provenance. [Candidate identity](../RELEASE.md#direct-distribution-candidate-0116-build-30)
+The published artifact in this evidence set is **v0.1.15 build 21**. The **0.1.16 build 22** DMG is retained from source `30c5c14`. **0.1.16 build 25** was the isolated, ad-hoc signed candidate for the feature-freeze pass. **0.1.16 build 31** is the direct-distribution candidate that removes App Sandbox, inserts Dictate in the main process, and separates the Direct/Development stores. It was built from `521a740`; the retained DMG is `13,850,125 B` with SHA-256 `5a51f6e64e76a1d61a6b929d295ece82639d3ebb75432c3b408f2ebf119cce74`. Source, test harness, DMG and device results carry separate provenance. [Candidate identity](../RELEASE.md#direct-distribution-candidate-0116-build-31)
 
 ## Evidence sources
 
@@ -32,11 +32,18 @@ The Round 5 trace locates the reported English omission around **20.56–25.76 s
 
 ## Dictate and direct distribution
 
-The direct-distribution candidate runs unsandboxed with Hardened Runtime and
-inserts in the main process; the former XPC insertion experiment is not part of
-the delivery path. Capture, Keep, search and persistence remain local. Network
-access is limited to the explicit Sparkle update check and the sandboxed model
-downloader; there is no account, backend, telemetry or remote inference.
+The direct-distribution candidate runs unsandboxed in the main app with Hardened
+Runtime and inserts in the main process; the former XPC insertion experiment is
+not part of the delivery path. Capture, Keep, search and persistence remain
+local. Network access is limited to the explicit Sparkle update check and the
+sandboxed model downloader; there is no account, backend, telemetry or remote
+inference. The retained candidate is **0.1.16 build 31** from `521a740`: ad-hoc
+signed, unnotarized, arm64, no App Sandbox, no network entitlement on the main
+app, and a `cdhash`-pinned Library Load Constraint for Sparkle. The DMG is
+`13,850,125 B` (SHA-256 `5a51f6e64e76a1d61a6b929d295ece82639d3ebb75432c3b408f2ebf119cce74`)
+and the app bundle is `46,961,277 B`; the speech model remains a separate
+622 MiB download. The candidate has not been published and the production
+appcast is unchanged.
 
 In a real ad-hoc build (0.1.16 build 30), Dictate inserted once and undid in one
 step in TextEdit, Safari, Chrome, Zen and Cursor. TextEdit, Chrome and Cursor

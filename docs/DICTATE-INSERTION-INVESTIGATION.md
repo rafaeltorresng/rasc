@@ -82,7 +82,11 @@ detail is a test convenience, not a distribution claim. The Debug build used the
 same source plus a DEBUG-only fixed-transcript notification
 (`app.rasc.debugDeliverTranscript`) to exercise the production capture and
 delivery path deterministically; it is not compiled into Release. Synthetic text
-was used throughout and no test text was sent to a third party.
+was used throughout and no test text was sent to a third party. The retained
+Release candidate is build 31 from the same source commit (`521a740`); its
+signature, entitlements, checksum, read-only DMG mount and absence of the DEBUG
+harness were verified, but Dictate was not re-injected into that exact artifact
+because a new ad-hoc bundle would need a fresh TCC grant.
 
 | Target | Result |
 |---|---|
