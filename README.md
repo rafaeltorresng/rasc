@@ -84,10 +84,14 @@ concurrent-suite contention; their original performance thresholds remain intact
 ## Privacy and boundaries
 
 Thoughts live in a local SQLite database under Rasc's Application Support directory
-(in the app sandbox for packaged builds). No backend, account, telemetry, sync,
-cloud inference, or semantic search is required. Refine uses Apple's local
-Foundation Models provider, with a fresh request for each operation.
-The published Release app is sandboxed and has no outgoing network entitlement. Debug builds are unsandboxed and use a separate local store. The updater build adds
+(`Direct/` for direct-distribution Release, `Development/` for Debug). No backend,
+account, telemetry, sync, cloud inference, or semantic search is required. Refine
+uses Apple's local Foundation Models provider, with a fresh request for each
+operation.
+Direct-distribution and Debug builds run without App Sandbox, so local processing
+and the absence of telemetry or remote inference depend on auditable app behavior
+rather than sandbox network restrictions. Sparkle and the speech-model downloader
+use network access only for their explicit purposes. The updater build adds
 Sparkle's local mach-lookup exceptions and a library-validation exception constrained
 by a Library Load Constraint pin.
 

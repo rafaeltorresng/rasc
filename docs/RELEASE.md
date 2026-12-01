@@ -15,7 +15,7 @@ The current ad-hoc updater release path is documented in [SPARKLE-RELEASE.md](SP
 | Deployment target | macOS 14.0 |
 | First public artifact | Apple silicon (`arm64`); `archive.sh` fixes the architecture |
 | Hardened Runtime | Enabled for Debug and Release |
-| App Sandbox | Enabled for Release; Debug is unsandboxed for local evaluation |
+| App Sandbox | Disabled for direct-distribution and Debug builds |
 | LSUIElement | `true` (menu bar utility, no Dock icon) |
 | Release signing identity | `Developer ID Application` in the project, for the optional notarized path; published ad-hoc builds are re-signed with `-` |
 | Debug signing | Ad hoc (`-`) for convenient local Xcode runs |
@@ -26,19 +26,17 @@ The current ad-hoc updater release path is documented in [SPARKLE-RELEASE.md](SP
 
 Release builds scope `RASC_APP_ENTITLEMENTS` to the main `Rasc` app target (`Rasc/Rasc.entitlements`), with:
 
-- `com.apple.security.app-sandbox`
 - `com.apple.security.device.audio-input` (requested at OS level only when the user opts into Voice Capture / Dictate)
-- `com.apple.security.files.user-selected.read-write` for files and folders the
-  user chooses for portable export and manual database backups
 
-No Accessibility entitlement (managed dynamically via macOS TCC only if opted in), Contacts, Calendar, Location, Camera, outgoing network, or temporary exception entitlements are enabled in the default Release app target.
+Accessibility is managed dynamically by macOS TCC. The unsandboxed app's privacy
+properties depend on its implementation; absence of a network entitlement does
+not prevent network access outside App Sandbox.
 
 The embedded XPC helper (`Contents/XPCServices/com.rafaeltorres.rasc.VoiceModelDownloader.xpc`) keeps its own `VoiceModelDownloader/VoiceModelDownloader.entitlements` (`com.apple.security.app-sandbox` and `com.apple.security.network.client` only). Both `build-private-beta.sh` and `build-rc.sh` sign inside-out (`sign_app_inside_out`) without `--deep` so `VoiceModelDownloader.xpc` preserves its own entitlements.
 
 An updater-enabled build that embeds Sparkle sets `RASC_APP_ENTITLEMENTS` to
-`Rasc/Rasc.sparkle.entitlements` instead. It adds the two mach-lookup exceptions
-for Sparkle's sandboxed Installer and Downloader XPC services (`-spks` and
-`-spki`) plus `com.apple.security.cs.disable-library-validation`, paired with a
+`Rasc/Rasc.sparkle.entitlements` instead. It adds
+`com.apple.security.cs.disable-library-validation`, paired with a
 Library Load Constraint that pins the `cdhash` of every shipped Mach-O framework
 and dylib slice in `Contents/Frameworks/` (including `Sparkle.framework` and
 `libswiftCompatibilitySpan.dylib`). The default Release does not need or use them.
@@ -242,12 +240,12 @@ xcrun stapler validate build/Rasc.dmg
 ```
 
 The verification script covers the Developer ID/notarization path: it requires
-Developer ID, a Team ID, hardened runtime, sandbox without network entitlements,
+Developer ID, a Team ID, hardened runtime, an unsandboxed main app,
 matching bundle/version/build, Gatekeeper acceptance and a stapled ticket. It
 rejects debug/test/database artifacts and `get-task-allow`. For an `.app` argument,
 staple the app ticket first; the normal workflow verifies the distributed DMG and
 its ticket. `verify-release.sh` is not an ad-hoc release gate; verify those with the
-checksum and signing/sandbox status instead.
+checksum and signing/runtime status instead.
 
 ## Bundle audit checklist
 
@@ -279,7 +277,7 @@ The exported app should not contain `Contents/PlugIns/RascTests.xctest` or other
 
 `Scripts/test-native.sh` overrides only `RASC_APP_BUNDLE_IDENTIFIER=com.rafaeltorres.rasc.testhost` so `VoiceModelDownloader.xpc` retains its own identifier and copy path during AppKit tests.
 
-Debug is unsandboxed for local evaluation tools; Release uses the sandbox.
+Debug and direct-distribution Release are unsandboxed and use separate stores.
 Ad-hoc Xcode builds may include `get-task-allow` and Xcode can disable hardened
 runtime with ad-hoc signing. They are build evidence, not public artifacts.
 Developer ID exports must satisfy `verify-release.sh`.

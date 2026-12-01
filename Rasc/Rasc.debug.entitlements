@@ -2,7 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Debug-only: sandbox disabled so --run-refine-evals can read Evals/Refine from the repo. -->
-	<!-- Release builds continue to use Rasc.entitlements with App Sandbox enabled. -->
+	<!-- Debug is unsandboxed, like the direct-distribution release. -->
 </dict>
 </plist>

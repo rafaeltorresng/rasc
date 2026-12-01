@@ -1,6 +1,6 @@
 # Application performance evaluation
 
-**Scope.** Rasc app-level resource use on **Release** builds representative of distribution (`App Sandbox` enabled, no telemetry, no background network). **Not extrapolated** to hardware/OS not tested. **No user data.** Combines controlled `n=3` Release efficiency replications ([EVERYDAY-EFFICIENCY.md](EVERYDAY-EFFICIENCY.md)), Sparkle + Library Load Constraints auditing, and non-blocking long-running smoke harnesses with Round 3 / Round 4 / M13A benchmarks. **Full-SoC wall energy/thermal not measured** (`sudo powermetrics` unavailable; Xcode `Power Profiler` unsupported on macOS) — XNU per-process CPU energy (`ri_energy_nj`) is reported where applicable.
+**Scope.** Historical Rasc app-level resource use on **Release** builds with `App Sandbox` enabled (before the direct-distribution change), no telemetry, no background network. The current direct-distribution build is unsandboxed and needs a separate idle/visible measurement before quoting these numbers for it. **Not extrapolated** to hardware/OS not tested. **No user data.** Combines controlled `n=3` Release efficiency replications ([EVERYDAY-EFFICIENCY.md](EVERYDAY-EFFICIENCY.md)), Sparkle + Library Load Constraints auditing, and non-blocking long-running smoke harnesses with Round 3 / Round 4 / M13A benchmarks. **Full-SoC wall energy/thermal not measured** (`sudo powermetrics` unavailable; Xcode `Power Profiler` unsupported on macOS) — XNU per-process CPU energy (`ri_energy_nj`) is reported where applicable.
 
 ## Environment & Packaging Variants
 

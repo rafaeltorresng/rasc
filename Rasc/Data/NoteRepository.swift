@@ -53,8 +53,14 @@ actor NoteRepository {
                 appropriateFor: nil,
                 create: true
             )
+            #if DEBUG
+            let storeDirectory = "Development"
+            #else
+            let storeDirectory = "Direct"
+            #endif
             return applicationSupportDirectory
                 .appending(path: "Rasc", directoryHint: .isDirectory)
+                .appending(path: storeDirectory, directoryHint: .isDirectory)
                 .appending(path: "Rasc.sqlite")
         }
     }

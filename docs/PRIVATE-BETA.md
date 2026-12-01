@@ -38,7 +38,7 @@ Example artifacts (version comes from `MARKETING_VERSION` in the Xcode project):
 
 The build script:
 
-- compiles Release with App Sandbox and Hardened Runtime
+- compiles Release with Hardened Runtime and without App Sandbox
 - ad-hoc signs the app (`codesign --sign -`)
 - packages a simple DMG (`Rasc.app` + `Applications` alias)
 - writes a SHA-256 checksum alongside the DMG

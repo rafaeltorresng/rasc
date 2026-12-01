@@ -132,8 +132,8 @@ echo "==> entitlements"
 ENTITLEMENTS_PLIST="$(codesign --display --entitlements :- "${APP_PATH}" 2>/dev/null)"
 echo "${ENTITLEMENTS_PLIST}" | plutil -p -
 
-if ! echo "${ENTITLEMENTS_PLIST}" | plutil -p - | grep -Eq '"com.apple.security.app-sandbox" => (1|true)'; then
-  echo "error: App Sandbox entitlement is missing or disabled" >&2
+if echo "${ENTITLEMENTS_PLIST}" | plutil -p - | grep -Eq '"com.apple.security.app-sandbox" => (1|true)'; then
+  echo "error: direct distribution must not enable App Sandbox" >&2
   exit 1
 fi
 

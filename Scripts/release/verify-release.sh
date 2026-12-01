@@ -61,12 +61,12 @@ verify_app() {
 
   local entitlements
   entitlements="$(codesign --display --entitlements :- "${app_path}" 2>/dev/null)"
-  if [[ "$(plutil -extract 'com\.apple\.security\.app-sandbox' raw -o - - <<<"${entitlements}")" != true ]]; then
-    echo "error: App Sandbox must be enabled" >&2
+  if plutil -p - <<<"${entitlements}" | grep -Eq '"com.apple.security.app-sandbox" => (1|true)'; then
+    echo "error: direct distribution must not enable App Sandbox" >&2
     exit 1
   fi
   if grep -q 'com.apple.security.network' <<<"${entitlements}"; then
-    echo "error: network entitlements are outside the v0.1 privacy contract" >&2
+    echo "error: unexpected network entitlements" >&2
     exit 1
   fi
 
