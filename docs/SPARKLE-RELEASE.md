@@ -319,6 +319,21 @@ completed run records belong in the release notes.
 
 ## Current status (2026-12-01)
 
+- **Published (`v0.2.1`, build `33`, commit `029d813`):** Built cleanly at
+  `build/updater-rc/0.2.1/` (`Rasc.app` `48,849,559 B` / `46.59 MiB`,
+  `CDHash=507daa9ef15d7a28073f5f41d60eb52ae6ec3cc4`; `Rasc-0.2.1-updater.dmg`
+  `13,883,114 B` / `13.24 MiB`, SHA-256
+  `10abe49e5d9ff2615a3977c8085265267ad532f07c68da98c0fd12e55ca83743`) and published
+  to [GitHub Release v0.2.1](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.1)
+  with deltas `Rasc33-32.delta`, `Rasc33-22.delta`, `Rasc33-21.delta`,
+  `Rasc33-20.delta`, `Rasc33-19.delta`, and `Rasc33-18.delta`. Passed
+  `verify-rc-bundle.sh`, `hdiutil verify`, `codesign --verify --deep --strict`,
+  `Has Library Load Constraints` (`Sparkle` + `libswiftCompatibilitySpan.dylib`),
+  isolated `VoiceModelDownloader.xpc` entitlements, and 12-release
+  `verify-appcast.py --tamper` (`RESULT: PASS`) in
+  `build/updater-rc/feed-v0.2.1-prep/appcast.xml` (preserving `0.1.7`–`0.2.0`
+  signatures byte-identically). Ready to deploy `feed-v0.2.1-prep/appcast.xml` to
+  `rasc-web/public/appcast.xml`.
 - **Published (`v0.2.0`, build `32`, commit `570cb64`):** Built cleanly at
   `build/updater-rc/0.2.0/` (`Rasc.app` `46,953,671 B` / `44.78 MiB`,
   `CDHash=bd105ef5af414c04931b4e8dc3cce160aa89f7c7`; `Rasc-0.2.0-updater.dmg`

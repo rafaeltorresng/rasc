@@ -39,5 +39,7 @@ installation, and `rasc-web` handoff documentation.
   of scope for this release. On first launch, macOS may require **Right-click → Open** or
   **System Settings → Privacy & Security → Open Anyway**. See
   [INSTALL-UNSIGNED.md](INSTALL-UNSIGNED.md).
-- **Checksums & artifacts:** Recorded in [RELEASE.md](RELEASE.md) and the GitHub Release
-  assets upon publication.
+- **Checksums & artifacts (`029d813`, `Rasc.app` `48,849,559 B` / `46.59 MiB`):**
+  - `Rasc-0.2.1-updater.dmg` (`13,883,114 B` / `13.24 MiB`): SHA-256 `10abe49e5d9ff2615a3977c8085265267ad532f07c68da98c0fd12e55ca83743`
+  - Deltas: `Rasc33-32.delta`, `Rasc33-22.delta`, `Rasc33-21.delta`, `Rasc33-20.delta`, `Rasc33-19.delta`, `Rasc33-18.delta`
+  - `CDHash`: `507daa9ef15d7a28073f5f41d60eb52ae6ec3cc4` (`flags=0x10002(adhoc,runtime)`, `Has Library Load Constraints`)
