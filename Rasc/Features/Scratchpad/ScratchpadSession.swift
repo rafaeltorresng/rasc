@@ -586,7 +586,7 @@ final class ScratchpadSession {
                 }
 
                 let startedAt = ContinuousClock.now
-                let results = try await repository.search(query, limit: 13)
+                let results = try await repository.search(query, limit: 13, scope: searchScope(for: query))
                 let elapsed = ContinuousClock.now - startedAt
                 let durationMs = Int(elapsed.components.seconds * 1_000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
                 guard !Task.isCancelled,
@@ -612,9 +612,13 @@ final class ScratchpadSession {
 
     func refreshSearch() async throws {
         let query = searchQuery
-        let results = try await repository.search(query, limit: 13)
+        let results = try await repository.search(query, limit: 13, scope: searchScope(for: query))
         guard surface == .search, searchQuery == query else { return }
         applySearchResults(results)
+    }
+
+    private func searchScope(for query: String) -> NoteBrowseScope {
+        query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .thoughts : .all
     }
 
     func moveSearchSelection(by offset: Int) {

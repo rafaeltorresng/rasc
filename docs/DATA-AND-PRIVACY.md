@@ -67,7 +67,9 @@ field via a verified `AXSelectedText` replacement (falling back to a verified
 editors that do not apply AX writes. Multiline text is never replayed as
 keystrokes; it falls back to the clipboard. Secure Input and `AXSecureTextField`
 targets are refused, and unverified delivery copies to the clipboard. If optional
-local history saving is enabled, Dictate persists the note with `origin = .dictation`.
+local history saving is enabled, Dictate persists the note with `origin = .dictation`,
+shown in Home's **Dictation History** view unless intentionally Kept (which preserves
+`origin = .dictation` and moves it to **Thoughts**).
 
 ## Manual backup
 

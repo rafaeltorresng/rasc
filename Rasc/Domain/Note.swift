@@ -434,3 +434,32 @@ extension NoteDocument {
         return result
     }
 }
+
+/// Separation between intentionally captured thoughts and automatic dictation history.
+enum NoteBrowseScope: String, CaseIterable, Equatable, Sendable {
+    /// Written notes, Voice to Scratchpad, and any dictation intentionally kept.
+    case thoughts
+    /// Automatic local copies saved by Dictate that have not been kept.
+    case dictationHistory
+    /// All non-deleted notes regardless of origin or kept status.
+    case all
+
+    var title: String {
+        switch self {
+        case .thoughts: "Thoughts"
+        case .dictationHistory: "Dictation History"
+        case .all: "All"
+        }
+    }
+
+    func includes(_ note: Note) -> Bool {
+        switch self {
+        case .thoughts:
+            note.origin != .dictation || note.isKept
+        case .dictationHistory:
+            note.origin == .dictation && !note.isKept
+        case .all:
+            true
+        }
+    }
+}

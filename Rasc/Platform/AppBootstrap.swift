@@ -156,6 +156,11 @@ final class AppBootstrap {
                     await panel.abandonActiveNoteIfMatching(id: noteID)
                 }
             },
+            onNoteKept: { noteID in
+                Task { @MainActor in
+                    await panel.refreshActiveNoteIfMatching(id: noteID)
+                }
+            },
             onNoteUnkept: { noteID in
                 Task { @MainActor in
                     await panel.refreshActiveNoteIfMatching(id: noteID)

@@ -33,6 +33,7 @@ struct HomeView: View {
     let onOpenNote: (UUID) -> Void
     let onNewScratch: () -> Void
     let onNoteDiscarded: (UUID) -> Void
+    var onNoteKept: (UUID) -> Void = { _ in }
     let onNoteUnkept: (UUID) -> Void
     let onExportThought: (UUID) -> Void
     /// Batch export of an explicit selection.
@@ -72,6 +73,14 @@ struct HomeView: View {
                 actionZone
                     .padding(.top, HomeLayout.actionZoneTopPadding)
                     .padding(.bottom, HomeLayout.actionZoneBottomPadding)
+            }
+
+            homeContentColumn {
+                HStack {
+                    HomeBrowseScopeToggle(selection: $session.browseView)
+                    Spacer(minLength: 0)
+                }
+                .padding(.bottom, 6)
             }
 
             if session.showsEmptyHome {
@@ -288,7 +297,11 @@ struct HomeView: View {
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Rasc")
 
-            ThoughtSearchField(text: $session.searchQuery, isFocused: $searchIsFocused)
+            ThoughtSearchField(
+                text: $session.searchQuery,
+                prompt: session.browseView == .thoughts ? "Search thoughts…" : "Search dictation history…",
+                isFocused: $searchIsFocused
+            )
                 .onSubmit {
                     guard !session.displayedNotes.isEmpty else { return }
                     searchIsFocused = false
@@ -368,7 +381,7 @@ struct HomeView: View {
         if let loadErrorMessage = session.loadErrorMessage {
             quietStateLabel(loadErrorMessage)
         } else if session.showsNoSearchResults {
-            quietStateLabel("No thoughts found.")
+            quietStateLabel(session.browseView == .thoughts ? "No thoughts found." : "No dictations found.")
         } else if session.isSearching {
             searchResultsList
         } else {
@@ -381,26 +394,45 @@ struct HomeView: View {
             Spacer(minLength: 0)
 
             VStack(spacing: HomeLayout.emptyStateSpacing) {
-                Text("Your thoughts")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
-                    .accessibilityAddTraits(.isHeader)
+                if session.browseView == .thoughts {
+                    Text("Your thoughts")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
+                        .accessibilityAddTraits(.isHeader)
 
-                VStack(spacing: 8) {
-                    Text("Nothing here yet.")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(.primary.opacity(0.9))
+                    VStack(spacing: 8) {
+                        Text("Nothing here yet.")
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(.primary.opacity(0.9))
 
-                    Text("Your thoughts appear here as you write.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(palette.homeSupportingText(for: colorScheme))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                        Text("Your thoughts appear here as you write.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.homeSupportingText(for: colorScheme))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    HomeNewScratchButton(style: .prominent, action: onNewScratch)
+                        .keyboardShortcut(.defaultAction)
+                        .padding(.top, 6)
+                } else {
+                    Text("Dictation history")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
+                        .accessibilityAddTraits(.isHeader)
+
+                    VStack(spacing: 8) {
+                        Text("No dictations yet.")
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(.primary.opacity(0.9))
+
+                        Text("Local copies of your Dictate transcripts appear here when history saving is enabled in Settings.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.homeSupportingText(for: colorScheme))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-
-                HomeNewScratchButton(style: .prominent, action: onNewScratch)
-                    .keyboardShortcut(.defaultAction)
-                    .padding(.top, 6)
             }
             .frame(maxWidth: HomeLayout.emptyStateMaxWidth)
             .frame(maxWidth: .infinity)
@@ -411,7 +443,11 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .padding(.bottom, HomeLayout.actionZoneTopPadding)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Nothing here yet. Your thoughts appear here as you write.")
+        .accessibilityLabel(
+            session.browseView == .thoughts
+                ? "Nothing here yet. Your thoughts appear here as you write."
+                : "No dictations yet. Local copies of your Dictate transcripts appear here when history saving is enabled in Settings."
+        )
     }
 
     private var chronologicalList: some View {
@@ -489,6 +525,7 @@ struct HomeView: View {
                     isSelectionMode: session.isSelectionMode,
                     showsSelectionIndicator: showSelectionIndicators,
                     showsKeptIndicator: showsKeptIndicator,
+                    showsDictationOriginIndicator: session.browseView == .thoughts,
                     timestamp: session.formattedTimestamp(for: note),
                     searchQuery: session.searchQuery,
                     onOpen: { onOpenNote(note.id) },
@@ -498,6 +535,7 @@ struct HomeView: View {
                     onCopy: { copyNote(note.id) },
                     onExport: { onExportThought(note.id) },
                     onDuplicate: { duplicateNote(note.id) },
+                    onKeep: { keepNote(note.id) },
                     onUnkeep: { unkeepNote(note.id) },
                     onDiscard: { discardNote(note.id) }
                 )
@@ -522,6 +560,7 @@ struct HomeView: View {
                     isSelectionMode: session.isSelectionMode,
                     showsSelectionIndicator: showSelectionIndicators,
                     showsKeptIndicator: showsKeptIndicator,
+                    showsDictationOriginIndicator: session.browseView == .thoughts,
                     timestamp: session.formattedTimestamp(for: note),
                     searchQuery: session.searchQuery,
                     onOpen: { onOpenNote(note.id) },
@@ -531,6 +570,7 @@ struct HomeView: View {
                     onCopy: { copyNote(note.id) },
                     onExport: { onExportThought(note.id) },
                     onDuplicate: { duplicateNote(note.id) },
+                    onKeep: { keepNote(note.id) },
                     onUnkeep: { unkeepNote(note.id) },
                     onDiscard: { discardNote(note.id) }
                 )
@@ -606,6 +646,20 @@ struct HomeView: View {
         }
     }
 
+    private func keepNote(_ noteID: UUID) {
+        Task {
+            do {
+                try await session.keepNote(id: noteID)
+                onNoteKept(noteID)
+                session.actionErrorMessage = nil
+                retryAction = nil
+            } catch {
+                session.actionErrorMessage = "Couldn't keep this thought. Try again."
+                retryAction = { keepNote(noteID) }
+            }
+        }
+    }
+
     private func unkeepNote(_ noteID: UUID) {
         Task {
             do {
@@ -669,6 +723,7 @@ struct HomeView: View {
 
 struct ThoughtSearchField: View {
     @Binding var text: String
+    var prompt: String = "Search thoughts…"
     let isFocused: FocusState<Bool>.Binding
 
     @Environment(\.rascPalette) private var palette
@@ -685,7 +740,7 @@ struct ThoughtSearchField: View {
                 TextField(
                     "",
                     text: $text,
-                    prompt: Text("Search thoughts…")
+                    prompt: Text(prompt)
                         .foregroundStyle(palette.metadataText(for: colorScheme))
                 )
                 .textFieldStyle(.plain)
@@ -721,6 +776,7 @@ private struct HomeNoteRowView: View {
     var isSelectionMode: Bool = false
     var showsSelectionIndicator: Bool = false
     let showsKeptIndicator: Bool
+    var showsDictationOriginIndicator: Bool = true
     let timestamp: String
     let searchQuery: String
     let onOpen: () -> Void
@@ -730,6 +786,7 @@ private struct HomeNoteRowView: View {
     let onCopy: () -> Void
     let onExport: () -> Void
     let onDuplicate: () -> Void
+    var onKeep: () -> Void = {}
     let onUnkeep: () -> Void
     let onDiscard: () -> Void
 
@@ -841,7 +898,7 @@ private struct HomeNoteRowView: View {
 
             Spacer(minLength: 16)
 
-            if note.origin == .dictation {
+            if showsDictationOriginIndicator && note.origin == .dictation {
                 Image(systemName: "mic")
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(palette.metadataText(for: colorScheme))
@@ -886,6 +943,8 @@ private struct HomeNoteRowView: View {
     private var noteActionsMenuContent: some View {
         if note.isKept {
             Button("Unkeep", action: onUnkeep)
+        } else if note.hasMeaningfulContent || note.hasImages {
+            Button("Keep", action: onKeep)
         }
         Button("Copy content", action: onCopy)
         Button("Export Thought…", action: onExport)
@@ -1034,6 +1093,70 @@ private struct HomeNewScratchButton: View {
     }
 }
 
+/// Discrete Home navigation between intentionally captured Thoughts and automatic Dictation History.
+/// Neutral capsule matching HomeViewModeToggle; copper stays reserved for Keep and Kept.
+private struct HomeBrowseScopeToggle: View {
+    @Binding var selection: HomeSession.BrowseView
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(HomeSession.BrowseView.allCases) { option in
+                let isSelected = selection == option
+                Button {
+                    selection = option
+                } label: {
+                    Text(option.title)
+                        .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                        .foregroundStyle(
+                            isSelected
+                                ? Color.primary
+                                : palette.metadataText(for: colorScheme)
+                        )
+                        .padding(.horizontal, 10)
+                        .frame(height: 24)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(palette.selectionFill(for: colorScheme))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .strokeBorder(
+                                                palette.selectionStroke(for: colorScheme),
+                                                lineWidth: contrast == .increased ? 1.5 : 1
+                                            )
+                                    }
+                            }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(option == .thoughts ? "1" : "2", modifiers: .command)
+                .accessibilityLabel(option.title)
+                .accessibilityHint(
+                    option == .thoughts
+                        ? "Show intentionally captured thoughts"
+                        : "Show automatic dictation history"
+                )
+                .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
+            }
+        }
+        .padding(2)
+        .background {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(palette.subtleFill(for: colorScheme))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(palette.border(for: colorScheme).opacity(contrast == .increased ? 1 : 0.66), lineWidth: 1)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
 /// Two-option Home view switch. Neutral selection on a quiet capsule, never copper;
 /// SF Symbols keep it instantly scannable without adding chrome.
 private struct HomeViewModeToggle: View {
@@ -1102,6 +1225,7 @@ private struct HomeNoteCardView: View {
     var isSelectionMode: Bool = false
     var showsSelectionIndicator: Bool = false
     let showsKeptIndicator: Bool
+    var showsDictationOriginIndicator: Bool = true
     let timestamp: String
     let searchQuery: String
     let onOpen: () -> Void
@@ -1111,6 +1235,7 @@ private struct HomeNoteCardView: View {
     let onCopy: () -> Void
     let onExport: () -> Void
     let onDuplicate: () -> Void
+    var onKeep: () -> Void = {}
     let onUnkeep: () -> Void
     let onDiscard: () -> Void
 
@@ -1249,7 +1374,7 @@ private struct HomeNoteCardView: View {
 
             VStack(alignment: .trailing, spacing: 4) {
                 HStack(spacing: 4) {
-                    if note.origin == .dictation {
+                    if showsDictationOriginIndicator && note.origin == .dictation {
                         Image(systemName: "mic")
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundStyle(palette.metadataText(for: colorScheme))
@@ -1300,6 +1425,8 @@ private struct HomeNoteCardView: View {
     private var noteActionsMenuContent: some View {
         if note.isKept {
             Button("Unkeep", action: onUnkeep)
+        } else if note.hasMeaningfulContent || note.hasImages {
+            Button("Keep", action: onKeep)
         }
         Button("Copy content", action: onCopy)
         Button("Export Thought…", action: onExport)

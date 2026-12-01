@@ -5,7 +5,37 @@ import Observation
 @Observable
 final class HomeSession {
     enum NavigationDirection: Equatable { case left, right, up, down }
+
+    enum BrowseView: String, CaseIterable, Identifiable, Equatable, Sendable {
+        case thoughts
+        case dictationHistory
+
+        var id: String { rawValue }
+
+        var scope: NoteBrowseScope {
+            switch self {
+            case .thoughts: .thoughts
+            case .dictationHistory: .dictationHistory
+            }
+        }
+
+        var title: String { scope.title }
+    }
+
     static let searchResultLimit = 500
+
+    var browseView: BrowseView = .thoughts {
+        didSet {
+            guard browseView != oldValue else { return }
+            clearSelection()
+            selectedNoteID = nil
+            showsHistoryHint = false
+            reloadTask?.cancel()
+            reloadTask = Task { [weak self] in
+                await self?.performReload()
+            }
+        }
+    }
 
     var searchQuery = "" {
         didSet {
@@ -410,6 +440,20 @@ final class HomeSession {
         return duplicate
     }
 
+    func selectBrowseView(_ view: BrowseView) async {
+        guard browseView != view else {
+            await reloadImmediately()
+            return
+        }
+        browseView = view
+        await reloadImmediately()
+    }
+
+    func keepNote(id: UUID) async throws {
+        _ = try await repository.keep(id: id)
+        await reloadImmediately()
+    }
+
     func unkeepNote(id: UUID) async throws {
         _ = try await repository.unkeep(id: id)
         await reloadImmediately()
@@ -432,11 +476,12 @@ final class HomeSession {
         isLoading = true
         loadErrorMessage = nil
         let query = normalizedSearchQuery
+        let scope = browseView.scope
 
         do {
             if query.isEmpty {
-                let notes = try await repository.fetchAllNonDeleted()
-                guard !Task.isCancelled, normalizedSearchQuery == query else { return }
+                let notes = try await repository.fetchAllNonDeleted(scope: scope)
+                guard !Task.isCancelled, normalizedSearchQuery == query, browseView.scope == scope else { return }
                 browseGroups = HomeLifecycleGrouping.browseGroups(
                     from: notes,
                     calendar: calendar,
@@ -444,10 +489,14 @@ final class HomeSession {
                 )
                 searchResults = []
                 hasMoreSearchResults = false
-                refreshHistoryHint()
+                if browseView == .thoughts {
+                    refreshHistoryHint()
+                } else {
+                    showsHistoryHint = false
+                }
             } else {
-                let results = try await repository.search(query, limit: Self.searchResultLimit + 1)
-                guard !Task.isCancelled, normalizedSearchQuery == query else { return }
+                let results = try await repository.search(query, limit: Self.searchResultLimit + 1, scope: scope)
+                guard !Task.isCancelled, normalizedSearchQuery == query, browseView.scope == scope else { return }
                 hasMoreSearchResults = results.count > Self.searchResultLimit
                 searchResults = Array(results.prefix(Self.searchResultLimit))
                 browseGroups = []

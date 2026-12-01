@@ -822,4 +822,106 @@ struct NoteSnippetTests {
         #expect(session.selectedNoteIDs == [n1.id, n2.id])
         #expect(session.focusSearchRequestID == before + 2)
     }
+
+    @Test
+    @MainActor
+    func thoughtsAndDictationHistorySeparateOriginsAndKeepMovesWithoutDuplication() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "HomeOriginSeparation.\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let repo = try NoteRepository(databaseURL: dir.appending(path: "rasc.sqlite"))
+        defer { try? repo.closeForTesting() }
+
+        let scratch = try await repo.createScratch(content: "Written alpha note", origin: Note.Origin.scratch)
+        let voiceScratch = try await repo.createScratch(content: "Voice to scratchpad beta", origin: Note.Origin.scratch)
+        let dictationOne = try await repo.createScratch(content: "Dictated message gamma", origin: Note.Origin.dictation)
+        let dictationTwo = try await repo.createScratch(content: "Dictated prompt delta", origin: Note.Origin.dictation)
+
+        let suite = "HomeOriginSeparation.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let session = HomeSession(repository: repo, discoveryStore: OnboardingStore(userDefaults: defaults))
+        await session.reloadImmediately()
+
+        #expect(session.browseView == .thoughts)
+        #expect(Set(session.displayedNotes.map(\.id)) == [scratch.id, voiceScratch.id])
+
+        // Keep on a dictation preserves origin == .dictation and moves it to Thoughts (Kept) without duplication.
+        await session.selectBrowseView(.dictationHistory)
+        #expect(Set(session.displayedNotes.map(\.id)) == [dictationOne.id, dictationTwo.id])
+        #expect(session.keptCount == 0)
+
+        try await session.keepNote(id: dictationOne.id)
+        #expect(session.displayedNotes.map(\.id) == [dictationTwo.id])
+
+        let keptDictation = try #require(try await repo.fetch(id: dictationOne.id))
+        #expect(keptDictation.origin == .dictation)
+        #expect(keptDictation.isKept)
+
+        await session.selectBrowseView(.thoughts)
+        #expect(Set(session.displayedNotes.map(\.id)) == [scratch.id, voiceScratch.id, dictationOne.id])
+        #expect(session.keptCount == 1)
+
+        // Unkeep returns the dictation to Dictation History, preserving origin == .dictation.
+        try await session.unkeepNote(id: dictationOne.id)
+        #expect(Set(session.displayedNotes.map(\.id)) == [scratch.id, voiceScratch.id])
+
+        let unkeptDictation = try #require(try await repo.fetch(id: dictationOne.id))
+        #expect(unkeptDictation.origin == .dictation)
+        #expect(!unkeptDictation.isKept)
+
+        await session.selectBrowseView(.dictationHistory)
+        #expect(Set(session.displayedNotes.map(\.id)) == [dictationOne.id, dictationTwo.id])
+    }
+
+    @Test
+    @MainActor
+    func homeSearchSelectionAndBatchDiscardRespectActiveBrowseView() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "HomeScopedSearch.\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let repo = try NoteRepository(databaseURL: dir.appending(path: "rasc.sqlite"))
+        defer { try? repo.closeForTesting() }
+
+        let thought = try await repo.createScratch(content: "quarterly roadmap review", origin: Note.Origin.scratch)
+        let keptDictation = try await repo.createScratch(content: "quarterly dictated summary", origin: Note.Origin.dictation)
+        _ = try await repo.keep(id: keptDictation.id)
+        let historyDictation = try await repo.createScratch(content: "quarterly slack reply", origin: Note.Origin.dictation)
+
+        let suite = "HomeScopedSearch.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let session = HomeSession(repository: repo, discoveryStore: OnboardingStore(userDefaults: defaults))
+        session.searchQuery = "quarterly"
+        await session.reloadImmediately()
+        #expect(Set(session.searchResults.map(\.id)) == [thought.id, keptDictation.id])
+
+        // Selecting notes in Thoughts and switching to Dictation History clears selection and scopes search.
+        session.toggleSelection(thought.id)
+        #expect(session.selectedCount == 1)
+
+        await session.selectBrowseView(.dictationHistory)
+        #expect(session.selectedCount == 0)
+        #expect(!session.isSelectionMode)
+        #expect(session.searchResults.map(\.id) == [historyDictation.id])
+
+        // Batch copy & discard with Undo in Dictation History.
+        session.searchQuery = ""
+        await session.reloadImmediately()
+        session.toggleSelection(historyDictation.id)
+        let copied = try await session.copySelectedText()
+        #expect(copied == "quarterly slack reply")
+
+        let undoManager = UndoManager()
+        _ = try await session.discardSelected(undoManager: undoManager)
+        #expect(session.showsEmptyHome)
+        #expect(session.hasUndoableDiscard)
+
+        await session.undoDiscard()
+        #expect(session.displayedNotes.map(\.id) == [historyDictation.id])
+    }
 }

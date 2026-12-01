@@ -7,6 +7,7 @@ private final class HomeActionCallbacks {
     var onOpenNote: (UUID) -> Void = { _ in }
     var onNewScratch: () -> Void = {}
     var onNoteDiscarded: (UUID) -> Void = { _ in }
+    var onNoteKept: (UUID) -> Void = { _ in }
     var onNoteUnkept: (UUID) -> Void = { _ in }
     var onExportThought: (UUID) -> Void = { _ in }
     var onExportSelected: (Set<UUID>) -> Void = { _ in }
@@ -69,6 +70,7 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
         onNewScratch: @escaping () -> Void,
         prepareForDuplicate: @escaping @MainActor (UUID) async throws -> Void = { _ in },
         onNoteDiscarded: @escaping (UUID) -> Void = { _ in },
+        onNoteKept: @escaping (UUID) -> Void = { _ in },
         onNoteUnkept: @escaping (UUID) -> Void = { _ in },
         onExportThought: @escaping (UUID) -> Void = { _ in },
         onExportSelected: @escaping (Set<UUID>) -> Void = { _ in }
@@ -80,6 +82,7 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
         let session = session ?? HomeSession(repository: repository, prepareForDuplicate: prepareForDuplicate)
         self.session = session
         if !wasVisible {
+            session.browseView = .thoughts
             session.recordHomeVisit()
         }
         session.requestSearchFocus()
@@ -87,6 +90,7 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
         callbacks.onOpenNote = onOpenNote
         callbacks.onNewScratch = onNewScratch
         callbacks.onNoteDiscarded = onNoteDiscarded
+        callbacks.onNoteKept = onNoteKept
         callbacks.onNoteUnkept = onNoteUnkept
         callbacks.onExportThought = onExportThought
         callbacks.onExportSelected = onExportSelected
@@ -100,6 +104,7 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
                     onOpenNote: { callbacks?.onOpenNote($0) },
                     onNewScratch: { callbacks?.onNewScratch() },
                     onNoteDiscarded: { callbacks?.onNoteDiscarded($0) },
+                    onNoteKept: { callbacks?.onNoteKept($0) },
                     onNoteUnkept: { callbacks?.onNoteUnkept($0) },
                     onExportThought: { callbacks?.onExportThought($0) },
                     onExportSelected: { callbacks?.onExportSelected($0) }

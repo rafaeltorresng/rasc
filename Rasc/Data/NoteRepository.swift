@@ -466,32 +466,30 @@ actor NoteRepository {
         }
     }
 
-    func recent(limit: Int) throws -> [Note] {
+    func recent(limit: Int, scope: NoteBrowseScope = .all) throws -> [Note] {
         guard limit > 0 else { return [] }
 
         return try database.read { database in
-            try Note
-                .filter(Note.Columns.deletedAt == nil)
+            try Self.scopedRequest(for: scope)
                 .order(Note.Columns.updatedAt.desc, Column.rowID.desc)
                 .limit(limit)
                 .fetchAll(database)
         }
     }
 
-    func fetchAllNonDeleted() throws -> [Note] {
+    func fetchAllNonDeleted(scope: NoteBrowseScope = .all) throws -> [Note] {
         try database.read { database in
-            try Note
-                .filter(Note.Columns.deletedAt == nil)
+            try Self.scopedRequest(for: scope)
                 .order(Note.Columns.updatedAt.desc, Column.rowID.desc)
                 .fetchAll(database)
         }
     }
 
-    func search(_ query: String, limit: Int) throws -> [Note] {
+    func search(_ query: String, limit: Int, scope: NoteBrowseScope = .all) throws -> [Note] {
         let normalizedQuery = query.precomposedStringWithCanonicalMapping
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalizedQuery.isEmpty else {
-            return try recent(limit: limit)
+            return try recent(limit: limit, scope: scope)
         }
         guard limit > 0,
               let pattern = FTS5Pattern(matchingAllPrefixesIn: normalizedQuery)
@@ -499,6 +497,7 @@ actor NoteRepository {
             return []
         }
 
+        let scopeClause = Self.scopeSQLCondition(scope)
         return try database.read { database in
             try Note.fetchAll(
                 database,
@@ -508,13 +507,40 @@ actor NoteRepository {
                     JOIN notes_fts ON notes_fts.rowid = notes.rowid
                     WHERE notes_fts MATCH ?
                       AND notes.deleted_at IS NULL
-                    ORDER BY bm25(notes_fts) - CASE WHEN notes.kept_at IS NOT NULL THEN 0.15 ELSE 0.0 END,
+                      \(scopeClause)
+                    ORDER BY bm25(notes_fts)
+                             - CASE WHEN notes.kept_at IS NOT NULL THEN 0.15
+                                    WHEN notes.origin != 'dictation' THEN 0.05
+                                    ELSE 0.0 END,
                              notes.updated_at DESC,
                              notes.rowid DESC
                     LIMIT ?
                     """,
                 arguments: [pattern, limit]
             )
+        }
+    }
+
+    private nonisolated static func scopedRequest(for scope: NoteBrowseScope) -> QueryInterfaceRequest<Note> {
+        let base = Note.filter(Note.Columns.deletedAt == nil)
+        switch scope {
+        case .thoughts:
+            return base.filter(Note.Columns.origin != Note.Origin.dictation.rawValue || Note.Columns.keptAt != nil)
+        case .dictationHistory:
+            return base.filter(Note.Columns.origin == Note.Origin.dictation.rawValue && Note.Columns.keptAt == nil)
+        case .all:
+            return base
+        }
+    }
+
+    private nonisolated static func scopeSQLCondition(_ scope: NoteBrowseScope) -> String {
+        switch scope {
+        case .thoughts:
+            "AND (notes.origin != 'dictation' OR notes.kept_at IS NOT NULL)"
+        case .dictationHistory:
+            "AND (notes.origin = 'dictation' AND notes.kept_at IS NULL)"
+        case .all:
+            ""
         }
     }
 
