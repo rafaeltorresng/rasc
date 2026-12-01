@@ -862,54 +862,58 @@ private struct HomeNoteRowView: View {
     }
 
     private var rowContent: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            if showsSelectionIndicator {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(isSelected ? Color.primary : palette.metadataText(for: colorScheme))
+        HStack(alignment: .center, spacing: 16) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                if showsSelectionIndicator {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(isSelected ? Color.primary : palette.metadataText(for: colorScheme))
+                        .accessibilityHidden(true)
+                        .frame(width: 16)
+                }
+
+                Image(systemName: "bookmark.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(palette.metadataText(for: colorScheme))
+                    .opacity(note.isKept && showsKeptIndicator ? 1 : 0)
                     .accessibilityHidden(true)
-                    .frame(width: 16)
-            }
+                    .frame(width: 14)
 
-            Image(systemName: "bookmark.fill")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(palette.metadataText(for: colorScheme))
-                .opacity(note.isKept && showsKeptIndicator ? 1 : 0)
-                .accessibilityHidden(true)
-                .frame(width: 14)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(RascSearchMatch.highlighted(note.displayTitle, query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
-                    .font(.system(size: noteTextSize.points(13.5), weight: .medium))
-                    .foregroundStyle(palette.noteText(for: colorScheme, fallback: .primary.opacity(0.92)))
-                    .lineLimit(1)
-                    .multilineTextAlignment(.leading)
-                    .truncationMode(.tail)
-
-                if let excerpt = rowExcerpt {
-                    Text(RascSearchMatch.highlighted(excerpt, query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
-                        .font(.system(size: noteTextSize.points(12)))
-                        .foregroundStyle(palette.noteText(for: colorScheme, fallback: palette.secondaryText(for: colorScheme)))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(RascSearchMatch.highlighted(note.displayTitle, query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
+                        .font(.system(size: noteTextSize.points(13.5), weight: .medium))
+                        .foregroundStyle(palette.noteText(for: colorScheme, fallback: .primary.opacity(0.92)))
                         .lineLimit(1)
                         .multilineTextAlignment(.leading)
                         .truncationMode(.tail)
+
+                    if let excerpt = rowExcerpt {
+                        Text(RascSearchMatch.highlighted(excerpt, query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
+                            .font(.system(size: noteTextSize.points(12)))
+                            .foregroundStyle(palette.noteText(for: colorScheme, fallback: palette.secondaryText(for: colorScheme)))
+                            .lineLimit(1)
+                            .multilineTextAlignment(.leading)
+                            .truncationMode(.tail)
+                    }
                 }
             }
 
-            Spacer(minLength: 16)
+            Spacer(minLength: 0)
 
-            if showsDictationOriginIndicator && note.origin == .dictation {
-                Image(systemName: "mic")
-                    .font(.system(size: 10.5, weight: .medium))
+            HStack(alignment: .center, spacing: 6) {
+                if showsDictationOriginIndicator && note.origin == .dictation {
+                    Image(systemName: "mic")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(palette.metadataText(for: colorScheme))
+                        .accessibilityLabel("Dictated")
+                }
+
+                Text(timestamp)
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
                     .foregroundStyle(palette.metadataText(for: colorScheme))
-                    .accessibilityLabel("Dictated")
+                    .lineLimit(1)
             }
-
-            Text(timestamp)
-                .font(.system(size: 11, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(palette.metadataText(for: colorScheme))
-                .lineLimit(1)
         }
         .frame(maxWidth: .infinity, minHeight: noteTextSize == .large ? 52 : 46, alignment: .center)
         .contentShape(Rectangle())
