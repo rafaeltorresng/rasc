@@ -53,7 +53,7 @@ fi
 echo "==> Copying app to ${BETA_EXPORT_DIR}..."
 ditto "${BUILT_APP}" "${BETA_APP_PATH}"
 
-echo "==> Ad-hoc inside-out signing with sandbox entitlements..."
+echo "==> Ad-hoc inside-out signing for direct distribution..."
 sign_app_inside_out "${BETA_APP_PATH}" "${ENTITLEMENTS_PATH}" "-"
 
 echo "==> Packaging DMG..."

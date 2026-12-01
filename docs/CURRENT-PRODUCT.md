@@ -48,11 +48,17 @@ shortcuts or cursor insertion). The menu bar can also start, finish, or dismiss 
   use Refine, or Keep or Discard with the usual commands; any previous scratch stays
   searchable in Home.
 - **Dictate:** inserts verbatim directly into the focused external text field via
-  Accessibility `AXSelectedText` (without synthetic keystrokes and refusing Secure Input /
-  password fields) or copies to the clipboard with a brief non-activating HUD feedback
-  capsule (`.copiedFallback` stays visible until `Esc` or dismissal). Defaults keep a copy
-  on the clipboard and save a local note in Rasc (`origin = .dictation`, shown with a
-  dictated marker in Home and Search). See [VOICE-CAPTURE.md](VOICE-CAPTURE.md).
+  Accessibility `AXSelectedText` (verified against the field's resulting value, and
+  refusing Secure Input / password fields). Native editors that do not expose a
+  settable selection use a verified `AXValue` range replacement. Electron targets
+  that acknowledge AX writes without applying them receive one Unicode keyboard
+  event instead, verified against the field; multiline transcripts stay on the
+  clipboard so Return is never synthesized. If insertion cannot be verified,
+  Dictate copies to the clipboard with a brief non-activating HUD feedback
+  capsule (`.copiedFallback` stays visible until `Esc` or dismissal). Defaults keep
+  a copy on the clipboard and save a local note in Rasc (`origin = .dictation`,
+  shown with a dictated marker in Home and Search). See
+  [VOICE-CAPTURE.md](VOICE-CAPTURE.md).
 
 ## Refine
 

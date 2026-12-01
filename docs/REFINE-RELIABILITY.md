@@ -160,7 +160,7 @@ Canonical production stack after M12B: **`refine-v2`** — see `docs/REFINE-V2.m
 
 - Eval JSONL files live in repo only; **not** copied into Release app bundle
 - `--run-refine-evals` is `#if DEBUG` only (compiled out of Release behavior)
-- Debug builds use `Rasc.debug.entitlements` (no App Sandbox) so the eval runner can read `Evals/Refine/` from the repo; **Release keeps `Rasc.entitlements` with App Sandbox**
+- Debug builds use `Rasc.debug.entitlements` (no App Sandbox) so the eval runner can read `Evals/Refine/` from the repo; direct-distribution Release is also unsandboxed with `Rasc.entitlements`, and neither bundles eval corpora
 - No networking added for eval harness
 - Production Refine path unchanged (provider/prompt/guards)
 

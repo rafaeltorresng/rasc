@@ -4,14 +4,17 @@ Rasc works without an account or backend. Capture, autosave, Keep, Home and FTS
 Search use a local SQLite database through GRDB. Refine uses the default on-device
 Apple Foundation Models provider on eligible macOS 26+ systems. Each request uses a
 new model session; there is no cloud fallback, analytics or Rasc network client.
-The Release entitlement file enables App Sandbox without network access.
+Direct-distribution builds run without App Sandbox. Local processing and the
+absence of telemetry or remote inference depend on the app's auditable
+implementation, not on sandbox network restrictions. Sparkle and the model
+downloader use network access for their explicit purposes.
 
 ## Storage and retention
 
-- Sandboxed Release: `~/Library/Containers/com.rafaeltorres.rasc/Data/Library/Application Support/Rasc/Rasc.sqlite`.
-- Unsandboxed Debug: `~/Library/Application Support/Rasc/Rasc.sqlite`.
-- These are separate stores. Installing a Release build does not import the
-  unsandboxed development database automatically.
+- Direct Release: `~/Library/Application Support/Rasc/Direct/Rasc.sqlite`.
+- Debug: `~/Library/Application Support/Rasc/Development/Rasc.sqlite`.
+- These stores are separate. Existing sandbox and older development stores are
+  left untouched and are not imported automatically.
 - Notes contain a UUID, text, creation and update dates, optional discard and
   Kept dates, a note `origin` (`scratch` or `dictation`), and an image indicator.
   Eleven ordered GRDB migrations (`v1`–`v11`) preserve earlier schemas. SQLite opens in
@@ -59,9 +62,12 @@ two minutes, or discarded immediately. Audio recovery ends when Rasc quits or
 crashes. For **Voice Capture**, Rasc saves the text as a regular unfinished thought
 (`origin = .scratch`) in SQLite and opens it in Scratchpad. For **Dictate**, Rasc
 requests Accessibility permission only when explicitly needed, writes to the focused
-field via `AXSelectedText` without synthetic keystrokes (refusing Secure Input or
-`AXSecureTextField` targets), or copies to the clipboard; if optional local history
-saving is enabled, it persists the note with `origin = .dictation`.
+field via a verified `AXSelectedText` replacement (falling back to a verified
+`AXValue` range replacement), or sends one Unicode keyboard event in Electron
+editors that do not apply AX writes. Multiline text is never replayed as
+keystrokes; it falls back to the clipboard. Secure Input and `AXSecureTextField`
+targets are refused, and unverified delivery copies to the clipboard. If optional
+local history saving is enabled, Dictate persists the note with `origin = .dictation`.
 
 ## Manual backup
 

@@ -118,7 +118,7 @@ All covered by `NoteRepositoryTests` migration tests.
 ## Release / privacy notes
 
 - **LSUIElement** menu-bar app; no Dock icon
-- **App Sandbox** enabled in Release entitlements
+- **App Sandbox** disabled for direct-distribution Release and Debug
 - **Hardened Runtime** enabled
 - Eval corpora **not** bundled (verified in tests)
 - Notes local-only; feedback mail includes version/OS/architecture only

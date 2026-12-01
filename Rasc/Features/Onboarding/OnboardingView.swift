@@ -25,6 +25,7 @@ struct OnboardingView: View {
         case completionFinish
     }
     @FocusState private var focusedTarget: FocusTarget?
+    @FocusState private var dictationPracticeFocused: Bool
     @State private var dictationPracticeDraft = ""
     @State private var shortcutRevision = 0
 
@@ -61,13 +62,12 @@ struct OnboardingView: View {
             .transition(RascMotion.stageTransition(reduceMotion: reduceMotion))
             .id(stageTransitionKey)
         }
+        // One exact frame for every step: the window never resizes or moves
+        // during the normal flow. The scroll view remains the fallback on very
+        // small displays and at large accessibility text sizes.
         .frame(
-            minWidth: 520,
-            idealWidth: RascWindowMetrics.onboarding.width,
-            maxWidth: .infinity,
-            minHeight: 460,
-            idealHeight: RascWindowMetrics.onboarding.height,
-            maxHeight: .infinity
+            width: RascWindowMetrics.onboarding.width,
+            height: RascWindowMetrics.onboarding.height
         )
         .tint(Color.primary)
         .animation(RascMotion.surface(reduceMotion: reduceMotion), value: stageTransitionKey)
@@ -97,32 +97,34 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var topChrome: some View {
-        HStack {
-            Spacer(minLength: 48)
-
+        // Progress is truly centered; Skip is layered on the trailing edge so
+        // its presence (or absence) never shifts the dots.
+        ZStack {
             if let progress = onboardingProgress {
                 onboardingProgressIndicator(progress)
             }
 
-            Spacer(minLength: 0)
-
-            Group {
-                if showsOnboardingSkip {
-                    Button("Skip") {
-                        coordinator.skipSetup()
+            HStack {
+                Spacer(minLength: 0)
+                Group {
+                    if showsOnboardingSkip {
+                        Button("Skip") {
+                            coordinator.skipSetup()
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(secondaryText)
+                        .accessibilityLabel("Skip setup")
+                        .help("Skip setup and open normal Rasc behavior")
+                    } else {
+                        Color.clear
+                            .frame(width: 36, height: 16)
                     }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(secondaryText)
-                    .accessibilityLabel("Skip setup")
-                    .help("Skip setup and open normal Rasc behavior")
-                } else {
-                    Color.clear
-                        .frame(width: 36, height: 16)
                 }
+                .frame(minWidth: 48, alignment: .trailing)
             }
-            .frame(minWidth: 48, alignment: .trailing)
         }
+        .frame(height: 16)
     }
 
     @ViewBuilder
@@ -345,6 +347,7 @@ struct OnboardingView: View {
                         action: { coordinator.requestAccessibilityPermission() },
                         secondaryAction: { coordinator.openAccessibilitySettings() }
                     )
+                    accessibilityGuidance
                 }
             }
             .padding(.horizontal, 24)
@@ -469,7 +472,7 @@ struct OnboardingView: View {
                     .tracking(-0.35)
                     .foregroundStyle(palette.noteText(for: colorScheme))
 
-                Text("Same local model, two distinct workflows. Audio stays in memory on this Mac.")
+                Text("Two ways to speak. Audio stays on this Mac.")
                     .font(.callout)
                     .foregroundStyle(secondaryText)
                     .multilineTextAlignment(.center)
@@ -497,7 +500,7 @@ struct OnboardingView: View {
                     showsRestoreDefault: false
                 )
 
-                Text("Defaults for Dictate: inserts at your cursor, keeps a copy on the clipboard, and saves a local copy in Rasc. Change anytime in Settings → Voice.")
+                Text("Dictate inserts at your cursor, copies to the clipboard, and saves a local copy. Change in Settings → Voice.")
                     .font(.caption)
                     .foregroundStyle(metadataText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -524,25 +527,39 @@ struct OnboardingView: View {
 
                 if coordinator.needsAccessibilityForVoiceSetup {
                     contextualPermissionRow(
-                        title: "Allow Accessibility to type directly at your cursor or use single-modifier triggers.",
+                        title: "Allow Accessibility to type at your cursor or use one-key shortcuts.",
                         buttonTitle: "Allow Accessibility…",
                         secondaryTitle: "Settings…",
                         action: { coordinator.requestAccessibilityPermission() },
                         secondaryAction: { coordinator.openAccessibilitySettings() }
                     )
+                    accessibilityGuidance
                 }
 
-                if voiceCapture.enabled
-                    && voiceCapture.setup == .installed
-                    && coordinator.environment.isMicrophoneAuthorized
-                    && globalShortcuts.trigger(for: .voiceDictate) != nil {
+                if showsDictatePracticeField {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Try Dictate here")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(secondaryText)
-                        TextField("Focus this field and press \(globalShortcuts.displayString(for: .voiceDictate))…", text: $dictationPracticeDraft)
+                        TextField("Press \(globalShortcuts.displayString(for: .voiceDictate)) and say something…", text: $dictationPracticeDraft)
                             .textFieldStyle(.roundedBorder)
                             .font(.callout)
+                            .focused($dictationPracticeFocused)
+                            .onAppear {
+                                // The practice field is the point of this step;
+                                // make it the first responder so the user can
+                                // press the Dictate shortcut immediately. Defer
+                                // one run loop so SwiftUI has mounted the field.
+                                DispatchQueue.main.async {
+                                    dictationPracticeFocused = true
+                                }
+                            }
+                            .onChange(of: dictationPracticeFocused) { _, focused in
+                                // Keep the field focused through the whole
+                                // Dictate cycle; the step's Continue button
+                                // must not reclaim focus while typing here.
+                                if focused { focusedTarget = nil }
+                            }
                     }
                     .padding(.top, 2)
                 }
@@ -673,6 +690,18 @@ struct OnboardingView: View {
         }
         .padding(10)
         .background(palette.subtleFill(for: colorScheme), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var accessibilityGuidance: some View {
+        if voiceCapture.accessibilitySetupGuidance {
+            Text(voiceCapture.accessibilitySetupInstructions)
+                .font(.caption)
+                .foregroundStyle(secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
+                .accessibilityLabel("Accessibility setup: \(voiceCapture.accessibilitySetupInstructions)")
+        }
     }
 
     // MARK: - Completion
@@ -837,12 +866,29 @@ struct OnboardingView: View {
                 focusedTarget = nil
             }
         case .voiceSetup:
-            focusedTarget = .voiceContinue
+            if showsDictatePracticeField {
+                // The practice field is the reason this step exists. Defer so
+                // the field is mounted before focus is assigned, and clear the
+                // Continue target so the two focus states never fight.
+                focusedTarget = nil
+                DispatchQueue.main.async {
+                    dictationPracticeFocused = true
+                }
+            } else {
+                focusedTarget = .voiceContinue
+            }
         case .completion:
             focusedTarget = .completionFinish
         case .finished:
             focusedTarget = nil
         }
+    }
+
+    private var showsDictatePracticeField: Bool {
+        voiceCapture.enabled
+            && (voiceCapture.setup == .installed || voiceCapture.setup == .preparing)
+            && coordinator.environment.isMicrophoneAuthorized
+            && globalShortcuts.trigger(for: .voiceDictate) != nil
     }
 
     private func announceCurrentStep() {

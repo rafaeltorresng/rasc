@@ -21,8 +21,8 @@ proof, including the wrong-pin negative control.
 
 The required combination — do not split these:
 
-- App Sandbox + Hardened Runtime
-- **no network entitlement on the main app** (Sparkle's Downloader/Installer XPC services and `VoiceModelDownloader.xpc` handle their own isolated network I/O)
+- Hardened Runtime for the unsandboxed direct-distribution app
+- **no network entitlement on the main app** (Sparkle's Downloader/Installer XPC services and `VoiceModelDownloader.xpc` handle their own isolated network I/O; outside App Sandbox this is an auditable policy, not a system-enforced restriction)
 - `com.apple.security.cs.disable-library-validation`, and
 - an LLC embedded in the app signature that pins the `cdhash` of every **final signed**
   Mach-O framework main binary and loose `*.dylib` in `Contents/Frameworks/`
@@ -49,7 +49,7 @@ upgrades.
 One Release `xcodebuild` per version, strong-linked against Sparkle **not** used
 here (Release keeps the weak link); ad-hoc signature:
 
-1. Builds `Release` with `ARCHS=arm64`, sandbox + Hardened Runtime, reusing
+1. Builds `Release` with `ARCHS=arm64`, Hardened Runtime, no App Sandbox, reusing
    `.derivedData/Rasc/SourcePackages` when available, and setting `RASC_APP_ENTITLEMENTS`
    (main app target only) to `Rasc/Rasc.sparkle.entitlements`.
 2. Confirms no `com.apple.security.network.client` on the main app; signs

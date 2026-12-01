@@ -2,7 +2,7 @@
 
 Rasc is a native macOS scratchpad for unfinished thoughts. Capture, Keep, Home search and Markdown export work with local SQLite. Voice Capture and Dictate use a separate, opt-in speech pack. Refine uses Apple Foundation Models when available and lets the author review a suggested edit before accepting it.
 
-The published artifact in this evidence set is **v0.1.15 build 21**. The **0.1.16 build 22** DMG is retained from source `30c5c14`. **0.1.16 build 25** is the isolated, ad-hoc signed candidate for the feature-freeze test pass. Its build inputs match the consolidating commit, with the source patch and DMG checksums recorded in the release runbook. Source, test harness, DMG and device results carry separate provenance. [Candidate identity](../RELEASE.md#isolated-reliability-candidate-0116-build-25)
+The published artifact in this evidence set is **v0.1.15 build 21**. The **0.1.16 build 22** DMG is retained from source `30c5c14`. **0.1.16 build 25** was the isolated, ad-hoc signed candidate for the feature-freeze pass. **0.1.16 build 31** is the direct-distribution candidate that removes App Sandbox, inserts Dictate in the main process, and separates the Direct/Development stores. It was built from `521a740`; the retained DMG is `13,850,125 B` with SHA-256 `5a51f6e64e76a1d61a6b929d295ece82639d3ebb75432c3b408f2ebf119cce74`. Source, test harness, DMG and device results carry separate provenance. [Candidate identity](../RELEASE.md#direct-distribution-candidate-0116-build-31)
 
 ## Evidence sources
 
@@ -29,6 +29,36 @@ Fluid Speech Pro, Apple's on-device SpeechTranscriber and MLX Whisper Large V3 T
 The historical **65.55 ms warm median** measures pre-delivered PCM to sanitized transcript. The nearest-rank p95 is **169.34 ms** (`n=15`). The “ready” endpoint checks permission, accessibility trust and session state. The Scratchpad endpoint adds SQLite create/fetch. The Dictate endpoint adds formatting and a write to a unique pasteboard. Real hotkey handling, mic startup, finish padding, window focus, external AX insertion, paste fallback and rendering remain separate physical observations. [Round 5 protocol](../../Experiments/VoiceCapture/Round5/REPORT.md)
 
 The Round 5 trace locates the reported English omission around **20.56–25.76 s on the recording timeline**. It is about five seconds of audio, present in a standalone crop and absent in the corresponding multi-window decoder outputs before merging. Token order can also be corrupted at overlaps. The candidate uses pause-seeking independent windows and a bounded retry. It has a **temporary 120 s limit** after a residual six-word omission in one 300 s gain-stress source and its 48 kHz derivative. The long captures are laboratory stress tests. Spontaneous dictation, physical microphones and target-application delivery need their own validation. [Long-form reliability](../../Experiments/VoiceCapture/Round5/REPORT.md#reliability-follow-up-after-5c4e5ad)
+
+## Dictate and direct distribution
+
+The direct-distribution candidate runs unsandboxed in the main app with Hardened
+Runtime and inserts in the main process; the former XPC insertion experiment is
+not part of the delivery path. Capture, Keep, search and persistence remain
+local. Network access is limited to the explicit Sparkle update check and the
+sandboxed model downloader; there is no account, backend, telemetry or remote
+inference. The retained candidate is **0.1.16 build 31** from `521a740`: ad-hoc
+signed, unnotarized, arm64, no App Sandbox, no network entitlement on the main
+app, and a `cdhash`-pinned Library Load Constraint for Sparkle. The DMG is
+`13,850,125 B` (SHA-256 `5a51f6e64e76a1d61a6b929d295ece82639d3ebb75432c3b408f2ebf119cce74`)
+and the app bundle is `46,961,277 B`; the speech model remains a separate
+622 MiB download. The candidate has not been published and the production
+appcast is unchanged.
+
+In a real ad-hoc build (0.1.16 build 30), Dictate inserted once and undid in one
+step in TextEdit, Safari, Chrome, Zen and Cursor. TextEdit, Chrome and Cursor
+preserved mid-text or selection insertion; TextEdit and Chrome handled a
+280-UTF-16-unit accented/CJK/emoji sample exactly. Chrome multiline text fell
+back to **Multiline text — copied** without posting Return. Switching from
+TextEdit to Chrome during capture, or starting in Rasc and then focusing Chrome,
+produced **Focus changed — copied** and inserted nothing into the new app. With
+Secure Input enabled, the HUD reported **Secure field active** and neither
+inserted nor copied. The DEBUG validation build replaced only the transcription
+step with a fixed string; capture, focus guards, insertion and clipboard
+fallback were production code. Slack, WhatsApp, VS Code, ChatGPT and the T3 Code
+composer were not tested; Cursor covers the Electron path. The pass used an
+ad-hoc signature, so a future Developer ID artifact needs its own Accessibility
+and insertion check. [Insertion evidence](../DICTATE-INSERTION-INVESTIGATION.md#direct-distribution-consolidation-2026-11-30)
 
 ## Refine
 

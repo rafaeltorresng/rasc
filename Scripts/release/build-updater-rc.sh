@@ -3,12 +3,10 @@
 # approach (see docs/SPARKLE-LLC.md and docs/SPARKLE-RELEASE.md).
 #
 # Keeps every existing release invariant:
-#   - App Sandbox + Hardened Runtime
-#   - no network entitlement on the main app (Sparkle's XPC services do network I/O)
+#   - Hardened Runtime for direct distribution
+#   - the main app is unsandboxed; network privacy depends on app behavior
 #   - ad-hoc signature with an Apple-documented Library Load Constraint (LLC) that
 #     pins the exact cdhash(es) of the final signed Sparkle binary
-#   - the Sparkle mach-lookup exceptions and user-selected read/write
-#     for export destinations
 #
 # This is NOT the default Release build: the default keeps Rasc/Rasc.entitlements,
 # embeds nothing, and is untouched by this script.
@@ -133,7 +131,8 @@ xcodebuild \
   CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
   RASC_APP_ENTITLEMENTS="${SPARKLE_ENTITLEMENTS_SOURCE}" \
   MARKETING_VERSION="${RC_VERSION}" \
-  CURRENT_PROJECT_VERSION="${RC_BUILD}"
+  CURRENT_PROJECT_VERSION="${RC_BUILD}" \
+  RASC_APP_BUNDLE_IDENTIFIER="${RASC_APP_BUNDLE_IDENTIFIER:-com.rafaeltorres.rasc}"
 
 BUILT_APP="${RC_DERIVED_DATA}/Build/Products/${CONFIGURATION}/Rasc.app"
 XCENT="${RC_DERIVED_DATA}/Build/Intermediates.noindex/Rasc.build/${CONFIGURATION}/Rasc.build/Rasc.app.xcent"

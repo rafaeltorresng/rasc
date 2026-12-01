@@ -5,8 +5,12 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DERIVED="${DERIVED_DATA_PATH:-/tmp/rasc-native-tests}"
-APP_DB="$HOME/Library/Application Support/Rasc/Rasc.sqlite"
-CONTAINER_DB="$HOME/Library/Containers/com.rafaeltorres.rasc/Data/Library/Application Support/Rasc/Rasc.sqlite"
+PERSONAL_DATABASES=(
+  "$HOME/Library/Application Support/Rasc/Rasc.sqlite"
+  "$HOME/Library/Containers/com.rafaeltorres.rasc/Data/Library/Application Support/Rasc/Rasc.sqlite"
+  "$HOME/Library/Application Support/Rasc/Direct/Rasc.sqlite"
+  "$HOME/Library/Application Support/Rasc/Development/Rasc.sqlite"
+)
 
 cleanup() {
   if [[ -z "${DERIVED_DATA_PATH:-}" && "${KEEP_DERIVED_DATA:-0}" != "1" ]]; then
@@ -19,8 +23,10 @@ stamp() {
   stat -f '%m %z' "$1" 2>/dev/null || echo "missing"
 }
 
-before_app="$(stamp "$APP_DB")"
-before_container="$(stamp "$CONTAINER_DB")"
+before_stamps=()
+for database in "${PERSONAL_DATABASES[@]}"; do
+  before_stamps+=("$(stamp "$database")")
+done
 
 PACKAGE_ARGS=()
 if [[ -d "$ROOT/.derivedData/Rasc/SourcePackages/checkouts" ]]; then
@@ -61,13 +67,17 @@ xcodebuild test \
   -only-testing:RascTests/OnboardingBehaviorTests \
   -only-testing:RascTests/HomeSessionTests
 
-after_app="$(stamp "$APP_DB")"
-after_container="$(stamp "$CONTAINER_DB")"
-
-if [[ "$before_app" != "$after_app" || "$before_container" != "$after_container" ]]; then
-  echo "error: personal Rasc database changed during native tests" >&2
-  echo "application support: $before_app -> $after_app" >&2
-  echo "container: $before_container -> $after_container" >&2
+changed=0
+for index in "${!PERSONAL_DATABASES[@]}"; do
+  database="${PERSONAL_DATABASES[$index]}"
+  after="$(stamp "$database")"
+  if [[ "${before_stamps[$index]}" != "$after" ]]; then
+    echo "error: personal Rasc database changed during native tests: $database" >&2
+    echo "  ${before_stamps[$index]} -> $after" >&2
+    changed=1
+  fi
+done
+if [[ "$changed" -ne 0 ]]; then
   exit 1
 fi
 

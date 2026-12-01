@@ -15,7 +15,7 @@ The current ad-hoc updater release path is documented in [SPARKLE-RELEASE.md](SP
 | Deployment target | macOS 14.0 |
 | First public artifact | Apple silicon (`arm64`); `archive.sh` fixes the architecture |
 | Hardened Runtime | Enabled for Debug and Release |
-| App Sandbox | Enabled for Release; Debug is unsandboxed for local evaluation |
+| App Sandbox | Disabled for direct-distribution and Debug builds |
 | LSUIElement | `true` (menu bar utility, no Dock icon) |
 | Release signing identity | `Developer ID Application` in the project, for the optional notarized path; published ad-hoc builds are re-signed with `-` |
 | Debug signing | Ad hoc (`-`) for convenient local Xcode runs |
@@ -26,19 +26,17 @@ The current ad-hoc updater release path is documented in [SPARKLE-RELEASE.md](SP
 
 Release builds scope `RASC_APP_ENTITLEMENTS` to the main `Rasc` app target (`Rasc/Rasc.entitlements`), with:
 
-- `com.apple.security.app-sandbox`
 - `com.apple.security.device.audio-input` (requested at OS level only when the user opts into Voice Capture / Dictate)
-- `com.apple.security.files.user-selected.read-write` for files and folders the
-  user chooses for portable export and manual database backups
 
-No Accessibility entitlement (managed dynamically via macOS TCC only if opted in), Contacts, Calendar, Location, Camera, outgoing network, or temporary exception entitlements are enabled in the default Release app target.
+Accessibility is managed dynamically by macOS TCC. The unsandboxed app's privacy
+properties depend on its implementation; absence of a network entitlement does
+not prevent network access outside App Sandbox.
 
 The embedded XPC helper (`Contents/XPCServices/com.rafaeltorres.rasc.VoiceModelDownloader.xpc`) keeps its own `VoiceModelDownloader/VoiceModelDownloader.entitlements` (`com.apple.security.app-sandbox` and `com.apple.security.network.client` only). Both `build-private-beta.sh` and `build-rc.sh` sign inside-out (`sign_app_inside_out`) without `--deep` so `VoiceModelDownloader.xpc` preserves its own entitlements.
 
 An updater-enabled build that embeds Sparkle sets `RASC_APP_ENTITLEMENTS` to
-`Rasc/Rasc.sparkle.entitlements` instead. It adds the two mach-lookup exceptions
-for Sparkle's sandboxed Installer and Downloader XPC services (`-spks` and
-`-spki`) plus `com.apple.security.cs.disable-library-validation`, paired with a
+`Rasc/Rasc.sparkle.entitlements` instead. It adds
+`com.apple.security.cs.disable-library-validation`, paired with a
 Library Load Constraint that pins the `cdhash` of every shipped Mach-O framework
 and dylib slice in `Contents/Frameworks/` (including `Sparkle.framework` and
 `libswiftCompatibilitySpan.dylib`). The default Release does not need or use them.
@@ -104,6 +102,37 @@ The checksum, read-only mount, embedded signatures and entitlements were verifie
 on macOS 26.5.1. The preceding DMGs have been retained.
 Use the documented Open Anyway flow after verifying the checksum.
 [Install guide](INSTALL-UNSIGNED.md), [Independent checklist](NATIVE-UI-VALIDATION.md#independent-reliability-candidate-pass)
+
+### Direct-distribution candidate (`0.1.16`, build `31`)
+
+This is the direct-distribution candidate: App Sandbox is removed from the main
+app, Hardened Runtime is retained, Dictate inserts in the main process, and the
+Direct/Development stores are separate. It is retained at
+`build/updater-rc/0.1.16-direct-31` and is not published; the production appcast
+at `https://rasc.app/appcast.xml` is unchanged. Verify with
+`shasum -a 256 -c Rasc-0.1.16-updater.dmg.sha256` from that directory.
+
+| Field | Value |
+|---|---|
+| Build source | `521a740f1933d669df7faf814ec7b845a256a9bc`; docs recording this artifact follow in a docs-only commit |
+| Build override | `RASC_RC_BUILD=31`; project version remains `0.1.16` build `22` |
+| Bundle | `com.rafaeltorres.rasc`, arm64, deployment target macOS 14.0 |
+| DMG | `13,850,125 B` (`13.21 MiB`), SHA-256 `5a51f6e64e76a1d61a6b929d295ece82639d3ebb75432c3b408f2ebf119cce74` |
+| App bundle | `46,961,277 B` (`44.79 MiB`), optional speech model stored separately |
+| Signing | Ad-hoc, Hardened Runtime (`flags=0x10002(adhoc,runtime)`), unnotarized |
+| Main-app entitlements | `audio-input` and `cs.disable-library-validation`; no App Sandbox, no network entitlement |
+| XPC helper | `VoiceModelDownloader.xpc` retains App Sandbox and `network.client` only |
+| LLC pins | `Sparkle` (`0e66f4ed0b19cb8b52fd8063740ba80e1481366a`), `libswiftCompatibilitySpan.dylib` (`c3228a12b0782b9b402391c99f9627f4c9e2456b`) |
+| Feed | `https://rasc.app/appcast.xml`; Ed25519 public key stamped from keychain account `rasc-sparkle` |
+
+Verification on macOS 26.5.1: `codesign --verify --deep --strict` passed for the
+built and mounted app; the checksum and read-only mount matched; no `.xctest`,
+SQLite database, eval corpus or debug harness string was present; `spctl` rejects
+the ad-hoc, unnotarized app as expected. The Dictate validation used the DEBUG
+build 30 harness described in
+[NATIVE-UI-VALIDATION.md](NATIVE-UI-VALIDATION.md#direct-distribution-dictate-pass-0116-build-30);
+capture, focus guards, insertion and clipboard fallback were production code.
+Developer ID signing and notarization were not performed.
 
 ## Prerequisites
 
@@ -242,12 +271,12 @@ xcrun stapler validate build/Rasc.dmg
 ```
 
 The verification script covers the Developer ID/notarization path: it requires
-Developer ID, a Team ID, hardened runtime, sandbox without network entitlements,
+Developer ID, a Team ID, hardened runtime, an unsandboxed main app,
 matching bundle/version/build, Gatekeeper acceptance and a stapled ticket. It
 rejects debug/test/database artifacts and `get-task-allow`. For an `.app` argument,
 staple the app ticket first; the normal workflow verifies the distributed DMG and
 its ticket. `verify-release.sh` is not an ad-hoc release gate; verify those with the
-checksum and signing/sandbox status instead.
+checksum and signing/runtime status instead.
 
 ## Bundle audit checklist
 
@@ -279,7 +308,7 @@ The exported app should not contain `Contents/PlugIns/RascTests.xctest` or other
 
 `Scripts/test-native.sh` overrides only `RASC_APP_BUNDLE_IDENTIFIER=com.rafaeltorres.rasc.testhost` so `VoiceModelDownloader.xpc` retains its own identifier and copy path during AppKit tests.
 
-Debug is unsandboxed for local evaluation tools; Release uses the sandbox.
+Debug and direct-distribution Release are unsandboxed and use separate stores.
 Ad-hoc Xcode builds may include `get-task-allow` and Xcode can disable hardened
 runtime with ad-hoc signing. They are build evidence, not public artifacts.
 Developer ID exports must satisfy `verify-release.sh`.

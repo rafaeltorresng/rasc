@@ -23,7 +23,8 @@ and selects the test appearance.
   buttons, and the selected count.
 - Used the system save and folder panels to write outside the app container.
   Verified the locally packaged DMG, deep code signature and export entitlement.
-  The main executable retains App Sandbox and no network entitlement.
+  That historical package retained App Sandbox and no network entitlement; the
+  current direct-distribution build is unsandboxed with Hardened Runtime.
 - Finder Quick Look displayed Markdown source. After relocating the exported
   mixed folder, Pandoc rendered both images in order and their decoded bytes
   matched the fixture. Codex also interpreted a synthetic Markdown note plus
