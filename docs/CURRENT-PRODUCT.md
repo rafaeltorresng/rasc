@@ -30,9 +30,10 @@ Private-beta access requests, checkout and licensing are not current priorities.
 ## First run
 
 First run teaches the loop in the real panel: shortcut, capture, optional Refine, Esc.
-The Ready screen lists Keep, Search thoughts, Home, Command Palette and Settings with
-one-line descriptions and live shortcuts, and states that Refine is optional. After at
-least three notes and a second Home visit, Home shows a one-time, dismissible Search tip.
+The Ready screen lists **Open Scratchpad**, **Open Home**, and **Command Palette**
+("Search, Keep, Voice, and Settings") with live shortcuts, plus **Launch at Login** and
+**Finish**; Refine optionality is presented during capture practice. After at least three
+notes and a second Home visit, Home shows a one-time, dismissible Search tip.
 Established installs are migrated as onboarding-complete and never see a forced tour.
 
 ## Voice Capture and Dictate
@@ -102,7 +103,7 @@ Home supports multi-selection (`⌘`-click, `Shift`-click/arrows, `⌘A`) with b
 Export…, Discard (asking confirmation above 10 items), and Clear. Home Search
 scopes to the active view (**Thoughts** or **Dictation History**). Both retrieval
 surfaces use local FTS5 (not AI), prioritizing Kept notes (`-0.15` on BM25) and
-scratch thoughts (`-0.05` on BM25). Quick Search (`⌘K`) shows recent **Thoughts**
+scratch thoughts (`-0.05` on BM25). Quick Search (`⌘P`) shows recent **Thoughts**
 when the query is empty and searches globally across **Thoughts** and **Dictation
 History** once you type, showing a dictated marker on dictation results.
 Snippets prefer context around an actual query term. Quick Search shows up to 12 results
@@ -115,20 +116,24 @@ Graphite Paper is the default, with warm paper, neutral graphite, and copper for
 
 Note Text Size offers Small, Default, and Large for Scratchpad, Refine comparisons, and Home and Search note content and search fields. The default Scratchpad body is 16 pt. See the [design system](DESIGN-SYSTEM.md) and [brand](BRAND.md).
 
+## Known limitations and scope boundaries
+
+- **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are ad-hoc signed with Hardened Runtime and `cdhash`-pinned Library Load Constraints—not Developer ID signed or notarized. Updates are manual via Sparkle (`Check for Updates…`).
+- **Dictate & Voice Capture:** Requires macOS 26+ on Apple silicon and the opt-in `622.09 MiB` offline speech model. Recordings have a temporary `120 s` cap. Multiline Dictate transcripts stay on the clipboard rather than replaying `Return`, and target-app focus changes during capture fall back to the clipboard (`Focus changed — copied`).
+- **Refine:** Requires macOS 26+ with Apple Intelligence enabled; may still alter a detail or decline an edit, which is why acceptance is always explicit.
+- **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Future capabilities (such as Developer ID notarization or optional vocabulary customization) are not shipped in `0.2.1`.
+
 ## Validation boundaries
 
 Automated domain tests cannot validate VoiceOver, Full Keyboard Access, active-window
-focus or Spaces (`608` domain tests in `49` suites + `AppReliabilityScaleTests`, and
-`116` native AppKit tests in `16` suites pass on `30c5c14`; synthetic Light/Dark UI
-captures in [docs/evidence/screenshots/](evidence/screenshots/manifest.json) are layout
-evidence only). Physical desktop interaction items remain tracked in the
-[manual checklist](NATIVE-UI-VALIDATION.md).
+focus or Spaces (`631` domain tests in `49` suites + `AppReliabilityScaleTests`,
+`116` native AppKit tests in `16` suites, and `8` `HomeSnapshotTests` pass on
+`main`; synthetic Light/Dark UI captures in [docs/evidence/screenshots/](evidence/screenshots/manifest.json)
+are historical layout evidence from `30c5c14`). Physical desktop interaction items
+remain tracked in the [manual checklist](NATIVE-UI-VALIDATION.md).
 
-No notes, clipboard contents or credentials belong in diagnostics. No backend,
-cloud fallback, telemetry, account, sync, folders, tags, assistant or project manager
-has been added.
-
-Streaming `16 kHz` audio resampling (`VoiceAudio.mono16k()` in `VoiceMicrophone.swift`),
-fail-closed SQLite WAL + `v11_scale_indexes_and_origin`, and ad-hoc Sparkle LLC
-distribution (`0.1.16-final-rc`, `44.50 MiB` `.app` / `13.14 MiB` DMG, isolated
-`0.1.15 → 0.1.16` container upgrade verified) are audited against commit `30c5c14`.
+No notes, clipboard contents or credentials belong in diagnostics. Streaming `16 kHz`
+audio resampling (`VoiceAudio.mono16k()` in `VoiceMicrophone.swift`), fail-closed SQLite
+WAL + `v11_scale_indexes_and_origin`, and ad-hoc Sparkle LLC distribution are current on
+`main` (earlier `0.1.16` build 22/31 records remain historical provenance in
+[RELEASE.md](RELEASE.md)).

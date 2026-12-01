@@ -499,6 +499,8 @@ Rasc does not imitate a chatbot.
 
 # 15. Shared-element transitions
 
+> Historical concept note: the default Scratchpad shortcut in current builds is `⌥\`; shared-element hero transitions are not implemented in the current panel/editor.
+
 Shared elements are a core part of the Rasc language.
 
 Examples:
@@ -507,7 +509,7 @@ Examples:
 
 During onboarding:
 
-`⌥ Space`
+`⌥\`
 
 may expand into the real scratchpad surface.
 
@@ -537,7 +539,7 @@ Keyboard interactions should feel physical.
 
 Use keycap UI for:
 
-- `⌥ Space`
+- `⌥\`
 - `⌘J`
 - `⌘P`
 - `⌘K`

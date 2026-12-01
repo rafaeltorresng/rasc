@@ -72,11 +72,10 @@ untouched; see [RELEASE-NOTES-v0.2.0.md](RELEASE-NOTES-v0.2.0.md) and
 | Checksum sidecar | `Rasc-0.1.15-updater.dmg.sha256` |
 | Deltas | `Rasc21-20.delta`, `Rasc21-19.delta`, `Rasc21-18.delta`, `Rasc21-17.delta`, `Rasc21-16.delta`, `Rasc21-15.delta` |
 
-The release is built from merge commit `9a9b471` on `main` ([PR #96](https://github.com/rafaeltorresng/rasc/pull/96));
-tag `v0.1.15` should point at the version-bump commit on top of that source. The
-production appcast at `https://rasc.app/appcast.xml` still serves v0.1.14 until
-after publication; extend it with a v0.1.15 entry while preserving prior
-enclosure URLs. See [RELEASE-NOTES-v0.1.15.md](RELEASE-NOTES-v0.1.15.md).
+The release was built from merge commit `9a9b471` on `main` ([PR #96](https://github.com/rafaeltorresng/rasc/pull/96));
+tag `v0.1.15` pointed at the version-bump commit on top of that source (historically
+extending the `v0.1.14` feed; superseded by `v0.1.16` and `v0.2.0`). See
+[RELEASE-NOTES-v0.1.15.md](RELEASE-NOTES-v0.1.15.md).
 Earlier published artifacts remain unchanged; see the archived
 [v0.1.14 notes](RELEASE-NOTES-v0.1.14.md) and
 [v0.1.13 notes](RELEASE-NOTES-v0.1.13.md).

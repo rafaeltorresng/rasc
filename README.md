@@ -10,7 +10,7 @@ No account, folders, prompts, or organization required.
 
 ## Start here
 
-- **Install the app:** [download the latest release](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.0) and follow the [installation guide](docs/INSTALL-UNSIGNED.md), including the checksum and first-launch steps.
+- **Install the app:** [download the latest release](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.1) and follow the [installation guide](docs/INSTALL-UNSIGNED.md), including the checksum and first-launch steps.
 - **Build from source:** follow [Build and test](#build-and-test). This requires Xcode 26.2 or later, Swift 6 and the macOS 26 SDK.
 - **Contribute:** start with [Contributing](CONTRIBUTING.md).
 
@@ -44,16 +44,17 @@ Discard has Undo while Rasc remains running; it does not introduce a Trash syste
 
 ![Empty Rasc scratchpad in light mode](docs/images/scratchpad.png)
 
-Screenshot from Rasc 0.1.10/build 16 in light mode, using the current Twin Fish mark.
+Historical screenshot from Rasc 0.1.10/build 16 in light mode, using the current Twin Fish mark (current Scratchpad default size is `600×350`).
 
 ## Requirements and installation
 
 - **App:** macOS 14 or later. Current direct-distribution builds target Apple silicon.
-- **Refine:** macOS 26 or later, an Apple Intelligence-capable Mac, Apple Intelligence
+- **Voice Capture & Dictate (optional):** macOS 26 or later on Apple silicon, with an opt-in offline speech model (`622.09 MiB`, downloaded via the sandboxed `VoiceModelDownloader.xpc` helper).
+- **Refine (optional):** macOS 26 or later, an Apple Intelligence-capable Mac, Apple Intelligence
   enabled, and its on-device model ready. Rasc remains useful when Refine is unavailable.
 - **Development:** Xcode 26.2 or later, Swift 6, and the macOS 26 SDK.
 
-The latest published release is [Rasc 0.1.15, build 21](https://github.com/rafaeltorresng/rasc/releases/tag/v0.1.15): an ad-hoc signed, unnotarized Apple silicon DMG for macOS 14 or later. The repository may contain unreleased changes; version fields alone do not prove a published artifact. See [installation](docs/INSTALL-UNSIGNED.md), the [v0.1.15 notes](docs/RELEASE-NOTES-v0.1.15.md) and the [release runbook](docs/RELEASE.md). Updates are checked manually. Earlier notes remain in the archive.
+The latest published release is [Rasc 0.2.1, build 33](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.1): an ad-hoc signed, unnotarized Apple silicon DMG for macOS 14 or later (Hardened Runtime without App Sandbox). The repository may contain unreleased changes; version fields alone do not prove a published artifact. See [installation](docs/INSTALL-UNSIGNED.md), the [v0.2.1 notes](docs/RELEASE-NOTES-v0.2.1.md), [CHANGELOG](CHANGELOG.md), and the [release runbook](docs/RELEASE.md). Updates are checked manually via Sparkle. Earlier notes remain in [docs/](docs/README.md).
 
 ## Build and test
 
