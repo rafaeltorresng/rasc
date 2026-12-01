@@ -1,12 +1,6 @@
 # Production runbook: Sparkle updates via Library Load Constraint (ad-hoc signed)
 
-Status: **v0.1.15/build 21 is a verified local candidate (2026-11-24); v0.1.14/build
-20 remains published until this release ships; v0.1.7/build 13 was the first
-updater release.** The production feed still serves the v0.1.14 entry with
-v0.1.7–v0.1.13 retained. The default Release build is unchanged and cannot
-update itself. This document is
-the canonical procedure for the updater-enabled build. Please read fully before
-publishing.
+Status: **v0.2.0/build 32 is the current release (2026-12-01), superseding v0.1.16/build 22; v0.1.7/build 13 was the first updater release.** Earlier feed entries (`v0.1.7`–`v0.1.16`) are retained unchanged for delta and full upgrades. The default Release build weak-links Sparkle and cannot update itself. This document is the canonical procedure for the updater-enabled build. Please read fully before publishing.
 
 Audience: the maintainer preparing the next public release.
 

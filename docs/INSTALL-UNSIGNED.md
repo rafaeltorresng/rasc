@@ -6,8 +6,9 @@ project; macOS simply cannot tie it to a registered Apple developer.
 
 ## Before you start
 
-- **App:** the latest published/retained ad-hoc release is **v0.1.15, build 21**, an Apple silicon DMG for
-  macOS 14 or later. Current `main` source (`30c5c14`) is at **v0.1.16, build 22**, with a verified local final candidate at `build/updater-rc/0.1.16-final-rc/Rasc-0.1.16-updater.dmg` (`SHA-256 208d426e4448c6de918b712e7947a84a6631cb7954a1b9055ac76c188a8c839f`, ad-hoc signed with `cdhash`-pinned Library Load Constraints, unnotarized — Developer ID & Apple notarization remain deferred).
+- **App:** the latest release is **v0.2.0, build 32**, an Apple silicon DMG for macOS 14 or
+  later, ad-hoc signed with Hardened Runtime and `cdhash`-pinned Library Load Constraints,
+  and not notarized (Developer ID & notarization remain out of scope).
 - **Refine:** additionally requires macOS 26 or later, an Apple Intelligence-capable
   Mac, Apple Intelligence enabled, and its on-device model ready. Capture, Keep,
   Home and Search work without it.
@@ -16,17 +17,16 @@ project; macOS simply cannot tie it to a registered Apple developer.
 
 ## Install the published DMG
 
-1. Download `Rasc-0.1.15-updater.dmg` and `Rasc-0.1.15-updater.dmg.sha256` from the
-   [official v0.1.15 release](https://github.com/rafaeltorresng/rasc/releases/tag/v0.1.15).
+1. Download `Rasc-0.2.0-updater.dmg` and `Rasc-0.2.0-updater.dmg.sha256` from the
+   [official v0.2.0 release](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.0).
    Keep both files in the same folder.
 2. Verify the checksum:
 
    ```sh
-   shasum -a 256 -c Rasc-0.1.15-updater.dmg.sha256
+   shasum -a 256 -c Rasc-0.2.0-updater.dmg.sha256
    ```
 
-   The command should report `Rasc-0.1.15-updater.dmg: OK`. The published SHA-256 is
-   `145d4a94759233f91e50bd1200b07749a4759a440efd33a86558623edac2e443`.
+   The command should report `Rasc-0.2.0-updater.dmg: OK`.
    Download both files again if it does not match.
 
 3. Open the DMG and drag **Rasc** to Applications.
