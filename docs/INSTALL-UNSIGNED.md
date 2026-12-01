@@ -26,7 +26,8 @@ project; macOS simply cannot tie it to a registered Apple developer.
    shasum -a 256 -c Rasc-0.2.0-updater.dmg.sha256
    ```
 
-   The command should report `Rasc-0.2.0-updater.dmg: OK`.
+   The command should report `Rasc-0.2.0-updater.dmg: OK`. The published SHA-256 is
+   `2c94156c51f809e175f451461e825763965170b3dfc7e4ac3b5be78b13dc98ac`.
    Download both files again if it does not match.
 
 3. Open the DMG and drag **Rasc** to Applications.

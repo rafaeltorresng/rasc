@@ -40,5 +40,7 @@ consolidating direct-distribution **Dictate**, long-form **Voice Capture** relia
   of scope for this release. On first launch, macOS may require **Right-click → Open** or
   **System Settings → Privacy & Security → Open Anyway**. See
   [INSTALL-UNSIGNED.md](INSTALL-UNSIGNED.md).
-- **Checksums:** Recorded in `Rasc-0.2.0-updater.dmg.sha256` alongside the GitHub Release
-  assets.
+- **Checksums & artifacts (`570cb64`, `Rasc.app` `46,953,671 B` / `44.78 MiB`):**
+  - `Rasc-0.2.0-updater.dmg` (`13,849,493 B` / `13.21 MiB`): SHA-256 `2c94156c51f809e175f451461e825763965170b3dfc7e4ac3b5be78b13dc98ac`
+  - Deltas: `Rasc32-22.delta`, `Rasc32-21.delta`, `Rasc32-20.delta`, `Rasc32-19.delta`, `Rasc32-18.delta`, `Rasc32-17.delta`
+  - `CDHash`: `bd105ef5af414c04931b4e8dc3cce160aa89f7c7` (`flags=0x10002(adhoc,runtime)`, `Has Library Load Constraints`)
