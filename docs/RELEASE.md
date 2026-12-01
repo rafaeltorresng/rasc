@@ -1,8 +1,8 @@
 # Rasc Release Workflow
 
-> Latest published release: [0.1.15, build 21](https://github.com/rafaeltorresng/rasc/releases/tag/v0.1.15), ad-hoc signed and unnotarized. Earlier published artifacts remain untouched. Preserve published artifacts and verify each candidate independently.
+> Latest release: [0.2.0, build 32](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.0), ad-hoc signed and unnotarized. Earlier published artifacts (`v0.1.16` and prior) remain untouched. Preserve published artifacts and verify each candidate independently.
 
-The current ad-hoc updater release path is documented in [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md); update checks are manual. The Developer ID and notarization steps below describe an optional signed distribution path, not a requirement for the published ad-hoc release. See [installation](INSTALL-UNSIGNED.md) and [v0.1.15 provenance](RELEASE-NOTES-v0.1.15.md).
+The current ad-hoc updater release path is documented in [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md); update checks are manual. The Developer ID and notarization steps below describe an optional signed distribution path, not a requirement for the published ad-hoc release. See [installation](INSTALL-UNSIGNED.md) and [v0.2.0 release notes](RELEASE-NOTES-v0.2.0.md).
 
 ## Current release configuration
 
@@ -10,8 +10,8 @@ The current ad-hoc updater release path is documented in [SPARKLE-RELEASE.md](SP
 | --- | --- |
 | Product name | Rasc |
 | Bundle identifier | `com.rafaeltorres.rasc` |
-| Marketing version | `0.1.16` in current source (`0.1.15` latest published DMG) |
-| Build number | `CURRENT_PROJECT_VERSION` in Xcode (`22` in current source; `21` for published v0.1.15) |
+| Marketing version | `0.2.0` |
+| Build number | `CURRENT_PROJECT_VERSION = 32` |
 | Deployment target | macOS 14.0 |
 | First public artifact | Apple silicon (`arm64`); `archive.sh` fixes the architecture |
 | Hardened Runtime | Enabled for Debug and Release |

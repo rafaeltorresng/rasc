@@ -10,7 +10,7 @@ No account, folders, prompts, or organization required.
 
 ## Start here
 
-- **Install the app:** [download the latest release](https://github.com/rafaeltorresng/rasc/releases/tag/v0.1.15) and follow the [installation guide](docs/INSTALL-UNSIGNED.md), including the checksum and first-launch steps.
+- **Install the app:** [download the latest release](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.0) and follow the [installation guide](docs/INSTALL-UNSIGNED.md), including the checksum and first-launch steps.
 - **Build from source:** follow [Build and test](#build-and-test). This requires Xcode 26.2 or later, Swift 6 and the macOS 26 SDK.
 - **Contribute:** start with [Contributing](CONTRIBUTING.md).
 
