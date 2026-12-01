@@ -6,7 +6,7 @@ project; macOS simply cannot tie it to a registered Apple developer.
 
 ## Before you start
 
-- **App:** the latest release is **v0.2.0, build 32**, an Apple silicon DMG for macOS 14 or
+- **App:** the latest release is **v0.2.1, build 33**, an Apple silicon DMG for macOS 14 or
   later, ad-hoc signed with Hardened Runtime and `cdhash`-pinned Library Load Constraints,
   and not notarized (Developer ID & notarization remain out of scope).
 - **Refine:** additionally requires macOS 26 or later, an Apple Intelligence-capable
@@ -17,17 +17,17 @@ project; macOS simply cannot tie it to a registered Apple developer.
 
 ## Install the published DMG
 
-1. Download `Rasc-0.2.0-updater.dmg` and `Rasc-0.2.0-updater.dmg.sha256` from the
-   [official v0.2.0 release](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.0).
+1. Download `Rasc-0.2.1-updater.dmg` and `Rasc-0.2.1-updater.dmg.sha256` from the
+   [official v0.2.1 release](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.1).
    Keep both files in the same folder.
 2. Verify the checksum:
 
    ```sh
-   shasum -a 256 -c Rasc-0.2.0-updater.dmg.sha256
+   shasum -a 256 -c Rasc-0.2.1-updater.dmg.sha256
    ```
 
-   The command should report `Rasc-0.2.0-updater.dmg: OK`. The published SHA-256 is
-   `2c94156c51f809e175f451461e825763965170b3dfc7e4ac3b5be78b13dc98ac`.
+   The command should report `Rasc-0.2.1-updater.dmg: OK`. The published SHA-256 is
+   `10abe49e5d9ff2615a3977c8085265267ad532f07c68da98c0fd12e55ca83743`.
    Download both files again if it does not match.
 
 3. Open the DMG and drag **Rasc** to Applications.
@@ -58,7 +58,7 @@ preserved, and direct-distribution builds (`0.2.0`+) preserve notes in
 
 The updater has been exercised on macOS 26.5.1; behavior on macOS 14–25
 remains unverified. See [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md) and the
-[v0.2.0 release notes](RELEASE-NOTES-v0.2.0.md).
+[v0.2.1 release notes](RELEASE-NOTES-v0.2.1.md).
 
 A matching checksum verifies the file against the published checksum; it does not
 establish notarization or independently prove authenticity. See [Apple’s guidance
