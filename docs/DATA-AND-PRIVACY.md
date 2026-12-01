@@ -52,7 +52,8 @@ sandboxed XPC helper (`com.rafaeltorres.rasc.VoiceModelDownloader.xpc`, holding
 only `app-sandbox` and `network.client` entitlements) fetches only the pinned
 model files into its own cache and passes read-only file handles back to Rasc.
 Rasc verifies every file against the built-in byte size and SHA-256 manifest
-before moving the pack into its Application Support folder. After installation,
+before moving the pack into `~/Library/Application Support/Rasc/Direct/VoiceModels/<revision>/`
+(Release) or `~/Library/Application Support/Rasc/Development/VoiceModels/<revision>/` (Debug). After installation,
 transcription runs completely offline, and you can remove the installed model
 from Settings to reclaim storage. A manual **Choose Model Folder…** import path
 also remains available. Model preparation can occur without microphone access.

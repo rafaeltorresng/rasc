@@ -10,10 +10,11 @@ separate explicit Scratchpad action.
 
 ## Try the local build
 
-1. Open **Rasc Voice Preview.app**. This build has its own app identity,
-   preferences, note database and microphone permission. It includes the
-   pinned speech model.
-2. In Settings → Voice Capture, enable the feature and choose a free global
+1. Open **Rasc Voice Preview.app**. This build has its own bundle identity
+   (`com.rafaeltorres.rasc.voicepreview`), preferences, and microphone permission,
+   while sharing the `Direct/Rasc.sqlite` note store (`~/Library/Application Support/Rasc/Direct/Rasc.sqlite`)
+   used by Release builds. It includes the pinned speech model.
+2. In Settings → Voice, enable the feature and choose a free global
    shortcut. You can also start from the menu bar. Wait for **Listening**
    before speaking. The first recording is when macOS asks for microphone access.
 3. Press the shortcut again to finish. Scratchpad opens with the transcript
@@ -86,7 +87,9 @@ can import that same directory through **Choose Model Folder…**.
   run without App Sandbox and carry no network client for Voice Capture; Rasc
   verifies every byte size and SHA-256 hash against
   `VoiceModelManifest.json`, atomically installs into
-  `Application Support/Rasc/VoiceModels/<revision>/`, prunes older revisions,
+  `~/Library/Application Support/Rasc/Direct/VoiceModels/<revision>/` (Release) or
+  `~/Library/Application Support/Rasc/Development/VoiceModels/<revision>/` (Debug),
+  prunes older revisions,
   and clears the helper cache. You can also remove the installed model from
   Settings to reclaim storage, or import a local folder with **Choose Model Folder…**.
 - Rasc starts preparing speech on opt-in and after launch when Voice Capture

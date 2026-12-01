@@ -42,12 +42,23 @@ project; macOS simply cannot tie it to a registered Apple developer.
 
 Rasc 0.1.7 and later include Sparkle for **manual** Check for Updates. Nothing
 downloads or installs silently. The v0.1.5 release and the v0.1.6 pre-release
-have no updater: download the v0.1.15 DMG once and install it by hand. To replace
+have no updater: download the latest DMG once and install it by hand. To replace
 an older build by hand, quit Rasc, verify the new DMG, drag **Rasc** to Applications
-when Finder offers to replace it, and reopen; notes, preferences and shortcuts are
-preserved. The updater has been exercised on macOS 26.5.1; behavior on macOS 14–25
+when Finder offers to replace it, and reopen; preferences and shortcuts are
+preserved, and direct-distribution builds (`0.2.0`+) preserve notes in
+`~/Library/Application Support/Rasc/Direct/Rasc.sqlite`.
+
+> **Upgrading from an older App Sandboxed build (`0.1.x`):** Direct-distribution
+> builds (`0.2.0` and later) run without App Sandbox and use
+> `~/Library/Application Support/Rasc/Direct/Rasc.sqlite`. Existing sandboxed
+> container stores (`~/Library/Containers/com.rafaeltorres.rasc/...`) are left
+> untouched and are **not** imported automatically; use **Settings → General →
+> Back Up Database…** or copy your data folder before switching. See
+> [Data and privacy](DATA-AND-PRIVACY.md).
+
+The updater has been exercised on macOS 26.5.1; behavior on macOS 14–25
 remains unverified. See [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md) and the
-[v0.1.15 release notes](RELEASE-NOTES-v0.1.15.md).
+[v0.2.0 release notes](RELEASE-NOTES-v0.2.0.md).
 
 A matching checksum verifies the file against the published checksum; it does not
 establish notarization or independently prove authenticity. See [Apple’s guidance

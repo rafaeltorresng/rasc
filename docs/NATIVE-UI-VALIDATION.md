@@ -11,7 +11,7 @@ Use synthetic thoughts and a temporary test account/profile when exercising fail
 - [ ] Invoke receives editor focus immediately; typing goes into Rasc.
 - [ ] Esc hides and restores the same unfinished thought; Keep starts fresh.
 - [ ] Home, Search, palette and Settings restore the correct focus when closed.
-- [ ] Check default/minimum Scratchpad (720×440 / 560×320) and Home (1000×680 / 760×520).
+- [ ] Check default/minimum Scratchpad (600×350 / 480×260) and Home (1000×680 / 760×520).
 - [ ] Verify fullscreen, Spaces, Stage Manager, multiple monitors and return to the original work app.
 - [ ] Verify macOS 14/15 fallback and macOS 26 materials; modal/security windows remain usable.
 
@@ -48,7 +48,7 @@ Use synthetic thoughts and a temporary test account/profile when exercising fail
 - [ ] Refine preview: Left/Right cycles Suggested → Changes → Original (clamped); Return accepts; Esc uses the original; the editor's arrow keys are unaffected.
 - [ ] Use original/Esc preserves original; Accept and Undo persist the expected content.
 - [ ] Late/cancelled/stale results cannot replace edited text.
-- [ ] Long/unsupported/disabled/preparing/error messages fit at 560 px and stay readable.
+- [ ] Long/unsupported/disabled/preparing/error messages fit at 480 px and stay readable.
 - [ ] Save errors remain visible during onboarding.
 - [ ] Search finds terms late in a paragraph; snippets show match context and truncation is explained.
 - [ ] macOS <26 explains Refine's requirement while Capture/Keep work.
@@ -77,12 +77,11 @@ Use synthetic thoughts and a temporary test account/profile when exercising fail
 - [ ] Inspect icon at Finder/DMG sizes and bundled dependency notices.
 - [ ] Profile idle/hidden windows and visible windows for CPU/energy; record actual measurements.
 
-Domain tests (`627` tests / `49` suites + `AppReliabilityScaleTests`), the full
-`680`-case XCTest run (`56` suites), `116` automated AppKit window tests (`16` suites in
-`Scripts/test-native.sh`), `38` Light/Dark offscreen UI snapshot checks
-(`docs/evidence/screenshots/`), and successful Release/RC builds do not mark these
+Domain tests (`631` tests / `49` suites + `AppReliabilityScaleTests`), `HomeSnapshotTests` (`8` tests), `116` automated AppKit window tests (`16` suites in
+`Scripts/test-native.sh`), and `38` historical Light/Dark offscreen UI snapshot checks
+(`docs/evidence/screenshots/`, captured on `30c5c14`), plus successful Release/RC builds, do not mark these
 physical desktop interaction checks as passed. Record the actual signing and
-notarization status of each candidate (`0.1.16-final-rc` build 22 is ad-hoc signed with LLC
+notarization status of each candidate (published `v0.2.0`/`v0.2.1` and earlier `0.1.16` RCs are ad-hoc signed with LLC
 and unnotarized). Ad-hoc builds use the documented **Open Anyway** path in
 [INSTALL-UNSIGNED.md](INSTALL-UNSIGNED.md); notarization is not required for them.
 

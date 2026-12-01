@@ -1,8 +1,27 @@
 # Rasc evidence handoff for rasc-web
 
-Rasc is a native macOS scratchpad for unfinished thoughts. Capture, Keep, Home search and Markdown export work with local SQLite. Voice Capture and Dictate use a separate, opt-in speech pack. Refine uses Apple Foundation Models when available and lets the author review a suggested edit before accepting it.
+Rasc is a native macOS app (`LSUIElement` menu-bar utility, Apple silicon, macOS 14+) built around a local-first SQLite store (`~/Library/Application Support/Rasc/Direct/Rasc.sqlite`). Capture, Keep, Home (`Thoughts` and `Dictation History`), Quick Search (`⌘P`), and Markdown export work without an account, backend, or AI. **Voice Capture** (Voice to Scratchpad) and **Dictate** (in-place insertion into external apps via Accessibility or clipboard fallback) use an opt-in `622.09 MiB` offline speech pack on macOS 26+ Apple silicon. **Refine** uses on-device Apple Foundation Models on macOS 26+ (Apple Intelligence required) and lets the author review `Suggested`, `Changes`, and `Original` before explicitly accepting.
 
-The published artifact in this evidence set is **v0.2.0 build 32** ([GitHub Release v0.2.0](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.0), commit `570cb64`, `Rasc-0.2.0-updater.dmg` `13,849,493 B`, SHA-256 `2c94156c51f809e175f451461e825763965170b3dfc7e4ac3b5be78b13dc98ac`, `Rasc.app` `46,953,671 B`, direct-distribution Hardened Runtime without App Sandbox, `Rasc32-17..22.delta` + verified staging `appcast.xml` in `build/updater-rc/feed-v0.2.0-prep/appcast.xml`). Prior artifacts remain retained for provenance: **v0.1.16 build 22** (`30c5c14`), **v0.1.15 build 21**, **0.1.16 build 25**, and **0.1.16 build 31** (`521a740`, DMG `13,850,125 B`, SHA-256 `5a51f6e64e76a1d61a6b929d295ece82639d3ebb75432c3b408f2ebf119cce74`). Source, test harness, DMG and device results carry separate provenance. [Candidate identity](../RELEASE.md#published-release)
+## Current product capabilities (v0.2.1, build 33)
+
+- **Scratchpad (`⌥\`):** Compact (`600×350`, min `480×260`), local-first editor with autosave, `Esc` to hide while preserving the current scratch, and `⇧⌘K` (**Keep**) to save and clear for the next thought.
+- **Voice to Scratchpad & Dictate:** Opt-in offline transcription via `Fluid Speech Pro` (Core ML, temporary `120 s` capture cap with `15 s` countdown). Voice to Scratchpad saves a thought (`origin = .scratch`) and opens Scratchpad; Dictate inserts into the focused external app via `AXSelectedText` / `AXValue` or single Unicode keystroke (Electron/Chromium/Firefox), keeps multiline transcripts on the clipboard, refuses Secure Input, and optionally saves a local copy (`origin = .dictation`).
+- **Thoughts vs. Dictation History in Home (`⌘⌥\`):** Home separates intentionally captured **Thoughts** (`origin != .dictation || keptAt != nil`, initial and primary view, `⌘1`) from automatic **Dictation History** (`origin == .dictation && keptAt == nil`, chronological, `⌘2`). **Keep** on a dictation preserves `origin = .dictation` without duplication and moves it to **Thoughts** (`Kept`); **Unkeep** returns it to **Dictation History**. Home Search scopes to the active view; Quick Search (`⌘P`) shows only **Thoughts** in `Recent` when empty and searches globally when typing.
+- **Refine (`⌘J`):** On-device, stateless per request, conservative editing with intent-preservation guards and instant `Esc` / Undo rollback.
+
+## Hardware, macOS & privacy guarantees
+
+| Capability | Minimum requirements | Privacy & network boundary |
+|---|---|---|
+| Core Scratchpad, Keep, Home, Search, Export | macOS 14+, Apple silicon | 100% local SQLite (`Direct/Rasc.sqlite`), no account, no backend, no telemetry |
+| Voice Capture & Dictate | macOS 26+, Apple silicon, opt-in `622.09 MiB` speech model | Audio stays in memory; transcription runs offline via Core ML; `VoiceModelDownloader.xpc` (App Sandboxed) downloads pinned SHA-256-verified files only on opt-in |
+| Refine | macOS 26+, Apple Intelligence enabled | On-device Apple Foundation Models; stateless per note; no cloud fallback |
+
+## Distribution, signing & artifact status
+
+- **Current release line:** Direct-distribution builds (`0.2.0`+) run **without App Sandbox** in the main app with Hardened Runtime, ad-hoc signing (`-`), `Has Library Load Constraints` pinning `Sparkle.framework` and `libswiftCompatibilitySpan.dylib`, and **manual** Sparkle updates (`Check for Updates…`). **Developer ID signing and Apple notarization are not yet active** (deferred to a future milestone; first-launch **Open Anyway** guidance is in [INSTALL-UNSIGNED.md](../INSTALL-UNSIGNED.md)).
+- **Latest published baseline in this handoff:** **v0.2.0 build 32** ([GitHub Release v0.2.0](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.0), commit `570cb64`, `Rasc-0.2.0-updater.dmg` `13,849,493 B` / `13.21 MiB`, SHA-256 `2c94156c51f809e175f451461e825763965170b3dfc7e4ac3b5be78b13dc98ac`, `Rasc.app` `46,953,671 B` / `44.78 MiB`, `feed-v0.2.0-prep/appcast.xml`). **v0.2.1 build 33** artifacts, SHA-256, deltas, and `feed-v0.2.1-prep/appcast.xml` are recorded upon publication in [RELEASE.md](../RELEASE.md#published-release).
+- **Retained prior provenance:** **v0.1.16 build 22** (`30c5c14`), **v0.1.15 build 21**, **0.1.16 build 25**, and **0.1.16 build 31** (`521a740`, DMG `13,850,125 B`, SHA-256 `5a51f6e64e76a1d61a6b929d295ece82639d3ebb75432c3b408f2ebf119cce74`). Source, test harness, DMG and device results carry separate provenance. [Candidate identity](../RELEASE.md#published-release)
 
 ## Evidence sources
 
@@ -32,18 +51,14 @@ The Round 5 trace locates the reported English omission around **20.56–25.76 s
 
 ## Dictate and direct distribution
 
-The direct-distribution candidate runs unsandboxed in the main app with Hardened
+The direct-distribution runtime runs unsandboxed in the main app with Hardened
 Runtime and inserts in the main process; the former XPC insertion experiment is
 not part of the delivery path. Capture, Keep, search and persistence remain
 local. Network access is limited to the explicit Sparkle update check and the
 sandboxed model downloader; there is no account, backend, telemetry or remote
-inference. The retained candidate is **0.1.16 build 31** from `521a740`: ad-hoc
-signed, unnotarized, arm64, no App Sandbox, no network entitlement on the main
-app, and a `cdhash`-pinned Library Load Constraint for Sparkle. The DMG is
-`13,850,125 B` (SHA-256 `5a51f6e64e76a1d61a6b929d295ece82639d3ebb75432c3b408f2ebf119cce74`)
-and the app bundle is `46,961,277 B`; the speech model remains a separate
-622 MiB download. The candidate has not been published and the production
-appcast is unchanged.
+inference. The speech model remains a separate `622.09 MiB` opt-in download.
+(Historical provenance: earlier direct-distribution verification used `0.1.16`
+build `31` from `521a740` before `v0.2.0` and `v0.2.1` were published.)
 
 In a real ad-hoc build (0.1.16 build 30), Dictate inserted once and undid in one
 step in TextEdit, Safari, Chrome, Zen and Cursor. TextEdit, Chrome and Cursor

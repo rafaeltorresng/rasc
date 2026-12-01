@@ -34,9 +34,8 @@ a publicly-trusted tunnel such as Cloudflare quick tunnel (`cloudflared tunnel
 --url …`) or any static HTTPS host. This was used both on this Mac and on the
 maintainer's Air M4. The host name is disposable; the feed is never the
 production one and never served from `rasc.app`. The production feed at
-`https://rasc.app/appcast.xml` is live and serves the published v0.1.14 entry
-(build 20) until v0.1.15 is deployed; earlier entries are retained for older
-upgrades.
+`https://rasc.app/appcast.xml` is managed from `rasc-web/public/appcast.xml`
+(each release preserves all prior enclosure URLs and Ed25519 signatures).
 
 ## RC build pipeline (what `build-updater-rc.sh` does)
 
@@ -304,8 +303,7 @@ cost and can remain as belt-and-braces.
 
 ## Decision checklist before publishing
 
-The v0.1.15 candidate passed local build verification; it is not published yet.
-The checklist below remains the publication gate for each next candidate;
+The checklist below is the publication gate for each release candidate;
 completed run records belong in the release notes.
 
 - [ ] `xcodebuild test` green; `RELEASE_NOTES-v<version>.md` written (Open-Anyway note present)
