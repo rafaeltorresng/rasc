@@ -43,9 +43,27 @@ and dylib slice in `Contents/Frameworks/` (including `Sparkle.framework` and
 
 ## Published release
 
-The latest candidate artifact is **v0.1.15 / build 21** (2026-11-24): ad-hoc
-signed, unnotarized, Apple silicon, macOS 14+, with manual Sparkle updates. The
-GitHub Release will contain:
+The latest published release is **v0.2.0 / build 32** (2026-12-01, commit `570cb64`,
+[PR #119](https://github.com/rafaeltorresng/rasc/pull/119)): ad-hoc signed,
+Hardened Runtime, unnotarized, Apple silicon, macOS 14+, with manual Sparkle
+updates. The GitHub Release ([v0.2.0](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.0))
+contains:
+
+| Asset | Value |
+| --- | --- |
+| DMG | `Rasc-0.2.0-updater.dmg` (`13,849,493 B` / `13.21 MiB`) |
+| SHA-256 | `2c94156c51f809e175f451461e825763965170b3dfc7e4ac3b5be78b13dc98ac` |
+| App bundle | `46,953,671 B` (`44.78 MiB`), `CDHash=bd105ef5af414c04931b4e8dc3cce160aa89f7c7` |
+| Checksum sidecar | `Rasc-0.2.0-updater.dmg.sha256` |
+| Deltas | `Rasc32-22.delta`, `Rasc32-21.delta`, `Rasc32-20.delta`, `Rasc32-19.delta`, `Rasc32-18.delta`, `Rasc32-17.delta` |
+
+Staging appcast (`build/updater-rc/feed-v0.2.0-prep/appcast.xml`) preserves all
+entries `0.1.7`–`0.1.16` byte-identically and passed `verify-appcast.py --tamper`.
+Earlier published artifacts (`v0.1.16`, `v0.1.15`, `v0.1.14`, `v0.1.13`) remain
+untouched; see [RELEASE-NOTES-v0.2.0.md](RELEASE-NOTES-v0.2.0.md) and
+[RELEASE-NOTES-v0.1.15.md](RELEASE-NOTES-v0.1.15.md).
+
+### Historical published v0.1.15 / build 21 (2026-11-24)
 
 | Asset | Value |
 | --- | --- |
