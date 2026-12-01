@@ -55,10 +55,12 @@ shortcuts or cursor insertion). The menu bar can also start, finish, or dismiss 
   event instead, verified against the field; multiline transcripts stay on the
   clipboard so Return is never synthesized. If insertion cannot be verified,
   Dictate copies to the clipboard with a brief non-activating HUD feedback
-  capsule (`.copiedFallback` stays visible until `Esc` or dismissal). Defaults keep
-  a copy on the clipboard and save a local note in Rasc (`origin = .dictation`,
-  shown with a dictated marker in Home and Search). See
-  [VOICE-CAPTURE.md](VOICE-CAPTURE.md).
+  capsule (`.copiedFallback` auto-dismisses after 4 seconds, or stays visible
+  until `Esc`, dismissal, or **Allow…** when Accessibility permission is missing).
+  Defaults keep a copy on the clipboard and save a local note in Rasc
+  (`origin = .dictation`). Home separates these automatic copies into
+  **Dictation History** while keeping written notes, Voice to Scratchpad, and
+  any Kept dictation in **Thoughts**. See [VOICE-CAPTURE.md](VOICE-CAPTURE.md).
 
 ## Refine
 
@@ -78,7 +80,14 @@ or the user changes the thought. Save failures take precedence over onboarding h
 
 ## Retrieval and keyboard behavior
 
-Home separates Kept and temporal groups. Initially it shows the newest 12 Kept,
+Home offers two discrete views without folders, tags, or a sidebar:
+**Thoughts** (initial and primary: written notes, Voice to Scratchpad, and
+intentionally Kept dictations) and **Dictation History** (chronological local
+copies saved by Dictate that have not been Kept). Using **Keep** on a dictation
+preserves `origin = .dictation` without duplicating the note and moves it into
+**Thoughts**; **Unkeep** returns a kept dictation to **Dictation History**.
+
+In **Thoughts**, Home separates Kept and temporal groups. Initially it shows the newest 12 Kept,
 with explicit Show all/Show fewer access to every remaining Kept. The default view
 is the compact list: kept marker (kept rows only), single-line title, optional
 single-line excerpt, right-aligned timestamp. A toggle in the header switches to a
@@ -90,8 +99,12 @@ the card view; there is no horizontal wrap. Search-field caret editing stays
 distinct from list navigation; Down or Return transfers focus to results.
 
 Home supports multi-selection (`⌘`-click, `Shift`-click/arrows, `⌘A`) with batch Copy,
-Export…, Discard (asking confirmation above 10 items), and Clear. Both retrieval surfaces
-use local FTS5 (not AI) with a slight rank tie-breaker for Kept notes (`-0.15` on BM25).
+Export…, Discard (asking confirmation above 10 items), and Clear. Home Search
+scopes to the active view (**Thoughts** or **Dictation History**). Both retrieval
+surfaces use local FTS5 (not AI), prioritizing Kept notes (`-0.15` on BM25) and
+scratch thoughts (`-0.05` on BM25). Quick Search (`⌘K`) shows recent **Thoughts**
+when the query is empty and searches globally across **Thoughts** and **Dictation
+History** once you type, showing a dictated marker on dictation results.
 Snippets prefer context around an actual query term. Quick Search shows up to 12 results
 with a truncation hint; Home Search shows up to 500 with a hint to narrow the query. The
 visible action is Search thoughts (`⌘P`); legacy “find” remains a palette search alias.

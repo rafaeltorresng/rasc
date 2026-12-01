@@ -544,6 +544,53 @@ struct HomeSnapshotTests {
             name: "onboarding-welcome-dark"
         )
     }
+
+    @Test
+    func thoughtsAndDictationHistoryRender() async throws {
+        let databaseURL = FileManager.default.temporaryDirectory
+            .appending(path: "HomeBrowseTabsSnapshotTests.\(UUID().uuidString)")
+            .appendingPathExtension("sqlite")
+        let repository = try NoteRepository(databaseURL: databaseURL)
+        defer { try? repository.closeForTesting() }
+
+        let kept = try await repository.createScratch(
+            content: "Launch checklist\nVerify DMG checksum and Sparkle appcast",
+            origin: Note.Origin.scratch
+        )
+        _ = try await repository.keep(id: kept.id)
+        _ = try await repository.createScratch(
+            content: "Pricing thoughts\nKeep it simple and local-first",
+            origin: Note.Origin.scratch
+        )
+        _ = try await repository.createScratch(
+            content: "Hey team, I pushed the fix for the dictation capsule and will merge after CI passes.",
+            origin: Note.Origin.dictation
+        )
+        _ = try await repository.createScratch(
+            content: "Can you review the PR before lunch? Thanks!",
+            origin: Note.Origin.dictation
+        )
+
+        let session = HomeSession(repository: repository)
+        await session.reloadImmediately()
+        try renderPNG(homeView(session: session, scheme: .light), width: 880, height: 560, scheme: .light, name: "home-thoughts-light")
+        try renderPNG(homeView(session: session, scheme: .dark), width: 880, height: 560, scheme: .dark, name: "home-thoughts-dark")
+
+        await session.selectBrowseView(.dictationHistory)
+        try renderPNG(homeView(session: session, scheme: .light), width: 880, height: 560, scheme: .light, name: "home-dictation-history-light")
+        try renderPNG(homeView(session: session, scheme: .dark), width: 880, height: 560, scheme: .dark, name: "home-dictation-history-dark")
+
+        // Empty Dictation History state
+        let emptyDatabaseURL = FileManager.default.temporaryDirectory
+            .appending(path: "HomeEmptyDictationSnapshotTests.\(UUID().uuidString)")
+            .appendingPathExtension("sqlite")
+        let emptyRepository = try NoteRepository(databaseURL: emptyDatabaseURL)
+        defer { try? emptyRepository.closeForTesting() }
+        let emptySession = HomeSession(repository: emptyRepository)
+        await emptySession.selectBrowseView(.dictationHistory)
+        try renderPNG(homeView(session: emptySession, scheme: .light), width: 880, height: 560, scheme: .light, name: "home-dictation-empty-light")
+        try renderPNG(homeView(session: emptySession, scheme: .dark), width: 880, height: 560, scheme: .dark, name: "home-dictation-empty-dark")
+    }
 }
 
 private actor SnapshotSpeechGate {

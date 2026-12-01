@@ -1505,3 +1505,37 @@ private struct Fixture {
         userDefaults.removePersistentDomain(forName: suiteName)
     }
 }
+
+extension ScratchpadSessionTests {
+    @Test
+    @MainActor
+    func quickSearchExcludesUnkeptDictationFromRecentButRetrievesOnTypedQuery() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "QuickSearchDictation.\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let repo = try NoteRepository(databaseURL: dir.appending(path: "rasc.sqlite"))
+        defer { try? repo.closeForTesting() }
+
+        let thought = try await repo.createScratch(content: "project aurora notes", origin: Note.Origin.scratch)
+        let keptDictation = try await repo.createScratch(content: "project aurora kept voice", origin: Note.Origin.dictation)
+        _ = try await repo.keep(id: keptDictation.id)
+        let historyDictation = try await repo.createScratch(content: "project aurora slack message", origin: Note.Origin.dictation)
+
+        let suite = "QuickSearchDictation.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let session = ScratchpadSession(repository: repo, userDefaults: defaults)
+        try await session.openSearch()
+
+        // Empty query (Recent) shows only Thoughts, keeping automatic dictation history out of Recent.
+        #expect(Set(session.searchResults.map(\.id)) == [thought.id, keptDictation.id])
+
+        // Typed query retrieves globally across Thoughts and Dictation History, prioritizing Kept/Scratch.
+        session.searchQuery = "aurora"
+        try await session.refreshSearch()
+        #expect(Set(session.searchResults.map(\.id)) == [thought.id, keptDictation.id, historyDictation.id])
+        #expect(session.searchResults.last?.id == historyDictation.id)
+    }
+}

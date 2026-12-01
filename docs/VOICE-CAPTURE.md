@@ -82,8 +82,9 @@ can import that same directory through **Choose Model Folder…**.
   sandboxed XPC helper (`com.rafaeltorres.rasc.VoiceModelDownloader.xpc`,
   with only `app-sandbox` and `network.client` entitlements) downloads the
   pinned files with HTTP `Range` resume support into its own cache and hands
-  read-only file handles back to Rasc. The main app keeps its network-isolated
-  sandbox, verifies every byte size and SHA-256 hash against
+  read-only file handles back to Rasc. Direct-distribution builds of the main app
+  run without App Sandbox and carry no network client for Voice Capture; Rasc
+  verifies every byte size and SHA-256 hash against
   `VoiceModelManifest.json`, atomically installs into
   `Application Support/Rasc/VoiceModels/<revision>/`, prunes older revisions,
   and clears the helper cache. You can also remove the installed model from
