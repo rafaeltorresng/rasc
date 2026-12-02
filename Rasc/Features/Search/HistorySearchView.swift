@@ -40,9 +40,7 @@ struct HistorySearchInputField: View {
         case .moveDown:
             session.moveSearchSelection(by: 1)
         case .execute:
-            Task {
-                _ = try? await session.openSelectedSearchResult()
-            }
+            Task { await openSelectedResultSafely(in: session) }
         case .close:
             session.closeSearch()
         }
@@ -224,9 +222,19 @@ struct HistorySearchView: View {
     }
 
     private func openSelectedResult() {
-        Task {
-            _ = try? await session.openSelectedSearchResult()
-        }
+        Task { await openSelectedResultSafely(in: session) }
+    }
+}
+
+@MainActor
+private func openSelectedResultSafely(in session: ScratchpadSession) async {
+    do {
+        _ = try await session.openSelectedSearchResult()
+    } catch NoteRepository.PersistenceError.structuredContentRequiresDocument {
+        session.closeSearch()
+        session.markStructuredContentUnavailable()
+    } catch {
+        // Other open errors leave search state/saveErrorMessage untouched.
     }
 }
 

@@ -507,4 +507,74 @@ struct CommandPaletteDestructiveGateTests {
         #expect(!session.selectionWasDeliberate)
         #expect(session.attemptSelectedCommandExecution() == .allowed)
     }
+
+    @Test
+    func escapeCancelsPendingDiscardConfirmationBeforeClosingPalette() throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+
+        let session = ScratchpadSession(
+            repository: fixture.repository,
+            userDefaults: fixture.userDefaults
+        )
+        session.text = "unfinished thought"
+        session.openCommandPalette()
+
+        session.insertCommandPaletteText("discard")
+        #expect(session.attemptSelectedCommandExecution() == .requiresConfirmation)
+        #expect(session.destructiveConfirmationRequested)
+
+        // First Escape cancels only the confirmation; palette stays open.
+        #expect(session.handleEscape())
+        #expect(session.surface == .commandPalette)
+        #expect(!session.destructiveConfirmationRequested)
+
+        // Second Escape closes the palette.
+        #expect(session.handleEscape())
+        #expect(session.surface == .editor)
+    }
+
+    @Test
+    func substantialNoteRequiresDiscardConfirmationEvenAfterDeliberateNavigation() throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+
+        let session = ScratchpadSession(
+            repository: fixture.repository,
+            userDefaults: fixture.userDefaults
+        )
+        session.text = String(repeating: "a", count: 260)
+        session.openCommandPalette()
+
+        session.insertCommandPaletteText("discard")
+        session.moveCommandSelection(by: 1)
+        #expect(session.selectionWasDeliberate)
+        #expect(session.isSubstantialContentForDiscardConfirmation)
+
+        // Substantial note still asks for Return confirmation once.
+        #expect(session.attemptSelectedCommandExecution() == .requiresConfirmation)
+        #expect(session.destructiveConfirmationRequested)
+        #expect(session.attemptSelectedCommandExecution() == .allowed)
+    }
+
+    @Test
+    func escapeDismissesEditorFeedbackBannersBeforeHidingPanel() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+
+        let session = ScratchpadSession(
+            repository: fixture.repository,
+            userDefaults: fixture.userDefaults
+        )
+        session.text = "draft to discard"
+        try await session.flush()
+        try await session.discardActiveNote()
+        #expect(session.lastDiscard != nil)
+
+        let focusBefore = session.focusRequest
+        #expect(session.handleEscape())
+        #expect(session.lastDiscard == nil)
+        #expect(session.focusRequest == focusBefore + 1)
+        #expect(!session.handleEscape())
+    }
 }

@@ -513,6 +513,7 @@ final class ActiveCaptureEscapeInterceptor {
     private nonisolated(unsafe) var handlerRef: EventHandlerRef?
     private nonisolated(unsafe) var localMonitor: Any?
     private var onEscape: (() -> Void)?
+    private var onReturn: (() -> Bool)?
     private var lastTriggerAt: ContinuousClock.Instant?
     private let signature: OSType = 0x52415343 // 'RASC'
     private let hotKeyIdentifier: UInt32 = 1
@@ -533,8 +534,9 @@ final class ActiveCaptureEscapeInterceptor {
         }
     }
 
-    func start(onEscape: @escaping () -> Void) {
+    func start(onEscape: @escaping () -> Void, onReturn: (() -> Bool)? = nil) {
         self.onEscape = onEscape
+        self.onReturn = onReturn
         guard !isActive else { return }
 
         var eventType = EventTypeSpec(
@@ -591,15 +593,22 @@ final class ActiveCaptureEscapeInterceptor {
         }
         handlerRef = nil
         onEscape = nil
+        onReturn = nil
         lastTriggerAt = nil
     }
 
     private func handleLocalKeyDown(_ event: NSEvent) -> Bool {
-        guard event.keyCode == UInt16(kVK_Escape),
-              event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty
-        else { return false }
-        fireIfNotDebounced()
-        return true
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        guard modifiers.isEmpty else { return false }
+
+        if event.keyCode == UInt16(kVK_Escape) {
+            fireIfNotDebounced()
+            return true
+        }
+        if event.keyCode == UInt16(kVK_Return) || event.keyCode == UInt16(kVK_ANSI_KeypadEnter) {
+            return onReturn?() ?? false
+        }
+        return false
     }
 
     private func handleHotKey(_ event: EventRef?) -> OSStatus {

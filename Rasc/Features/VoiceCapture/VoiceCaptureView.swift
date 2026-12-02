@@ -256,8 +256,8 @@ struct VoiceStatusView: View {
                 capture.keepRecording()
             }
             action(
-                "Discard",
-                accessibilityLabel: "Discard recording",
+                "Discard ↵",
+                accessibilityLabel: "Discard recording, press Return or Escape to confirm",
                 foreground: palette.destructiveText(for: scheme)
             ) {
                 capture.confirmDiscard()

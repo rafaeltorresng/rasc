@@ -916,7 +916,10 @@ final class PanelController: NSObject, NSWindowDelegate {
             onVoiceCapture?()
         case .dictate:
             session.closeCommandPalette()
-            onVoiceDictate?()
+            focusActiveSurface()
+            DispatchQueue.main.async { [weak self] in
+                self?.onVoiceDictate?()
+            }
         case .openHome:
             session.closeCommandPalette()
             onOpenHome?()

@@ -1639,7 +1639,8 @@ final class VoiceCapture: ObservableObject {
 
     private func updateEscapeInterceptor(for phase: Phase) {
         let shouldArm: Bool = switch phase {
-        case .checking, .starting, .listening, .finishing, .waitingForModel, .transcribing, .copiedFallback:
+        case .checking, .starting, .listening, .finishing, .waitingForModel, .transcribing,
+             .copiedFallback, .ready, .copied, .inserted, .insertedAndCopied, .issue:
             true
         default:
             false
@@ -1647,12 +1648,24 @@ final class VoiceCapture: ObservableObject {
         isEscapeCancelArmed = shouldArm
         guard presentWindows else { return }
         if shouldArm {
-            ActiveCaptureEscapeInterceptor.shared.start { [weak self] in
-                self?.requestCancel(fromEscape: true)
-            }
+            ActiveCaptureEscapeInterceptor.shared.start(
+                onEscape: { [weak self] in
+                    self?.requestCancel(fromEscape: true)
+                },
+                onReturn: { [weak self] in
+                    self?.handleReturnKey() ?? false
+                }
+            )
         } else {
             ActiveCaptureEscapeInterceptor.shared.stop()
         }
+    }
+
+    @discardableResult
+    func handleReturnKey() -> Bool {
+        guard isConfirmingCancel else { return false }
+        confirmDiscard()
+        return true
     }
 
     private static func ms(_ start: ContinuousClock.Instant) -> Int {
