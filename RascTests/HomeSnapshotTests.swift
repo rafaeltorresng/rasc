@@ -60,6 +60,7 @@ struct HomeSnapshotTests {
             .environment(\.rascPalette, palette)
             .environment(\.noteTextSize, textSize)
             .rascOrbSnapshotFrozenTime(1.35)
+            .rascDrawnFrozenTime(0.78)
             .frame(width: width, height: height)
         )
         host.frame = NSRect(origin: .zero, size: contentRect.size)
@@ -446,6 +447,29 @@ struct HomeSnapshotTests {
         try renderPNG(textScratch, width: 720, height: 440, scheme: .light, name: "scratchpad-opened-kept-light")
         try renderPNG(textScratch, width: 720, height: 440, scheme: .dark, name: "scratchpad-opened-kept-dark")
 
+        // Refining Scratchpad comparison (Ink Trace vs Twin Arcs)
+        let refineGate = SnapshotSpeechGate()
+        let refiningSession = ScratchpadSession(
+            repository: repository,
+            refinementProvider: GatedRefinementProvider(gate: refineGate),
+            userDefaults: defaults
+        )
+        refiningSession.text = "Follow up with Marina on Thursday at 14:30 about staging rollout."
+        refiningSession.startRefinement()
+        let refineDeadline = Date().addingTimeInterval(2)
+        while refiningSession.surface != .refining, Date() < refineDeadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(refiningSession.surface == .refining)
+        for scheme in [ColorScheme.light, .dark] {
+            let view = ScratchpadView(
+                session: refiningSession,
+                onEscape: {}, onPaletteCommand: { _ in }, onOpenHome: {}, onKeep: {}, onUnkeep: {}
+            )
+            try renderPNG(view, width: 720, height: 440, scheme: scheme, name: "scratchpad-refining-\(scheme)")
+        }
+        await refineGate.resume(with: "Follow up with Marina on Thursday at 14:30 about staging rollout.")
+
         // 2. Voice HUD states (listening, transcribing, ready, permission & mic issue) in Light & Dark
         let voiceSuite = "VoiceHUDSnapshots.\(UUID().uuidString)"
         let voiceDefaults = try #require(UserDefaults(suiteName: voiceSuite))
@@ -485,6 +509,8 @@ struct HomeSnapshotTests {
             try? await Task.sleep(for: .milliseconds(10))
         }
         #expect(micCapture.phase == .listening)
+        micCapture.inputLevel.update(0)
+        try renderPNG(VoiceStatusView(capture: micCapture), width: 472, height: 78, scheme: .light, name: "voice-hud-listening-quiet-light")
         micCapture.inputLevel.update(0.085)
         try renderPNG(VoiceStatusView(capture: micCapture), width: 472, height: 78, scheme: .light, name: "voice-hud-listening-light")
         try renderPNG(VoiceStatusView(capture: micCapture), width: 472, height: 78, scheme: .dark, name: "voice-hud-listening-dark")
@@ -648,6 +674,24 @@ private actor SnapshotSpeechGate {
     func resume(with value: String) {
         continuation?.resume(returning: value)
         continuation = nil
+    }
+}
+
+private struct GatedRefinementProvider: RefinementProvider {
+    let gate: SnapshotSpeechGate
+    let metadata = RefinementMetadata(
+        provider: "snapshot",
+        modelIdentifier: "snapshot",
+        promptVersion: "snapshot"
+    )
+
+    func availability(for _: RefinementRequest) async -> RefinementAvailability {
+        .available
+    }
+
+    func refine(_ request: RefinementRequest) async throws -> RefinementResult {
+        let refined = try await gate.wait()
+        return RefinementResult(decision: .changed, kind: .messyText, text: refined)
     }
 }
 
