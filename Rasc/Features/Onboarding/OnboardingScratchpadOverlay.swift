@@ -84,10 +84,22 @@ struct OnboardingScratchpadOverlay: View {
     }
 
     private var emptyHint: some View {
-        Text("Anything unfinished is enough. Type a fragment to try it.")
-            .font(.caption)
-            .foregroundStyle(palette.metadataText(for: colorScheme))
-            .accessibilityLabel("Anything unfinished is enough. Type a fragment to try it.")
+        Group {
+            if guidance.isVoiceSupported {
+                let hasVoiceShortcut = GlobalShortcutStore.shared.trigger(for: .voiceScratchpad) != nil
+                let voiceShortcut = GlobalShortcutStore.shared.displayString(for: .voiceScratchpad)
+                Text(
+                    guidance.isVoiceEnabled && hasVoiceShortcut
+                        ? "Anything unfinished is enough. Type a fragment, or use \(voiceShortcut) to speak."
+                        : "Anything unfinished is enough. Type a fragment — you can set up Voice next."
+                )
+            } else {
+                Text("Anything unfinished is enough. Type a fragment to try it.")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(palette.metadataText(for: colorScheme))
+        .accessibilityLabel("Anything unfinished is enough. Type or speak a fragment to try it.")
     }
 
     private var resumeGuidanceView: some View {
@@ -96,14 +108,14 @@ struct OnboardingScratchpadOverlay: View {
                 .font(.caption.weight(.medium))
                 .foregroundStyle(palette.secondaryText(for: colorScheme))
 
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
                 if guidance.showKeepHint {
-                    HStack(spacing: 7) {
+                    HStack(spacing: 6) {
                         ShortcutKeycapView(
                             label: InternalShortcutStore.shared.displayString(for: .keep),
                             style: .compact
                         )
-                        Text("Keep (finish thought)")
+                        Text("Keep")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(palette.keepAccent(for: colorScheme))
                     }
@@ -111,12 +123,12 @@ struct OnboardingScratchpadOverlay: View {
                     .padding(.vertical, 3)
                     .background(palette.keepFill(for: colorScheme), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Keep, \(InternalShortcutStore.shared.displayString(for: .keep)), finish thought")
+                    .accessibilityLabel("Keep, \(InternalShortcutStore.shared.displayString(for: .keep))")
                 }
 
                 hintRow(
                     symbol: RascShortcutCatalog.hideScratchpad.shortcut,
-                    text: "Leave unfinished"
+                    text: "Park & save"
                 )
             }
         }

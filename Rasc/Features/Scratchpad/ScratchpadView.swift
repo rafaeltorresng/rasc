@@ -1293,15 +1293,45 @@ private struct ScratchpadEmptyState: View {
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.noteTextSize) private var noteTextSize
+    @ObservedObject private var voiceCapture = VoiceCapture.shared
+    @ObservedObject private var shortcuts = GlobalShortcutStore.shared
 
     var body: some View {
-        Text("Write something unfinished…")
-            .font(.system(size: noteTextSize.points(RascSurfaceMetrics.scratchpadPlaceholderFontSize), weight: .regular))
-            .foregroundStyle(palette.secondaryText(for: colorScheme))
-            .padding(.leading, RascSurfaceLayout.textContainerHorizontalInset)
-            .padding(.top, RascSurfaceLayout.scratchpadEditorCaretTopInset)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Write something unfinished…")
+                .font(.system(size: noteTextSize.points(RascSurfaceMetrics.scratchpadPlaceholderFontSize), weight: .regular))
+                .foregroundStyle(palette.secondaryText(for: colorScheme))
+
+            if VoiceCapture.isSupported && voiceCapture.enabled {
+                Text(voiceEmptyHint)
+                    .font(.caption)
+                    .foregroundStyle(palette.metadataText(for: colorScheme))
+            }
+        }
+        .padding(.leading, RascSurfaceLayout.textContainerHorizontalInset)
+        .padding(.top, RascSurfaceLayout.scratchpadEditorCaretTopInset)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var voiceEmptyHint: String {
+        let voiceTrigger = shortcuts.trigger(for: .voiceScratchpad) != nil
+            ? shortcuts.displayString(for: .voiceScratchpad)
+            : nil
+        let dictateTrigger = shortcuts.trigger(for: .voiceDictate) != nil
+            ? shortcuts.displayString(for: .voiceDictate)
+            : nil
+
+        switch (voiceTrigger, dictateTrigger) {
+        case let (voice?, dictate?):
+            return "Or press \(voice) to speak here · \(dictate) to dictate anywhere"
+        case let (voice?, nil):
+            return "Or press \(voice) to speak a thought"
+        case let (nil, dictate?):
+            return "Press \(dictate) to dictate anywhere"
+        case (nil, nil):
+            return "Voice is ready — assign a shortcut in Settings → Voice"
+        }
     }
 }
 

@@ -3,10 +3,11 @@ import SwiftUI
 
 private enum OnboardingLayout {
     static let contentMaxWidth: CGFloat = 540
-    static let welcomeMaxWidth: CGFloat = 460
+    static let welcomeMaxWidth: CGFloat = 480
+    static let cardMaxWidth: CGFloat = 480
     static let completionMaxWidth: CGFloat = 500
-    static let ctaMinWidth: CGFloat = 168
-    static let commandTitleWidth: CGFloat = 122
+    static let ctaMinWidth: CGFloat = 176
+    static let commandTitleWidth: CGFloat = 138
 }
 
 struct OnboardingView: View {
@@ -56,7 +57,7 @@ struct OnboardingView: View {
                             .padding(.horizontal, 32)
                             .padding(.vertical, 26)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 440)
+                    .frame(maxWidth: .infinity, minHeight: 540)
                 }
             }
             .transition(RascMotion.stageTransition(reduceMotion: reduceMotion))
@@ -133,7 +134,7 @@ struct OnboardingView: View {
         case .welcome:
             welcomeContent
         case .shortcut:
-            shortcutContent
+            waitingForShortcutContent
         case .capturePractice, .refinePractice:
             if coordinator.captureSubstep == .waitingToResume {
                 waitingToResumeContent
@@ -165,12 +166,10 @@ struct OnboardingView: View {
         switch coordinator.presentedStep {
         case .welcome, .finished:
             return nil
-        case .shortcut:
+        case .shortcut, .capturePractice, .refinePractice:
             return (1, total)
-        case .capturePractice, .refinePractice:
-            return (2, total)
         case .voiceSetup:
-            return (3, total)
+            return (2, total)
         case .completion:
             return (total, total)
         }
@@ -187,42 +186,32 @@ struct OnboardingView: View {
     // MARK: - Welcome
 
     private var welcomeContent: some View {
-        VStack(spacing: 22) {
-            VStack(spacing: 12) {
-                RascLogo(size: 52)
+        VStack(spacing: 28) {
+            VStack(spacing: 14) {
+                RascLogo(size: 56)
 
                 Text("Rasc")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.noteText(for: colorScheme))
 
-                VStack(spacing: 6) {
-                    Text("A scratchpad for unfinished thoughts.")
-                        .font(.system(size: 24, weight: .medium))
-                        .tracking(-0.35)
+                VStack(spacing: 8) {
+                    Text("A place for unfinished thoughts.")
+                        .font(.system(size: 26, weight: .medium))
+                        .tracking(-0.45)
                         .foregroundStyle(palette.noteText(for: colorScheme))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Text("Capture fast, return later, or speak anywhere on your Mac.")
-                        .font(.system(size: 13.5))
+                    Text(welcomeSubtitle)
+                        .font(.system(size: 14))
+                        .lineSpacing(2)
                         .foregroundStyle(secondaryText)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
-            if coordinator.environment.isVoiceSupported {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(OnboardingFocus.allCases) { focus in
-                        focusChoiceRow(focus)
-                    }
-                }
-                .frame(maxWidth: OnboardingLayout.welcomeMaxWidth)
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("Choose how you plan to use Rasc")
-            }
-
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 Button("Get started") {
                     coordinator.continueFromWelcome()
                 }
@@ -233,111 +222,80 @@ struct OnboardingView: View {
                 .accessibilityLabel("Get started")
 
                 HStack(spacing: 8) {
+                    Text("Free")
+                    Text("·")
+                    Text("Private on this Mac")
+                    Text("·")
                     Text("No account")
-                    Text("·")
-                    Text("Local SQLite")
-                    Text("·")
-                    Text("Works without AI")
                 }
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(metadataText)
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("No account required. Local SQLite. Works without AI.")
+                .accessibilityLabel("Free. Private on this Mac. No account required.")
             }
         }
         .frame(maxWidth: OnboardingLayout.welcomeMaxWidth)
         .accessibilityElement(children: .contain)
     }
 
-    private func focusChoiceRow(_ focus: OnboardingFocus) -> some View {
-        let isSelected = (coordinator.selectedFocus == focus)
-        return Button {
-            coordinator.selectFocus(focus)
-        } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: focus == .scratchpadAndVoice ? "waveform.and.mic" : "square.and.pencil")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(isSelected ? palette.noteText(for: colorScheme) : secondaryText)
-                    .frame(width: 24, height: 24)
-                    .padding(.top, 1)
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(focus.title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(palette.noteText(for: colorScheme))
-                    Text(focus.subtitle)
-                        .font(.system(size: 12))
-                        .foregroundStyle(secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
-                }
-
-                Spacer(minLength: 8)
-
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 15))
-                    .foregroundStyle(isSelected ? palette.noteText(for: colorScheme) : metadataText)
-                    .padding(.top, 2)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-            .background {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSelected ? palette.selectionFill(for: colorScheme) : palette.raisedFill(for: colorScheme))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(
-                                isSelected ? palette.focus(for: colorScheme) : palette.border(for: colorScheme),
-                                lineWidth: isSelected ? 1.5 : 1
-                            )
-                    }
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    private var welcomeSubtitle: String {
+        if coordinator.environment.isVoiceSupported {
+            return "Write or speak in a quick floating scratchpad, or dictate into any app."
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(focus.title)
-        .accessibilityValue(focus.subtitle)
-        .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
+        return "Summon a quiet floating scratchpad over anything you’re working on, and pick up anytime."
     }
 
-    // MARK: - Shortcut
+    // MARK: - Scratchpad Practice
 
-    private var shortcutContent: some View {
-        VStack(spacing: 22) {
-            VStack(spacing: 8) {
-                Text("One shortcut away.")
+    private var waitingForShortcutContent: some View {
+        let shortcutLabel = GlobalShortcutFormatting.currentToggleShortcutDisplay()
+        let hasVoiceScratchShortcut = globalShortcuts.trigger(for: .voiceScratchpad) != nil
+        let voiceScratchShortcut = globalShortcuts.displayString(for: .voiceScratchpad)
+
+        return VStack(spacing: 20) {
+            VStack(spacing: 7) {
+                Text("Summon Scratchpad anywhere.")
                     .font(.system(size: 24, weight: .medium))
-                    .tracking(-0.35)
+                    .tracking(-0.4)
                     .foregroundStyle(palette.noteText(for: colorScheme))
-
-                Text("Summon your scratchpad without switching windows.")
-                    .font(.body)
-                    .foregroundStyle(secondaryText)
                     .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+
+                Text(
+                    coordinator.environment.isVoiceSupported
+                        ? "Press \(shortcutLabel), type or speak a quick thought, then press Esc to park it."
+                        : "Press \(shortcutLabel), type a quick fragment, then press Esc to park it."
+                )
+                .font(.system(size: 13.5))
+                .foregroundStyle(secondaryText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             }
 
-            VStack(spacing: 14) {
-                Text("OPEN SCRATCHPAD")
-                    .font(.caption2.weight(.medium))
-                    .tracking(0.8)
-                    .foregroundStyle(metadataText)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("OPEN SCRATCHPAD")
+                            .font(.caption2.weight(.semibold))
+                            .tracking(0.8)
+                            .foregroundStyle(metadataText)
 
-                UnifiedShortcutRecorder(
-                    action: .toggleScratchpad,
-                    store: globalShortcuts,
-                    prominent: true,
-                    showsValidationError: true,
-                    showsClearButton: false
-                )
+                        Text("Click shortcut to customize")
+                            .font(.caption)
+                            .foregroundStyle(secondaryText)
+                    }
 
-                Text("Click to change. Supports chords (⌥\\) or a single modifier tap (⌥).")
-                    .font(.caption)
-                    .foregroundStyle(secondaryText)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+
+                    UnifiedShortcutRecorder(
+                        action: .toggleScratchpad,
+                        store: globalShortcuts,
+                        prominent: true,
+                        showsValidationError: true,
+                        showsClearButton: false
+                    )
+                    .scaleEffect(coordinator.shortcutKeycapPressed && !reduceMotion ? 0.96 : 1)
+                    .animation(RascMotion.keycapPress, value: coordinator.shortcutKeycapPressed)
+                }
 
                 if coordinator.needsAccessibilityForScratchpadShortcut {
                     contextualPermissionRow(
@@ -349,172 +307,199 @@ struct OnboardingView: View {
                     )
                     accessibilityGuidance
                 }
-            }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 20)
-            .frame(maxWidth: 420)
-            .onboardingFeatureSurface()
 
-            VStack(spacing: 10) {
-                Button("Continue") {
-                    coordinator.continueFromShortcut()
+                Divider().overlay(palette.border(for: colorScheme).opacity(0.45))
+
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: coordinator.environment.isVoiceSupported ? "waveform.and.mic" : "keyboard")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
+                        .frame(width: 20, height: 20)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(coordinator.environment.isVoiceSupported ? "Write or speak in the same space" : "Autosaves on every keystroke")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(palette.noteText(for: colorScheme))
+
+                        Text(
+                            coordinator.environment.isVoiceSupported
+                                ? (
+                                    hasVoiceScratchShortcut
+                                        ? "Start typing right away, or press \(voiceScratchShortcut) to speak straight into Scratchpad."
+                                        : "Start typing right away, or pair Scratchpad with Voice on the next step."
+                                )
+                                : "Closing with Esc never deletes your thought — reopen anytime to finish or Keep it."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: OnboardingLayout.cardMaxWidth)
+            .onboardingFeatureSurface()
+            .opacity(coordinator.isYieldingForShortcut ? 0.94 : 1)
+            .animation(RascMotion.surface(reduceMotion: reduceMotion), value: coordinator.isYieldingForShortcut)
+
+            VStack(spacing: 9) {
+                Button("Open Scratchpad") {
+                    Task { await coordinator.openScratchpadForPracticeDirectly() }
                 }
                 .buttonStyle(OnboardingProminentButtonStyle(fullWidth: false))
                 .frame(minWidth: OnboardingLayout.ctaMinWidth)
                 .disabled(!GlobalShortcutFormatting.hasValidToggleShortcut())
-                .keyboardShortcut(.defaultAction)
                 .focused($focusedTarget, equals: .shortcutContinue)
-                .accessibilityLabel("Continue")
+                .accessibilityLabel("Open Scratchpad")
 
-                Text("You can change all shortcuts anytime in Settings.")
-                    .font(.caption)
-                    .foregroundStyle(secondaryText)
+                Button("Continue without trying") {
+                    coordinator.skipScratchpadPractice()
+                }
+                .buttonStyle(.borderless)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(secondaryText)
+                .disabled(!GlobalShortcutFormatting.hasValidToggleShortcut())
             }
         }
-        .frame(maxWidth: 440)
-    }
-
-    // MARK: - Capture & Resume Practice
-
-    private var waitingForShortcutContent: some View {
-        let shortcutLabel = GlobalShortcutFormatting.currentToggleShortcutDisplay()
-        return VStack(spacing: 22) {
-            VStack(spacing: 8) {
-                Text("Try opening Rasc.")
-                    .font(.system(size: 24, weight: .medium))
-                    .tracking(-0.35)
-                    .foregroundStyle(palette.noteText(for: colorScheme))
-
-                Text("Press \(shortcutLabel), type a quick fragment, then press Esc to park it.")
-                    .font(.body)
-                    .foregroundStyle(secondaryText)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            ShortcutKeycapView(
-                label: shortcutLabel,
-                style: .prominent,
-                isPressed: coordinator.shortcutKeycapPressed
-            )
-            .padding(.horizontal, 28)
-            .padding(.vertical, 22)
-            .onboardingFeatureSurface()
-
-            Button("Open Scratchpad here") {
-                Task { await coordinator.openScratchpadForPracticeDirectly() }
-            }
-            .buttonStyle(.borderless)
-            .font(.caption.weight(.medium))
-            .foregroundStyle(secondaryText)
-            .accessibilityLabel("Open Scratchpad without shortcut")
-        }
-        .frame(maxWidth: 420)
-        .opacity(coordinator.isYieldingForShortcut ? 0.85 : 1)
-        .scaleEffect(coordinator.isYieldingForShortcut && !reduceMotion ? 0.99 : 1)
-        .animation(RascMotion.surface(reduceMotion: reduceMotion), value: coordinator.isYieldingForShortcut)
+        .frame(maxWidth: OnboardingLayout.cardMaxWidth)
         .accessibilityElement(children: .contain)
     }
 
     private var waitingToResumeContent: some View {
         let shortcutLabel = GlobalShortcutFormatting.currentToggleShortcutDisplay()
+        let keepShortcut = InternalShortcutStore.shared.displayString(for: .keep)
+        let refineShortcut = InternalShortcutStore.shared.displayString(for: .refine)
+        let voiceScratchShortcut = globalShortcuts.displayString(for: .voiceScratchpad)
+
         return VStack(spacing: 20) {
             VStack(spacing: 8) {
-                Text("Parked — and still saved.")
-                    .font(.system(size: 24, weight: .medium))
-                    .tracking(-0.35)
-                    .foregroundStyle(palette.noteText(for: colorScheme))
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                    Text("Saved automatically")
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(palette.subtleFill(for: colorScheme), in: Capsule())
 
-                Text("Your thought didn’t vanish when you closed it. Open Rasc once more to keep working or mark it Kept.")
-                    .font(.body)
+                Text("Parked — and still yours.")
+                    .font(.system(size: 24, weight: .medium))
+                    .tracking(-0.4)
+                    .foregroundStyle(palette.noteText(for: colorScheme))
+                    .multilineTextAlignment(.center)
+
+                Text("Press \(shortcutLabel) anytime to pick up where you left off.")
+                    .font(.system(size: 13.5))
                     .foregroundStyle(secondaryText)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            ShortcutKeycapView(
-                label: shortcutLabel,
-                style: .prominent,
-                isPressed: coordinator.shortcutKeycapPressed
-            )
-            .padding(.horizontal, 28)
-            .padding(.vertical, 18)
+            VStack(alignment: .leading, spacing: 10) {
+                completionCommandRow(
+                    title: "Keep in Home",
+                    detail: "Mark a finished thought so it stands out from rough scraps",
+                    shortcut: keepShortcut,
+                    isAccent: true
+                )
+
+                if coordinator.environment.isRefineAvailable {
+                    completionCommandRow(
+                        title: "Refine writing",
+                        detail: "Light on-device polish with a word-level diff before applying",
+                        shortcut: refineShortcut
+                    )
+                }
+
+                if coordinator.environment.isVoiceSupported, globalShortcuts.trigger(for: .voiceScratchpad) != nil {
+                    completionCommandRow(
+                        title: "Voice to Scratchpad",
+                        detail: "Speak a thought directly into a fresh scratch anytime",
+                        shortcut: voiceScratchShortcut
+                    )
+                } else {
+                    completionCommandRow(
+                        title: "Command Palette",
+                        detail: "Search notes, switch Voice, or open Settings",
+                        shortcut: InternalShortcutStore.shared.displayString(for: .commandPalette)
+                    )
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: OnboardingLayout.cardMaxWidth)
             .onboardingFeatureSurface()
 
-            VStack(spacing: 8) {
-                Button("Open again") {
-                    Task { await coordinator.openScratchpadForPracticeDirectly() }
+            VStack(spacing: 9) {
+                Button("Continue") {
+                    coordinator.continueFromResumeCard()
                 }
                 .buttonStyle(OnboardingProminentButtonStyle(fullWidth: false))
                 .frame(minWidth: OnboardingLayout.ctaMinWidth)
                 .keyboardShortcut(.defaultAction)
                 .focused($focusedTarget, equals: .resumeOpen)
 
-                Button("Skip resume step") {
-                    coordinator.continueFromResumeCard()
+                Button("Open again (\(shortcutLabel))") {
+                    Task { await coordinator.openScratchpadForPracticeDirectly() }
                 }
                 .buttonStyle(.borderless)
-                .font(.caption)
+                .font(.caption.weight(.medium))
                 .foregroundStyle(secondaryText)
             }
         }
-        .frame(maxWidth: 440)
+        .frame(maxWidth: OnboardingLayout.cardMaxWidth)
         .accessibilityElement(children: .contain)
     }
 
     // MARK: - Voice & Dictate
 
     private var voiceSetupContent: some View {
-        VStack(spacing: 16) {
+        let dictateHasText = !dictationPracticeDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
+        return VStack(spacing: 16) {
             VStack(spacing: 6) {
-                Text("Capture or dictate by voice.")
-                    .font(.system(size: 23, weight: .medium))
-                    .tracking(-0.35)
+                Text("Voice, where you need it.")
+                    .font(.system(size: 24, weight: .medium))
+                    .tracking(-0.4)
                     .foregroundStyle(palette.noteText(for: colorScheme))
 
-                Text("Two ways to speak. Audio stays on this Mac.")
-                    .font(.callout)
+                Text("Two ways to speak. Audio stays on your Mac, even offline.")
+                    .font(.system(size: 13.5))
                     .foregroundStyle(secondaryText)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 13) {
                 voiceActivationHeader
 
                 Divider().overlay(palette.border(for: colorScheme).opacity(0.45))
 
-                UnifiedShortcutRow(
-                    action: .voiceScratchpad,
-                    store: globalShortcuts,
+                voiceModeRow(
+                    symbol: "text.bubble",
                     title: "Voice to Scratchpad",
-                    subtitle: "Speaks a thought and opens it inside Rasc.",
-                    showsRestoreDefault: false
+                    subtitle: "Speak a rough thought and open it in Rasc to revisit or Keep.",
+                    action: .voiceScratchpad
                 )
 
-                UnifiedShortcutRow(
-                    action: .voiceDictate,
-                    store: globalShortcuts,
-                    title: "Dictate",
-                    subtitle: "Types directly where your cursor is in any app.",
-                    showsRestoreDefault: false
+                voiceModeRow(
+                    symbol: "waveform",
+                    title: "Dictate anywhere",
+                    subtitle: "Types straight at your cursor in any app, copies to clipboard, and logs locally.",
+                    action: .voiceDictate
                 )
-
-                Text("Dictate inserts at your cursor, copies to the clipboard, and saves a local copy. Change in Settings → Voice.")
-                    .font(.caption)
-                    .foregroundStyle(metadataText)
-                    .fixedSize(horizontal: false, vertical: true)
 
                 if voiceCapture.enabled && !coordinator.environment.isMicrophoneAuthorized {
                     if coordinator.environment.isMicrophoneDenied {
                         contextualPermissionRow(
-                            title: "Microphone access is turned off in System Settings. Allow Rasc under Privacy & Security → Microphone.",
+                            title: "Microphone access is off in System Settings. Allow Rasc under Privacy & Security → Microphone.",
                             buttonTitle: "Open Microphone Settings…",
                             action: { coordinator.openMicrophoneSettings() }
                         )
                     } else {
                         contextualPermissionRow(
-                            title: "Microphone access is needed when you start recording.",
+                            title: "Allow Microphone so Rasc can listen when you press a voice shortcut.",
                             buttonTitle: coordinator.isRequestingMicrophone ? "Waiting…" : "Allow Microphone…",
                             secondaryTitle: "Settings…",
                             action: {
@@ -527,7 +512,7 @@ struct OnboardingView: View {
 
                 if coordinator.needsAccessibilityForVoiceSetup {
                     contextualPermissionRow(
-                        title: "Allow Accessibility to type at your cursor or use one-key shortcuts.",
+                        title: "Allow Accessibility so Dictate can type at your cursor or respond to one-key triggers.",
                         buttonTitle: "Allow Accessibility…",
                         secondaryTitle: "Settings…",
                         action: { coordinator.requestAccessibilityPermission() },
@@ -537,27 +522,29 @@ struct OnboardingView: View {
                 }
 
                 if showsDictatePracticeField {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Try Dictate here")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(secondaryText)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text("Try Dictate here")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(secondaryText)
+                            Spacer(minLength: 8)
+                            if dictateHasText {
+                                Label("Captured", systemImage: "checkmark.circle.fill")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(palette.keepAccent(for: colorScheme))
+                            }
+                        }
+
                         TextField("Press \(globalShortcuts.displayString(for: .voiceDictate)) and say something…", text: $dictationPracticeDraft)
                             .textFieldStyle(.roundedBorder)
                             .font(.callout)
                             .focused($dictationPracticeFocused)
                             .onAppear {
-                                // The practice field is the point of this step;
-                                // make it the first responder so the user can
-                                // press the Dictate shortcut immediately. Defer
-                                // one run loop so SwiftUI has mounted the field.
                                 DispatchQueue.main.async {
                                     dictationPracticeFocused = true
                                 }
                             }
                             .onChange(of: dictationPracticeFocused) { _, focused in
-                                // Keep the field focused through the whole
-                                // Dictate cycle; the step's Continue button
-                                // must not reclaim focus while typing here.
                                 if focused { focusedTarget = nil }
                             }
                     }
@@ -565,28 +552,73 @@ struct OnboardingView: View {
                 }
             }
             .padding(16)
-            .frame(maxWidth: 480)
+            .frame(maxWidth: OnboardingLayout.completionMaxWidth)
             .onboardingFeatureSurface()
 
-            HStack(spacing: 12) {
-                Button("Continue") {
-                    coordinator.continueFromVoiceSetup()
+            VStack(spacing: 9) {
+                if voiceCapture.enabled || voiceCapture.setup == .installed {
+                    Button("Continue") {
+                        coordinator.continueFromVoiceSetup()
+                    }
+                    .buttonStyle(OnboardingProminentButtonStyle(fullWidth: false))
+                    .frame(minWidth: OnboardingLayout.ctaMinWidth)
+                    .keyboardShortcut(.defaultAction)
+                    .focused($focusedTarget, equals: .voiceContinue)
+                } else {
+                    Button("Enable Voice") {
+                        coordinator.enableVoiceSetup()
+                    }
+                    .buttonStyle(OnboardingProminentButtonStyle(fullWidth: false))
+                    .frame(minWidth: OnboardingLayout.ctaMinWidth)
+                    .keyboardShortcut(.defaultAction)
+                    .focused($focusedTarget, equals: .voiceContinue)
                 }
-                .buttonStyle(OnboardingProminentButtonStyle(fullWidth: false))
-                .frame(minWidth: 148)
-                .keyboardShortcut(.defaultAction)
-                .focused($focusedTarget, equals: .voiceContinue)
 
                 Button("Set up later") {
                     coordinator.skipVoiceSetup()
                 }
                 .buttonStyle(.borderless)
-                .font(.callout)
+                .font(.caption.weight(.medium))
                 .foregroundStyle(secondaryText)
             }
         }
-        .frame(maxWidth: 500)
+        .frame(maxWidth: OnboardingLayout.completionMaxWidth)
         .accessibilityElement(children: .contain)
+    }
+
+    private func voiceModeRow(
+        symbol: String,
+        title: String,
+        subtitle: String,
+        action: GlobalShortcutAction
+    ) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
+                .frame(width: 24, height: 24)
+                .background(palette.subtleFill(for: colorScheme), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(palette.noteText(for: colorScheme))
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 8)
+
+            UnifiedShortcutRecorder(
+                action: action,
+                store: globalShortcuts,
+                prominent: false,
+                showsValidationError: true,
+                showsClearButton: true
+            )
+        }
     }
 
     @ViewBuilder
@@ -629,10 +661,12 @@ struct OnboardingView: View {
                     .background(palette.subtleFill(for: colorScheme), in: Capsule())
             case .missing, .downloadFailed, .unchecked, .failed, .lowDiskSpace:
                 if !voiceCapture.enabled {
-                    Button("Enable Voice") {
-                        coordinator.enableVoiceSetup()
-                    }
-                    .buttonStyle(.bordered)
+                    Text(formattedSize(coordinator.voiceDownloadSizeBytes))
+                        .font(.caption.monospacedDigit().weight(.medium))
+                        .foregroundStyle(secondaryText)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(palette.subtleFill(for: colorScheme), in: Capsule())
                 } else {
                     Button("Download (\(formattedSize(coordinator.voiceDownloadSizeBytes)))") {
                         coordinator.downloadVoiceModel()
@@ -709,13 +743,13 @@ struct OnboardingView: View {
     private var completionContent: some View {
         VStack(spacing: 16) {
             VStack(spacing: 6) {
-                Text("You're ready.")
+                Text("You’re ready.")
                     .font(.system(size: 24, weight: .medium))
-                    .tracking(-0.35)
+                    .tracking(-0.4)
                     .foregroundStyle(palette.noteText(for: colorScheme))
 
                 Text(completionSubtitle)
-                    .font(.body)
+                    .font(.system(size: 13.5))
                     .foregroundStyle(secondaryText)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -731,46 +765,81 @@ struct OnboardingView: View {
                     .background(palette.subtleFill(for: colorScheme), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
 
-            VStack(spacing: 8) {
+            VStack(spacing: 10) {
                 completionCommandRow(
                     title: "Open Scratchpad",
-                    detail: "Capture anywhere and Esc to park",
+                    detail: voiceCapture.enabled ? "Write or speak, then Esc to park" : "Capture anywhere and Esc to park",
                     shortcut: GlobalShortcutFormatting.currentToggleShortcutDisplay()
                 )
+
+                if voiceCapture.enabled, globalShortcuts.trigger(for: .voiceScratchpad) != nil {
+                    completionCommandRow(
+                        title: "Voice to Scratchpad",
+                        detail: "Speak a rough thought straight into Rasc",
+                        shortcut: globalShortcuts.displayString(for: .voiceScratchpad)
+                    )
+                }
+
+                if voiceCapture.enabled, globalShortcuts.trigger(for: .voiceDictate) != nil {
+                    completionCommandRow(
+                        title: "Dictate",
+                        detail: "Speak into any text field at your cursor",
+                        shortcut: globalShortcuts.displayString(for: .voiceDictate)
+                    )
+                }
+
                 completionCommandRow(
                     title: "Open Home",
-                    detail: "Browse Kept & unfinished drafts",
+                    detail: voiceCapture.enabled
+                        ? "Browse Kept notes, drafts, and dictation log"
+                        : "Browse Kept notes and unfinished drafts",
                     shortcut: GlobalShortcutFormatting.currentHomeShortcutDisplay()
                 )
-                completionCommandRow(
-                    title: "Command Palette",
-                    detail: "Search, Keep, Voice, and Settings",
-                    shortcut: InternalShortcutStore.shared.displayString(for: .commandPalette)
-                )
             }
-            .padding(14)
+            .padding(16)
             .frame(maxWidth: OnboardingLayout.completionMaxWidth)
             .onboardingFeatureSurface()
 
-            VStack(spacing: 8) {
-                if coordinator.loginItemState == .requiresApproval {
-                    Text("Launch at Login needs approval in System Settings.")
+            VStack(spacing: 6) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Start Rasc at login")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(palette.noteText(for: colorScheme))
+
+                        Text(
+                            coordinator.loginItemState == .requiresApproval
+                                ? "Needs approval in System Settings → Login Items."
+                                : "Keeps your global shortcuts ready in the background."
+                        )
                         .font(.caption)
                         .foregroundStyle(secondaryText)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    Toggle(
+                        "Start Rasc at login",
+                        isOn: Binding(
+                            get: { coordinator.loginItemState.isEnabled },
+                            set: { coordinator.setLaunchAtLogin($0) }
+                        )
+                    )
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .disabled(coordinator.isUpdatingLoginItem)
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .frame(maxWidth: OnboardingLayout.completionMaxWidth)
+                .onboardingFeatureSurface()
 
                 if let loginError = coordinator.loginItemError {
                     Text(loginError)
                         .font(.caption)
                         .foregroundStyle(palette.destructiveText(for: colorScheme))
                 }
-
-                Button(coordinator.loginItemState.isEnabled ? "Launch at Login enabled" : "Enable Launch at Login") {
-                    coordinator.enableLaunchAtLogin()
-                }
-                .buttonStyle(.bordered)
-                .disabled(coordinator.loginItemState.isEnabled || coordinator.isUpdatingLoginItem)
-                .controlSize(.small)
             }
 
             VStack(spacing: 8) {
@@ -812,12 +881,13 @@ struct OnboardingView: View {
     private func completionCommandRow(
         title: String,
         detail: String,
-        shortcut: String
+        shortcut: String,
+        isAccent: Bool = false
     ) -> some View {
         HStack(spacing: 12) {
             Text(title)
                 .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(palette.noteText(for: colorScheme))
+                .foregroundStyle(isAccent ? palette.keepAccent(for: colorScheme) : palette.noteText(for: colorScheme))
                 .frame(width: OnboardingLayout.commandTitleWidth, alignment: .leading)
                 .lineLimit(1)
 
@@ -836,15 +906,16 @@ struct OnboardingView: View {
     private func onboardingProgressIndicator(_ progress: (current: Int, total: Int)) -> some View {
         HStack(spacing: 6) {
             ForEach(1...progress.total, id: \.self) { step in
-                Circle()
+                Capsule(style: .continuous)
                     .fill(
                         step <= progress.current
                             ? palette.homeSectionLabel(for: colorScheme)
-                            : palette.homeSectionLabel(for: colorScheme).opacity(0.26)
+                            : palette.homeSectionLabel(for: colorScheme).opacity(0.24)
                     )
-                    .frame(width: 5, height: 5)
+                    .frame(width: step == progress.current ? 18 : 6, height: 4)
             }
         }
+        .animation(RascMotion.micro(reduceMotion: reduceMotion), value: progress.current)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Step \(progress.current) of \(progress.total)")
     }
@@ -895,19 +966,17 @@ struct OnboardingView: View {
         let message: String
         switch coordinator.presentedStep {
         case .welcome:
-            message = "Welcome to Rasc. Choose how you plan to use Rasc."
-        case .shortcut:
-            message = "Open Scratchpad shortcut. Press Continue when ready."
-        case .capturePractice, .refinePractice:
+            message = "Welcome to Rasc. A place for unfinished thoughts."
+        case .shortcut, .capturePractice, .refinePractice:
             if coordinator.captureSubstep == .waitingToResume {
-                message = "Draft parked and saved. Open Rasc once more to continue or keep your thought."
+                message = "Draft parked and saved automatically. Continue when ready."
             } else if coordinator.captureSubstep == .waitingForShortcut {
-                message = "Try opening Rasc with \(GlobalShortcutFormatting.currentToggleShortcutDisplay())."
+                message = "Summon Scratchpad anywhere with \(GlobalShortcutFormatting.currentToggleShortcutDisplay())."
             } else {
                 return
             }
         case .voiceSetup:
-            message = "Capture or dictate by voice."
+            message = "Voice, where you need it."
         case .completion:
             message = "You're ready."
         case .finished:

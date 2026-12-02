@@ -112,6 +112,8 @@ struct OnboardingScratchpadGuidance: Equatable, Sendable {
     var showKeepHint = false
     var isResumeBeat = false
     var canShowRefineHint = true
+    var isVoiceSupported = false
+    var isVoiceEnabled = false
     var unavailablePresentation: OnboardingRefineUnavailablePresentation?
 
     init(isActive: Bool) {
