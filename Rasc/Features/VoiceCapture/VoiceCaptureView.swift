@@ -222,17 +222,13 @@ struct VoiceStatusView: View {
         }
     }
 
-    private var activeOrbState: RascOrbState? {
-        guard !showsConfirmation else { return nil }
+    private var isDrawnActive: Bool {
+        guard !showsConfirmation else { return false }
         switch capture.phase {
-        case .listening, .finishing:
-            return .listening
-        case .waitingForModel, .transcribing:
-            return .refining
-        case .checking, .starting, .saving, .opening:
-            return .connecting
+        case .listening, .finishing, .waitingForModel, .transcribing, .checking, .starting, .saving, .opening:
+            return true
         default:
-            return nil
+            return false
         }
     }
 
@@ -287,15 +283,11 @@ struct VoiceStatusView: View {
 
     @ViewBuilder
     private var leadingBadge: some View {
-        if let orbState = activeOrbState {
-            ZStack {
-                Circle()
-                    .fill(palette.focus(for: scheme).opacity(scheme == .dark ? 0.14 : 0.08))
-                Circle()
-                    .strokeBorder(palette.focus(for: scheme).opacity(scheme == .dark ? 0.24 : 0.16), lineWidth: 1)
-                RascOrb(state: orbState, size: .inline, decorative: true)
-            }
-            .frame(width: 28, height: 28)
+        if isDrawnActive {
+            VoiceDrawnBadge(
+                phase: capture.phase,
+                input: capture.inputLevel
+            )
             .accessibilityHidden(true)
         } else {
             Image(systemName: icon)
@@ -656,6 +648,54 @@ final class VoiceInputLevel: ObservableObject {
     }
 }
 
+private struct VoiceDrawnBadge: View {
+    let phase: VoiceCapture.Phase
+    @ObservedObject var input: VoiceInputLevel
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var smoothedLevel: Double = 0
+
+    private var rawNormalizedLevel: Double {
+        min(1, max(0, Double((20 * log10(max(input.rms, 0.00001)) + 56) / 40)))
+    }
+
+    private var drawnPhase: RascDrawnPhase {
+        let level = smoothedLevel > 0 || rawNormalizedLevel == 0 ? smoothedLevel : rawNormalizedLevel
+        switch phase {
+        case .listening, .finishing:
+            return .listening(level: level)
+        case .waitingForModel, .transcribing:
+            return .shaping
+        default:
+            return .preparing
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(palette.subtleFill(for: scheme))
+            Circle()
+                .strokeBorder(palette.border(for: scheme).opacity(0.55), lineWidth: 1)
+            RascDrawnMark(phase: drawnPhase)
+        }
+        .frame(width: 28, height: 28)
+        .onChange(of: input.rms) { _, _ in
+            let next = rawNormalizedLevel
+            let duration = next > smoothedLevel ? 0.065 : 0.14
+            if reduceMotion {
+                smoothedLevel = next
+            } else {
+                withAnimation(.easeOut(duration: duration)) {
+                    smoothedLevel = next
+                }
+            }
+        }
+    }
+}
+
 private struct VoiceLevelMeter: View {
     @ObservedObject var input: VoiceInputLevel
     @Environment(\.rascPalette) private var palette
@@ -663,7 +703,9 @@ private struct VoiceLevelMeter: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var smoothedLevel: Double = 0
 
-    private static let barWeights: [Double] = [0.42, 0.72, 0.94, 1.0, 0.94, 0.72, 0.42]
+    // Organic cadence echoing `voice-wave` drawn ink strokes from rasc.app
+    private static let barWeights: [Double] = [0.36, 0.68, 0.94, 0.72, 1.0, 0.62, 0.34]
+    private static let restingHeights: [Double] = [2.2, 2.9, 3.5, 3.0, 3.8, 2.8, 2.2]
 
     var body: some View {
         let normalized = min(1, max(0, Double((20 * log10(max(input.rms, 0.00001)) + 56) / 40)))
@@ -674,11 +716,11 @@ private struct VoiceLevelMeter: View {
             ForEach(0..<Self.barWeights.count, id: \.self) { index in
                 let weight = Self.barWeights[index]
                 let shaped = pow(level, 0.85) * weight
-                let barHeight = 3.0 + shaped * 14.0
+                let barHeight = Self.restingHeights[index] + shaped * 13.5
                 Capsule(style: .continuous)
                     .fill(isSpeaking ? palette.noteText(for: scheme) : palette.secondaryText(for: scheme))
-                    .frame(width: 2, height: barHeight)
-                    .opacity(isSpeaking ? 0.35 + shaped * 0.60 : 0.36)
+                    .frame(width: 1.75, height: barHeight)
+                    .opacity(isSpeaking ? 0.36 + shaped * 0.60 : 0.36)
             }
         }
         .frame(width: 26, height: 18)

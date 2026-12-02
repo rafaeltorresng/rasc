@@ -212,7 +212,7 @@ struct RascOrb: View {
 
 // Retained NSHostingViews can keep servicing TimelineView after orderOut.
 // Observe the actual AppKit window instead of assuming SwiftUI pauses it.
-private struct OrbWindowVisibilityReader: NSViewRepresentable {
+struct OrbWindowVisibilityReader: NSViewRepresentable {
     @Binding var isVisible: Bool
 
     func makeNSView(context: Context) -> OrbWindowVisibilityView {

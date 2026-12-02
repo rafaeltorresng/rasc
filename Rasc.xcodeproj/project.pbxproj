@@ -73,6 +73,7 @@
 		010000000000000000000031 /* OnboardingScratchpadOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000031 /* OnboardingScratchpadOverlay.swift */; };
 		010000000000000000000032 /* GlobalShortcutFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000032 /* GlobalShortcutFormatting.swift */; };
 		010000000000000000000033 /* RascOrb.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000033 /* RascOrb.swift */; };
+		0100000000000000000000A1 /* RascDrawnMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0200000000000000000000A1 /* RascDrawnMark.swift */; };
 		010000000000000000000039 /* ThinkingOrbsKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000003 /* ThinkingOrbsKit */; };
 		010000000000000000000034 /* OnboardingStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000034 /* OnboardingStoreTests.swift */; };
 		010000000000000000000084 /* SparkleUpdaterConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000084 /* SparkleUpdaterConfigurationTests.swift */; };
@@ -267,6 +268,7 @@
 		020000000000000000000031 /* OnboardingScratchpadOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Onboarding/OnboardingScratchpadOverlay.swift; sourceTree = SOURCE_ROOT; };
 		020000000000000000000032 /* GlobalShortcutFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/GlobalShortcutFormatting.swift; sourceTree = SOURCE_ROOT; };
 		020000000000000000000033 /* RascOrb.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/UI/RascOrb.swift; sourceTree = SOURCE_ROOT; };
+		0200000000000000000000A1 /* RascDrawnMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/UI/RascDrawnMark.swift; sourceTree = SOURCE_ROOT; };
 		020000000000000000000034 /* OnboardingStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingStoreTests.swift; sourceTree = "<group>"; };
 		020000000000000000000084 /* SparkleUpdaterConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparkleUpdaterConfigurationTests.swift; sourceTree = "<group>"; };
 		020000000000000000000035 /* OnboardingEligibilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingEligibilityTests.swift; sourceTree = "<group>"; };
@@ -473,6 +475,7 @@
 				0B00000000000000000000B1 /* VoiceTextInsertion.swift */,
 				0B00000000000000000000D1 /* UnifiedShortcuts.swift */,
 				020000000000000000000033 /* RascOrb.swift */,
+				0200000000000000000000A1 /* RascDrawnMark.swift */,
 				020000000000000000000037 /* RascMotion.swift */,
 				02000000000000000000003C /* RascSurfaceShell.swift */,
 				020000000000000000000038 /* ShortcutKeycapView.swift */,
@@ -781,6 +784,7 @@
 				0B00000000000000000000B2 /* VoiceTextInsertion.swift in Sources */,
 				0B00000000000000000000D2 /* UnifiedShortcuts.swift in Sources */,
 				010000000000000000000033 /* RascOrb.swift in Sources */,
+				0100000000000000000000A1 /* RascDrawnMark.swift in Sources */,
 				010000000000000000000037 /* RascMotion.swift in Sources */,
 				01000000000000000000003D /* RascSurfaceShell.swift in Sources */,
 				010000000000000000000038 /* ShortcutKeycapView.swift in Sources */,

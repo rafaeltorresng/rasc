@@ -185,7 +185,7 @@ struct ScratchpadView: View {
                     .lineLimit(1)
             } else if session.surface == .refining {
                 HStack(spacing: 8) {
-                    RascOrb(state: .refining, size: .inline, decorative: true)
+                    RascDrawnMark(phase: .shaping)
                     Text("Refining…")
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
