@@ -108,13 +108,11 @@ struct OnboardingBehaviorTests {
         )
         #expect(unsupported.selectedFocus == .scratchpadOnly)
         #expect(!unsupported.showsVoiceStepInFlow)
-        #expect(unsupported.progressStepCount == 3)
+        #expect(unsupported.progressStepCount == 2)
         unsupported.resetOnboardingStateOnly()
         #expect(unsupported.isActive)
 
         unsupported.continueFromWelcome()
-        #expect(unsupported.presentedStep == .shortcut)
-        unsupported.continueFromShortcut()
         #expect(unsupported.presentedStep == .capturePractice)
         #expect(unsupported.captureSubstep == .waitingForShortcut)
 
@@ -122,14 +120,14 @@ struct OnboardingBehaviorTests {
         #expect(unsupported.captureSubstep == .liveCapture)
         #expect(!unsupported.scratchpadGuidance.canShowRefineHint)
 
-        // Meaningful draft -> Esc hides -> Beat 2 waitingToResume.
+        // Meaningful draft -> Esc hides -> parked confirmation (waitingToResume).
         unsupported.sessionTextDidChange("Ideia em andamento")
         #expect(unsupported.scratchpadGuidance.showEscapeHint)
         #expect(!unsupported.scratchpadGuidance.showRefineHint)
         unsupported.panelDidHide()
         #expect(unsupported.captureSubstep == .waitingToResume)
 
-        // Second shortcut invocation enters Beat 2 resume with Keep guidance.
+        // Optional second shortcut invocation enters live resume with Keep guidance.
         #expect(await unsupported.handleGlobalShortcut())
         #expect(unsupported.captureSubstep == .liveResume)
         #expect(unsupported.scratchpadGuidance.isResumeBeat)
@@ -188,15 +186,15 @@ struct OnboardingBehaviorTests {
 
         #expect(coordinator.selectedFocus == .scratchpadAndVoice)
         #expect(coordinator.showsVoiceStepInFlow)
-        #expect(coordinator.progressStepCount == 4)
+        #expect(coordinator.progressStepCount == 3)
         #expect(coordinator.dictationDelivery == .insertAtCursor)
         #expect(coordinator.dictationAlsoCopiesToClipboard)
         #expect(coordinator.dictationSaveCopyInRasc)
         coordinator.resetOnboardingStateOnly()
 
-        // Selecting scratchpadOnly bypasses Voice setup; selecting scratchpadAndVoice routes through it.
+        // Welcome goes straight into Scratchpad capture, then Voice Setup.
         coordinator.continueFromWelcome()
-        coordinator.continueFromShortcut()
+        #expect(coordinator.presentedStep == .capturePractice)
         #expect(await coordinator.handleGlobalShortcut())
         coordinator.sessionTextDidChange("Nota de teste")
         coordinator.panelDidHide()
@@ -266,7 +264,6 @@ struct OnboardingBehaviorTests {
 
         // Advance replay through steps and finish/dismiss without clearing established flags.
         coordinator.continueFromWelcome()
-        coordinator.continueFromShortcut()
         #expect(await coordinator.handleGlobalShortcut())
         coordinator.sessionTextDidChange("Treino no replay")
         coordinator.panelDidHide()
@@ -378,14 +375,13 @@ struct OnboardingBehaviorTests {
                 )
                 c.resetOnboardingStateOnly()
                 c.continueFromWelcome()
-                c.continueFromShortcut()
-                c.continueFromResumeCard()
+                c.skipScratchpadPractice()
                 return c
             }()),
             width: RascWindowMetrics.onboarding.width,
             height: RascWindowMetrics.onboarding.height,
             scheme: .dark,
-            name: "onboarding-v2-voice-denied-mic-dark"
+            name: "onboarding-v3-voice-denied-mic-dark"
         )
 
         // Render ready-to-dictate state ("Try Dictate here" field visible).
@@ -429,14 +425,13 @@ struct OnboardingBehaviorTests {
         )
         readyCoordinator.resetOnboardingStateOnly()
         readyCoordinator.continueFromWelcome()
-        readyCoordinator.continueFromShortcut()
-        readyCoordinator.continueFromResumeCard()
+        readyCoordinator.skipScratchpadPractice()
         try renderer.renderPNG(
             OnboardingView(coordinator: readyCoordinator),
             width: RascWindowMetrics.onboarding.width,
             height: RascWindowMetrics.onboarding.height,
             scheme: .light,
-            name: "onboarding-v2-voice-dictate-ready-light"
+            name: "onboarding-v3-voice-dictate-ready-light"
         )
 
         // Verify dynamic Keep shortcut displays in completion subtitle when customized.
@@ -459,8 +454,7 @@ struct OnboardingBehaviorTests {
         )
         customCoordinator.resetOnboardingStateOnly()
         customCoordinator.continueFromWelcome()
-        customCoordinator.continueFromShortcut()
-        customCoordinator.continueFromResumeCard()
+        customCoordinator.skipScratchpadPractice()
         customCoordinator.continueFromVoiceSetup()
         #expect(customCoordinator.presentedStep == .completion)
         try renderer.renderPNG(
@@ -468,7 +462,7 @@ struct OnboardingBehaviorTests {
             width: RascWindowMetrics.onboarding.width,
             height: RascWindowMetrics.onboarding.height,
             scheme: .light,
-            name: "onboarding-v2-completion-custom-keep-light"
+            name: "onboarding-v3-completion-custom-keep-light"
         )
     }
 
@@ -499,32 +493,42 @@ struct OnboardingBehaviorTests {
                 width: RascWindowMetrics.onboarding.width,
                 height: RascWindowMetrics.onboarding.height,
                 scheme: scheme,
-                name: "onboarding-v2-welcome-\(scheme)"
+                name: "onboarding-v3-welcome-\(scheme)"
             )
         }
 
         coordinator.continueFromWelcome()
+        for scheme in [ColorScheme.light, .dark] {
+            try renderer.renderPNG(
+                OnboardingView(coordinator: coordinator),
+                width: RascWindowMetrics.onboarding.width,
+                height: RascWindowMetrics.onboarding.height,
+                scheme: scheme,
+                name: "onboarding-v3-scratchpad-\(scheme)"
+            )
+        }
         try renderer.renderPNG(
             OnboardingView(coordinator: coordinator),
             width: 560,
             height: 480,
             scheme: .light,
-            name: "onboarding-v2-shortcut-narrow"
+            name: "onboarding-v3-scratchpad-narrow"
         )
 
-        coordinator.continueFromShortcut()
         #expect(await coordinator.handleGlobalShortcut())
         coordinator.sessionTextDidChange("Fragmento inicial")
         coordinator.panelDidHide()
         #expect(coordinator.captureSubstep == .waitingToResume)
 
-        try renderer.renderPNG(
-            OnboardingView(coordinator: coordinator),
-            width: RascWindowMetrics.onboarding.width,
-            height: RascWindowMetrics.onboarding.height,
-            scheme: .light,
-            name: "onboarding-v2-resume-light"
-        )
+        for scheme in [ColorScheme.light, .dark] {
+            try renderer.renderPNG(
+                OnboardingView(coordinator: coordinator),
+                width: RascWindowMetrics.onboarding.width,
+                height: RascWindowMetrics.onboarding.height,
+                scheme: scheme,
+                name: "onboarding-v3-parked-\(scheme)"
+            )
+        }
 
         try renderer.renderPNG(
             OnboardingScratchpadOverlay(
@@ -542,7 +546,7 @@ struct OnboardingBehaviorTests {
             width: 520,
             height: 84,
             scheme: .dark,
-            name: "onboarding-v2-overlay-resume-dark"
+            name: "onboarding-v3-overlay-resume-dark"
         )
 
         coordinator.continueFromResumeCard()
@@ -553,7 +557,7 @@ struct OnboardingBehaviorTests {
                 width: RascWindowMetrics.onboarding.width,
                 height: RascWindowMetrics.onboarding.height,
                 scheme: scheme,
-                name: "onboarding-v2-voice-\(scheme)"
+                name: "onboarding-v3-voice-\(scheme)"
             )
         }
         try renderer.renderPNG(
@@ -561,7 +565,7 @@ struct OnboardingBehaviorTests {
             width: 560,
             height: 480,
             scheme: .dark,
-            name: "onboarding-v2-voice-narrow-dark"
+            name: "onboarding-v3-voice-narrow-dark"
         )
 
         coordinator.continueFromVoiceSetup()
@@ -572,7 +576,7 @@ struct OnboardingBehaviorTests {
                 width: RascWindowMetrics.onboarding.width,
                 height: RascWindowMetrics.onboarding.height,
                 scheme: scheme,
-                name: "onboarding-v2-completion-\(scheme)"
+                name: "onboarding-v3-completion-\(scheme)"
             )
         }
     }

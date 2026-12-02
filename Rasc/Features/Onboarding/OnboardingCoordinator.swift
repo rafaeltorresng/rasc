@@ -61,7 +61,7 @@ final class OnboardingCoordinator {
     }
 
     var progressStepCount: Int {
-        showsVoiceStepInFlow ? 4 : 3
+        showsVoiceStepInFlow ? 3 : 2
     }
 
     var isVoiceEnabled: Bool {
@@ -281,24 +281,24 @@ final class OnboardingCoordinator {
     }
 
     func continueFromWelcome() {
+        refreshEnvironmentSync()
         if !isReplaying {
             store.focus = selectedFocus
-            store.persistProgress(step: .shortcut)
+            store.persistProgress(step: .capturePractice, captureSubstep: .waitingForShortcut)
         }
-        refreshEnvironmentSync()
-        presentedStep = .shortcut
+        presentedStep = .capturePractice
+        captureSubstep = .waitingForShortcut
+        isYieldingForShortcut = true
+        windowController.resignKey()
         Task { await refreshEnvironmentAsync() }
     }
 
     func continueFromShortcut() {
-        refreshEnvironmentSync()
-        presentedStep = .capturePractice
-        captureSubstep = .waitingForShortcut
-        if !isReplaying {
-            store.persistProgress(step: .capturePractice, captureSubstep: .waitingForShortcut)
-        }
-        isYieldingForShortcut = true
-        windowController.resignKey()
+        continueFromWelcome()
+    }
+
+    func skipScratchpadPractice() {
+        advanceAfterPractice()
     }
 
     func openScratchpadForPracticeDirectly() async {
@@ -380,16 +380,22 @@ final class OnboardingCoordinator {
     }
 
     func enableLaunchAtLogin() {
+        setLaunchAtLogin(true)
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
         isUpdatingLoginItem = true
         loginItemError = nil
         defer { isUpdatingLoginItem = false }
 
         do {
-            try loginItemController.setEnabled(true)
+            try loginItemController.setEnabled(enabled)
             refreshLoginItemState()
         } catch {
             refreshLoginItemState()
-            loginItemError = "Couldn't enable Launch at Login. You can try again in Settings."
+            loginItemError = enabled
+                ? "Couldn't enable Launch at Login. You can try again in Settings."
+                : "Couldn't update Launch at Login. You can change it in Settings."
         }
     }
 
@@ -411,6 +417,8 @@ final class OnboardingCoordinator {
             guidance.showKeepHint = true
             guidance.isResumeBeat = true
             guidance.canShowRefineHint = environment.isRefineAvailable
+            guidance.isVoiceSupported = environment.isVoiceSupported
+            guidance.isVoiceEnabled = voiceCapture.enabled
             scratchpadGuidance = guidance
             panelController?.scratchpadGuidance = guidance
 
@@ -428,6 +436,8 @@ final class OnboardingCoordinator {
 
         var guidance = OnboardingScratchpadGuidance(isActive: true)
         guidance.canShowRefineHint = environment.isRefineAvailable
+        guidance.isVoiceSupported = environment.isVoiceSupported
+        guidance.isVoiceEnabled = voiceCapture.enabled
         scratchpadGuidance = guidance
         panelController?.scratchpadGuidance = guidance
 
@@ -465,6 +475,9 @@ final class OnboardingCoordinator {
         environment.isAccessibilityTrusted = accessibilityTrusted()
         environment.isVoiceModelInstalled = voiceCapture.setup == .installed || voiceCapture.setup == .preparing
         voiceCapture.refreshAccessibilityStatus()
+        if presentedStep == .completion {
+            refreshLoginItemState()
+        }
     }
 
     func refreshEnvironmentAsync() async {
@@ -631,6 +644,9 @@ final class OnboardingCoordinator {
 
     private func restorePersistedState() {
         presentedStep = store.step == .finished ? .welcome : store.step
+        if presentedStep == .shortcut {
+            presentedStep = .capturePractice
+        }
         captureSubstep = store.captureSubstep
         practiceWasKept = store.practiceKept
 
