@@ -2081,4 +2081,22 @@ struct VoiceAudioPipelineTests {
         let selectedStrongChannel = captured.samples.allSatisfy { $0 > 0.2 }
         #expect(selectedStrongChannel)
     }
+
+    @Test func micBufferResetRateIfEmptyAdaptsBeforeFirstFrameAndLocksAfterward() throws {
+        let buffer = MicBuffer(rate: 48_000, maxDurationSeconds: 10)
+        #expect(!buffer.hasReceivedFrames)
+        #expect(buffer.resetRateIfEmpty(16_000))
+        #expect(buffer.rate == 16_000)
+
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+        let pcm = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 160))
+        pcm.frameLength = 160
+        if let ch = pcm.floatChannelData {
+            for i in 0..<160 { ch[0][i] = 0.05 }
+        }
+        buffer.append(pcm)
+        #expect(buffer.hasReceivedFrames)
+        #expect(!buffer.resetRateIfEmpty(24_000))
+        #expect(buffer.rate == 16_000)
+    }
 }
