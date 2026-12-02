@@ -293,3 +293,254 @@ struct RascDrawnMark: View {
         return path
     }
 }
+
+// MARK: - Shared Helper
+
+private func buildSmoothInkCurve(through points: [CGPoint]) -> Path {
+    var path = Path()
+    guard let first = points.first else { return path }
+    path.move(to: first)
+    guard points.count > 1 else { return path }
+
+    for index in 1..<(points.count - 1) {
+        let current = points[index]
+        let next = points[index + 1]
+        let mid = CGPoint(x: (current.x + next.x) * 0.5, y: (current.y + next.y) * 0.5)
+        path.addQuadCurve(to: mid, control: current)
+    }
+    if let last = points.last {
+        path.addLine(to: last)
+    }
+    return path
+}
+
+// MARK: - Quiet Drawn Vignettes (Empty states & Editorial pauses)
+
+/// Quiet hand-drawn ink vignettes aligned with `HeroInkTraces` and `RoughVignette` on rasc.app.
+/// Static at rest (`Quiet at rest` in DESIGN-SYSTEM.md), rendered crisply via `Canvas`.
+struct RascDrawnVignette: View {
+    enum Kind {
+        /// Loose coil of ink settling into a calm horizontal line with trailing ink bead.
+        case unfinishedThought
+        /// Hand-drawn voice strokes echoing `voice-wave` for dictation empty states.
+        case voiceWaves
+        /// Two open strokes suggesting an unsearched blank sheet.
+        case openSearch
+        /// Short calligraphic rule divider used in quiet onboarding moments.
+        case shortRule
+
+        var defaultSize: CGSize {
+            switch self {
+            case .unfinishedThought: CGSize(width: 128, height: 28)
+            case .voiceWaves: CGSize(width: 96, height: 28)
+            case .openSearch: CGSize(width: 76, height: 22)
+            case .shortRule: CGSize(width: 72, height: 10)
+            }
+        }
+    }
+
+    let kind: Kind
+    var size: CGSize? = nil
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let resolvedSize = size ?? kind.defaultSize
+        let ink = palette.noteText(for: colorScheme)
+        let ghost = palette.secondaryText(for: colorScheme)
+
+        Canvas(rendersAsynchronously: false) { context, canvasSize in
+            let ref = kind.defaultSize
+            guard ref.width > 0, ref.height > 0 else { return }
+            context.scaleBy(
+                x: canvasSize.width / ref.width,
+                y: canvasSize.height / ref.height
+            )
+
+            switch kind {
+            case .unfinishedThought:
+                drawUnfinishedThought(in: &context, ink: ink, ghost: ghost)
+            case .voiceWaves:
+                drawVoiceWaves(in: &context, ink: ink, ghost: ghost)
+            case .openSearch:
+                drawOpenSearch(in: &context, ink: ink, ghost: ghost)
+            case .shortRule:
+                drawShortRule(in: &context, ink: ink, ghost: ghost)
+            }
+        }
+        .frame(width: resolvedSize.width, height: resolvedSize.height)
+        .accessibilityHidden(true)
+    }
+
+    private func drawUnfinishedThought(in context: inout GraphicsContext, ink: Color, ghost: Color) {
+        let points: [CGPoint] = (0...44).map { idx in
+            let u = Double(idx) / 44.0
+            let x = 6.0 + u * 108.0
+            let decay = pow(max(0, 1.0 - u / 0.56), 1.7)
+            let rise = sin(.pi * min(1.0, u / 0.56))
+            let wave = sin(u * .pi * 5.2 + 0.4) * 7.8 + cos(u * .pi * 3.1) * 1.4
+            let micro = 0.35 * sin(u * 13.0)
+            let y = 14.5 - rise * decay * wave + micro
+            return CGPoint(x: x, y: y)
+        }
+
+        var ghostPath = buildSmoothInkCurve(through: points.map { CGPoint(x: $0.x - 0.6, y: $0.y + 1.4) })
+        context.stroke(
+            ghostPath,
+            with: .color(ghost.opacity(0.24)),
+            style: StrokeStyle(lineWidth: 1.05, lineCap: .round, lineJoin: .round)
+        )
+
+        let mainPath = buildSmoothInkCurve(through: points)
+        context.stroke(
+            mainPath,
+            with: .color(ink.opacity(0.66)),
+            style: StrokeStyle(lineWidth: 1.45, lineCap: .round, lineJoin: .round)
+        )
+
+        let bead = CGRect(x: 118.5 - 2.1, y: 14.5 - 2.1, width: 4.2, height: 4.2)
+        context.fill(Path(ellipseIn: bead), with: .color(ink.opacity(0.72)))
+        ghostPath = Path()
+        _ = ghostPath
+    }
+
+    private func drawVoiceWaves(in context: inout GraphicsContext, ink: Color, ghost: Color) {
+        let heights: [Double] = [7, 13, 20, 14, 23, 12, 17, 9, 6]
+        let bends: [Double] = [0.25, -0.35, 0.4, -0.2, 0.35, -0.3, 0.25, -0.2, 0.15]
+        let startX = 12.0
+        let stepX = 9.0
+        let midY = 14.0
+
+        for (index, height) in heights.enumerated() {
+            let x = startX + Double(index) * stepX
+            let half = height * 0.5
+            let bend = bends[index]
+
+            var ghostBar = Path()
+            ghostBar.move(to: CGPoint(x: x + 0.9, y: midY - half + 0.6))
+            ghostBar.addQuadCurve(
+                to: CGPoint(x: x + 0.9, y: midY + half + 0.6),
+                control: CGPoint(x: x + 0.9 + bend, y: midY + 0.6)
+            )
+            context.stroke(
+                ghostBar,
+                with: .color(ghost.opacity(0.22)),
+                style: StrokeStyle(lineWidth: 1.1, lineCap: .round)
+            )
+
+            var bar = Path()
+            bar.move(to: CGPoint(x: x, y: midY - half))
+            bar.addQuadCurve(
+                to: CGPoint(x: x, y: midY + half),
+                control: CGPoint(x: x + bend, y: midY)
+            )
+            context.stroke(
+                bar,
+                with: .color(ink.opacity(0.64)),
+                style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
+            )
+        }
+    }
+
+    private func drawOpenSearch(in context: inout GraphicsContext, ink: Color, ghost: Color) {
+        let leftPts: [CGPoint] = (0...16).map { i in
+            let u = Double(i) / 16.0
+            return CGPoint(x: 6 + u * 26, y: 11 + sin(u * .pi) * 1.4 - 0.5)
+        }
+        let rightPts: [CGPoint] = (0...14).map { i in
+            let u = Double(i) / 14.0
+            return CGPoint(x: 42 + u * 26, y: 11 - sin(u * .pi) * 1.1 + 0.4)
+        }
+        context.stroke(
+            buildSmoothInkCurve(through: leftPts),
+            with: .color(ink.opacity(0.55)),
+            style: StrokeStyle(lineWidth: 1.4, lineCap: .round)
+        )
+        context.stroke(
+            buildSmoothInkCurve(through: rightPts),
+            with: .color(ghost.opacity(0.50)),
+            style: StrokeStyle(lineWidth: 1.25, lineCap: .round)
+        )
+    }
+
+    private func drawShortRule(in context: inout GraphicsContext, ink: Color, ghost: Color) {
+        let pts: [CGPoint] = (0...20).map { i in
+            let u = Double(i) / 20.0
+            return CGPoint(x: 4 + u * 64, y: 5 + sin(u * .pi * 1.4) * 0.85)
+        }
+        context.stroke(
+            buildSmoothInkCurve(through: pts.map { CGPoint(x: $0.x, y: $0.y + 1.0) }),
+            with: .color(ghost.opacity(0.22)),
+            style: StrokeStyle(lineWidth: 1.0, lineCap: .round)
+        )
+        context.stroke(
+            buildSmoothInkCurve(through: pts),
+            with: .color(ink.opacity(0.52)),
+            style: StrokeStyle(lineWidth: 1.35, lineCap: .round)
+        )
+    }
+}
+
+// MARK: - Small Drawn Badge Glyphs (Onboarding voice pathways)
+
+struct RascDrawnBadgeGlyph: View {
+    enum Kind {
+        case inkLine
+        case voiceStroke
+    }
+
+    let kind: Kind
+    var size: CGFloat = 15
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let ink = palette.homeSectionLabel(for: colorScheme)
+
+        Canvas(rendersAsynchronously: false) { context, canvasSize in
+            let s = min(canvasSize.width, canvasSize.height) / 16.0
+            guard s > 0 else { return }
+            context.scaleBy(x: s, y: s)
+
+            switch kind {
+            case .inkLine:
+                let wavePts: [CGPoint] = (0...16).map { i in
+                    let u = Double(i) / 16.0
+                    let x = 2.0 + u * 12.0
+                    let decay = max(0, 1.0 - u / 0.72)
+                    let y = 8.2 - sin(u * .pi * 2.5) * 2.4 * decay
+                    return CGPoint(x: x, y: y)
+                }
+                context.stroke(
+                    buildSmoothInkCurve(through: wavePts),
+                    with: .color(ink),
+                    style: StrokeStyle(lineWidth: 1.45, lineCap: .round, lineJoin: .round)
+                )
+                context.fill(
+                    Path(ellipseIn: CGRect(x: 13.0, y: 7.4, width: 1.8, height: 1.8)),
+                    with: .color(ink)
+                )
+            case .voiceStroke:
+                let bars: [(x: Double, h: Double, bend: Double)] = [
+                    (3.2, 5.2, 0.2),
+                    (6.4, 9.6, -0.25),
+                    (9.6, 11.4, 0.25),
+                    (12.8, 6.4, -0.15)
+                ]
+                for bar in bars {
+                    var p = Path()
+                    p.move(to: CGPoint(x: bar.x, y: 8.0 - bar.h * 0.5))
+                    p.addQuadCurve(
+                        to: CGPoint(x: bar.x, y: 8.0 + bar.h * 0.5),
+                        control: CGPoint(x: bar.x + bar.bend, y: 8.0)
+                    )
+                    context.stroke(p, with: .color(ink), style: StrokeStyle(lineWidth: 1.45, lineCap: .round))
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
