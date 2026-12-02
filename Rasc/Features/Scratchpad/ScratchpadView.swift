@@ -264,14 +264,16 @@ struct ScratchpadView: View {
             .accessibilityHint(PaletteCommand.newScratch.accessibilityHint)
             .help("New Scratch (\(InternalShortcutStore.shared.displayString(for: .newScratch)))")
 
-            reservedChromeButton(
-                title: "Refine",
-                shortcut: InternalShortcutStore.shared.displayString(for: .refine),
-                isVisible: showsRefineAction,
-                action: { session.startRefinement() }
-            )
-            .accessibilityLabel("Refine")
-            .help("Refine thought (\(InternalShortcutStore.shared.displayString(for: .refine)))")
+            if session.document?.hasImages != true {
+                reservedChromeButton(
+                    title: "Refine",
+                    shortcut: InternalShortcutStore.shared.displayString(for: .refine),
+                    isVisible: showsRefineAction,
+                    action: { session.startRefinement() }
+                )
+                .accessibilityLabel("Refine")
+                .help("Refine thought (\(InternalShortcutStore.shared.displayString(for: .refine)))")
+            }
 
             reservedChromeButton(
                 title: session.isActiveNoteKept ? "Unkeep" : "Keep",
@@ -1337,12 +1339,24 @@ final class ListTextView: NSTextView {
             let line = text.lineRange(for: NSRange(location: location, length: 0))
             let style = NSMutableParagraphStyle()
             style.lineSpacing = RascSurfaceMetrics.noteLineSpacing
+            if lineContainsImageAttachment(line) {
+                style.paragraphSpacingBefore = 6
+                style.paragraphSpacing = 6
+            }
             if line.length >= 2, text.substring(with: NSRange(location: location, length: 2)) == marker {
                 style.headIndent = (marker as NSString).size(withAttributes: [.font: bodyFont]).width
             }
             layoutManager.addTemporaryAttribute(.paragraphStyle, value: style, forCharacterRange: line)
             location = NSMaxRange(line)
         }
+    }
+
+    private func lineContainsImageAttachment(_ line: NSRange) -> Bool {
+        let end = NSMaxRange(line)
+        for index in line.location..<end where imageAttachment(at: index) != nil {
+            return true
+        }
+        return false
     }
 }
 
