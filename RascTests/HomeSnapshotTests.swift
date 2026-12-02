@@ -486,8 +486,8 @@ struct HomeSnapshotTests {
         }
         #expect(micCapture.phase == .listening)
         micCapture.inputLevel.update(0.085)
-        try renderPNG(VoiceStatusView(capture: micCapture), width: 452, height: 78, scheme: .light, name: "voice-hud-listening-light")
-        try renderPNG(VoiceStatusView(capture: micCapture), width: 452, height: 78, scheme: .dark, name: "voice-hud-listening-dark")
+        try renderPNG(VoiceStatusView(capture: micCapture), width: 472, height: 78, scheme: .light, name: "voice-hud-listening-light")
+        try renderPNG(VoiceStatusView(capture: micCapture), width: 472, height: 78, scheme: .dark, name: "voice-hud-listening-dark")
 
         micCapture.finish()
         let trDeadline = Date().addingTimeInterval(2)
@@ -495,16 +495,16 @@ struct HomeSnapshotTests {
             try? await Task.sleep(for: .milliseconds(10))
         }
         #expect(micCapture.phase == .transcribing)
-        try renderPNG(VoiceStatusView(capture: micCapture), width: 452, height: 78, scheme: .light, name: "voice-hud-transcribing-light")
-        try renderPNG(VoiceStatusView(capture: micCapture), width: 452, height: 78, scheme: .dark, name: "voice-hud-transcribing-dark")
+        try renderPNG(VoiceStatusView(capture: micCapture), width: 472, height: 78, scheme: .light, name: "voice-hud-transcribing-light")
+        try renderPNG(VoiceStatusView(capture: micCapture), width: 472, height: 78, scheme: .dark, name: "voice-hud-transcribing-dark")
         await gate.resume(with: "Cancel clean")
         let readyDeadline = Date().addingTimeInterval(2)
         while micCapture.phase != .ready, Date() < readyDeadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
         if micCapture.phase == .ready {
-            try renderPNG(VoiceStatusView(capture: micCapture), width: 452, height: 78, scheme: .light, name: "voice-hud-ready-light")
-            try renderPNG(VoiceStatusView(capture: micCapture), width: 452, height: 78, scheme: .dark, name: "voice-hud-ready-dark")
+            try renderPNG(VoiceStatusView(capture: micCapture), width: 472, height: 78, scheme: .light, name: "voice-hud-ready-light")
+            try renderPNG(VoiceStatusView(capture: micCapture), width: 472, height: 78, scheme: .dark, name: "voice-hud-ready-dark")
         }
         micCapture.cancel()
 
@@ -528,8 +528,8 @@ struct HomeSnapshotTests {
             try? await Task.sleep(for: .milliseconds(10))
         }
         #expect(deniedCapture.phase == .issue(.permission))
-        try renderPNG(VoiceStatusView(capture: deniedCapture), width: 452, height: 78, scheme: .light, name: "voice-hud-permission-light")
-        try renderPNG(VoiceStatusView(capture: deniedCapture), width: 452, height: 78, scheme: .dark, name: "voice-hud-permission-dark")
+        try renderPNG(VoiceStatusView(capture: deniedCapture), width: 472, height: 78, scheme: .light, name: "voice-hud-permission-light")
+        try renderPNG(VoiceStatusView(capture: deniedCapture), width: 472, height: 78, scheme: .dark, name: "voice-hud-permission-dark")
 
         let micErrorCapture = VoiceCapture(
             preferences: voiceDefaults,
@@ -551,8 +551,8 @@ struct HomeSnapshotTests {
             try? await Task.sleep(for: .milliseconds(10))
         }
         if micErrorCapture.phase == .issue(.microphone) {
-            try renderPNG(VoiceStatusView(capture: micErrorCapture), width: 452, height: 78, scheme: .light, name: "voice-hud-mic-unavailable-light")
-            try renderPNG(VoiceStatusView(capture: micErrorCapture), width: 452, height: 78, scheme: .dark, name: "voice-hud-mic-unavailable-dark")
+            try renderPNG(VoiceStatusView(capture: micErrorCapture), width: 472, height: 78, scheme: .light, name: "voice-hud-mic-unavailable-light")
+            try renderPNG(VoiceStatusView(capture: micErrorCapture), width: 472, height: 78, scheme: .dark, name: "voice-hud-mic-unavailable-dark")
         }
         micErrorCapture.cancel()
 

@@ -995,7 +995,7 @@ struct VoiceCaptureTests {
 
         for scheme in [ColorScheme.light, .dark] {
             let renderer = HomeSnapshotTests()
-            try renderer.renderPNG(VoiceStatusView(capture: capture), width: 452, height: 78,
+            try renderer.renderPNG(VoiceStatusView(capture: capture), width: 472, height: 78,
                                    scheme: scheme, name: "voice-listening-\(scheme)")
         }
         capture.cancel()
@@ -1223,7 +1223,7 @@ struct VoiceCaptureTests {
         for scheme in [ColorScheme.light, .dark] {
             try renderer.renderPNG(
                 VoiceStatusView(capture: capture),
-                width: 452,
+                width: 472,
                 height: 78,
                 scheme: scheme,
                 name: "voice-confirm-discard-\(scheme)"
