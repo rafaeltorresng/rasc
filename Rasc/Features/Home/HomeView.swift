@@ -3,26 +3,26 @@ import SwiftUI
 
 private enum HomeLayout {
     static let contentMaxWidth: CGFloat = 1_200
-    static let readingColumnMaxWidth: CGFloat = 760
+    static let readingColumnMaxWidth: CGFloat = 880
     static let horizontalPadding: CGFloat = 32
-    static let actionZoneTopPadding: CGFloat = 18
-    static let actionZoneBottomPadding: CGFloat = 14
-    static let contentTopPadding: CGFloat = 12
+    static let actionZoneTopPadding: CGFloat = 16
+    static let actionZoneBottomPadding: CGFloat = 12
+    static let contentTopPadding: CGFloat = 16
     static let contentBottomPadding: CGFloat = 44
-    static let temporalGroupSpacing: CGFloat = 24
-    static let temporalLabelSpacing: CGFloat = 8
+    static let temporalGroupSpacing: CGFloat = 26
+    static let temporalLabelSpacing: CGFloat = 10
     static let keptToTemporalExtraSpacing: CGFloat = 4
     static let searchMinWidth: CGFloat = 200
-    static let searchMaxWidth: CGFloat = 400
+    static let searchMaxWidth: CGFloat = 420
     static let identitySpacing: CGFloat = 9
-    static let actionZoneSpacing: CGFloat = 14
+    static let actionZoneSpacing: CGFloat = 12
     static let quietStateMinHeight: CGFloat = 240
     static let emptyStateMaxWidth: CGFloat = 360
-    static let emptyStateSpacing: CGFloat = 14
+    static let emptyStateSpacing: CGFloat = 16
     static let emptyStateCTACornerRadius: CGFloat = 10
-    static let gridItemMinWidth: CGFloat = 300
+    static let gridItemMinWidth: CGFloat = 290
     static let gridSpacing: CGFloat = 12
-    static let gridItemCornerRadius: CGFloat = 10
+    static let gridItemCornerRadius: CGFloat = 12
     static let cardExcerptLineLimit = 4
     static let cardTitleFontSize: CGFloat = 15
     static let cardExcerptFontSize: CGFloat = 12.5
@@ -76,12 +76,23 @@ struct HomeView: View {
             }
 
             homeContentColumn {
-                HStack {
+                HStack(alignment: .center, spacing: 12) {
                     HomeBrowseScopeToggle(selection: $session.browseView)
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 8)
+                    if let summary = browseSummaryLabel {
+                        Text(summary)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.metadataText(for: colorScheme))
+                            .lineLimit(1)
+                    }
                 }
-                .padding(.bottom, 6)
+                .padding(.bottom, 10)
             }
+
+            Rectangle()
+                .fill(palette.border(for: colorScheme).opacity(0.60))
+                .frame(height: 1)
 
             if session.showsEmptyHome {
                 homeContentColumn {
@@ -159,34 +170,25 @@ struct HomeView: View {
                 .padding(.bottom, 8)
             }
             if let error = session.actionErrorMessage {
-                HStack(spacing: 12) {
-                    Text(error).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
+                homeFeedbackBanner(error, foreground: palette.noteText(for: colorScheme)) {
                     if let retryAction { Button("Retry", action: retryAction) }
                     else if session.hasUndoableDiscard { Button("Undo") { Task { await session.undoDiscard() } } }
                     Button("Dismiss") { session.actionErrorMessage = nil; retryAction = nil }
                 }
-                .font(.callout)
-                .padding(.horizontal, HomeLayout.horizontalPadding)
-                .padding(.vertical, 12)
-                .accessibilityElement(children: .contain)
             } else if session.hasUndoableDiscard {
-                HStack {
-                    Text(session.lastDiscardBatch.count > 1 ? "\(session.lastDiscardBatch.count) thoughts discarded." : "Thought discarded.")
-                        .foregroundStyle(palette.secondaryText(for: colorScheme))
-                    Spacer()
+                homeFeedbackBanner(
+                    session.lastDiscardBatch.count > 1 ? "\(session.lastDiscardBatch.count) thoughts discarded." : "Thought discarded.",
+                    foreground: palette.secondaryText(for: colorScheme)
+                ) {
                     Button("Undo") { Task { await session.undoDiscard() } }
                 }
-                .font(.callout)
-                .padding(.horizontal, HomeLayout.horizontalPadding)
-                .padding(.vertical, 12)
             } else if let copyFeedback {
-                Text(copyFeedback)
-                    .font(.callout)
-                    .foregroundStyle(palette.secondaryText(for: colorScheme))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, HomeLayout.horizontalPadding)
-                    .padding(.vertical, 12)
+                homeFeedbackBanner(
+                    copyFeedback,
+                    foreground: palette.secondaryText(for: colorScheme)
+                ) {
+                    EmptyView()
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -325,16 +327,55 @@ struct HomeView: View {
 
             HomeNewScratchButton(style: .header, action: onNewScratch)
 
-            RascSettingsLink {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(palette.secondaryText(for: colorScheme))
-                    .frame(width: 26, height: 26)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Settings")
-            .help("Settings")
+            HomeSettingsIconButton()
         }
+    }
+
+    private func homeFeedbackBanner<Actions: View>(
+        _ text: String,
+        foreground: Color,
+        @ViewBuilder actions: () -> Actions
+    ) -> some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(palette.border(for: colorScheme).opacity(0.65))
+                .frame(height: 1)
+
+            HStack(spacing: 12) {
+                Text(text)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(foreground)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 6) {
+                    actions()
+                }
+                .buttonStyle(HomePillButtonStyle())
+            }
+            .padding(.horizontal, HomeLayout.horizontalPadding)
+            .padding(.vertical, 10)
+        }
+        .background(palette.raisedFill(for: colorScheme))
+        .accessibilityElement(children: .contain)
+    }
+
+    private var browseSummaryLabel: String? {
+        guard !session.showsEmptyHome else { return nil }
+        if session.isSearching {
+            let count = session.searchResults.count
+            return count == 1 ? "1 match" : "\(count) matches"
+        }
+        let total = session.displayedNotes.count
+        guard total > 0 else { return nil }
+        if session.browseView == .dictationHistory {
+            return total == 1 ? "1 dictation" : "\(total) dictations"
+        }
+        if session.keptCount > 0 {
+            return "\(total) \(total == 1 ? "thought" : "thoughts") · \(session.keptCount) kept"
+        }
+        return total == 1 ? "1 thought" : "\(total) thoughts"
     }
 
     private var historyHint: some View {
@@ -395,42 +436,52 @@ struct HomeView: View {
 
             VStack(spacing: HomeLayout.emptyStateSpacing) {
                 if session.browseView == .thoughts {
-                    Text("Your thoughts")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
-                        .accessibilityAddTraits(.isHeader)
+                    RascDrawnVignette(kind: .unfinishedThought)
+                        .padding(.bottom, 2)
 
-                    VStack(spacing: 8) {
-                        Text("Nothing here yet.")
-                            .font(.system(size: 17, weight: .medium))
-                            .foregroundStyle(.primary.opacity(0.9))
+                    VStack(spacing: 10) {
+                        Text("Your thoughts")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
+                            .accessibilityAddTraits(.isHeader)
 
-                        Text("Your thoughts appear here as you write.")
-                            .font(.system(size: 13))
-                            .foregroundStyle(palette.homeSupportingText(for: colorScheme))
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
+                        VStack(spacing: 6) {
+                            Text("Nothing here yet.")
+                                .font(.system(size: 18, weight: .medium))
+                                .foregroundStyle(.primary.opacity(0.92))
+
+                            Text("Your thoughts appear here as you write.")
+                                .font(.system(size: 13))
+                                .foregroundStyle(palette.homeSupportingText(for: colorScheme))
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
 
                     HomeNewScratchButton(style: .prominent, action: onNewScratch)
                         .keyboardShortcut(.defaultAction)
-                        .padding(.top, 6)
+                        .padding(.top, 4)
                 } else {
-                    Text("Dictation history")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
-                        .accessibilityAddTraits(.isHeader)
+                    RascDrawnVignette(kind: .voiceWaves)
+                        .padding(.bottom, 2)
 
-                    VStack(spacing: 8) {
-                        Text("No dictations yet.")
-                            .font(.system(size: 17, weight: .medium))
-                            .foregroundStyle(.primary.opacity(0.9))
+                    VStack(spacing: 10) {
+                        Text("Dictation history")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
+                            .accessibilityAddTraits(.isHeader)
 
-                        Text("Local copies of your Dictate transcripts appear here when history saving is enabled in Settings.")
-                            .font(.system(size: 13))
-                            .foregroundStyle(palette.homeSupportingText(for: colorScheme))
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
+                        VStack(spacing: 6) {
+                            Text("No dictations yet.")
+                                .font(.system(size: 18, weight: .medium))
+                                .foregroundStyle(.primary.opacity(0.92))
+
+                            Text("Local copies of your Dictate transcripts appear here when history saving is enabled in Settings.")
+                                .font(.system(size: 13))
+                                .foregroundStyle(palette.homeSupportingText(for: colorScheme))
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
             }
@@ -578,23 +629,30 @@ struct HomeView: View {
 
                 if index < notes.count - 1 {
                     Rectangle()
-                        .fill(.primary.opacity(0.055))
+                        .fill(palette.border(for: colorScheme).opacity(0.45))
                         .frame(height: 1)
+                        .padding(.horizontal, 12)
                 }
             }
         }
     }
 
     private func quietStateLabel(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 15))
-            .foregroundStyle(palette.secondaryText(for: colorScheme))
-            .frame(
-                maxWidth: .infinity,
-                minHeight: HomeLayout.quietStateMinHeight,
-                alignment: .center
-            )
-            .accessibilityLabel(text)
+        VStack(spacing: 12) {
+            if session.showsNoSearchResults {
+                RascDrawnVignette(kind: .openSearch)
+            }
+            Text(text)
+                .font(.system(size: 14.5))
+                .foregroundStyle(palette.secondaryText(for: colorScheme))
+        }
+        .frame(
+            maxWidth: .infinity,
+            minHeight: HomeLayout.quietStateMinHeight,
+            alignment: .center
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(text)
     }
 
     private func openSelectedNote() {
@@ -696,18 +754,32 @@ struct HomeView: View {
     }
 
     private func sectionTitle(for group: HomeBrowseGroup) -> some View {
-        HStack(spacing: 8) {
-            Text(group.sectionTitle.uppercased())
-                .font(.system(size: 10.5, weight: .semibold))
-                .tracking(0.8)
-
+        HStack(spacing: 7) {
             if case .kept = group.kind {
-                Text("\(session.keptCount)")
+                Circle()
+                    .fill(palette.keepAccent(for: colorScheme))
+                    .frame(width: 5.5, height: 5.5)
+                    .accessibilityHidden(true)
+
+                Text(group.sectionTitle.uppercased())
                     .font(.system(size: 10.5, weight: .semibold))
+                    .tracking(0.85)
+                    .foregroundStyle(palette.keepAccent(for: colorScheme))
+
+                Text("\(session.keptCount)")
+                    .font(.system(size: 10, weight: .semibold))
                     .monospacedDigit()
+                    .foregroundStyle(palette.keepAccent(for: colorScheme))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
+                    .background(palette.keepFill(for: colorScheme), in: Capsule(style: .continuous))
+            } else {
+                Text(group.sectionTitle.uppercased())
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .tracking(0.85)
+                    .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
             }
         }
-        .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
         .accessibilityAddTraits(.isHeader)
     }
 
@@ -761,6 +833,14 @@ struct ThoughtSearchField: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear search")
                     .help("Clear search")
+                } else if !isFocused.wrappedValue {
+                    Text("⌘F")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(palette.metadataText(for: colorScheme))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(palette.subtleFill(for: colorScheme), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .accessibilityHidden(true)
                 }
             }
         }
@@ -799,7 +879,7 @@ private struct HomeNoteRowView: View {
     @FocusState private var rowIsFocused: Bool
 
     private var showsTrailingActions: Bool {
-        isHovered || isSelected
+        isHovered
     }
 
     private var rowExcerpt: String? {
@@ -815,40 +895,41 @@ private struct HomeNoteRowView: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
-            Button {
-                handleClick()
-            } label: {
-                rowContent
-            }
-            .buttonStyle(.plain)
-            .focused($rowIsFocused)
-            .onChange(of: rowIsFocused) { _, focused in if focused { onSelect() } }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(accessibilityLabel)
-            .accessibilityHint(showsSelectionIndicator ? "Press Space to select or deselect" : "Press Return to open")
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
-
+        Button {
+            handleClick()
+        } label: {
+            rowContent
+                .padding(.trailing, showsTrailingActions ? 32 : 0)
+        }
+        .buttonStyle(.plain)
+        .focused($rowIsFocused)
+        .onChange(of: rowIsFocused) { _, focused in if focused { onSelect() } }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityHint(showsSelectionIndicator ? "Press Space to select or deselect" : "Press Return to open")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: noteTextSize == .large ? 54 : 48, alignment: .center)
+        .overlay(alignment: .trailing) {
             noteActionsMenu
+                .padding(.trailing, 12)
                 .opacity(showsTrailingActions ? 1 : 0)
                 .allowsHitTesting(showsTrailingActions)
                 .disabled(!showsTrailingActions)
                 .accessibilityHidden(!showsTrailingActions)
         }
-        .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, minHeight: noteTextSize == .large ? 52 : 46, alignment: .center)
-        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         .background {
             if isSelected {
-                RascTransientSelectionBackground(cornerRadius: 8)
+                RascTransientSelectionBackground(cornerRadius: 9)
             } else if isHovered {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .fill(palette.subtleFill(for: colorScheme))
             }
         }
         .overlay {
             if showsSelectionIndicator && isKeyboardFocused && !isSelected {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .strokeBorder(palette.focus(for: colorScheme).opacity(0.7), lineWidth: 1.25)
                     .allowsHitTesting(false)
             }
@@ -863,25 +944,18 @@ private struct HomeNoteRowView: View {
 
     private var rowContent: some View {
         HStack(alignment: .center, spacing: 16) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
                 if showsSelectionIndicator {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(isSelected ? Color.primary : palette.metadataText(for: colorScheme))
                         .accessibilityHidden(true)
                         .frame(width: 16)
                 }
 
-                Image(systemName: "bookmark.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(palette.metadataText(for: colorScheme))
-                    .opacity(note.isKept && showsKeptIndicator ? 1 : 0)
-                    .accessibilityHidden(true)
-                    .frame(width: 14)
-
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 2.5) {
                     Text(RascSearchMatch.highlighted(note.displayTitle, query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
-                        .font(.system(size: noteTextSize.points(13.5), weight: .medium))
+                        .font(.system(size: noteTextSize.points(13.5), weight: .semibold))
                         .foregroundStyle(palette.noteText(for: colorScheme, fallback: .primary.opacity(0.92)))
                         .lineLimit(1)
                         .multilineTextAlignment(.leading)
@@ -889,7 +963,7 @@ private struct HomeNoteRowView: View {
 
                     if let excerpt = rowExcerpt {
                         Text(RascSearchMatch.highlighted(excerpt, query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
-                            .font(.system(size: noteTextSize.points(12)))
+                            .font(.system(size: noteTextSize.points(12.5)))
                             .foregroundStyle(palette.noteText(for: colorScheme, fallback: palette.secondaryText(for: colorScheme)))
                             .lineLimit(1)
                             .multilineTextAlignment(.leading)
@@ -900,7 +974,26 @@ private struct HomeNoteRowView: View {
 
             Spacer(minLength: 0)
 
-            HStack(alignment: .center, spacing: 6) {
+            HStack(alignment: .center, spacing: 7) {
+                if note.isKept && showsKeptIndicator {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(palette.keepAccent(for: colorScheme))
+                            .frame(width: 4.5, height: 4.5)
+                        Text("Kept")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(palette.keepAccent(for: colorScheme))
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(palette.keepFill(for: colorScheme), in: Capsule(style: .continuous))
+                }
+                if note.hasImages {
+                    Image(systemName: "photo")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(palette.metadataText(for: colorScheme))
+                        .accessibilityLabel("Contains image")
+                }
                 if showsDictationOriginIndicator && note.origin == .dictation {
                     Image(systemName: "mic")
                         .font(.system(size: 10.5, weight: .medium))
@@ -915,7 +1008,7 @@ private struct HomeNoteRowView: View {
                     .lineLimit(1)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: noteTextSize == .large ? 52 : 46, alignment: .center)
+        .frame(maxWidth: .infinity, minHeight: noteTextSize == .large ? 54 : 48, alignment: .center)
         .contentShape(Rectangle())
     }
 
@@ -982,6 +1075,73 @@ private struct HomeNoteRowView: View {
     }
 }
 
+private struct HomeSettingsIconButton: View {
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    var body: some View {
+        RascSettingsLink {
+            Image(systemName: "gearshape")
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(isHovered ? palette.noteText(for: colorScheme) : palette.secondaryText(for: colorScheme))
+                .frame(width: 28, height: 28)
+                .background {
+                    if isHovered {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(palette.subtleFill(for: colorScheme))
+                    }
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
+        .accessibilityLabel("Settings")
+        .help("Settings")
+    }
+}
+
+private struct HomePillButtonStyle: ButtonStyle {
+    var role: ButtonRole? = nil
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    private var isDestructive: Bool { role == .destructive }
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(isDestructive ? palette.destructiveText(for: colorScheme) : palette.noteText(for: colorScheme))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(
+                        isDestructive
+                            ? palette.destructiveText(for: colorScheme).opacity(configuration.isPressed || isHovered ? 0.14 : 0.08)
+                            : (configuration.isPressed || isHovered ? palette.selectionFill(for: colorScheme) : palette.subtleFill(for: colorScheme))
+                    )
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(
+                        isDestructive
+                            ? palette.destructiveText(for: colorScheme).opacity(0.24)
+                            : palette.border(for: colorScheme).opacity(0.65),
+                        lineWidth: 1
+                    )
+            }
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
+            .onHover { isHovered = $0 }
+    }
+}
+
 private struct HomeNewScratchButton: View {
     enum Style {
         case header
@@ -996,15 +1156,15 @@ private struct HomeNewScratchButton: View {
 
         var horizontalPadding: CGFloat {
             switch self {
-            case .header: 11
-            case .prominent: 14
+            case .header: 12
+            case .prominent: 16
             }
         }
 
         var verticalPadding: CGFloat {
             switch self {
             case .header: 7
-            case .prominent: 8
+            case .prominent: 9
             }
         }
     }
@@ -1014,7 +1174,6 @@ private struct HomeNewScratchButton: View {
 
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
 
@@ -1022,78 +1181,22 @@ private struct HomeNewScratchButton: View {
         Button(action: action) {
             Label("New Scratch", systemImage: "plus")
                 .font(.system(size: style.fontSize, weight: .semibold))
-                .foregroundStyle(labelColor)
+                .foregroundStyle(palette.actionPrimaryLabel(for: colorScheme))
                 .padding(.horizontal, style.horizontalPadding)
                 .padding(.vertical, style.verticalPadding)
-                .background(buttonBackground)
-                .overlay(buttonBorder)
+                .background {
+                    RoundedRectangle(
+                        cornerRadius: HomeLayout.emptyStateCTACornerRadius,
+                        style: .continuous
+                    )
+                    .fill(palette.actionPrimaryFill(for: colorScheme).opacity(isHovered ? 0.90 : 1.0))
+                }
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
         .accessibilityLabel("New Scratch")
-    }
-
-    private var labelColor: Color {
-        style == .prominent
-            ? palette.actionPrimaryLabel(for: colorScheme)
-            : Color.primary
-    }
-
-    @ViewBuilder
-    private var buttonBackground: some View {
-        RoundedRectangle(
-            cornerRadius: HomeLayout.emptyStateCTACornerRadius,
-            style: .continuous
-        )
-        .fill(
-            style == .prominent
-                ? palette.actionPrimaryFill(for: colorScheme)
-                : palette.homeCardFill(for: colorScheme)
-        )
-        .overlay {
-            if style == .header {
-                RoundedRectangle(
-                    cornerRadius: HomeLayout.emptyStateCTACornerRadius,
-                    style: .continuous
-                )
-                .strokeBorder(
-                    palette.innerHighlight(for: colorScheme),
-                    lineWidth: 1
-                )
-            }
-        }
-        .overlay {
-            if isHovered {
-                RoundedRectangle(
-                    cornerRadius: HomeLayout.emptyStateCTACornerRadius,
-                    style: .continuous
-                )
-                .fill(
-                    style == .prominent
-                        ? palette.actionPrimaryLabel(for: colorScheme).opacity(0.08)
-                        : palette.subtleFill(for: colorScheme)
-                )
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var buttonBorder: some View {
-        if style == .header {
-            RoundedRectangle(
-                cornerRadius: HomeLayout.emptyStateCTACornerRadius,
-                style: .continuous
-            )
-            .strokeBorder(
-                palette.homeCardBorder(
-                    for: colorScheme,
-                    isHovered: isHovered,
-                    increasedContrast: colorSchemeContrast == .increased
-                ),
-                lineWidth: 0.85
-            )
-        }
+        .help("New Scratch (⌘N)")
     }
 }
 
@@ -1248,6 +1351,7 @@ private struct HomeNoteCardView: View {
     @Environment(\.noteTextSize) private var noteTextSize
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var isHovered = false
     @FocusState private var cardIsFocused: Bool
 
@@ -1264,11 +1368,11 @@ private struct HomeNoteCardView: View {
     }
 
     private var showsTrailingActions: Bool {
-        isHovered || isSelected
+        isHovered
     }
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack(alignment: .bottomTrailing) {
             Button {
                 handleClick()
             } label: {
@@ -1282,29 +1386,27 @@ private struct HomeNoteCardView: View {
             .accessibilityHint(showsSelectionIndicator ? "Press Space to select or deselect" : "Press Return to open")
             .accessibilityAddTraits(isSelected ? .isSelected : [])
 
-            VStack(alignment: .trailing, spacing: 4) {
-                Text(timestamp)
-                    .font(.system(size: 11, weight: .medium))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .hidden()
-                    .accessibilityHidden(true)
-
-                noteActionsMenu
-                    .opacity(showsTrailingActions ? 1 : 0)
-                    .allowsHitTesting(showsTrailingActions)
-                    .disabled(!showsTrailingActions)
-                    .accessibilityHidden(!showsTrailingActions)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            noteActionsMenu
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .opacity(showsTrailingActions ? 1 : 0)
+                .allowsHitTesting(showsTrailingActions)
+                .disabled(!showsTrailingActions)
+                .accessibilityHidden(!showsTrailingActions)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 102, maxHeight: .infinity, alignment: .topLeading)
         .contentShape(RoundedRectangle(cornerRadius: HomeLayout.gridItemCornerRadius, style: .continuous))
         .background {
             ZStack {
                 RoundedRectangle(cornerRadius: HomeLayout.gridItemCornerRadius, style: .continuous)
                     .fill(palette.homeCardFill(for: colorScheme))
+                    .shadow(
+                        color: .black.opacity(
+                            colorScheme == .dark || reduceTransparency ? 0 : (isHovered ? 0.06 : 0.03)
+                        ),
+                        radius: isHovered ? 6 : 3,
+                        y: isHovered ? 2 : 1
+                    )
                     .overlay {
                         RoundedRectangle(cornerRadius: HomeLayout.gridItemCornerRadius, style: .continuous)
                             .strokeBorder(
@@ -1338,25 +1440,16 @@ private struct HomeNoteCardView: View {
     }
 
     private var cardContent: some View {
-        HStack(alignment: .top, spacing: 9) {
-            if showsSelectionIndicator {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(isSelected ? Color.primary : palette.metadataText(for: colorScheme))
-                    .frame(width: 16)
-                    .padding(.top, 1.5)
-                    .accessibilityHidden(true)
-            }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if showsSelectionIndicator {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(isSelected ? Color.primary : palette.metadataText(for: colorScheme))
+                        .frame(width: 16)
+                        .accessibilityHidden(true)
+                }
 
-            Image(systemName: "bookmark.fill")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(palette.metadataText(for: colorScheme))
-                .opacity(note.isKept && showsKeptIndicator ? 1 : 0)
-                .frame(width: 14)
-                .padding(.top, 3.5)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 3) {
                 Text(RascSearchMatch.highlighted(note.displayTitle, query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
                     .font(.system(size: noteTextSize.points(HomeLayout.cardTitleFontSize), weight: .semibold))
                     .foregroundStyle(palette.noteText(for: colorScheme, fallback: .primary.opacity(0.92)))
@@ -1364,20 +1457,15 @@ private struct HomeNoteCardView: View {
                     .multilineTextAlignment(.leading)
                     .truncationMode(.tail)
 
-                if let excerpt = cardExcerpt {
-                    Text(RascSearchMatch.highlighted(excerpt, query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
-                        .font(.system(size: noteTextSize.points(HomeLayout.cardExcerptFontSize)))
-                        .foregroundStyle(palette.noteText(for: colorScheme, fallback: palette.secondaryText(for: colorScheme)))
-                        .lineLimit(HomeLayout.cardExcerptLineLimit)
-                        .multilineTextAlignment(.leading)
-                        .truncationMode(.tail)
-                }
-            }
+                Spacer(minLength: 8)
 
-            Spacer(minLength: 8)
-
-            VStack(alignment: .trailing, spacing: 4) {
-                HStack(spacing: 4) {
+                HStack(spacing: 5) {
+                    if note.hasImages {
+                        Image(systemName: "photo")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(palette.metadataText(for: colorScheme))
+                            .accessibilityLabel("Contains image")
+                    }
                     if showsDictationOriginIndicator && note.origin == .dictation {
                         Image(systemName: "mic")
                             .font(.system(size: 10.5, weight: .medium))
@@ -1390,13 +1478,38 @@ private struct HomeNoteCardView: View {
                         .foregroundStyle(palette.metadataText(for: colorScheme))
                         .lineLimit(1)
                 }
+            }
 
-                Color.clear
-                    .frame(width: 26, height: 26)
+            if let excerpt = cardExcerpt {
+                Text(RascSearchMatch.highlighted(excerpt, query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
+                    .font(.system(size: noteTextSize.points(HomeLayout.cardExcerptFontSize)))
+                    .lineSpacing(2)
+                    .foregroundStyle(palette.noteText(for: colorScheme, fallback: palette.secondaryText(for: colorScheme)))
+                    .lineLimit(HomeLayout.cardExcerptLineLimit)
+                    .multilineTextAlignment(.leading)
+                    .truncationMode(.tail)
+                    .padding(.leading, showsSelectionIndicator ? 24 : 0)
+            }
+
+            Spacer(minLength: 0)
+
+            if note.isKept && showsKeptIndicator {
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(palette.keepAccent(for: colorScheme))
+                        .frame(width: 4.5, height: 4.5)
+                    Text("Kept")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(palette.keepAccent(for: colorScheme))
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(palette.keepFill(for: colorScheme), in: Capsule(style: .continuous))
+                .padding(.leading, showsSelectionIndicator ? 24 : 0)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .contentShape(Rectangle())
     }
@@ -1514,17 +1627,27 @@ struct HomeBatchActionsBar: View {
     @State private var confirmingLargeDiscardCount: Int?
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text("\(session.selectedCount) selected")
-                .font(.callout.weight(.semibold))
-                .monospacedDigit()
-                .accessibilityAddTraits(.isHeader)
+        HStack(spacing: 8) {
+            HStack(spacing: 7) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.secondaryText(for: colorScheme))
+                    .accessibilityHidden(true)
+
+                Text("\(session.selectedCount) selected")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(palette.noteText(for: colorScheme))
+                    .monospacedDigit()
+                    .accessibilityAddTraits(.isHeader)
+            }
 
             Spacer(minLength: 8)
 
             Button("Copy") { copySelected() }
+                .buttonStyle(HomePillButtonStyle())
                 .disabled(isWorking)
             Button("Export…") { onExportSelected(session.selectedNoteIDs) }
+                .buttonStyle(HomePillButtonStyle())
                 .disabled(isWorking)
             Button("Discard", role: .destructive) {
                 if session.selectedCount > 10 {
@@ -1533,20 +1656,26 @@ struct HomeBatchActionsBar: View {
                     discardSelected()
                 }
             }
+            .buttonStyle(HomePillButtonStyle(role: .destructive))
             .disabled(isWorking)
             Button("Clear") { session.clearSelection() }
+                .buttonStyle(HomePillButtonStyle())
                 .keyboardShortcut(.cancelAction)
                 .disabled(isWorking)
         }
-        .font(.callout)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(palette.subtleFill(for: colorScheme))
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(palette.raisedFill(for: colorScheme))
+                .shadow(
+                    color: .black.opacity(colorScheme == .dark ? 0.22 : 0.08),
+                    radius: 8,
+                    y: 3
+                )
                 .overlay {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(palette.border(for: colorScheme).opacity(0.66), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(palette.border(for: colorScheme).opacity(0.75), lineWidth: 1)
                 }
         }
         .accessibilityElement(children: .contain)
