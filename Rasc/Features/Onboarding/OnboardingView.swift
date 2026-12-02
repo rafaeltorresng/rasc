@@ -477,14 +477,12 @@ struct OnboardingView: View {
                 Divider().overlay(palette.border(for: colorScheme).opacity(0.45))
 
                 voiceModeRow(
-                    symbol: "text.bubble",
                     title: "Voice to Scratchpad",
                     subtitle: "Speak a rough thought and open it in Rasc to revisit or Keep.",
                     action: .voiceScratchpad
                 )
 
                 voiceModeRow(
-                    symbol: "waveform",
                     title: "Dictate anywhere",
                     subtitle: "Types straight at your cursor in any app, copies to clipboard, and logs locally.",
                     action: .voiceDictate
@@ -587,15 +585,12 @@ struct OnboardingView: View {
     }
 
     private func voiceModeRow(
-        symbol: String,
         title: String,
         subtitle: String,
         action: GlobalShortcutAction
     ) -> some View {
         HStack(alignment: .center, spacing: 10) {
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
+            RascDrawnBadgeGlyph(kind: action == .voiceScratchpad ? .inkLine : .voiceStroke)
                 .frame(width: 24, height: 24)
                 .background(palette.subtleFill(for: colorScheme), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 
@@ -742,6 +737,9 @@ struct OnboardingView: View {
 
     private var completionContent: some View {
         VStack(spacing: 16) {
+            RascDrawnVignette(kind: .unfinishedThought, size: CGSize(width: 108, height: 24))
+                .padding(.bottom, -4)
+
             VStack(spacing: 6) {
                 Text("You’re ready.")
                     .font(.system(size: 24, weight: .medium))
