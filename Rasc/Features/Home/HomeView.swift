@@ -1562,6 +1562,7 @@ struct HomeBatchActionsBar: View {
                 confirmingLargeDiscardCount = nil
                 discardSelected()
             }
+            .keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) {
                 confirmingLargeDiscardCount = nil
             }
