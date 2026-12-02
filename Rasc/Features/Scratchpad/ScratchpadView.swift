@@ -252,6 +252,7 @@ struct ScratchpadView: View {
 
     @ViewBuilder
     private var scratchpadTrailingActions: some View {
+        let showsActionDivider = showsNewAction || showsRefineAction || showsThoughtCompletionAction
         HStack(spacing: 3) {
             reservedChromeButton(
                 title: "New",
@@ -290,6 +291,7 @@ struct ScratchpadView: View {
                 .fill(palette.border(for: colorScheme).opacity(0.65))
                 .frame(width: 1, height: 14)
                 .padding(.horizontal, 3)
+                .opacity(showsActionDivider ? 1 : 0)
                 .accessibilityHidden(true)
 
             ScratchpadChromeIconButton(
@@ -1396,7 +1398,7 @@ private struct ScratchpadEmptyState: View {
     @ObservedObject private var shortcuts = GlobalShortcutStore.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: RascSurfaceMetrics.scratchpadEmptySupportingGap) {
             Text("Write something unfinished…")
                 .font(.system(size: noteTextSize.points(RascSurfaceMetrics.scratchpadPlaceholderFontSize), weight: .regular))
                 .foregroundStyle(palette.secondaryText(for: colorScheme))

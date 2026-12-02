@@ -57,7 +57,7 @@ final class VoiceCaptureWindows {
         if let status {
             panel = status
         } else {
-            let rect = CGRect(origin: .zero, size: CGSize(width: 460, height: 78))
+            let rect = CGRect(origin: .zero, size: CGSize(width: 472, height: 78))
             panel = VoiceStatusPanel(
                 contentRect: rect,
                 styleMask: [.borderless, .nonactivatingPanel],
@@ -257,7 +257,7 @@ struct VoiceStatusView: View {
             actions
         }
         .padding(.horizontal, 10)
-        .frame(minWidth: 236, maxWidth: 424, minHeight: 48, maxHeight: 48)
+        .frame(minWidth: 236, maxWidth: 440, minHeight: 48, maxHeight: 48)
         .fixedSize(horizontal: true, vertical: false)
         .background {
             outline
@@ -375,14 +375,19 @@ struct VoiceStatusView: View {
 
     @ViewBuilder private var actions: some View {
         if showsConfirmation {
-            action("Keep", accessibilityLabel: "Keep recording") {
+            action(
+                "Keep",
+                accessibilityLabel: "Keep recording",
+                restingFill: palette.subtleFill(for: scheme)
+            ) {
                 capture.keepRecording()
             }
             action(
                 "Discard ↵",
                 accessibilityLabel: "Discard recording, press Return or Escape to confirm",
                 foreground: palette.destructiveText(for: scheme),
-                hoverFill: palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.16 : 0.10)
+                restingFill: palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.14 : 0.08),
+                hoverFill: palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.22 : 0.14)
             ) {
                 capture.confirmDiscard()
             }
@@ -671,9 +676,9 @@ private struct VoiceLevelMeter: View {
                 let shaped = pow(level, 0.85) * weight
                 let barHeight = 3.0 + shaped * 14.0
                 Capsule(style: .continuous)
-                    .fill(isSpeaking ? palette.focus(for: scheme) : palette.secondaryText(for: scheme))
+                    .fill(isSpeaking ? palette.noteText(for: scheme) : palette.secondaryText(for: scheme))
                     .frame(width: 2, height: barHeight)
-                    .opacity(0.40 + shaped * 0.60)
+                    .opacity(isSpeaking ? 0.35 + shaped * 0.60 : 0.36)
             }
         }
         .frame(width: 26, height: 18)
