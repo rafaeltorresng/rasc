@@ -6,6 +6,7 @@ struct CommandPaletteView: View {
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.noteTextSize) private var noteTextSize
     @State private var isFocused = false
     @State private var globalShortcutRevision = 0
     let onExecute: (PaletteCommand) -> Void
@@ -53,12 +54,18 @@ struct CommandPaletteView: View {
         RascSurfaceInputHeader {
             RascTransientInputShell(isFocused: isFocused) {
                 HStack(spacing: 8) {
+                    Image(systemName: "command")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(palette.metadataText(for: colorScheme))
+                        .accessibilityHidden(true)
+
                     RascTransientInputTextField(
                         text: $session.commandPaletteQuery,
                         isFocused: $isFocused,
                         focusRequest: session.commandPaletteKeyFocusRequest,
                         placeholder: "Type a command…",
                         accessibilityLabel: "Commands",
+                        fontSize: noteTextSize.points(15),
                         onCommand: handlePaletteCommand
                     )
                     if !session.commandPaletteQuery.isEmpty {
@@ -102,6 +109,7 @@ struct CommandPaletteView: View {
             }
         }
         .padding(.horizontal, RascSurfaceLayout.horizontalInset)
+        .padding(.bottom, RascSurfaceMetrics.editorBottomPadding)
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .animation(
             RascMotion.selection(reduceMotion: reduceMotion),
@@ -114,13 +122,23 @@ struct CommandPaletteView: View {
     }
 
     private func commandRow(_ command: PaletteCommand, isSelected: Bool) -> some View {
-        HStack(spacing: 12) {
-            Text(RascSearchMatch.highlighted(command.title, query: session.commandPaletteQuery, mark: matchMark, tokenStartOnly: false, underline: palette.preset == .custom))
-                .font(.system(size: RascSurfaceMetrics.searchTitleFontSize, weight: .medium))
+        HStack(spacing: 10) {
+            Image(systemName: command.systemImageName)
+                .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(
                     command == .discardNote
                         ? palette.destructiveText(for: colorScheme)
-                        : Color.primary
+                        : (isSelected ? palette.noteText(for: colorScheme) : palette.secondaryText(for: colorScheme))
+                )
+                .frame(width: 18)
+                .accessibilityHidden(true)
+
+            Text(RascSearchMatch.highlighted(command.title, query: session.commandPaletteQuery, mark: matchMark, tokenStartOnly: false, underline: palette.preset == .custom))
+                .font(.system(size: noteTextSize.points(RascSurfaceMetrics.searchTitleFontSize), weight: .medium))
+                .foregroundStyle(
+                    command == .discardNote
+                        ? palette.destructiveText(for: colorScheme)
+                        : palette.noteText(for: colorScheme)
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
 
