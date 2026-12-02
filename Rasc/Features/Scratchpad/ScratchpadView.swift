@@ -114,13 +114,27 @@ struct ScratchpadView: View {
     }
 
     private func feedbackRow<Actions: View>(_ text: String, @ViewBuilder actions: () -> Actions) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            actions().controlSize(.small)
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(palette.border(for: colorScheme).opacity(0.72))
+                .frame(height: 1)
+
+            HStack(alignment: .center, spacing: 12) {
+                Text(text)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(palette.noteText(for: colorScheme))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 6) {
+                    actions()
+                }
+                .buttonStyle(ScratchpadFeedbackButtonStyle())
+            }
+            .padding(.horizontal, RascSurfaceLayout.horizontalInset)
+            .padding(.vertical, 10)
         }
-        .padding(.horizontal, RascSurfaceLayout.horizontalInset)
-        .padding(.vertical, 10)
         .background(palette.raisedFill(for: colorScheme))
         .accessibilityElement(children: .contain)
     }
@@ -143,6 +157,11 @@ struct ScratchpadView: View {
         }
     }
 
+    private var showsNewAction: Bool {
+        (session.surface == .editor || session.surface == .message)
+            && (session.hasPersistableContent || session.isActiveNoteKept)
+    }
+
     private var showsRefineAction: Bool {
         (session.surface == .editor || session.surface == .message)
             && session.hasPersistableContent
@@ -154,7 +173,7 @@ struct ScratchpadView: View {
         HStack(alignment: .center, spacing: 8) {
             if session.surface == .refinementPreview {
                 Text(refinementPreviewHeading)
-                    .font(.caption.weight(.medium))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(palette.secondaryText(for: colorScheme))
                     .accessibilityAddTraits(.isHeader)
                     .lineLimit(1)
@@ -164,18 +183,16 @@ struct ScratchpadView: View {
                     .foregroundStyle(palette.metadataText(for: colorScheme))
                     .monospacedDigit()
                     .lineLimit(1)
+            } else if session.surface == .refining {
+                HStack(spacing: 8) {
+                    RascOrb(state: .refining, size: .inline, decorative: true)
+                    Text("Refining…")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(palette.secondaryText(for: colorScheme))
+                        .lineLimit(1)
+                }
             } else if let statusText {
-                Text(statusText)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(statusColor(for: statusText))
-                    .lineLimit(1)
-                    .padding(.horizontal, statusText == "Kept" && palette.preset == .custom ? 6 : 0)
-                    .padding(.vertical, statusText == "Kept" && palette.preset == .custom ? 2 : 0)
-                    .background {
-                        if statusText == "Kept", palette.preset == .custom {
-                            Capsule().fill(palette.keepFill(for: colorScheme))
-                        }
-                    }
+                statusBadge(for: statusText)
             }
 
             Spacer(minLength: 8)
@@ -183,6 +200,15 @@ struct ScratchpadView: View {
             if session.surface == .refinementPreview {
                 refinementComparisonPicker
                     .layoutPriority(1)
+            } else if session.surface == .refining {
+                ScratchpadChromeButton(
+                    title: "Cancel",
+                    shortcut: "Esc",
+                    action: handleEscape
+                )
+                .accessibilityLabel("Cancel refinement")
+                .help("Cancel refinement (Esc)")
+                .layoutPriority(1)
             } else if showsHomeAffordance {
                 scratchpadTrailingActions
                     .layoutPriority(1)
@@ -197,12 +223,40 @@ struct ScratchpadView: View {
     }
 
     @ViewBuilder
+    private func statusBadge(for text: String) -> some View {
+        let isKept = text == "Kept"
+        HStack(spacing: 5) {
+            if isKept {
+                Circle()
+                    .fill(palette.keepAccent(for: colorScheme))
+                    .frame(width: 5, height: 5)
+            }
+            Text(text)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(statusColor(for: text))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background {
+            Capsule(style: .continuous)
+                .fill(isKept ? palette.keepFill(for: colorScheme) : palette.subtleFill(for: colorScheme))
+        }
+        .overlay {
+            if isKept {
+                Capsule(style: .continuous)
+                    .strokeBorder(palette.keepAccent(for: colorScheme).opacity(0.22), lineWidth: 1)
+            }
+        }
+    }
+
+    @ViewBuilder
     private var scratchpadTrailingActions: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 3) {
             reservedChromeButton(
                 title: "New",
                 shortcut: InternalShortcutStore.shared.displayString(for: .newScratch),
-                isVisible: showsRefineAction,
+                isVisible: showsNewAction,
                 action: { onPaletteCommand(.newScratch) }
             )
             .accessibilityLabel("New Scratch")
@@ -216,7 +270,7 @@ struct ScratchpadView: View {
                 action: { session.startRefinement() }
             )
             .accessibilityLabel("Refine")
-            .help("Refine note")
+            .help("Refine thought (\(InternalShortcutStore.shared.displayString(for: .refine)))")
 
             reservedChromeButton(
                 title: session.isActiveNoteKept ? "Unkeep" : "Keep",
@@ -226,9 +280,35 @@ struct ScratchpadView: View {
                 action: session.isActiveNoteKept ? onUnkeep : onKeep
             )
             .accessibilityLabel(session.isActiveNoteKept ? "Unkeep" : "Keep")
+            .help(
+                session.isActiveNoteKept
+                    ? "Return note to Scratchpad"
+                    : "Keep thought (\(InternalShortcutStore.shared.displayString(for: .keep)))"
+            )
+
+            Rectangle()
+                .fill(palette.border(for: colorScheme).opacity(0.65))
+                .frame(width: 1, height: 14)
+                .padding(.horizontal, 3)
+                .accessibilityHidden(true)
+
+            ScratchpadChromeIconButton(
+                systemName: "magnifyingglass",
+                action: { onPaletteCommand(.findNote) }
+            )
+            .help("Search thoughts (\(InternalShortcutStore.shared.displayString(for: .search)))")
+            .accessibilityLabel("Search thoughts")
+
+            ScratchpadChromeIconButton(
+                systemName: "command",
+                action: { session.openCommandPalette() }
+            )
+            .help("Command Palette (\(RascShortcutCatalog.commandPalette.shortcut))")
+            .accessibilityLabel("Command Palette")
 
             scratchpadHomeButton
         }
+        .animation(RascMotion.micro(reduceMotion: reduceMotion), value: showsNewAction)
         .animation(RascMotion.micro(reduceMotion: reduceMotion), value: showsRefineAction)
         .animation(RascMotion.micro(reduceMotion: reduceMotion), value: showsThoughtCompletionAction)
     }
@@ -315,19 +395,10 @@ struct ScratchpadView: View {
     }
 
     private var refinementComparisonPicker: some View {
-        Picker("Compare refinement", selection: Binding(
+        RefinementComparisonToggle(selection: Binding(
             get: { session.previewMode },
             set: { session.previewMode = $0 }
-        )) {
-            ForEach(ScratchpadSession.RefinePreviewMode.allCases) { mode in
-                Text(mode.rawValue).tag(mode)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .frame(width: 216)
-        .controlSize(.small)
-        .tint(palette.secondaryText(for: colorScheme))
+        ))
         .onExitCommand(perform: handleEscape)
     }
 
@@ -339,7 +410,7 @@ struct ScratchpadView: View {
             .accessibilityLabel(refinementPreviewAccessibilityLabel)
 
             Rectangle()
-                .fill(.primary.opacity(0.07))
+                .fill(palette.border(for: colorScheme).opacity(0.72))
                 .frame(height: 1)
 
             HStack(spacing: 12) {
@@ -365,7 +436,7 @@ struct ScratchpadView: View {
                 .keyboardShortcut(.defaultAction)
                 .accessibilityLabel("Accept suggestion")
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, RascSurfaceLayout.horizontalInset)
             .padding(.vertical, 11)
         }
         .accessibilityElement(children: .contain)
@@ -509,6 +580,8 @@ private struct ScratchEditor: NSViewRepresentable {
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.borderType = .noBorder
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: RascSurfaceMetrics.editorBottomPadding, right: 0)
         let editor = ListTextView()
         editor.delegate = context.coordinator
         editor.escapeAction = onEscape
@@ -1289,11 +1362,15 @@ private final class RascImageAttachment: NSTextAttachment {
     required init?(coder: NSCoder) { nil }
 }
 
-/// Draws the image cell, then a 1 px pure-black (light) / pure-white (dark) hairline
-/// outline at 10 % alpha. The outline is a neutral separator, never a themed element.
+/// Draws the image cell clipped to an 8 pt continuous rounded rectangle, then a
+/// 1 px pure-black (light) / pure-white (dark) hairline outline at 10 % alpha.
 private final class RascImageAttachmentCell: NSTextAttachmentCell {
     override func draw(withFrame cellFrame: NSRect, in controlView: NSView?) {
+        let cornerRadius: CGFloat = 8
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(roundedRect: cellFrame, xRadius: cornerRadius, yRadius: cornerRadius).addClip()
         super.draw(withFrame: cellFrame, in: controlView)
+        NSGraphicsContext.restoreGraphicsState()
 
         let dark = controlView?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let color: NSColor = dark ? .white : .black
@@ -1301,7 +1378,11 @@ private final class RascImageAttachmentCell: NSTextAttachmentCell {
         let height = max(0, cellFrame.height - 1)
         guard width > 0, height > 0 else { return }
         color.withAlphaComponent(0.1).setStroke()
-        let path = NSBezierPath(rect: NSRect(x: cellFrame.minX + 0.5, y: cellFrame.minY + 0.5, width: width, height: height))
+        let path = NSBezierPath(
+            roundedRect: NSRect(x: cellFrame.minX + 0.5, y: cellFrame.minY + 0.5, width: width, height: height),
+            xRadius: max(0, cornerRadius - 0.5),
+            yRadius: max(0, cornerRadius - 0.5)
+        )
         path.lineWidth = 1
         path.stroke()
     }
@@ -1315,7 +1396,7 @@ private struct ScratchpadEmptyState: View {
     @ObservedObject private var shortcuts = GlobalShortcutStore.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 6) {
             Text("Write something unfinished…")
                 .font(.system(size: noteTextSize.points(RascSurfaceMetrics.scratchpadPlaceholderFontSize), weight: .regular))
                 .foregroundStyle(palette.secondaryText(for: colorScheme))
@@ -1359,13 +1440,18 @@ private struct ScratchpadChromeIconButton: View {
 
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(palette.secondaryText(for: colorScheme))
+                .foregroundStyle(
+                    isHovered
+                        ? palette.noteText(for: colorScheme)
+                        : palette.secondaryText(for: colorScheme)
+                )
                 .frame(width: 26, height: 26)
                 .background {
                     if isHovered {
@@ -1376,6 +1462,7 @@ private struct ScratchpadChromeIconButton: View {
                 .contentShape(Rectangle().inset(by: -3))
         }
         .buttonStyle(.plain)
+        .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
         .onHover { isHovered = $0 }
     }
 }
@@ -1388,6 +1475,7 @@ private struct ScratchpadChromeButton: View {
 
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
 
     var body: some View {
@@ -1413,7 +1501,7 @@ private struct ScratchpadChromeButton: View {
                 if isPrimary {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .strokeBorder(
-                            palette.keepAccent(for: colorScheme).opacity(0.20),
+                            palette.keepAccent(for: colorScheme).opacity(isHovered ? 0.36 : 0.22),
                             lineWidth: 1
                         )
                 }
@@ -1421,12 +1509,16 @@ private struct ScratchpadChromeButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
         .onHover { isHovered = $0 }
     }
 
     private var titleColor: Color {
-        isPrimary
-            ? palette.keepAccent(for: colorScheme)
+        if isPrimary {
+            return palette.keepAccent(for: colorScheme)
+        }
+        return isHovered
+            ? palette.noteText(for: colorScheme)
             : palette.secondaryText(for: colorScheme)
     }
 
@@ -1438,11 +1530,96 @@ private struct ScratchpadChromeButton: View {
 
     private var backgroundFill: Color {
         if isPrimary {
-            return palette.keepFill(for: colorScheme)
+            return palette.keepFill(for: colorScheme).opacity(isHovered ? 1.0 : 0.92)
         }
         return isHovered
             ? palette.subtleFill(for: colorScheme)
             : .clear
+    }
+}
+
+private struct RefinementComparisonToggle: View {
+    @Binding var selection: ScratchpadSession.RefinePreviewMode
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(ScratchpadSession.RefinePreviewMode.allCases) { mode in
+                let isSelected = selection == mode
+                Button {
+                    selection = mode
+                } label: {
+                    Text(mode.rawValue)
+                        .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                        .foregroundStyle(
+                            isSelected
+                                ? palette.noteText(for: colorScheme)
+                                : palette.metadataText(for: colorScheme)
+                        )
+                        .padding(.horizontal, 10)
+                        .frame(height: 22)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(palette.selectionFill(for: colorScheme))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .strokeBorder(
+                                                palette.selectionStroke(for: colorScheme),
+                                                lineWidth: contrast == .increased ? 1.5 : 1
+                                            )
+                                    }
+                            }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(mode.rawValue)
+                .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
+            }
+        }
+        .padding(2)
+        .background {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(palette.subtleFill(for: colorScheme))
+        }
+        .animation(RascMotion.selection(reduceMotion: reduceMotion), value: selection)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Compare refinement")
+    }
+}
+
+private struct ScratchpadFeedbackButtonStyle: ButtonStyle {
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(palette.noteText(for: colorScheme))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(
+                        configuration.isPressed || isHovered
+                            ? palette.selectionFill(for: colorScheme)
+                            : palette.subtleFill(for: colorScheme)
+                    )
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(palette.border(for: colorScheme).opacity(0.65), lineWidth: 1)
+            }
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
+            .onHover { isHovered = $0 }
     }
 }
 
@@ -1453,6 +1630,8 @@ private struct RefinementActionLabel: View {
 
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 7) {
@@ -1464,20 +1643,37 @@ private struct RefinementActionLabel: View {
                 .font(.caption2.monospaced().weight(.medium))
                 .foregroundStyle(shortcutColor)
         }
-        .padding(.horizontal, 9)
+        .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background {
             if isPrimary {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(palette.actionPrimaryFill(for: colorScheme))
+                    .fill(palette.actionPrimaryFill(for: colorScheme).opacity(isHovered ? 0.90 : 1.0))
+            } else {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(palette.subtleFill(for: colorScheme).opacity(isHovered ? 1.0 : 0.65))
+            }
+        }
+        .overlay {
+            if !isPrimary {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(
+                        palette.border(for: colorScheme).opacity(isHovered ? 0.85 : 0.48),
+                        lineWidth: 1
+                    )
             }
         }
         .contentShape(Rectangle())
+        .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
+        .onHover { isHovered = $0 }
     }
 
     private var titleColor: Color {
-        isPrimary
-            ? palette.actionPrimaryLabel(for: colorScheme)
+        if isPrimary {
+            return palette.actionPrimaryLabel(for: colorScheme)
+        }
+        return isHovered
+            ? palette.noteText(for: colorScheme)
             : palette.secondaryText(for: colorScheme)
     }
 

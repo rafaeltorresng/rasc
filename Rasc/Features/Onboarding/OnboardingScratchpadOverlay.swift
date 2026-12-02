@@ -57,7 +57,7 @@ struct OnboardingScratchpadOverlay: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, RascSurfaceLayout.horizontalInset)
         .padding(.vertical, 10)
         .allowsHitTesting(guidance.unavailablePresentation != nil)
         .animation(RascMotion.surface(reduceMotion: reduceMotion), value: guidance)
