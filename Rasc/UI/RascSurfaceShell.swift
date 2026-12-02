@@ -64,6 +64,11 @@ private struct RascTransientListRowModifier: ViewModifier {
     let isSelected: Bool
     let minHeight: CGFloat
 
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, RascSurfaceLayout.listRowHorizontalPadding)
@@ -74,9 +79,17 @@ private struct RascTransientListRowModifier: ViewModifier {
                     RascTransientSelectionBackground(
                         cornerRadius: RascSurfaceLayout.listRowCornerRadius
                     )
+                } else if isHovered {
+                    RoundedRectangle(
+                        cornerRadius: RascSurfaceLayout.listRowCornerRadius,
+                        style: .continuous
+                    )
+                    .fill(palette.subtleFill(for: colorScheme))
                 }
             }
             .contentShape(Rectangle())
+            .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
+            .onHover { isHovered = $0 }
     }
 }
 

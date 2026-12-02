@@ -57,7 +57,7 @@ final class VoiceCaptureWindows {
         if let status {
             panel = status
         } else {
-            let rect = CGRect(origin: .zero, size: CGSize(width: 372, height: 74))
+            let rect = CGRect(origin: .zero, size: CGSize(width: 472, height: 78))
             panel = VoiceStatusPanel(
                 contentRect: rect,
                 styleMask: [.borderless, .nonactivatingPanel],
@@ -76,7 +76,8 @@ final class VoiceCaptureWindows {
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
             status = panel
         }
-        if !panel.isVisible {
+        let wasVisible = panel.isVisible
+        if !wasVisible {
             previousApp = NSWorkspace.shared.frontmostApplication
             previousKeyWindow = NSApp.keyWindow
             if let responder = previousKeyWindow?.firstResponder {
@@ -98,7 +99,18 @@ final class VoiceCaptureWindows {
         if let frame = screenFrame {
             panel.setFrameOrigin(CGPoint(x: frame.midX - panel.frame.width / 2, y: frame.minY + 18))
         }
-        panel.orderFrontRegardless()
+        if !wasVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            panel.alphaValue = 0
+            panel.orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = RascMotion.microDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().alphaValue = 1
+            }
+        } else {
+            panel.alphaValue = 1
+            panel.orderFrontRegardless()
+        }
         restoreKeyboardFocusIfNeeded()
     }
 
@@ -198,7 +210,7 @@ struct VoiceStatusView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let outline = Capsule(style: .continuous)
+    private let outline = Capsule(style: .circular)
 
     private var showsConfirmation: Bool {
         guard capture.isConfirmingCancel else { return false }
@@ -210,92 +222,222 @@ struct VoiceStatusView: View {
         }
     }
 
+    private var isDrawnActive: Bool {
+        guard !showsConfirmation else { return false }
+        switch capture.phase {
+        case .listening, .finishing, .waitingForModel, .transcribing, .checking, .starting, .saving, .opening:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private var surfaceAnimationKey: String {
+        "\(showsConfirmation)-\(capture.phase)-\(capture.fallbackNeedsCopy)"
+    }
+
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.system(size: 12, weight: .semibold))
-                .frame(width: 26, height: 26)
-                .foregroundStyle(palette.secondaryText(for: scheme))
-                .background(palette.subtleFill(for: scheme), in: Circle())
-                .accessibilityHidden(true)
+        HStack(spacing: 10) {
+            leadingBadge
 
             Text(title)
-                .font(.callout.weight(.semibold))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(palette.noteText(for: scheme))
                 .monospacedDigit()
                 .lineLimit(1)
-                .minimumScaleFactor(0.9)
+                .truncationMode(.tail)
+                .fixedSize(horizontal: true, vertical: false)
 
             Spacer(minLength: 4)
 
             actions
         }
-        .padding(.leading, 10)
-        .padding(.trailing, 8)
-        .frame(width: 336, height: 48)
-        .foregroundStyle(palette.noteText(for: scheme))
+        .padding(.horizontal, 10)
+        .frame(minWidth: 236, maxWidth: 440, minHeight: 48, maxHeight: 48)
+        .fixedSize(horizontal: true, vertical: false)
         .background {
             outline
                 .fill(palette.raisedFill(for: scheme))
-                .shadow(color: .black.opacity(scheme == .dark ? 0.28 : 0.14), radius: 8, y: 4)
+                .shadow(color: .black.opacity(scheme == .dark ? 0.34 : 0.13), radius: 10, y: 4)
+        }
+        .overlay {
+            outline
+                .inset(by: 1)
+                .strokeBorder(innerHighlightGradient, lineWidth: 1)
+                .allowsHitTesting(false)
         }
         .overlay {
             outline.strokeBorder(
-                showsConfirmation ? palette.focus(for: scheme) : palette.border(for: scheme),
+                borderColor,
                 lineWidth: contrast == .increased ? 2 : 1
             )
             .allowsHitTesting(false)
         }
-        .frame(width: 372, height: 74)
+        .animation(RascMotion.morph(reduceMotion: reduceMotion), value: surfaceAnimationKey)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(capture.activeIntent == .dictate ? "Dictation" : "Voice Capture")
     }
 
+    @ViewBuilder
+    private var leadingBadge: some View {
+        if isDrawnActive {
+            VoiceDrawnBadge(
+                phase: capture.phase,
+                input: capture.inputLevel
+            )
+            .accessibilityHidden(true)
+        } else {
+            Image(systemName: icon)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(badgeForeground)
+                .frame(width: 28, height: 28)
+                .background(badgeFill, in: Circle())
+                .overlay {
+                    Circle().strokeBorder(badgeStroke, lineWidth: 1)
+                }
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var badgeForeground: Color {
+        if showsConfirmation {
+            return palette.focus(for: scheme)
+        }
+        switch capture.phase {
+        case .ready, .copied, .inserted, .insertedAndCopied:
+            return palette.focus(for: scheme)
+        case .issue:
+            return palette.destructiveText(for: scheme)
+        default:
+            return palette.secondaryText(for: scheme)
+        }
+    }
+
+    private var badgeFill: Color {
+        if showsConfirmation {
+            return palette.focus(for: scheme).opacity(scheme == .dark ? 0.18 : 0.11)
+        }
+        switch capture.phase {
+        case .ready, .copied, .inserted, .insertedAndCopied:
+            return palette.focus(for: scheme).opacity(scheme == .dark ? 0.18 : 0.11)
+        case .issue:
+            return palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.18 : 0.10)
+        default:
+            return palette.subtleFill(for: scheme)
+        }
+    }
+
+    private var badgeStroke: Color {
+        if showsConfirmation {
+            return palette.focus(for: scheme).opacity(0.24)
+        }
+        switch capture.phase {
+        case .ready, .copied, .inserted, .insertedAndCopied:
+            return palette.focus(for: scheme).opacity(0.22)
+        case .issue:
+            return palette.destructiveText(for: scheme).opacity(0.20)
+        default:
+            return palette.border(for: scheme).opacity(0.45)
+        }
+    }
+
+    private var innerHighlightGradient: LinearGradient {
+        LinearGradient(
+            colors: [
+                Color.white.opacity(scheme == .dark ? 0.09 : 0.55),
+                Color.white.opacity(0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    private var borderColor: Color {
+        if showsConfirmation {
+            return palette.focus(for: scheme).opacity(0.75)
+        }
+        if case .issue = capture.phase {
+            return palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.36 : 0.28)
+        }
+        return palette.border(for: scheme)
+    }
+
     @ViewBuilder private var actions: some View {
         if showsConfirmation {
-            action("Keep", accessibilityLabel: "Keep recording") {
+            action(
+                "Keep",
+                accessibilityLabel: "Keep recording",
+                restingFill: palette.subtleFill(for: scheme)
+            ) {
                 capture.keepRecording()
             }
             action(
                 "Discard ↵",
                 accessibilityLabel: "Discard recording, press Return or Escape to confirm",
-                foreground: palette.destructiveText(for: scheme)
+                foreground: palette.destructiveText(for: scheme),
+                restingFill: palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.14 : 0.08),
+                hoverFill: palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.22 : 0.14)
             ) {
                 capture.confirmDiscard()
             }
         } else {
             switch capture.phase {
             case .ready:
-                action("Open", accessibilityLabel: "Open Captured Thought in Scratchpad") {
+                action(
+                    "Open",
+                    accessibilityLabel: "Open Captured Thought in Scratchpad",
+                    isProminent: true
+                ) {
                     capture.activate()
                 }
                 action("Dismiss", icon: "xmark") { capture.cancel() }
             case .listening:
-                if let remaining = capture.timeLimitWarningSeconds {
-                    Text("\(remaining)s left")
-                        .font(.caption2.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(palette.focus(for: scheme))
-                        .accessibilityLabel("\(remaining) seconds remaining")
-                } else {
-                    Text(formattedDuration(capture.recordingElapsedSeconds))
-                        .font(.caption2.weight(.medium))
-                        .monospacedDigit()
-                        .foregroundStyle(palette.secondaryText(for: scheme))
-                        .accessibilityLabel("Recording duration \(capture.recordingElapsedSeconds) seconds")
+                HStack(spacing: 8) {
+                    if let remaining = capture.timeLimitWarningSeconds {
+                        Text("\(remaining)s left")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.focus(for: scheme))
+                            .contentTransition(reduceMotion ? .identity : .numericText())
+                            .accessibilityLabel("\(remaining) seconds remaining")
+                    } else {
+                        Text(formattedDuration(capture.recordingElapsedSeconds))
+                            .font(.system(size: 11.5, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.metadataText(for: scheme))
+                            .contentTransition(reduceMotion ? .identity : .numericText())
+                            .accessibilityLabel("Recording duration \(capture.recordingElapsedSeconds) seconds")
+                    }
+                    VoiceLevelMeter(input: capture.inputLevel)
                 }
-                VoiceLevelMeter(input: capture.inputLevel)
-                action("Finish recording", icon: "stop.fill") { capture.finish() }
+                .padding(.trailing, 2)
+                action(
+                    "Finish recording",
+                    icon: "stop.fill",
+                    accessibilityLabel: "Finish recording",
+                    foreground: palette.noteText(for: scheme),
+                    restingFill: palette.subtleFill(for: scheme)
+                ) {
+                    capture.finish()
+                }
                 action("Cancel recording", icon: "xmark") { capture.requestCancel(fromEscape: false) }
             case .issue(let issue):
                 if issue == .secureInputBlocked {
                     action("Dismiss", icon: "xmark") { capture.cancel() }
                 } else {
                     if issue == .permission {
-                        action("Settings", accessibilityLabel: "Open Microphone Settings") { capture.openMicrophoneSettings() }
+                        action("Settings", accessibilityLabel: "Open Microphone Settings", isProminent: true) {
+                            capture.openMicrophoneSettings()
+                        }
                     } else if capture.canRetryAudio {
-                        action("Retry", accessibilityLabel: "Retry transcription") { capture.recover() }
+                        action("Retry", accessibilityLabel: "Retry transcription", isProminent: true) {
+                            capture.recover()
+                        }
                     } else {
-                        action("Try again") { capture.recover() }
+                        action("Try again", isProminent: true) { capture.recover() }
                     }
                     action(issue == .persistence ? "Discard capture" : "Dismiss", icon: "xmark") { capture.cancel() }
                 }
@@ -305,7 +447,7 @@ struct VoiceStatusView: View {
                 action("Dismiss", icon: "xmark") { capture.cancel() }
             case .copiedFallback:
                 if capture.fallbackNeedsCopy {
-                    action("Copy") { capture.copyPendingClipboardTranscript() }
+                    action("Copy", isProminent: true) { capture.copyPendingClipboardTranscript() }
                 }
                 if VoiceFallbackPresentation.showsAccessibilityAction(
                     reason: capture.lastFallbackReason,
@@ -315,7 +457,8 @@ struct VoiceStatusView: View {
                         "Allow…",
                         accessibilityLabel: capture.accessibilitySetupGuidance
                             ? "Open Accessibility Settings for this build"
-                            : "Grant Accessibility access to this build"
+                            : "Grant Accessibility access to this build",
+                        isProminent: !capture.fallbackNeedsCopy
                     ) {
                         capture.requestAccessibilityForInsertion()
                     }
@@ -368,10 +511,8 @@ struct VoiceStatusView: View {
             return "Saving thought…"
         case .opening:
             return "Opening Scratchpad…"
-        case .issue(.permission):
-            return "Microphone access needed"
-        case .issue(.microphone):
-            return "Microphone unavailable"
+        case .issue(.permission), .issue(.microphone):
+            return capture.phase == .issue(.permission) ? "Microphone access needed" : "Microphone unavailable"
         case .issue(.noSpeech):
             return "No speech heard"
         case .issue(.modelUnavailable):
@@ -404,6 +545,8 @@ struct VoiceStatusView: View {
             return capture.activeIntent == .dictate ? "waveform" : "mic.fill"
         case .waitingForModel, .transcribing, .saving, .opening:
             return "ellipsis"
+        case .issue(.permission), .issue(.microphone):
+            return "mic.slash"
         case .issue(.noSpeech):
             return "waveform.slash"
         case .issue(.secureInputBlocked):
@@ -425,36 +568,73 @@ struct VoiceStatusView: View {
         icon: String? = nil,
         accessibilityLabel: String? = nil,
         foreground: Color? = nil,
+        isProminent: Bool = false,
+        restingFill: Color? = nil,
+        hoverFill: Color? = nil,
         call: @escaping () -> Void
     ) -> some View {
         Button(action: call) {
             Group {
                 if let icon {
-                    Image(systemName: icon).font(.system(size: 11, weight: .semibold))
+                    Image(systemName: icon)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .frame(width: 28, height: 28)
                 } else {
-                    Text(title).font(.caption.weight(.medium))
+                    Text(title)
+                        .font(.system(size: 12, weight: isProminent ? .semibold : .medium))
+                        .padding(.horizontal, 11)
+                        .frame(height: 28)
                 }
             }
-            .foregroundStyle(foreground ?? palette.noteText(for: scheme))
-            .padding(.horizontal, icon == nil ? 8 : 0)
-            .frame(minWidth: icon == nil ? 44 : 36, minHeight: 36)
-            .contentShape(Rectangle())
+            .foregroundStyle(
+                foreground
+                    ?? (isProminent
+                        ? palette.actionPrimaryLabel(for: scheme)
+                        : (icon == nil ? palette.noteText(for: scheme) : palette.secondaryText(for: scheme)))
+            )
+            .background {
+                Capsule(style: .continuous)
+                    .fill(
+                        isProminent
+                            ? palette.actionPrimaryFill(for: scheme)
+                            : (restingFill ?? .clear)
+                    )
+            }
+            .frame(minWidth: icon == nil ? 44 : 30, minHeight: 34)
+            .contentShape(Capsule())
         }
-        .buttonStyle(VoiceStatusButton(fill: palette.subtleFill(for: scheme), reduceMotion: reduceMotion))
+        .buttonStyle(
+            VoiceStatusButton(
+                hoverFill: hoverFill ?? (
+                    isProminent
+                        ? palette.actionPrimaryFill(for: scheme).opacity(0.86)
+                        : palette.subtleFill(for: scheme)
+                ),
+                reduceMotion: reduceMotion
+            )
+        )
         .accessibilityLabel(accessibilityLabel ?? title)
         .help(accessibilityLabel ?? title)
     }
 }
 
 private struct VoiceStatusButton: ButtonStyle {
-    let fill: Color
+    let hoverFill: Color
     let reduceMotion: Bool
     @State private var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(configuration.isPressed || isHovered ? fill : .clear, in: Capsule())
+            .background {
+                if configuration.isPressed || isHovered {
+                    Capsule(style: .continuous)
+                        .fill(hoverFill)
+                        .frame(height: 28)
+                }
+            }
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: configuration.isPressed)
             .onHover { isHovered = $0 }
     }
 }
@@ -468,20 +648,93 @@ final class VoiceInputLevel: ObservableObject {
     }
 }
 
-private struct VoiceLevelMeter: View {
+private struct VoiceDrawnBadge: View {
+    let phase: VoiceCapture.Phase
     @ObservedObject var input: VoiceInputLevel
 
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var smoothedLevel: Double = 0
+
+    private var rawNormalizedLevel: Double {
+        min(1, max(0, Double((20 * log10(max(input.rms, 0.00001)) + 56) / 40)))
+    }
+
+    private var drawnPhase: RascDrawnPhase {
+        let level = smoothedLevel > 0 || rawNormalizedLevel == 0 ? smoothedLevel : rawNormalizedLevel
+        switch phase {
+        case .listening, .finishing:
+            return .listening(level: level)
+        case .waitingForModel, .transcribing:
+            return .shaping
+        default:
+            return .preparing
+        }
+    }
+
     var body: some View {
-        let level = min(1, max(0, (20 * log10(max(input.rms, 0.00001)) + 58) / 42))
-        HStack(spacing: 2) {
-            ForEach(0..<5) { index in
-                let amount = CGFloat(max(0, min(1, level * 5 - Float(index))))
-                Capsule()
-                    .frame(width: 2, height: 3 + amount * CGFloat(3 + index * 2))
-                    .opacity(0.34 + amount * 0.66)
+        ZStack {
+            Circle()
+                .fill(palette.subtleFill(for: scheme))
+            Circle()
+                .strokeBorder(palette.border(for: scheme).opacity(0.55), lineWidth: 1)
+            RascDrawnMark(phase: drawnPhase)
+        }
+        .frame(width: 28, height: 28)
+        .onChange(of: input.rms) { _, _ in
+            let next = rawNormalizedLevel
+            let duration = next > smoothedLevel ? 0.065 : 0.14
+            if reduceMotion {
+                smoothedLevel = next
+            } else {
+                withAnimation(.easeOut(duration: duration)) {
+                    smoothedLevel = next
+                }
             }
         }
-        .frame(width: 20, height: 16)
+    }
+}
+
+private struct VoiceLevelMeter: View {
+    @ObservedObject var input: VoiceInputLevel
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var smoothedLevel: Double = 0
+
+    // Organic cadence echoing `voice-wave` drawn ink strokes from rasc.app
+    private static let barWeights: [Double] = [0.36, 0.68, 0.94, 0.72, 1.0, 0.62, 0.34]
+    private static let restingHeights: [Double] = [2.2, 2.9, 3.5, 3.0, 3.8, 2.8, 2.2]
+
+    var body: some View {
+        let normalized = min(1, max(0, Double((20 * log10(max(input.rms, 0.00001)) + 56) / 40)))
+        let level = smoothedLevel > 0 || normalized == 0 ? smoothedLevel : normalized
+        let isSpeaking = level > 0.14
+
+        HStack(spacing: 2) {
+            ForEach(0..<Self.barWeights.count, id: \.self) { index in
+                let weight = Self.barWeights[index]
+                let shaped = pow(level, 0.85) * weight
+                let barHeight = Self.restingHeights[index] + shaped * 13.5
+                Capsule(style: .continuous)
+                    .fill(isSpeaking ? palette.noteText(for: scheme) : palette.secondaryText(for: scheme))
+                    .frame(width: 1.75, height: barHeight)
+                    .opacity(isSpeaking ? 0.36 + shaped * 0.60 : 0.36)
+            }
+        }
+        .frame(width: 26, height: 18)
+        .onChange(of: input.rms) { _, _ in
+            let next = normalized
+            let duration = next > smoothedLevel ? 0.065 : 0.14
+            if reduceMotion {
+                smoothedLevel = next
+            } else {
+                withAnimation(.easeOut(duration: duration)) {
+                    smoothedLevel = next
+                }
+            }
+        }
         .accessibilityHidden(true)
     }
 }

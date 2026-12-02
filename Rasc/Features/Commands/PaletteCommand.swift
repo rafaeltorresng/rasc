@@ -54,6 +54,41 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         }
     }
 
+    var systemImageName: String {
+        switch self {
+        case .keep:
+            "bookmark.fill"
+        case .unkeep:
+            "bookmark.slash"
+        case .copyNote:
+            "doc.on.doc"
+        case .shareNote:
+            "square.and.arrow.up"
+        case .exportThought:
+            "arrow.up.doc"
+        case .exportThoughts:
+            "square.and.arrow.up.on.square"
+        case .discardNote:
+            "trash"
+        case .newScratch:
+            "square.and.pencil"
+        case .findNote:
+            "magnifyingglass"
+        case .openHome:
+            "house"
+        case .refine:
+            "pencil.line"
+        case .voiceCapture:
+            "mic"
+        case .dictate:
+            "waveform"
+        case .keyboardShortcuts:
+            "keyboard"
+        case .settings:
+            "gearshape"
+        }
+    }
+
     var shortcutLabel: String {
         switch self {
         case .keep:

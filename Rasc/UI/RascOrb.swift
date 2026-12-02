@@ -8,6 +8,7 @@ enum RascOrbState: Equatable {
     case refining
     case connecting
     case composing
+    case listening
 
     static func resolve(isRefining: Bool, isSearching: Bool = false) -> Self {
         if isRefining {
@@ -31,6 +32,8 @@ enum RascOrbState: Equatable {
             .connecting
         case .composing:
             .composing
+        case .listening:
+            .listening
         }
     }
 
@@ -46,6 +49,8 @@ enum RascOrbState: Equatable {
             0.58
         case .composing:
             0.48
+        case .listening:
+            0.9
         }
     }
 
@@ -57,7 +62,7 @@ enum RascOrbState: Equatable {
         switch self {
         case .note, .composing:
             true
-        case .searching, .refining, .connecting:
+        case .searching, .refining, .connecting, .listening:
             false
         }
     }
@@ -207,7 +212,7 @@ struct RascOrb: View {
 
 // Retained NSHostingViews can keep servicing TimelineView after orderOut.
 // Observe the actual AppKit window instead of assuming SwiftUI pauses it.
-private struct OrbWindowVisibilityReader: NSViewRepresentable {
+struct OrbWindowVisibilityReader: NSViewRepresentable {
     @Binding var isVisible: Bool
 
     func makeNSView(context: Context) -> OrbWindowVisibilityView {
@@ -258,5 +263,11 @@ final class OrbWindowVisibilityView: NSView {
 
     deinit {
         NotificationCenter.default.removeObserver(self)
+    }
+}
+
+extension View {
+    func rascOrbSnapshotFrozenTime(_ time: Double?) -> some View {
+        orbFrozenTime(time)
     }
 }

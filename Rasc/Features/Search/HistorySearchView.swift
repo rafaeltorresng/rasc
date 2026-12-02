@@ -4,11 +4,18 @@ import SwiftUI
 struct HistorySearchInputField: View {
     @Bindable var session: ScratchpadSession
     @State private var isFocused = false
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.noteTextSize) private var noteTextSize
 
     var body: some View {
         RascTransientInputShell(isFocused: isFocused) {
             HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.metadataText(for: colorScheme))
+                    .accessibilityHidden(true)
+
                 RascTransientInputTextField(
                     text: $session.searchQuery,
                     isFocused: $isFocused,
@@ -134,6 +141,7 @@ struct HistorySearchView: View {
                         .accessibilityAddTraits(index == session.selectedSearchIndex ? .isSelected : [])
                     }
                 }
+                .padding(.bottom, RascSurfaceMetrics.editorBottomPadding)
                 .animation(
                     RascMotion.selection(reduceMotion: reduceMotion),
                     value: session.selectedSearchIndex
@@ -184,7 +192,13 @@ struct HistorySearchView: View {
                     if note.isKept {
                         Text("Kept")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(palette.metadataText(for: colorScheme))
+                            .foregroundStyle(palette.keepAccent(for: colorScheme))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background {
+                                Capsule(style: .continuous)
+                                    .fill(palette.keepFill(for: colorScheme))
+                            }
                     }
                 }
 
