@@ -1486,6 +1486,57 @@ struct VoiceCaptureTests {
         try await wait { capture.phase == .idle }
     }
 
+    @Test func issueFeedbackCapsuleArmsEscapeAndReturnConfirmsLongDiscard() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+
+        // 1. Microphone error capsule arms Esc and dismisses cleanly.
+        let failingDefaults = fixture.defaults
+        failingDefaults.set(true, forKey: VoiceCapture.preferenceKey)
+        let failingCapture = VoiceCapture(
+            preferences: failingDefaults,
+            supported: true,
+            input: .init(
+                authorization: { .authorized },
+                requestAccess: { true },
+                start: { _, _ in throw VoiceAudioIssue.noInput },
+                stop: { _ in }
+            ),
+            presentWindows: false,
+            speech: .init(
+                assetsAvailable: { true },
+                hasInstalledAssets: { true },
+                download: { _ in },
+                prepare: {},
+                transcribe: { _, _ in "" },
+                release: {}
+            ),
+            accessibilityTrusted: { true },
+            isCurrentAppFrontmost: { false }
+        )
+        failingCapture.connect(repository: fixture.repository)
+        failingCapture.activate(intent: .dictate)
+        try await wait { failingCapture.phase == .issue(.microphone) }
+        #expect(failingCapture.isEscapeCancelArmed)
+        #expect(!failingCapture.handleReturnKey())
+        failingCapture.requestCancel(fromEscape: true)
+        try await wait { failingCapture.phase == .idle }
+
+        // 2. Long recording confirmation accepts Return/Enter to confirm discard.
+        let confirmCapture = fixture.capture(
+            presentWindows: false,
+            cancelConfirmationThreshold: .milliseconds(50),
+            escapeConfirmGuard: .milliseconds(400)
+        )
+        confirmCapture.activate(intent: .scratchpad)
+        try await wait { confirmCapture.phase == .listening }
+        try await Task.sleep(for: .milliseconds(90))
+        confirmCapture.requestCancel(fromEscape: true)
+        #expect(confirmCapture.isConfirmingCancel)
+        #expect(confirmCapture.handleReturnKey())
+        try await wait { confirmCapture.phase == .idle }
+    }
+
     @Test func secureInputBlocksInsertionAndDoesNotCopyOrSaveHistory() async throws {
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
@@ -2080,5 +2131,23 @@ struct VoiceAudioPipelineTests {
         #expect(captured.peak > 0.2)
         let selectedStrongChannel = captured.samples.allSatisfy { $0 > 0.2 }
         #expect(selectedStrongChannel)
+    }
+
+    @Test func micBufferResetRateIfEmptyAdaptsBeforeFirstFrameAndLocksAfterward() throws {
+        let buffer = MicBuffer(rate: 48_000, maxDurationSeconds: 10)
+        #expect(!buffer.hasReceivedFrames)
+        #expect(buffer.resetRateIfEmpty(16_000))
+        #expect(buffer.rate == 16_000)
+
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+        let pcm = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 160))
+        pcm.frameLength = 160
+        if let ch = pcm.floatChannelData {
+            for i in 0..<160 { ch[0][i] = 0.05 }
+        }
+        buffer.append(pcm)
+        #expect(buffer.hasReceivedFrames)
+        #expect(!buffer.resetRateIfEmpty(24_000))
+        #expect(buffer.rate == 16_000)
     }
 }

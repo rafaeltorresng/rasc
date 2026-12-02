@@ -170,6 +170,7 @@ final class ScratchpadSession {
     }
     private(set) var commandPaletteKeyFocusRequest = 0
     private(set) var saveErrorMessage: String?
+    private(set) var discardRestoreErrorMessage: String?
     private(set) var completionFailure: CompletionFailure?
     private(set) var searchErrorMessage: String?
     private(set) var activeNoteKeptAt: Date?
@@ -274,11 +275,23 @@ final class ScratchpadSession {
     }
 
     func reportCompletionFailure(_ failure: CompletionFailure) { completionFailure = failure }
-    func dismissCompletionFailure() { completionFailure = nil }
+    func dismissCompletionFailure() {
+        completionFailure = nil
+        requestEditorFocus()
+    }
+    func dismissSaveError() {
+        saveErrorMessage = nil
+        requestEditorFocus()
+    }
+    func dismissDiscardRestoreError() {
+        discardRestoreErrorMessage = nil
+        requestEditorFocus()
+    }
     func dismissLastDiscard() {
         discardBannerTask?.cancel()
         discardBannerTask = nil
         lastDiscard = nil
+        requestEditorFocus()
     }
 
     var hasPersistableContent: Bool {
@@ -436,9 +449,10 @@ final class ScratchpadSession {
                 lastDiscard = nil
             }
             saveErrorMessage = nil
+            discardRestoreErrorMessage = nil
             showTransientFeedback("Restored. Available in Home.")
         } catch {
-            saveErrorMessage = "Couldn't restore this thought. Try Undo again."
+            discardRestoreErrorMessage = "Couldn't restore this thought."
         }
     }
 
@@ -769,13 +783,20 @@ final class ScratchpadSession {
         return filteredCommands[selectedCommandIndex]
     }
 
-    /// Keyboard gate: a destructive command reached by filtering — not by arrows
-    /// or pointer — requires a deliberate second Return before it runs.
+    private static let substantialNoteDiscardThreshold = 240
+
+    var isSubstantialContentForDiscardConfirmation: Bool {
+        document?.hasImages == true
+            || text.trimmingCharacters(in: .whitespacesAndNewlines).count >= Self.substantialNoteDiscardThreshold
+    }
+
+    /// Keyboard gate: a destructive command reached by filtering — or on a substantial note —
+    /// requires a deliberate second Return before it runs.
     @discardableResult
     func attemptSelectedCommandExecution() -> PaletteSelectionGate {
         guard let command = selectedCommand() else { return .allowed }
 
-        if command == .discardNote && !selectionWasDeliberate {
+        if command == .discardNote && (!selectionWasDeliberate || isSubstantialContentForDiscardConfirmation) {
             if destructiveConfirmationRequested {
                 destructiveConfirmationRequested = false
                 return .allowed
@@ -854,6 +875,10 @@ final class ScratchpadSession {
     func handleEscape() -> Bool {
         switch surface {
         case .commandPalette:
+            if destructiveConfirmationRequested {
+                destructiveConfirmationRequested = false
+                return true
+            }
             closeCommandPalette()
             return true
         case .search:
@@ -867,6 +892,22 @@ final class ScratchpadSession {
             requestEditorFocus()
             return true
         case .editor:
+            if completionFailure != nil {
+                dismissCompletionFailure()
+                return true
+            }
+            if discardRestoreErrorMessage != nil {
+                dismissDiscardRestoreError()
+                return true
+            }
+            if lastDiscard != nil {
+                dismissLastDiscard()
+                return true
+            }
+            if saveErrorMessage != nil {
+                dismissSaveError()
+                return true
+            }
             return false
         }
     }
@@ -1425,6 +1466,8 @@ final class ScratchpadSession {
     private func adoptDisplayedNote(_ note: Note, document: NoteDocument?) {
         if noteID != note.id { editorIdentity &+= 1 }
         sessionEpoch &+= 1
+        saveErrorMessage = nil
+        discardRestoreErrorMessage = nil
         completionFailure = nil
         noteID = note.id
         self.document = document
@@ -1438,6 +1481,7 @@ final class ScratchpadSession {
     private func clearDisplayedIdentity() {
         sessionEpoch &+= 1
         editorIdentity &+= 1
+        discardRestoreErrorMessage = nil
         completionFailure = nil
         noteID = nil
         document = nil

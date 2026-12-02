@@ -41,36 +41,54 @@ struct ScratchpadView: View {
         .onGlobalShortcutChange { globalShortcutRevision += 1 }
         .animation(RascMotion.micro(reduceMotion: reduceMotion), value: session.message)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let saveErrorMessage = session.saveErrorMessage {
-                feedbackRow(saveErrorMessage) {
-                    Button("Retry") { Task { await session.retrySave() } }
-                }
-            } else if let failure = session.completionFailure {
-                feedbackRow(failure.text) {
-                    Button("Retry") { onPaletteCommand(failure.command) }
-                    Button("Dismiss") { session.dismissCompletionFailure() }
-                }
-            } else if session.scratchpadGuidance.unavailablePresentation != nil {
-                OnboardingScratchpadOverlay(guidance: session.scratchpadGuidance, editorText: session.text)
-            } else if let message = session.message, !message.isTransient {
-                feedbackRow(message.text) {
-                    if message == .unavailable(.appleIntelligenceNotEnabled) {
-                        Button("System Settings") {
-                            if let url = URL(string: "x-apple.systempreferences:com.apple.Siri") { NSWorkspace.shared.open(url) }
+            if session.surface == .editor || session.surface == .message {
+                if let discardRestoreError = session.discardRestoreErrorMessage {
+                    feedbackRow(discardRestoreError) {
+                        Button("Retry") { Task { await session.undoDiscard() } }
+                        Button("Dismiss") { session.dismissDiscardRestoreError() }
+                    }
+                } else if let saveErrorMessage = session.saveErrorMessage {
+                    feedbackRow(saveErrorMessage) {
+                        Button("Retry") {
+                            Task {
+                                await session.retrySave()
+                                session.requestEditorFocus()
+                            }
                         }
+                        Button("Dismiss") { session.dismissSaveError() }
                     }
-                    if message == .couldNotRefine || message == .couldNotSafelyRefineSelection {
-                        Button("Retry") { session.dismissRefinementMessage(); session.startRefinement() }
+                } else if let failure = session.completionFailure {
+                    feedbackRow(failure.text) {
+                        Button("Retry") { onPaletteCommand(failure.command) }
+                        Button("Dismiss") { session.dismissCompletionFailure() }
                     }
-                    Button("Dismiss") { session.dismissRefinementMessage() }
+                } else if session.scratchpadGuidance.unavailablePresentation != nil {
+                    OnboardingScratchpadOverlay(guidance: session.scratchpadGuidance, editorText: session.text)
+                } else if let message = session.message, !message.isTransient {
+                    feedbackRow(message.text) {
+                        if message == .unavailable(.appleIntelligenceNotEnabled) {
+                            Button("System Settings") {
+                                if let url = URL(string: "x-apple.systempreferences:com.apple.Siri") { NSWorkspace.shared.open(url) }
+                            }
+                        }
+                        if message == .couldNotRefine || message == .couldNotSafelyRefineSelection {
+                            Button("Retry") { session.dismissRefinementMessage(); session.startRefinement() }
+                        }
+                        Button("Dismiss") { session.dismissRefinementMessage() }
+                    }
+                } else if session.lastDiscard != nil {
+                    feedbackRow("Thought discarded.") {
+                        Button("Undo") {
+                            Task {
+                                await session.undoDiscard()
+                                session.requestEditorFocus()
+                            }
+                        }
+                        Button("Dismiss") { session.dismissLastDiscard() }
+                    }
+                } else if session.scratchpadGuidance.isActive {
+                    OnboardingScratchpadOverlay(guidance: session.scratchpadGuidance, editorText: session.text)
                 }
-            } else if session.lastDiscard != nil {
-                feedbackRow("Thought discarded.") {
-                    Button("Undo") { Task { await session.undoDiscard() } }
-                    Button("Dismiss") { session.dismissLastDiscard() }
-                }
-            } else if session.scratchpadGuidance.isActive {
-                OnboardingScratchpadOverlay(guidance: session.scratchpadGuidance, editorText: session.text)
             }
         }
         .onChange(of: session.surface) { _, surface in
@@ -126,7 +144,7 @@ struct ScratchpadView: View {
     }
 
     private var showsRefineAction: Bool {
-        session.surface == .editor
+        (session.surface == .editor || session.surface == .message)
             && session.hasPersistableContent
             && session.document?.hasImages != true
             && session.canPerformThoughtCompletion
@@ -216,7 +234,7 @@ struct ScratchpadView: View {
     }
 
     private var showsThoughtCompletionAction: Bool {
-        session.surface == .editor
+        (session.surface == .editor || session.surface == .message)
             && session.canPerformThoughtCompletion
             && (session.isActiveNoteKept || session.hasPersistableContent)
     }

@@ -121,10 +121,10 @@ final class MicBuffer: @unchecked Sendable {
         let remainingSeconds: Double
     }
 
-    let rate: Double
+    private(set) var rate: Double
     let maxDurationSeconds: Double
-    private let limit: Int
-    private let chunkCapacity: Int
+    private var limit: Int
+    private var chunkCapacity: Int
     private let lock = NSLock()
     private var chunks: [[Float]] = []
     private var frameCount = 0
@@ -259,47 +259,158 @@ final class MicBuffer: @unchecked Sendable {
                               activitySeconds: Double(activeFrames + remainder) / rate)
         }
     }
+
+    var hasReceivedFrames: Bool {
+        lock.withLock { first != nil }
+    }
+
+    @discardableResult
+    func resetRateIfEmpty(_ newRate: Double) -> Bool {
+        guard (8000...192000).contains(newRate) else { return false }
+        return lock.withLock {
+            guard !sealed, frameCount == 0, chunks.isEmpty else { return false }
+            rate = newRate
+            limit = max(1, Int(newRate * maxDurationSeconds))
+            chunkCapacity = max(1, min(limit, Int(newRate * 5)))
+            return true
+        }
+    }
 }
 
 actor VoiceMicrophone {
+    private static let startupBackoffMs: [Int] = [0, 140, 220, 300, 380]
+    private static let maxHandshakeReconfigures = 4
+
     private var engine: AVAudioEngine?
     private var input: AVAudioInputNode?
     private var changes: (any NSObjectProtocol)?
     private var owner: UUID?
+    private var activeBuffer: MicBuffer?
+    private var activeRouteChange: (@Sendable () -> Void)?
+    private var handshakeReconfigureCount = 0
 
-    func start(id: UUID, onRouteChange: @escaping @Sendable () -> Void) throws -> MicBuffer {
+    func start(id: UUID, onRouteChange: @escaping @Sendable () -> Void) async throws -> MicBuffer {
         try Task.checkCancellation()
         guard owner == nil else { throw VoiceAudioIssue.noInput }
-        let engine = AVAudioEngine()
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard (8000...192000).contains(format.sampleRate), format.channelCount > 0, format.commonFormat == .pcmFormatFloat32,
-              !format.isInterleaved else { throw VoiceAudioIssue.noInput }
-        let buffer = MicBuffer(rate: format.sampleRate)
-        self.engine = engine
-        self.input = input
+
         owner = id
-        changes = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine,
-                                                         queue: nil) { _ in onRouteChange() }
-        input.installTap(onBus: 0, bufferSize: 512, format: format) { block, _ in buffer.append(block) }
-        do {
-            engine.prepare()
-            try engine.start()
-        } catch {
-            stop(id: id)
-            throw VoiceAudioIssue.noInput
+        activeRouteChange = onRouteChange
+        handshakeReconfigureCount = 0
+
+        let buffer = MicBuffer(rate: 16_000)
+        activeBuffer = buffer
+
+        for delayMs in Self.startupBackoffMs {
+            if delayMs > 0 {
+                try await Task.sleep(for: .milliseconds(delayMs))
+            }
+            try Task.checkCancellation()
+            guard owner == id else { throw VoiceAudioIssue.noInput }
+
+            if tryStartEngine(id: id, buffer: buffer, onRouteChange: onRouteChange) {
+                return buffer
+            }
         }
-        return buffer
+
+        stop(id: id)
+        throw VoiceAudioIssue.noInput
     }
 
     func stop(id: UUID) {
         guard owner == id else { return }
+        tearDownEngine()
+        activeBuffer = nil
+        activeRouteChange = nil
+        handshakeReconfigureCount = 0
+        owner = nil
+    }
+
+    private func tryStartEngine(
+        id: UUID,
+        buffer: MicBuffer,
+        onRouteChange: @escaping @Sendable () -> Void
+    ) -> Bool {
+        tearDownEngine()
+
+        let engine = AVAudioEngine()
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard isSupportedInputFormat(format) else {
+            return false
+        }
+
+        // If frames arrived right before a retry/reconfigure, keep the established rate.
+        if buffer.hasReceivedFrames {
+            guard abs(buffer.rate - format.sampleRate) < 1 else { return false }
+        } else {
+            _ = buffer.resetRateIfEmpty(format.sampleRate)
+        }
+
+        self.engine = engine
+        self.input = input
+        changes = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange,
+            object: engine,
+            queue: nil
+        ) { [weak self] _ in
+            Task { await self?.handleConfigurationChange(for: id) }
+        }
+
+        input.installTap(onBus: 0, bufferSize: 512, format: format) { block, _ in
+            buffer.append(block)
+        }
+
+        do {
+            engine.prepare()
+            try engine.start()
+            return true
+        } catch {
+            tearDownEngine()
+            return false
+        }
+    }
+
+    private func handleConfigurationChange(for id: UUID) async {
+        guard owner == id, let onRouteChange = activeRouteChange else { return }
+
+        // Bluetooth headsets (e.g. AirPods switching A2DP -> HFP/SCO) commonly fire
+        // configuration-change notifications before delivering any valid input frames.
+        // Rebuild the audio graph cleanly during handshake instead of failing immediately.
+        guard let buffer = activeBuffer,
+              !buffer.hasReceivedFrames,
+              handshakeReconfigureCount < Self.maxHandshakeReconfigures
+        else {
+            onRouteChange()
+            return
+        }
+
+        handshakeReconfigureCount += 1
+        for delayMs in [120, 220, 320] {
+            try? await Task.sleep(for: .milliseconds(delayMs))
+            guard owner == id else { return }
+            if tryStartEngine(id: id, buffer: buffer, onRouteChange: onRouteChange) {
+                return
+            }
+        }
+
+        if owner == id {
+            onRouteChange()
+        }
+    }
+
+    private func tearDownEngine() {
         if let changes { NotificationCenter.default.removeObserver(changes) }
         input?.removeTap(onBus: 0)
         engine?.stop()
         changes = nil
         engine = nil
         input = nil
-        owner = nil
+    }
+
+    private func isSupportedInputFormat(_ format: AVAudioFormat) -> Bool {
+        (8000...192000).contains(format.sampleRate)
+            && format.channelCount > 0
+            && format.commonFormat == .pcmFormatFloat32
+            && !format.isInterleaved
     }
 }

@@ -33,7 +33,7 @@ struct CommandPaletteView: View {
             session.refreshCommandsForShortcutChange()
         }
         .onExitCommand {
-            session.closeCommandPalette()
+            _ = session.handleEscape()
         }
         .onChange(of: session.selectedCommandIndex) { _, _ in
             if let command = session.selectedCommand() {
@@ -42,7 +42,7 @@ struct CommandPaletteView: View {
         }
         .onChange(of: session.destructiveConfirmationRequested) { _, requested in
             if requested {
-                RascAccessibility.announce("Press Return again to discard this thought")
+                RascAccessibility.announce("Press Return again to discard this thought, or Escape to cancel")
             }
         }
         .accessibilityElement(children: .contain)
@@ -125,7 +125,7 @@ struct CommandPaletteView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             if command == .discardNote, session.destructiveConfirmationRequested {
-                Text("↵ again to discard")
+                Text("↵ confirm · Esc cancel")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(palette.destructiveText(for: colorScheme))
             } else {
