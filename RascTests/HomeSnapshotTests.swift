@@ -59,6 +59,7 @@ struct HomeSnapshotTests {
             .environment(\.colorScheme, scheme)
             .environment(\.rascPalette, palette)
             .environment(\.noteTextSize, textSize)
+            .rascOrbSnapshotFrozenTime(1.35)
             .frame(width: width, height: height)
         )
         host.frame = NSRect(origin: .zero, size: contentRect.size)
@@ -435,7 +436,17 @@ struct HomeSnapshotTests {
         try renderPNG(textScratch, width: 720, height: 440, scheme: .light, name: "scratchpad-text-light")
         try renderPNG(textScratch, width: 720, height: 440, scheme: .dark, name: "scratchpad-text-dark")
 
-        // 2. Voice HUD states (listening, transcribing, permission issue) in Light & Dark
+        _ = try await scratchSession.keepActiveNote()
+        try renderPNG(textScratch, width: 720, height: 440, scheme: .light, name: "scratchpad-kept-light")
+        try renderPNG(textScratch, width: 720, height: 440, scheme: .dark, name: "scratchpad-kept-dark")
+
+        let openedKept = try await repository.createScratch(content: "Ship clean Voice HUD with concentric pill geometry and live RascOrb states.")
+        _ = try await repository.keep(id: openedKept.id)
+        try await scratchSession.openNote(id: openedKept.id)
+        try renderPNG(textScratch, width: 720, height: 440, scheme: .light, name: "scratchpad-opened-kept-light")
+        try renderPNG(textScratch, width: 720, height: 440, scheme: .dark, name: "scratchpad-opened-kept-dark")
+
+        // 2. Voice HUD states (listening, transcribing, ready, permission & mic issue) in Light & Dark
         let voiceSuite = "VoiceHUDSnapshots.\(UUID().uuidString)"
         let voiceDefaults = try #require(UserDefaults(suiteName: voiceSuite))
         voiceDefaults.removePersistentDomain(forName: voiceSuite)
@@ -474,8 +485,9 @@ struct HomeSnapshotTests {
             try? await Task.sleep(for: .milliseconds(10))
         }
         #expect(micCapture.phase == .listening)
-        try renderPNG(VoiceStatusView(capture: micCapture), width: 372, height: 74, scheme: .light, name: "voice-hud-listening-light")
-        try renderPNG(VoiceStatusView(capture: micCapture), width: 372, height: 74, scheme: .dark, name: "voice-hud-listening-dark")
+        micCapture.inputLevel.update(0.085)
+        try renderPNG(VoiceStatusView(capture: micCapture), width: 452, height: 78, scheme: .light, name: "voice-hud-listening-light")
+        try renderPNG(VoiceStatusView(capture: micCapture), width: 452, height: 78, scheme: .dark, name: "voice-hud-listening-dark")
 
         micCapture.finish()
         let trDeadline = Date().addingTimeInterval(2)
@@ -483,9 +495,17 @@ struct HomeSnapshotTests {
             try? await Task.sleep(for: .milliseconds(10))
         }
         #expect(micCapture.phase == .transcribing)
-        try renderPNG(VoiceStatusView(capture: micCapture), width: 372, height: 74, scheme: .light, name: "voice-hud-transcribing-light")
-        try renderPNG(VoiceStatusView(capture: micCapture), width: 372, height: 74, scheme: .dark, name: "voice-hud-transcribing-dark")
+        try renderPNG(VoiceStatusView(capture: micCapture), width: 452, height: 78, scheme: .light, name: "voice-hud-transcribing-light")
+        try renderPNG(VoiceStatusView(capture: micCapture), width: 452, height: 78, scheme: .dark, name: "voice-hud-transcribing-dark")
         await gate.resume(with: "Cancel clean")
+        let readyDeadline = Date().addingTimeInterval(2)
+        while micCapture.phase != .ready, Date() < readyDeadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        if micCapture.phase == .ready {
+            try renderPNG(VoiceStatusView(capture: micCapture), width: 452, height: 78, scheme: .light, name: "voice-hud-ready-light")
+            try renderPNG(VoiceStatusView(capture: micCapture), width: 452, height: 78, scheme: .dark, name: "voice-hud-ready-dark")
+        }
         micCapture.cancel()
 
         let deniedCapture = VoiceCapture(
@@ -508,8 +528,33 @@ struct HomeSnapshotTests {
             try? await Task.sleep(for: .milliseconds(10))
         }
         #expect(deniedCapture.phase == .issue(.permission))
-        try renderPNG(VoiceStatusView(capture: deniedCapture), width: 372, height: 74, scheme: .light, name: "voice-hud-permission-light")
-        try renderPNG(VoiceStatusView(capture: deniedCapture), width: 372, height: 74, scheme: .dark, name: "voice-hud-permission-dark")
+        try renderPNG(VoiceStatusView(capture: deniedCapture), width: 452, height: 78, scheme: .light, name: "voice-hud-permission-light")
+        try renderPNG(VoiceStatusView(capture: deniedCapture), width: 452, height: 78, scheme: .dark, name: "voice-hud-permission-dark")
+
+        let micErrorCapture = VoiceCapture(
+            preferences: voiceDefaults,
+            supported: true,
+            input: .init(
+                authorization: { .authorized },
+                requestAccess: { true },
+                start: { _, _ in throw NSError(domain: "MicTest", code: 1) },
+                stop: { _ in }
+            ),
+            presentWindows: false,
+            speech: .init(assetsAvailable: { true }, prepare: {}, transcribe: { _, _ in "" }, release: {})
+        )
+        micErrorCapture.setEnabled(true)
+        micErrorCapture.connect(repository: repository)
+        micErrorCapture.activate(intent: .scratchpad)
+        let micIssueDeadline = Date().addingTimeInterval(2)
+        while micErrorCapture.phase != .issue(.microphone), Date() < micIssueDeadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        if micErrorCapture.phase == .issue(.microphone) {
+            try renderPNG(VoiceStatusView(capture: micErrorCapture), width: 452, height: 78, scheme: .light, name: "voice-hud-mic-unavailable-light")
+            try renderPNG(VoiceStatusView(capture: micErrorCapture), width: 452, height: 78, scheme: .dark, name: "voice-hud-mic-unavailable-dark")
+        }
+        micErrorCapture.cancel()
 
         // 3. OnboardingWelcome in Light & Dark
         let onbSuite = "OnboardingSnapshots.\(UUID().uuidString)"

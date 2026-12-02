@@ -66,11 +66,14 @@ struct OverlayStateTests {
         #expect(RascOrbState.connecting.speed == 0.58)
         #expect(RascOrbState.composing.thinkingOrbState.rawValue == "composing")
         #expect(RascOrbState.composing.speed == 0.48)
+        #expect(RascOrbState.listening.thinkingOrbState.rawValue == "listening")
+        #expect(RascOrbState.listening.speed == 0.9)
         #expect(RascOrbState.note.isPaused)
         #expect(!RascOrbState.searching.isPaused)
         #expect(!RascOrbState.refining.isPaused)
         #expect(!RascOrbState.connecting.isPaused)
         #expect(RascOrbState.composing.isPaused)
+        #expect(!RascOrbState.listening.isPaused)
     }
 
     @Test
