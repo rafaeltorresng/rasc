@@ -747,40 +747,57 @@ struct VoiceCaptureSettings: View {
     @State private var modelDisclosureExpanded = false
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 16) {
             if VoiceCapture.isSupported {
-                Section {
-                    VStack(alignment: .leading, spacing: 4) {
+                SettingsSectionCard(title: "Voice Capture") {
+                    SettingsRow(
+                        title: "Enable Voice",
+                        subtitle: "On-device speech recognition. Audio stays in memory and is never sent off this Mac."
+                    ) {
                         Toggle("Enable Voice", isOn: Binding(
                             get: { capture.enabled },
                             set: { capture.setEnabled($0) }
                         ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
                         .disabled(!capture.canChangeEnabled)
-
-                        detail("On-device speech recognition. Audio stays in memory and is never sent off this Mac.")
                     }
-                    .padding(.vertical, 2)
                 }
 
                 if capture.enabled {
-                    Section("Voice to Scratchpad") {
+                    SettingsSectionCard(title: "Voice to Scratchpad") {
+                        RascDrawnBadgeGlyph(kind: .inkLine)
+                            .accessibilityHidden(true)
+                    } content: {
                         UnifiedShortcutRow(
                             action: .voiceScratchpad,
                             title: "Shortcut",
                             subtitle: "Record directly into a new thought in Scratchpad.",
                             showsRestoreDefault: false
                         )
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
                     }
 
-                    Section("Dictate") {
+                    SettingsSectionCard(title: "Dictate") {
+                        RascDrawnBadgeGlyph(kind: .voiceStroke)
+                            .accessibilityHidden(true)
+                    } content: {
                         UnifiedShortcutRow(
                             action: .voiceDictate,
                             title: "Shortcut",
                             subtitle: "Dictate where you’re typing without opening Rasc.",
                             showsRestoreDefault: false
                         )
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
 
-                        VStack(alignment: .leading, spacing: 4) {
+                        SettingsRowDivider()
+
+                        SettingsRow(
+                            title: "After dictating",
+                            subtitle: capture.dictationDelivery.detail
+                        ) {
                             Picker("After dictating", selection: Binding(
                                 get: { capture.dictationDelivery },
                                 set: { capture.setDictationDelivery($0) }
@@ -790,69 +807,87 @@ struct VoiceCaptureSettings: View {
                                 }
                             }
                             .pickerStyle(.menu)
+                            .labelsHidden()
+                            .frame(maxWidth: 196, alignment: .trailing)
                             .accessibilityLabel("After dictating")
                             .accessibilityHint(capture.dictationDelivery.detail)
-
-                            detail(capture.dictationDelivery.detail)
                         }
-                        .padding(.vertical, 2)
 
                         if capture.dictationDelivery == .insertAtCursor {
-                            VStack(alignment: .leading, spacing: 4) {
+                            SettingsRowDivider()
+
+                            SettingsRow(
+                                title: "Also keep on clipboard",
+                                subtitle: "Keep the dictated text on the clipboard after inserting so you can paste again with ⌘V."
+                            ) {
                                 Toggle("Also keep on clipboard", isOn: Binding(
                                     get: { capture.dictationAlsoCopiesToClipboard },
                                     set: { capture.setDictationAlsoCopiesToClipboard($0) }
                                 ))
-                                detail("Keep the dictated text on the clipboard after inserting so you can paste again with ⌘V.")
+                                .labelsHidden()
+                                .toggleStyle(.switch)
                             }
-                            .padding(.vertical, 2)
                         }
 
-                        VStack(alignment: .leading, spacing: 4) {
+                        SettingsRowDivider()
+
+                        SettingsRow(
+                            title: "Save a copy in Rasc",
+                            subtitle: "Keep dictated transcripts as unfinished thoughts inside Rasc."
+                        ) {
                             Toggle("Save a copy in Rasc", isOn: Binding(
                                 get: { capture.standaloneKeepsHistory },
                                 set: { capture.setStandaloneKeepsHistory($0) }
                             ))
-                            detail("Keep dictated transcripts as unfinished thoughts inside Rasc.")
+                            .labelsHidden()
+                            .toggleStyle(.switch)
                         }
-                        .padding(.vertical, 2)
                     }
 
                     if needsContextualAccessibilityPrompt {
-                        Section("Permissions") {
-                            VStack(alignment: .leading, spacing: 6) {
+                        SettingsSectionCard(title: "Permissions") {
+                            VStack(alignment: .leading, spacing: 8) {
                                 Text("Accessibility access required")
-                                    .font(.callout.weight(.medium))
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(palette.noteText(for: scheme))
                                 detail(accessibilityPromptReason)
                                 HStack(spacing: 8) {
                                     Button("Allow Rasc…") {
                                         capture.requestAccessibilityForInsertion()
                                     }
+                                    .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
+
                                     Button("Open System Settings…") {
                                         capture.openAccessibilitySettings()
                                     }
+                                    .buttonStyle(SettingsPillButtonStyle())
                                 }
                                 if capture.accessibilitySetupGuidance {
                                     detail(capture.accessibilitySetupInstructions)
                                 }
                             }
-                            .padding(.vertical, 2)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
                         }
                     }
 
                     if showsStatusSection {
-                        Section("Session") {
+                        SettingsSectionCard(title: "Session") {
                             recordingActions
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 11)
                         }
                     }
 
-                    Section("Speech Model") {
+                    SettingsSectionCard(title: "Speech Model") {
                         setupRows
                     }
                 }
             } else {
-                Section {
+                SettingsSectionCard(title: "Voice Capture") {
                     detail("Voice requires an Apple silicon Mac with macOS 26 or later.")
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
                 }
             }
         }
@@ -904,14 +939,26 @@ struct VoiceCaptureSettings: View {
     @ViewBuilder private var recordingActions: some View {
         switch capture.phase {
         case .listening:
-            HStack {
-                detail(capture.activeIntent == .dictate ? "Dictating…" : "Listening…")
-                Spacer()
+            HStack(spacing: 10) {
+                HStack(spacing: 7) {
+                    RascDrawnMark(phase: .listening(level: 0.2))
+                    Text(capture.activeIntent == .dictate ? "Dictating…" : "Listening…")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(palette.noteText(for: scheme))
+                }
+                Spacer(minLength: 8)
                 Button("Finish") { capture.finish() }
+                    .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
                 Button("Cancel", role: .cancel) { capture.requestCancel() }
+                    .buttonStyle(SettingsPillButtonStyle())
             }
         case .ready:
-            Button("Open Scratchpad") { capture.activate() }
+            HStack {
+                detail("Thought ready in Scratchpad.")
+                Spacer(minLength: 8)
+                Button("Open Scratchpad") { capture.activate() }
+                    .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
+            }
         case .copied:
             detail("Copied to clipboard.")
         case .inserted:
@@ -927,20 +974,33 @@ struct VoiceCaptureSettings: View {
         case .saving, .opening:
             detail("Opening your thought in Scratchpad…")
         case .checking, .starting:
-            detail(capture.awaitingMicrophonePermission
-                ? "Allow microphone access in the macOS prompt."
-                : "Getting the microphone ready…")
-            Button("Cancel") { capture.requestCancel() }
+            HStack(spacing: 10) {
+                detail(capture.awaitingMicrophonePermission
+                    ? "Allow microphone access in the macOS prompt."
+                    : "Getting the microphone ready…")
+                Spacer(minLength: 8)
+                Button("Cancel") { capture.requestCancel() }
+                    .buttonStyle(SettingsPillButtonStyle())
+            }
         case .finishing, .waitingForModel, .transcribing:
-            detail("Preparing your transcript…")
-            Button("Cancel") { capture.requestCancel() }
+            HStack(spacing: 10) {
+                detail("Preparing your transcript…")
+                Spacer(minLength: 8)
+                Button("Cancel") { capture.requestCancel() }
+                    .buttonStyle(SettingsPillButtonStyle())
+            }
         case .issue(let issue):
-            detail(issue.message)
-            if issue == .secureInputBlocked {
-                Button("Dismiss") { capture.cancel() }
-            } else {
-                Button(capture.needsMicrophoneAccess ? "Open Microphone Settings…" : capture.canRetryAudio ? "Retry Transcription" : "Try Again") {
-                    capture.recover()
+            HStack(spacing: 10) {
+                detail(issue.message)
+                Spacer(minLength: 8)
+                if issue == .secureInputBlocked {
+                    Button("Dismiss") { capture.cancel() }
+                        .buttonStyle(SettingsPillButtonStyle())
+                } else {
+                    Button(capture.needsMicrophoneAccess ? "Open Microphone Settings…" : capture.canRetryAudio ? "Retry Transcription" : "Try Again") {
+                        capture.recover()
+                    }
+                    .buttonStyle(SettingsPillButtonStyle())
                 }
             }
         default:
@@ -952,59 +1012,142 @@ struct VoiceCaptureSettings: View {
         switch capture.setup {
         case .unchecked:
             modelProgress("Checking…")
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
         case .missing:
-            Button("Download Speech Model (\(formattedSize(capture.modelDownloadSizeBytes)))") {
-                capture.downloadModel()
+            VStack(alignment: .leading, spacing: 10) {
+                detail("Downloads once for offline, on-device transcription. Nothing leaves this Mac.")
+                HStack(spacing: 8) {
+                    Button("Download Speech Model (\(formattedSize(capture.modelDownloadSizeBytes)))") {
+                        capture.downloadModel()
+                    }
+                    .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
+
+                    Button("Choose Model Folder…") { importModel() }
+                        .buttonStyle(SettingsPillButtonStyle())
+                }
             }
-            detail("Downloads once for offline, on-device transcription. Nothing leaves this Mac.")
-            Button("Choose Model Folder…") { importModel() }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
         case .downloading(let downloaded, let total):
-            VStack(alignment: .leading, spacing: 6) {
-                LabeledContent("Downloading") {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Text("Downloading Speech Model")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(palette.noteText(for: scheme))
+                    Spacer(minLength: 8)
                     Text("\(formattedSize(downloaded)) of \(formattedSize(total))")
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(palette.secondaryText(for: scheme))
                         .monospacedDigit()
                 }
                 ProgressView(value: Double(min(downloaded, max(total, 1))), total: Double(max(total, 1)))
                     .accessibilityLabel("Downloading speech model")
                     .accessibilityValue("\(formattedSize(downloaded)) of \(formattedSize(total))")
+                HStack {
+                    Spacer(minLength: 0)
+                    Button("Cancel Download") { capture.cancelModelDownload() }
+                        .buttonStyle(SettingsPillButtonStyle())
+                }
             }
-            Button("Cancel Download") { capture.cancelModelDownload() }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
         case .importing:
             modelProgress("Verifying…")
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
         case .preparing:
-            modelProgress("Preparing…")
-            detail("The first preparation may take 20 seconds or more.")
+            VStack(alignment: .leading, spacing: 6) {
+                modelProgress("Preparing…")
+                detail("The first preparation may take 20 seconds or more.")
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
         case .installed:
-            DisclosureGroup(isExpanded: $modelDisclosureExpanded) {
-                if capture.canRemoveInstalledModel {
-                    LabeledContent("Disk Space", value: formattedSize(capture.modelDownloadSizeBytes))
-                    Button("Remove Speech Model", role: .destructive) {
-                        capture.removeInstalledModel()
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    modelDisclosureExpanded.toggle()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(palette.metadataText(for: scheme))
+                            .rotationEffect(.degrees(modelDisclosureExpanded ? 90 : 0))
+                            .frame(width: 12)
+
+                        Text("On-device Model")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(palette.noteText(for: scheme))
+
+                        Spacer(minLength: 8)
+
+                        SettingsStatusBadge(
+                            text: capture.canRemoveInstalledModel
+                                ? "Ready (\(formattedSize(capture.modelDownloadSizeBytes)))"
+                                : "Ready",
+                            tone: .positive
+                        )
                     }
-                    .disabled(capture.phase != .idle)
-                } else {
-                    detail("Managed locally inside Application Support.")
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .contentShape(Rectangle())
                 }
-            } label: {
-                LabeledContent("On-device Model") {
-                    Text(capture.canRemoveInstalledModel
-                        ? "Ready (\(formattedSize(capture.modelDownloadSizeBytes)))"
-                        : "Ready")
-                        .foregroundStyle(palette.secondaryText(for: scheme))
+                .buttonStyle(.plain)
+                .accessibilityLabel("On-device Model")
+                .accessibilityValue(capture.canRemoveInstalledModel ? "Ready" : "Ready")
+
+                if modelDisclosureExpanded {
+                    SettingsRowDivider()
+                    if capture.canRemoveInstalledModel {
+                        SettingsRow(
+                            title: "Disk Space",
+                            subtitle: formattedSize(capture.modelDownloadSizeBytes)
+                        ) {
+                            Button("Remove Speech Model", role: .destructive) {
+                                capture.removeInstalledModel()
+                            }
+                            .buttonStyle(SettingsPillButtonStyle(tone: .destructive))
+                            .disabled(capture.phase != .idle)
+                        }
+                    } else {
+                        detail("Managed locally inside Application Support.")
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                    }
                 }
             }
         case .downloadFailed:
-            detail("Rasc couldn’t finish downloading the speech model. Check your connection and try again.")
-            Button("Retry Download") { capture.downloadModel() }
-            Button("Choose Model Folder…") { importModel() }
+            VStack(alignment: .leading, spacing: 10) {
+                detail("Rasc couldn’t finish downloading the speech model. Check your connection and try again.")
+                HStack(spacing: 8) {
+                    Button("Retry Download") { capture.downloadModel() }
+                        .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
+                    Button("Choose Model Folder…") { importModel() }
+                        .buttonStyle(SettingsPillButtonStyle())
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
         case .failed:
-            detail("Rasc couldn’t prepare the speech model.")
-            Button("Check Model Again") { capture.checkSetup(prepare: true) }
-            Button("Choose Model Folder…") { importModel() }
+            VStack(alignment: .leading, spacing: 10) {
+                detail("Rasc couldn’t prepare the speech model.")
+                HStack(spacing: 8) {
+                    Button("Check Model Again") { capture.checkSetup(prepare: true) }
+                        .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
+                    Button("Choose Model Folder…") { importModel() }
+                        .buttonStyle(SettingsPillButtonStyle())
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
         case .lowDiskSpace:
-            detail("Free up disk space to install and prepare the speech model.")
-            Button("Check Model Again") { capture.checkSetup(prepare: true) }
+            VStack(alignment: .leading, spacing: 10) {
+                detail("Free up disk space to install and prepare the speech model.")
+                Button("Check Model Again") { capture.checkSetup(prepare: true) }
+                    .buttonStyle(SettingsPillButtonStyle())
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
         }
     }
 
@@ -1013,18 +1156,22 @@ struct VoiceCaptureSettings: View {
     }
 
     private func modelProgress(_ text: String) -> some View {
-        LabeledContent("Status") {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small).accessibilityHidden(true)
-                Text(text).foregroundStyle(palette.secondaryText(for: scheme))
-            }
+        HStack(spacing: 8) {
+            Text("Status")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(palette.noteText(for: scheme))
+            Spacer(minLength: 8)
+            ProgressView().controlSize(.small).accessibilityHidden(true)
+            Text(text)
+                .font(.system(size: 12))
+                .foregroundStyle(palette.secondaryText(for: scheme))
         }
         .accessibilityElement(children: .combine)
     }
 
     private func detail(_ text: String) -> some View {
         Text(text)
-            .font(.caption)
+            .font(.system(size: 11.5))
             .foregroundStyle(palette.secondaryText(for: scheme))
             .fixedSize(horizontal: false, vertical: true)
     }

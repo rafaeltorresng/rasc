@@ -959,23 +959,17 @@ struct UnifiedShortcutRow: View {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(palette.noteText(for: colorScheme))
                     if let subtitle {
                         Text(subtitle)
-                            .font(.caption)
+                            .font(.system(size: 11.5))
                             .foregroundStyle(palette.secondaryText(for: colorScheme))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 12)
-                HStack(spacing: 6) {
-                    UnifiedShortcutControl(
-                        action: action,
-                        store: store,
-                        model: model,
-                        prominent: false,
-                        showsValidationError: false,
-                        showsClearButton: true
-                    )
-
+                HStack(spacing: 8) {
                     if showsRestoreDefault && !observedStore.isUsingDefault(for: action) && !model.isRecording {
                         Button("Reset") {
                             model.errorMessage = nil
@@ -985,10 +979,19 @@ struct UnifiedShortcutRow: View {
                             onRestore?()
                         }
                         .buttonStyle(.borderless)
-                        .font(.caption)
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
                         .help("Restore default shortcut")
                     }
+
+                    UnifiedShortcutControl(
+                        action: action,
+                        store: store,
+                        model: model,
+                        prominent: false,
+                        showsValidationError: false,
+                        showsClearButton: true
+                    )
                 }
             }
 
@@ -1017,6 +1020,8 @@ private struct UnifiedShortcutControl: View {
     }
 
     var body: some View {
+        let showsClear = showsClearButton && currentTrigger != nil && !model.isRecording
+        let expandsToFillClearSlot = !prominent && showsClearButton && !showsClear
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Button {
@@ -1029,7 +1034,7 @@ private struct UnifiedShortcutControl: View {
                         .lineLimit(1)
                         .padding(.horizontal, prominent ? 14 : 10)
                         .padding(.vertical, prominent ? 6 : 4)
-                        .frame(minWidth: prominent ? 168 : 132)
+                        .frame(minWidth: prominent ? 168 : (expandsToFillClearSlot ? 156 : 132))
                         .background(backgroundShape)
                 }
                 .buttonStyle(.plain)
@@ -1042,7 +1047,7 @@ private struct UnifiedShortcutControl: View {
                     ? "Press a key shortcut, tap a modifier key, Delete to clear, or Escape to cancel"
                     : "Activate to record a shortcut or single modifier")
 
-                if showsClearButton && currentTrigger != nil && !model.isRecording {
+                if showsClear {
                     Button {
                         model.errorMessage = store.set(nil, for: action)
                     } label: {
@@ -1051,6 +1056,7 @@ private struct UnifiedShortcutControl: View {
                             .foregroundStyle(palette.secondaryText(for: colorScheme))
                     }
                     .buttonStyle(.plain)
+                    .frame(width: 18, height: 18)
                     .help("Clear \(action.title) shortcut")
                     .accessibilityLabel("Clear \(action.title) shortcut")
                 }

@@ -1243,16 +1243,18 @@ struct VoiceCaptureTests {
                 name: "settings-shortcuts-\(scheme)"
             )
             try renderer.renderPNG(
-                Form {
-                    VoiceCaptureSettings(capture: capture)
-                }
-                .formStyle(.grouped)
-                .scrollContentBackground(.hidden)
-                .frame(width: 540, height: 680),
-                width: 540,
+                SettingsView(voiceCapture: capture, initialTab: .voice),
+                width: 550,
                 height: 680,
                 scheme: scheme,
                 name: "settings-voice-\(scheme)"
+            )
+            try renderer.renderPNG(
+                SettingsView(initialTab: .refine),
+                width: 550,
+                height: 680,
+                scheme: scheme,
+                name: "settings-refine-\(scheme)"
             )
         }
         capture.cancel()

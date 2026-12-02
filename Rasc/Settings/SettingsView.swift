@@ -67,7 +67,7 @@ enum SettingsTab: String, CaseIterable, Hashable {
         case .general: "gearshape"
         case .shortcuts: "command"
         case .voice: "waveform"
-        case .refine: "sparkles"
+        case .refine: "pencil.line"
         }
     }
 }
@@ -81,10 +81,13 @@ struct SettingsView: View {
     private let backupDatabase: (@MainActor (URL) async throws -> Void)?
 
     @ObservedObject private var themeStore: ThemeStore
-    @ObservedObject private var voiceCapture = VoiceCapture.shared
+    @ObservedObject private var voiceCapture: VoiceCapture
     @ObservedObject private var globalShortcuts = GlobalShortcutStore.shared
+    @ObservedObject private var internalShortcuts = InternalShortcutStore.shared
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(NoteTextSize.preferenceKey) private var noteTextSize: NoteTextSize = .standard
 
     @State private var selectedTab: SettingsTab
@@ -100,6 +103,7 @@ struct SettingsView: View {
         headline: "Checking…",
         detail: "Checking Refine availability."
     )
+    @State private var refineAvailability: RefinementAvailability?
     @State private var selectedLanguage: RefineLanguagePickerValue = .matchNote
     @State private var supportedFixedLocales: [RefineFixedLocaleOption] = []
     @State private var languageResolution = RefineLanguagePreferenceResolution(
@@ -116,6 +120,7 @@ struct SettingsView: View {
         languageSettings: RefineLanguageSettingsStore = RefineLanguageSettingsStore(),
         themeSettings: AppThemeSettingsStore = AppThemeSettingsStore(),
         themeStore: ThemeStore = .shared,
+        voiceCapture: VoiceCapture = .shared,
         supportedLocales: any RefineSupportedLocaleDiscovering = RefineSupportedLocales(),
         initialTab: SettingsTab = .general,
         backupDatabase: (@MainActor (URL) async throws -> Void)? = nil
@@ -126,6 +131,7 @@ struct SettingsView: View {
         self.themeSettings = themeSettings
         _selectedTheme = State(initialValue: themeSettings.load())
         self.themeStore = themeStore
+        self.voiceCapture = voiceCapture
         _customDraft = State(initialValue: themeStore.custom)
         self.supportedLocales = supportedLocales
         self.backupDatabase = backupDatabase
@@ -135,12 +141,13 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             settingsTabBar
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 10)
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .padding(.bottom, 12)
 
-            Divider()
-                .overlay(palette.border(for: colorScheme).opacity(0.45))
+            Rectangle()
+                .fill(palette.border(for: colorScheme).opacity(0.45))
+                .frame(height: 1)
 
             Group {
                 switch selectedTab {
@@ -158,8 +165,8 @@ struct SettingsView: View {
         }
         .frame(
             minWidth: 500,
-            idealWidth: 540,
-            maxWidth: 600,
+            idealWidth: 550,
+            maxWidth: 620,
             minHeight: SettingsWindowPresentation.fittedMinimumHeight(
                 visibleHeight: NSScreen.main?.visibleFrame.height ?? 680
             )
@@ -187,60 +194,79 @@ struct SettingsView: View {
     }
 
     private var settingsTabBar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 3) {
             ForEach(SettingsTab.allCases, id: \.self) { tab in
                 let isSelected = (selectedTab == tab)
-                Button {
-                    selectedTab = tab
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: tab.systemImage)
-                            .font(.system(size: 12, weight: .medium))
-                        Text(tab.title)
-                            .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
-                    }
-                    .foregroundStyle(
-                        isSelected
-                            ? palette.noteText(for: colorScheme)
-                            : palette.secondaryText(for: colorScheme)
-                    )
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background {
-                        if isSelected {
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(palette.selectionFill(for: colorScheme))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .strokeBorder(palette.border(for: colorScheme).opacity(0.65), lineWidth: 1)
-                                }
-                        }
-                    }
-                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(tab.title)
-                .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
+                SettingsTabButton(
+                    tab: tab,
+                    isSelected: isSelected,
+                    action: { selectedTab = tab }
+                )
             }
+        }
+        .padding(3)
+        .background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(palette.subtleFill(for: colorScheme))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(palette.border(for: colorScheme).opacity(0.45), lineWidth: 1)
+                }
+        }
+        .animation(RascMotion.selection(reduceMotion: reduceMotion), value: selectedTab)
+    }
+
+    private func settingsPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                content()
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 15)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     // MARK: - General
 
     private var generalTab: some View {
-        Form {
-            Section("Appearance") {
-                Picker("Mode", selection: Binding(
-                    get: { selectedTheme },
-                    set: { selectMode($0) }
-                )) {
-                    ForEach(AppTheme.allCases) { theme in
-                        Text(theme.displayName).tag(theme)
+        settingsPage {
+            SettingsSectionCard(
+                title: "Appearance",
+                footer: themeStore.preset.caption
+            ) {
+                if themeStore.isCustomized || selectedTheme != .system {
+                    Button("Restore Default Theme") {
+                        themeStore.reset()
+                        selectMode(.system)
                     }
+                    .buttonStyle(SettingsHeaderButtonStyle())
+                    .help("Restore System appearance and Graphite Paper")
                 }
-                .pickerStyle(.menu)
+            } content: {
+                SettingsRow(
+                    title: "Mode",
+                    subtitle: "Match macOS or lock Light or Dark."
+                ) {
+                    Picker("Mode", selection: Binding(
+                        get: { selectedTheme },
+                        set: { selectMode($0) }
+                    )) {
+                        ForEach(AppTheme.allCases) { theme in
+                            Text(theme.displayName).tag(theme)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 226)
+                }
 
-                LabeledContent("Note Text Size") {
+                SettingsRowDivider()
+
+                SettingsRow(
+                    title: "Note Text Size",
+                    subtitle: "Applied across Scratchpad, Search, and Cards."
+                ) {
                     Picker("Note Text Size", selection: $noteTextSize) {
                         ForEach(NoteTextSize.allCases) { size in
                             Text(size.title).tag(size)
@@ -248,188 +274,323 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(width: 194)
+                    .frame(width: 226)
                 }
 
-                HStack(spacing: 16) {
-                    ForEach(ThemePreset.allCases) { preset in
-                        ThemePresetSwatch(
-                            preset: preset,
-                            preview: ThemeCatalog.resolve(
+                SettingsRowDivider()
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Theme Style")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(palette.noteText(for: colorScheme))
+
+                    HStack(spacing: 14) {
+                        ForEach(ThemePreset.allCases) { preset in
+                            ThemePresetSwatch(
                                 preset: preset,
-                                scheme: colorScheme,
-                                custom: themeStore.custom
-                            ),
-                            isSelected: themeStore.preset == preset
-                        ) {
-                            themeStore.selectPreset(preset)
+                                preview: ThemeCatalog.resolve(
+                                    preset: preset,
+                                    scheme: colorScheme,
+                                    custom: themeStore.custom
+                                ),
+                                isSelected: themeStore.preset == preset
+                            ) {
+                                themeStore.selectPreset(preset)
+                            }
                         }
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
-                }
-                .padding(.vertical, 4)
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("Theme Style")
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("Theme Style")
 
-                if themeStore.preset == .custom {
-                    customThemeEditor
-                }
+                    if themeStore.preset == .custom {
+                        Rectangle()
+                            .fill(palette.border(for: colorScheme).opacity(0.4))
+                            .frame(height: 1)
+                            .padding(.top, 2)
 
-                if themeStore.isCustomized || selectedTheme != .system {
-                    Button("Restore Default Theme") {
-                        themeStore.reset()
-                        selectMode(.system)
+                        customThemeEditor
                     }
-                    .help("Restore System appearance and Graphite Paper")
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
             }
-            .listRowBackground(settingsSectionBackground)
 
-            Section("Startup") {
-                Toggle("Launch at Login", isOn: Binding(
-                    get: { launchAtLogin },
-                    set: { updateLaunchAtLogin($0) }
-                ))
+            SettingsSectionCard(title: "Startup") {
+                SettingsRow(
+                    title: "Launch at Login",
+                    subtitle: "Keep Rasc ready in the background when you sign in."
+                ) {
+                    Toggle("Launch at Login", isOn: Binding(
+                        get: { launchAtLogin },
+                        set: { updateLaunchAtLogin($0) }
+                    ))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                }
 
                 if loginItemState == .requiresApproval {
-                    HStack {
+                    SettingsRowDivider()
+                    HStack(spacing: 12) {
                         Text("Launch at Login needs approval in System Settings.")
-                            .font(.caption)
+                            .font(.system(size: 11.5))
                             .foregroundStyle(palette.secondaryText(for: colorScheme))
-                        Spacer()
+                        Spacer(minLength: 8)
                         Button("Open Login Items Settings") {
                             loginItemController.openSystemSettings()
                         }
+                        .buttonStyle(SettingsPillButtonStyle())
                     }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
                 }
 
                 if let launchAtLoginError {
+                    SettingsRowDivider()
                     Text(launchAtLoginError)
-                        .font(.caption)
+                        .font(.system(size: 11.5))
                         .foregroundStyle(palette.destructiveText(for: colorScheme))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
                 }
             }
-            .listRowBackground(settingsSectionBackground)
 
-            Section("Local Storage") {
-                HStack {
+            SettingsSectionCard(title: "Local Storage") {
+                SettingsRow(
+                    title: "Database Backup",
+                    subtitle: "Export a portable copy of your local SQLite thoughts."
+                ) {
                     Button("Back Up Database…") {
                         backUpDatabase()
                     }
-                    Spacer()
+                    .buttonStyle(SettingsPillButtonStyle())
                 }
+
                 if let databaseBackupFeedback {
-                    Text(databaseBackupFeedback)
-                        .font(.caption)
-                        .foregroundStyle(
-                            databaseBackupFailed
-                                ? palette.destructiveText(for: colorScheme)
-                                : palette.secondaryText(for: colorScheme)
-                        )
+                    SettingsRowDivider()
+                    HStack(spacing: 7) {
+                        Image(systemName: databaseBackupFailed ? "exclamationmark.triangle" : "checkmark.circle")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(
+                                databaseBackupFailed
+                                    ? palette.destructiveText(for: colorScheme)
+                                    : palette.secondaryText(for: colorScheme)
+                            )
+                        Text(databaseBackupFeedback)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(
+                                databaseBackupFailed
+                                    ? palette.destructiveText(for: colorScheme)
+                                    : palette.secondaryText(for: colorScheme)
+                            )
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
                 }
             }
-            .listRowBackground(settingsSectionBackground)
 
-            Section("About & Privacy") {
-                Text("Your thoughts live locally in SQLite on this Mac. Capture works instantaneously without AI.")
-                    .font(.caption)
-                    .foregroundStyle(palette.secondaryText(for: colorScheme))
+            SettingsSectionCard(title: "About & Privacy") {
+                HStack(alignment: .center, spacing: 10) {
+                    Image(systemName: "lock.shield")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(palette.secondaryText(for: colorScheme))
+                        .frame(width: 22)
 
-                Link("Source on GitHub", destination: URL(string: "https://github.com/rafaeltorresng/rasc")!)
+                    Text("Your thoughts live locally in SQLite on this Mac. Capture works instantaneously without AI.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.secondaryText(for: colorScheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
 
-                Button("Welcome Guide…") {
-                    NotificationCenter.default.post(name: OnboardingCoordinator.replayNotification, object: nil)
+                SettingsRowDivider()
+
+                SettingsRow(
+                    title: "Welcome Guide",
+                    subtitle: "Replay the interactive setup and capture walkthrough."
+                ) {
+                    Button("Welcome Guide…") {
+                        NotificationCenter.default.post(name: OnboardingCoordinator.replayNotification, object: nil)
+                    }
+                    .buttonStyle(SettingsPillButtonStyle())
                 }
 
-                Button("Send Feedback…") {
-                    BetaFeedback.open()
+                SettingsRowDivider()
+
+                SettingsRow(
+                    title: "Feedback",
+                    subtitle: "Share bugs, friction, or UI suggestions."
+                ) {
+                    Button("Send Feedback…") {
+                        BetaFeedback.open()
+                    }
+                    .buttonStyle(SettingsPillButtonStyle())
+                }
+
+                SettingsRowDivider()
+
+                SettingsRow(
+                    title: "Source Code",
+                    subtitle: "Inspect the open-source Rasc repository."
+                ) {
+                    Link(destination: URL(string: "https://github.com/rafaeltorresng/rasc")!) {
+                        HStack(spacing: 4) {
+                            Text("Source on GitHub")
+                            Image(systemName: "arrow.up.forward")
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                    }
+                    .buttonStyle(SettingsPillButtonStyle())
                 }
             }
-            .listRowBackground(settingsSectionBackground)
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
     }
 
     // MARK: - Shortcuts
 
     private var shortcutsTab: some View {
-        Form {
-            Section {
+        settingsPage {
+            SettingsSectionCard(
+                title: "Global",
+                footer: "Works anywhere on your Mac. Click a field and press a key shortcut or tap a single modifier key (⌥, ⌃, ⇧, or ⌘)."
+            ) {
+                EmptyView()
+            } content: {
                 UnifiedShortcutRow(action: .toggleScratchpad)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8.5)
+
+                SettingsRowDivider()
+
                 UnifiedShortcutRow(action: .toggleHome)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8.5)
+
                 if VoiceCapture.isSupported {
+                    SettingsRowDivider()
+
                     UnifiedShortcutRow(action: .voiceScratchpad, showsRestoreDefault: false)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8.5)
+
+                    SettingsRowDivider()
+
                     UnifiedShortcutRow(action: .voiceDictate, showsRestoreDefault: false)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8.5)
 
                     if !voiceCapture.enabled &&
                         (globalShortcuts.trigger(for: .voiceScratchpad) != nil ||
                          globalShortcuts.trigger(for: .voiceDictate) != nil) {
-                        HStack {
+                        SettingsRowDivider()
+                        HStack(spacing: 10) {
                             Text("Voice shortcuts stay inactive while Voice is turned off.")
-                                .font(.caption)
+                                .font(.system(size: 11.5))
                                 .foregroundStyle(palette.secondaryText(for: colorScheme))
-                            Spacer()
+                            Spacer(minLength: 8)
                             Button("Open Voice Tab") {
                                 selectedTab = .voice
                             }
-                            .buttonStyle(.borderless)
-                            .font(.caption)
+                            .buttonStyle(SettingsPillButtonStyle())
                         }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
                     }
                 }
 
                 if anyGlobalShortcutUsesModifier && !voiceCapture.hasAccessibilityAccess {
-                    VStack(alignment: .leading, spacing: 6) {
+                    SettingsRowDivider()
+                    VStack(alignment: .leading, spacing: 8) {
                         Text("Accessibility access required for single-modifier triggers outside Rasc.")
-                            .font(.caption)
+                            .font(.system(size: 11.5))
                             .foregroundStyle(palette.secondaryText(for: colorScheme))
                         HStack(spacing: 8) {
                             Button("Allow Rasc…") {
                                 voiceCapture.requestAccessibilityForInsertion()
                             }
+                            .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
+
                             Button("Open System Settings…") {
                                 voiceCapture.openAccessibilitySettings()
                             }
+                            .buttonStyle(SettingsPillButtonStyle())
                         }
-                        .controlSize(.small)
                     }
-                    .padding(.vertical, 2)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
                 }
-            } header: {
-                Text("Global")
-            } footer: {
-                Text("Works anywhere on your Mac. Click a field and press a key shortcut or tap a single modifier key (⌥, ⌃, ⇧, or ⌘).")
             }
             .id(SettingsNavigation.keyboardShortcutsID)
-            .listRowBackground(settingsSectionBackground)
 
-            Section {
-                ForEach(InternalCommand.allCases) { command in
-                    InternalShortcutEditor(command: command)
-                }
-
+            SettingsSectionCard(
+                title: "Inside Rasc",
+                footer: "Esc, ⌘W, ⌘,, ⌘Q, ⌘H, ⌘M, and editing shortcuts are reserved by macOS."
+            ) {
                 Button("Restore Defaults") {
                     InternalShortcutStore.shared.restoreDefaults()
                 }
+                .buttonStyle(SettingsHeaderButtonStyle())
+                .disabled(!hasCustomizedInternalShortcuts)
+                .opacity(hasCustomizedInternalShortcuts ? 1 : 0.48)
                 .accessibilityLabel("Restore inside shortcuts")
+            } content: {
+                ForEach(Array(InternalCommand.allCases.enumerated()), id: \.element.id) { index, command in
+                    InternalShortcutEditor(command: command)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7.5)
 
-                DisclosureGroup("System & Navigation Shortcuts", isExpanded: $showStandardShortcuts) {
-                    ForEach(RascShortcutCatalog.insideRasc.filter { entry in
-                        !["new-scratch", "refine", "keep", "search-thoughts", "command-palette"].contains(entry.id)
-                    }) { entry in
-                        insideRascShortcutRow(entry)
+                    if index < InternalCommand.allCases.count - 1 {
+                        SettingsRowDivider()
                     }
                 }
-            } header: {
-                Text("Inside Rasc")
-            } footer: {
-                Text("Esc, ⌘W, ⌘,, ⌘Q, ⌘H, ⌘M, and editing shortcuts are reserved by macOS.")
+
+                SettingsRowDivider()
+
+                VStack(alignment: .leading, spacing: 0) {
+                    Button {
+                        withAnimation(RascMotion.micro(reduceMotion: reduceMotion)) {
+                            showStandardShortcuts.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(palette.metadataText(for: colorScheme))
+                                .rotationEffect(.degrees(showStandardShortcuts ? 90 : 0))
+                                .frame(width: 12)
+
+                            Text("System & Navigation Shortcuts")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(palette.noteText(for: colorScheme))
+
+                            Spacer(minLength: 8)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("System & Navigation Shortcuts")
+                    .accessibilityValue(showStandardShortcuts ? "Expanded" : "Collapsed")
+
+                    if showStandardShortcuts {
+                        ForEach(RascShortcutCatalog.insideRasc.filter { entry in
+                            !["new-scratch", "refine", "keep", "search-thoughts", "command-palette"].contains(entry.id)
+                        }) { entry in
+                            SettingsRowDivider()
+                            insideRascShortcutRow(entry)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                        }
+                    }
+                }
             }
-            .listRowBackground(settingsSectionBackground)
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
+    }
+
+    private var hasCustomizedInternalShortcuts: Bool {
+        InternalCommand.allCases.contains { internalShortcuts.shortcut(for: $0) != $0.defaultShortcut }
     }
 
     private var anyGlobalShortcutUsesModifier: Bool {
@@ -441,58 +602,97 @@ struct SettingsView: View {
     // MARK: - Voice
 
     private var voiceTab: some View {
-        Form {
+        settingsPage {
             VoiceCaptureSettings(capture: voiceCapture)
-                .listRowBackground(settingsSectionBackground)
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
         .id(SettingsNavigation.voiceCaptureID)
     }
 
     // MARK: - Refine
 
     private var refineTab: some View {
-        Form {
-            Section("Apple Intelligence") {
-                LabeledContent(refineStatus.headline) {
-                    Text(refineStatus.detail)
-                        .font(.caption)
-                        .foregroundStyle(palette.secondaryText(for: colorScheme))
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            .listRowBackground(settingsSectionBackground)
+        settingsPage {
+            SettingsSectionCard(title: "Apple Intelligence") {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("On-Device Status")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(palette.noteText(for: colorScheme))
+                            Text(refineStatus.detail)
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(palette.secondaryText(for: colorScheme))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
 
-            Section("Output Language") {
-                Picker("Language", selection: $selectedLanguage) {
-                    Text("Match note language").tag(RefineLanguagePickerValue.matchNote)
-                    ForEach(supportedFixedLocales) { option in
-                        Text(option.displayName).tag(RefineLanguagePickerValue.fixedLocale(option.localeIdentifier))
+                        Spacer(minLength: 12)
+
+                        SettingsStatusBadge(
+                            text: refineStatus.headline,
+                            tone: refineStatusTone
+                        )
+                    }
+
+                    if case .unavailable(.appleIntelligenceNotEnabled) = refineAvailability {
+                        Button("Open System Settings…") {
+                            if let url = URL(string: "x-apple.systempreferences:com.apple.Siri") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                        .buttonStyle(SettingsPillButtonStyle())
                     }
                 }
-                .pickerStyle(.menu)
-                .onChange(of: selectedLanguage) { _, value in
-                    persistLanguageSelection(value)
-                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .accessibilityElement(children: .contain)
+            }
 
-                Text(languageHelpText)
-                    .font(.caption)
-                    .foregroundStyle(palette.secondaryText(for: colorScheme))
+            SettingsSectionCard(
+                title: "Output Language",
+                footer: languageHelpText
+            ) {
+                EmptyView()
+            } content: {
+                SettingsRow(
+                    title: "Language",
+                    subtitle: "Choose whether Refine matches each note or translates into one language."
+                ) {
+                    Picker("Language", selection: $selectedLanguage) {
+                        Text("Match note language").tag(RefineLanguagePickerValue.matchNote)
+                        ForEach(supportedFixedLocales) { option in
+                            Text(option.displayName).tag(RefineLanguagePickerValue.fixedLocale(option.localeIdentifier))
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .frame(maxWidth: 200, alignment: .trailing)
+                    .onChange(of: selectedLanguage) { _, value in
+                        persistLanguageSelection(value)
+                    }
+                }
 
                 if languageResolution.isUsingFallback,
                    let unsupported = languageResolution.unsupportedSavedLocaleIdentifier {
+                    SettingsRowDivider()
                     Text("Saved language \(unsupported) is unavailable on this Mac. Refine is using Match note language until you choose another option.")
-                        .font(.caption)
+                        .font(.system(size: 11.5))
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
                 }
             }
-            .listRowBackground(settingsSectionBackground)
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
+    }
+
+    private var refineStatusTone: SettingsStatusBadge.Tone {
+        switch refineAvailability {
+        case .available:
+            .positive
+        case .unavailable(.modelNotReady):
+            .warm
+        case .none, .unavailable:
+            .neutral
+        }
     }
 
     // MARK: - Helpers
@@ -523,22 +723,47 @@ struct SettingsView: View {
         let preview = customDraft[scheme].palette(for: scheme)
         let issue = customDraft[scheme].issue(for: scheme) ?? customDraft[otherScheme].issue(for: otherScheme)
 
-        return VStack(alignment: .leading, spacing: 10) {
-            Picker("Custom Palette Appearance", selection: Binding(
-                get: { customEditingScheme ?? colorScheme },
-                set: { customEditingScheme = $0 }
-            )) {
-                Text("Light").tag(ColorScheme.light)
-                Text("Dark").tag(ColorScheme.dark)
-            }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .frame(width: 120)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Picker("Custom Palette Appearance", selection: Binding(
+                    get: { customEditingScheme ?? colorScheme },
+                    set: { customEditingScheme = $0 }
+                )) {
+                    Text("Light").tag(ColorScheme.light)
+                    Text("Dark").tag(ColorScheme.dark)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 124)
 
-            HStack(spacing: 20) {
-                ColorPicker("Background", selection: colorBinding(for: scheme, \.background), supportsOpacity: false)
-                ColorPicker("Note Text", selection: colorBinding(for: scheme, \.noteText), supportsOpacity: false)
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
+
+                Text(issue ?? "Contrast checked")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(issue == nil
+                        ? palette.metadataText(for: colorScheme)
+                        : palette.destructiveText(for: colorScheme))
+                    .lineLimit(1)
+            }
+
+            HStack(spacing: 16) {
+                HStack(spacing: 8) {
+                    Text("Background")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(palette.secondaryText(for: colorScheme))
+                    ColorPicker("Background", selection: colorBinding(for: scheme, \.background), supportsOpacity: false)
+                        .labelsHidden()
+                }
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 8) {
+                    Text("Note Text")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(palette.secondaryText(for: colorScheme))
+                    ColorPicker("Note Text", selection: colorBinding(for: scheme, \.noteText), supportsOpacity: false)
+                        .labelsHidden()
+                }
             }
             .id(scheme)
             .onChange(of: scheme) {
@@ -555,39 +780,35 @@ struct SettingsView: View {
             }
             .foregroundStyle(preview.noteText.map { Color(nsColor: $0) } ?? .primary)
             .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
-            .background(Color(nsColor: preview.canvas), in: .rect(cornerRadius: 8))
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .background(Color(nsColor: preview.canvas), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 8)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .strokeBorder(Color(nsColor: preview.border), lineWidth: 1)
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Palette preview")
             .accessibilityValue("An unfinished thought. A little room to think.")
 
-            HStack {
-                Text(issue ?? "Preview")
-                    .font(.caption)
-                    .foregroundStyle(issue == nil
-                        ? palette.secondaryText(for: colorScheme)
-                        : palette.destructiveText(for: colorScheme))
-                Spacer(minLength: 8)
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
                 Button("Reset Palette") {
                     customDraft = .standard
                     themeStore.applyCustomPalette(customDraft)
                 }
+                .buttonStyle(SettingsPillButtonStyle())
                 .disabled(customDraft == .standard && themeStore.custom == .standard)
                 .help("Restore both the Light and Dark palettes")
+
                 Button("Apply") {
                     themeStore.applyCustomPalette(customDraft)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
                 .disabled(issue != nil || customDraft == themeStore.custom)
                 .accessibilityLabel("Apply Custom Palette")
             }
-            .controlSize(.small)
         }
-        .padding(.vertical, 4)
+        .padding(.top, 4)
         .accessibilityElement(children: .contain)
         .transaction { $0.animation = nil }
     }
@@ -603,20 +824,35 @@ struct SettingsView: View {
     }
 
     private func insideRascShortcutRow(_ entry: RascShortcutEntry) -> some View {
-        LabeledContent {
-            Text(entry.shortcut)
-                .font(.body.monospaced())
-                .foregroundStyle(.primary)
-                .layoutPriority(1)
-        } label: {
-            VStack(alignment: .leading, spacing: 1) {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 1.5) {
                 Text(entry.title)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(palette.noteText(for: colorScheme))
                 if let detail = entry.detail {
                     Text(detail)
-                        .font(.caption)
+                        .font(.system(size: 11.5))
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
+
+            Spacer(minLength: 12)
+
+            Text(entry.shortcut)
+                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                .foregroundStyle(palette.secondaryText(for: colorScheme))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(palette.subtleFill(for: colorScheme))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(palette.border(for: colorScheme).opacity(0.45), lineWidth: 1)
+                        }
+                }
+                .layoutPriority(1)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(entry.title), \(entry.shortcut)")
@@ -687,11 +923,6 @@ struct SettingsView: View {
         }
     }
 
-    private var settingsSectionBackground: some View {
-        RoundedRectangle(cornerRadius: RascSurfaceMetrics.feedbackCornerRadius, style: .continuous)
-            .fill(palette.raisedFill(for: colorScheme))
-    }
-
     private func refreshLaunchAtLoginState() {
         loginItemState = loginItemController.state()
         launchAtLogin = loginItemState.isEnabled
@@ -734,6 +965,7 @@ struct SettingsView: View {
                 )
             )
         )
+        refineAvailability = availability
         refineStatus = RefineStatusDescription.make(from: availability)
     }
 }
@@ -856,8 +1088,10 @@ private struct InternalShortcutEditor: View {
 
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var store = InternalShortcutStore.shared
     @StateObject private var model: InternalShortcutRecorderModel
+    @State private var isHovered = false
 
     init(command: InternalCommand) {
         self.command = command
@@ -866,21 +1100,53 @@ private struct InternalShortcutEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            LabeledContent(command.title) {
-                Button(model.isRecording ? "Type shortcut…" : store.displayString(for: command)) {
+            HStack(alignment: .center, spacing: 12) {
+                Text(command.title)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.noteText(for: colorScheme))
+
+                Spacer(minLength: 12)
+
+                Button {
                     model.toggle()
+                } label: {
+                    Text(model.isRecording ? "Type shortcut…" : store.displayString(for: command))
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .foregroundStyle(palette.noteText(for: colorScheme))
+                        .lineLimit(1)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .frame(minWidth: model.isRecording ? 116 : 84)
+                        .background {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(isHovered && !model.isRecording
+                                    ? palette.selectionFill(for: colorScheme)
+                                    : palette.subtleFill(for: colorScheme))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .strokeBorder(
+                                            model.isRecording
+                                                ? palette.focus(for: colorScheme)
+                                                : palette.border(for: colorScheme).opacity(colorScheme == .dark ? 0.9 : 0.7),
+                                            lineWidth: model.isRecording ? 1.5 : 1
+                                        )
+                                }
+                        }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
                 .background(InternalRecorderAnchorView { view in
                     model.attachAnchor(view)
                 })
+                .onHover { isHovered = $0 }
+                .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
                 .accessibilityLabel("\(command.title) shortcut")
                 .accessibilityHint(model.isRecording ? "Type the new shortcut, or Escape to cancel" : "Activate to record a new shortcut")
             }
+
             if let message = model.errorMessage {
                 Text(message)
-                    .font(.caption)
-                    .foregroundStyle(palette.secondaryText(for: colorScheme))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(palette.destructiveText(for: colorScheme))
             }
         }
         .onDisappear {
@@ -915,58 +1181,402 @@ private struct ThemePresetSwatch: View {
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var environmentScheme
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
 
     var body: some View {
         Button(action: onSelect) {
             VStack(spacing: 6) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .fill(Color(nsColor: preview.canvas))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
                                 .strokeBorder(Color(nsColor: preview.border), lineWidth: 1)
                         }
 
-                    RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
                         .fill(Color(nsColor: preview.raisedFill))
-                        .frame(width: 22, height: 17)
+                        .frame(width: 30, height: 21)
                         .overlay {
-                            VStack(spacing: 2.5) {
-                                RoundedRectangle(cornerRadius: 0.75, style: .continuous)
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .strokeBorder(Color(nsColor: preview.border).opacity(0.65), lineWidth: 0.75)
+                        }
+                        .overlay {
+                            VStack(spacing: 3) {
+                                RoundedRectangle(cornerRadius: 1, style: .continuous)
                                     .fill(Color(nsColor: preview.noteText ?? preview.secondaryText))
-                                    .frame(width: 12, height: 2)
-                                RoundedRectangle(cornerRadius: 0.75, style: .continuous)
+                                    .frame(width: 16, height: 2.2)
+                                RoundedRectangle(cornerRadius: 1, style: .continuous)
                                     .fill(Color(nsColor: preview.metadataText))
-                                    .frame(width: 8, height: 2)
+                                    .frame(width: 11, height: 2.2)
                             }
                         }
                 }
                 .overlay {
                     if isSelected {
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(
                                 palette.focus(for: environmentScheme),
-                                lineWidth: contrast == .increased ? 2.5 : 1.5
+                                lineWidth: contrast == .increased ? 2.5 : 1.75
                             )
                             .padding(-3)
+                    } else if isHovered {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .strokeBorder(
+                                palette.border(for: environmentScheme),
+                                lineWidth: 1
+                            )
+                            .padding(-2)
                     }
                 }
-                .frame(width: 40, height: 40)
+                .frame(width: 54, height: 42)
 
                 Text(preset.displayName)
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(
                         isSelected
-                            ? Color.primary
-                            : palette.metadataText(for: environmentScheme)
+                            ? palette.noteText(for: environmentScheme)
+                            : palette.secondaryText(for: environmentScheme)
                     )
             }
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
         .accessibilityLabel("\(preset.displayName) theme")
         .accessibilityHint(preset.caption)
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
         .help(preset.caption)
+    }
+}
+
+// MARK: - Shared Settings Components
+
+private struct SettingsTabButton: View {
+    let tab: SettingsTab
+    let isSelected: Bool
+    let action: () -> Void
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: tab.systemImage)
+                    .font(.system(size: 11.5, weight: .medium))
+                Text(tab.title)
+                    .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+            }
+            .foregroundStyle(
+                isSelected || isHovered
+                    ? palette.noteText(for: colorScheme)
+                    : palette.secondaryText(for: colorScheme)
+            )
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(palette.selectionFill(for: colorScheme))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(
+                                    palette.selectionStroke(for: colorScheme),
+                                    lineWidth: contrast == .increased ? 1.5 : 1
+                                )
+                        }
+                } else if isHovered {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(palette.raisedFill(for: colorScheme).opacity(0.65))
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
+        .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
+    }
+}
+
+struct SettingsSectionCard<HeaderAccessory: View, Content: View>: View {
+    let title: String
+    var footer: String? = nil
+    @ViewBuilder var headerAccessory: () -> HeaderAccessory
+    @ViewBuilder var content: () -> Content
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(title.uppercased())
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .tracking(0.65)
+                    .foregroundStyle(palette.secondaryText(for: colorScheme))
+                    .accessibilityAddTraits(.isHeader)
+
+                Spacer(minLength: 8)
+
+                headerAccessory()
+            }
+            .padding(.horizontal, 4)
+
+            VStack(alignment: .leading, spacing: 0) {
+                content()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(palette.raisedFill(for: colorScheme))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .strokeBorder(
+                                palette.border(for: colorScheme).opacity(colorScheme == .dark ? 0.52 : 0.65),
+                                lineWidth: 1
+                            )
+                    }
+            }
+
+            if let footer, !footer.isEmpty {
+                Text(footer)
+                    .font(.system(size: 11.5))
+                    .lineSpacing(1.5)
+                    .foregroundStyle(palette.secondaryText(for: colorScheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+            }
+        }
+    }
+}
+
+extension SettingsSectionCard where HeaderAccessory == EmptyView {
+    init(title: String, footer: String? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.init(
+            title: title,
+            footer: footer,
+            headerAccessory: { EmptyView() },
+            content: content
+        )
+    }
+}
+
+struct SettingsRow<Control: View>: View {
+    let title: String
+    var subtitle: String? = nil
+    @ViewBuilder var control: () -> Control
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.noteText(for: colorScheme))
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(palette.secondaryText(for: colorScheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Spacer(minLength: 12)
+
+            control()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+    }
+}
+
+struct SettingsRowDivider: View {
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Rectangle()
+            .fill(palette.border(for: colorScheme).opacity(colorScheme == .dark ? 0.36 : 0.48))
+            .frame(height: 1)
+            .padding(.leading, 14)
+    }
+}
+
+struct SettingsStatusBadge: View {
+    enum Tone {
+        case positive
+        case warm
+        case neutral
+    }
+
+    let text: String
+    var tone: Tone = .neutral
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(dotColor)
+                .frame(width: 5.5, height: 5.5)
+            Text(text)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(textColor)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3.5)
+        .background(fillColor, in: Capsule(style: .continuous))
+        .overlay {
+            Capsule(style: .continuous)
+                .strokeBorder(borderColor, lineWidth: 1)
+        }
+    }
+
+    private var dotColor: Color {
+        switch tone {
+        case .positive:
+            colorScheme == .dark ? Color(red: 0.42, green: 0.80, blue: 0.56) : Color(red: 0.16, green: 0.56, blue: 0.32)
+        case .warm:
+            palette.keepAccent(for: colorScheme)
+        case .neutral:
+            palette.metadataText(for: colorScheme)
+        }
+    }
+
+    private var textColor: Color {
+        switch tone {
+        case .warm:
+            palette.keepAccent(for: colorScheme)
+        case .positive, .neutral:
+            palette.noteText(for: colorScheme)
+        }
+    }
+
+    private var fillColor: Color {
+        switch tone {
+        case .warm:
+            palette.keepFill(for: colorScheme)
+        case .positive, .neutral:
+            palette.subtleFill(for: colorScheme)
+        }
+    }
+
+    private var borderColor: Color {
+        switch tone {
+        case .warm:
+            palette.keepAccent(for: colorScheme).opacity(0.24)
+        case .positive, .neutral:
+            palette.border(for: colorScheme).opacity(0.55)
+        }
+    }
+}
+
+struct SettingsPillButtonStyle: ButtonStyle {
+    enum Tone {
+        case standard
+        case prominent
+        case destructive
+    }
+
+    var tone: Tone = .standard
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: tone == .prominent ? .semibold : .medium))
+            .foregroundStyle(foregroundColor)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 5)
+            .background {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(backgroundFill(isPressed: configuration.isPressed))
+            }
+            .overlay {
+                if tone != .prominent {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(borderColor, lineWidth: 1)
+                }
+            }
+            .opacity(isEnabled ? 1 : 0.45)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
+            .onHover { isHovered = $0 }
+    }
+
+    private var foregroundColor: Color {
+        switch tone {
+        case .prominent:
+            palette.actionPrimaryLabel(for: colorScheme)
+        case .destructive:
+            palette.destructiveText(for: colorScheme)
+        case .standard:
+            palette.noteText(for: colorScheme)
+        }
+    }
+
+    private func backgroundFill(isPressed: Bool) -> Color {
+        switch tone {
+        case .prominent:
+            palette.actionPrimaryFill(for: colorScheme).opacity(isPressed || isHovered ? 0.88 : 1.0)
+        case .destructive:
+            palette.destructiveText(for: colorScheme).opacity(isPressed || isHovered ? 0.14 : 0.08)
+        case .standard:
+            isPressed || isHovered
+                ? palette.selectionFill(for: colorScheme)
+                : palette.subtleFill(for: colorScheme)
+        }
+    }
+
+    private var borderColor: Color {
+        switch tone {
+        case .destructive:
+            palette.destructiveText(for: colorScheme).opacity(0.25)
+        case .standard, .prominent:
+            palette.border(for: colorScheme).opacity(0.65)
+        }
+    }
+}
+
+struct SettingsHeaderButtonStyle: ButtonStyle {
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(
+                isHovered || configuration.isPressed
+                    ? palette.noteText(for: colorScheme)
+                    : palette.secondaryText(for: colorScheme)
+            )
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2.5)
+            .background {
+                if isHovered || configuration.isPressed {
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(palette.subtleFill(for: colorScheme))
+                }
+            }
+            .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
+            .onHover { isHovered = $0 }
     }
 }
