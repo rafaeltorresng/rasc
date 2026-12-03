@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 struct RefineEvalAggregateReport: Codable, Sendable {
@@ -880,3 +881,4 @@ enum RefineEvalReportGenerator {
         )
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 enum RefinePriorityQueueBuilder {
@@ -162,3 +163,4 @@ private extension RefinePriorityQueueOverlapStats {
         return counts
     }
 }
+#endif

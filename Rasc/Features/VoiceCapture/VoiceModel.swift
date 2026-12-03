@@ -331,6 +331,14 @@ actor VoiceModel {
         _ = try await preparedModel()
     }
 
+    func warmIfNeeded() async {
+        guard models == nil else {
+            renewLease()
+            return
+        }
+        _ = try? await preparedModel()
+    }
+
     private func preparedModel() async throws -> AsrModels {
         try Task.checkCancellation()
         if let models {

@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 enum RefineSemanticDimension: String, Codable, Sendable, CaseIterable {
@@ -47,3 +48,4 @@ struct NoOpRefineSemanticJudge: RefineSemanticJudge {
         nil
     }
 }
+#endif

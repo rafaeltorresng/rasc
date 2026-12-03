@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 enum RefineProductJudgment: String, Codable, Sendable, CaseIterable {
@@ -184,3 +185,4 @@ enum RefineReviewPayloadBuilder {
         return hash
     }
 }
+#endif

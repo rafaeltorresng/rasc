@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import NaturalLanguage
 
@@ -188,3 +189,4 @@ enum RefineEvalIndependentLanguageAssessor {
         }
     }
 }
+#endif

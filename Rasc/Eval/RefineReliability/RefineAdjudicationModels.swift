@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 enum RefineAdjudicationVerdict: String, Codable, Sendable, CaseIterable {
@@ -160,3 +161,4 @@ struct RefineCorpusApplyResult: Codable, Sendable {
     var changelog: [RefineCorpusChangelogEntry]
     var outputPath: String
 }
+#endif

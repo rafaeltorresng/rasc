@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 enum ProtectedTokenCategory: String, Codable, Sendable, CaseIterable {
@@ -225,3 +226,4 @@ enum ProtectedTokenExtractor {
         }
     }
 }
+#endif

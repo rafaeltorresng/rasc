@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 enum RefineCorpusCorrector {
@@ -103,3 +104,4 @@ enum RefineCorpusCorrector {
 enum RefineCorpusCorrectorError: Error, Equatable {
     case noApplicableCorrections
 }
+#endif

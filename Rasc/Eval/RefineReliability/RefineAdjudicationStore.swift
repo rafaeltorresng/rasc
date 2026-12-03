@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 enum RefineAdjudicationStore {
@@ -258,3 +259,4 @@ enum RefineAdjudicationStore {
         )
     }
 }
+#endif

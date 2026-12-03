@@ -18,53 +18,46 @@ struct VoiceAudio: Sendable {
     let rate: Double
     let peak: Float
     let activitySeconds: Double
+    private let isFiniteVerified: Bool
     var seconds: Double { Double(samples.count) / rate }
 
+    init(
+        samples: [Float],
+        rate: Double,
+        peak: Float,
+        activitySeconds: Double,
+        isFiniteVerified: Bool = false
+    ) {
+        self.samples = samples
+        self.rate = rate
+        self.peak = peak
+        self.activitySeconds = activitySeconds
+        self.isFiniteVerified = isFiniteVerified
+    }
+
     // Conversion runs outside the real-time audio callback, streaming fixed-size blocks so
-    // long captures (e.g. 300 s at 48 kHz) keep a bounded buffer footprint and preserve FIR filter state.
+    // long captures keep a bounded buffer footprint and preserve FIR filter state.
     func mono16k() throws -> [Float] {
         guard !samples.isEmpty else { throw VoiceAudioIssue.noFrames }
         guard rate.isFinite, (8000...192000).contains(rate) else { throw VoiceAudioIssue.conversion }
-        if rate == 16000 { return Self.finite(samples) }
-        guard let inputFormat = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
-              let outputFormat = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1),
-              let converter = AVAudioConverter(from: inputFormat, to: outputFormat) else {
-            throw VoiceAudioIssue.conversion
+        if rate == 16000 {
+            return isFiniteVerified ? samples : Self.finite(samples)
         }
 
-        let inputChunkFrames = min(samples.count, max(1600, Int(rate * 15.0)))
-        let outputChunkCapacity = AVAudioFrameCount(ceil(Double(inputChunkFrames) * (16000.0 / rate)) + 1024)
-        guard let input = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: AVAudioFrameCount(inputChunkFrames)),
-              let output = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: outputChunkCapacity) else {
-            throw VoiceAudioIssue.conversion
-        }
-
-        let feeder = Feeder(samples: samples, inputBuffer: input)
+        let resampler = try PCMResampler16k(inputRate: rate, maxBlockFrames: min(samples.count, max(1600, Int(rate * 15.0))))
         var converted: [Float] = []
         converted.reserveCapacity(Int(ceil(seconds * 16000)) + 256)
 
-        while !feeder.done {
-            var shouldStop = false
-            try autoreleasepool {
-                output.frameLength = 0
-                var error: NSError?
-                let result = converter.convert(to: output, error: &error) { requestedPackets, status in
-                    feeder.supply(requestedPackets: requestedPackets, status: status)
-                }
-                guard result != .error else { throw VoiceAudioIssue.conversion }
-                if let values = output.floatChannelData?[0], output.frameLength > 0 {
-                    let count = Int(output.frameLength)
-                    for index in 0..<count {
-                        let sample = values[index]
-                        converted.append(sample.isFinite ? sample : 0)
-                    }
-                }
-                if result == .endOfStream || (result == .inputRanDry && feeder.offset >= samples.count) {
-                    shouldStop = true
-                }
+        let blockFrames = max(1600, Int(rate * 15.0))
+        try samples.withUnsafeBufferPointer { source in
+            var offset = 0
+            while offset < source.count {
+                let count = min(blockFrames, source.count - offset)
+                try resampler.append(UnsafeBufferPointer(rebasing: source[offset..<(offset + count)]), into: &converted)
+                offset += count
             }
-            if shouldStop { break }
         }
+        try resampler.finish(into: &converted)
 
         guard !converted.isEmpty else { throw VoiceAudioIssue.conversion }
         return converted
@@ -74,36 +67,227 @@ struct VoiceAudio: Sendable {
         if frames.allSatisfy(\.isFinite) { return frames }
         return frames.map { $0.isFinite ? $0 : 0 }
     }
+}
 
-    private final class Feeder: @unchecked Sendable {
-        let samples: [Float]
-        let inputBuffer: AVAudioPCMBuffer
+private final class PCMResampler16k: @unchecked Sendable {
+    private final class FeedBox: @unchecked Sendable {
+        var baseAddress: UnsafePointer<Float>?
+        var count = 0
         var offset = 0
-        var done: Bool { false }
+        let inputBuffer: AVAudioPCMBuffer
 
-        init(samples: [Float], inputBuffer: AVAudioPCMBuffer) {
-            self.samples = samples
+        init(inputBuffer: AVAudioPCMBuffer) {
             self.inputBuffer = inputBuffer
         }
 
-        func supply(requestedPackets: AVAudioPacketCount, status: UnsafeMutablePointer<AVAudioConverterInputStatus>) -> AVAudioBuffer? {
-            let remaining = samples.count - offset
-            guard remaining > 0 else {
-                status.pointee = .endOfStream
-                return nil
-            }
-            let maxCapacity = Int(inputBuffer.frameCapacity)
-            let count = min(max(1, Int(requestedPackets)), min(maxCapacity, remaining))
-            inputBuffer.frameLength = AVAudioFrameCount(count)
-            samples.withUnsafeBufferPointer { source in
-                if let address = source.baseAddress {
-                    inputBuffer.floatChannelData?[0].update(from: address.advanced(by: offset), count: count)
+        func reset(baseAddress: UnsafePointer<Float>?, count: Int) {
+            self.baseAddress = baseAddress
+            self.count = count
+            self.offset = 0
+        }
+    }
+
+    private let converter: AVAudioConverter
+    private let feedBox: FeedBox
+    private let outputBuffer: AVAudioPCMBuffer
+
+    init(inputRate: Double, maxBlockFrames: Int) throws {
+        guard inputRate.isFinite, (8000...192000).contains(inputRate),
+              let inputFormat = AVAudioFormat(standardFormatWithSampleRate: inputRate, channels: 1),
+              let outputFormat = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1),
+              let converter = AVAudioConverter(from: inputFormat, to: outputFormat) else {
+            throw VoiceAudioIssue.conversion
+        }
+        let clampedIn = max(1600, maxBlockFrames)
+        let outCap = AVAudioFrameCount(ceil(Double(clampedIn) * (16000.0 / inputRate)) + 1024)
+        guard let inputBuffer = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: AVAudioFrameCount(clampedIn)),
+              let outputBuffer = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: outCap) else {
+            throw VoiceAudioIssue.conversion
+        }
+        self.converter = converter
+        self.feedBox = FeedBox(inputBuffer: inputBuffer)
+        self.outputBuffer = outputBuffer
+    }
+
+    func append(_ frames: UnsafeBufferPointer<Float>, into destination: inout [Float]) throws {
+        let feedBox = self.feedBox
+        feedBox.reset(baseAddress: frames.baseAddress, count: frames.count)
+        while feedBox.offset < feedBox.count {
+            var exhaustedChunk = false
+            try autoreleasepool {
+                outputBuffer.frameLength = 0
+                var error: NSError?
+                let result = converter.convert(to: outputBuffer, error: &error) { requestedPackets, status in
+                    let remaining = feedBox.count - feedBox.offset
+                    guard remaining > 0 else {
+                        status.pointee = .noDataNow
+                        return nil
+                    }
+                    let count = min(max(1, Int(requestedPackets)), min(Int(feedBox.inputBuffer.frameCapacity), remaining))
+                    feedBox.inputBuffer.frameLength = AVAudioFrameCount(count)
+                    if let address = feedBox.baseAddress {
+                        feedBox.inputBuffer.floatChannelData?[0].update(
+                            from: address.advanced(by: feedBox.offset),
+                            count: count
+                        )
+                    }
+                    feedBox.offset += count
+                    status.pointee = .haveData
+                    return feedBox.inputBuffer
+                }
+                guard result != .error else { throw VoiceAudioIssue.conversion }
+                drainOutputBuffer(into: &destination)
+                if result == .inputRanDry || result == .endOfStream {
+                    exhaustedChunk = true
                 }
             }
-            offset += count
-            status.pointee = .haveData
-            return inputBuffer
+            if exhaustedChunk { break }
         }
+    }
+
+    func finish(into destination: inout [Float]) throws {
+        while true {
+            var done = false
+            try autoreleasepool {
+                outputBuffer.frameLength = 0
+                var error: NSError?
+                let result = converter.convert(to: outputBuffer, error: &error) { _, status in
+                    status.pointee = .endOfStream
+                    return nil
+                }
+                guard result != .error else { throw VoiceAudioIssue.conversion }
+                drainOutputBuffer(into: &destination)
+                if result == .endOfStream || outputBuffer.frameLength == 0 {
+                    done = true
+                }
+            }
+            if done { break }
+        }
+    }
+
+    private func drainOutputBuffer(into destination: inout [Float]) {
+        guard let values = outputBuffer.floatChannelData?[0], outputBuffer.frameLength > 0 else { return }
+        let count = Int(outputBuffer.frameLength)
+        for index in 0..<count {
+            let sample = values[index]
+            destination.append(sample.isFinite ? sample : 0)
+        }
+    }
+}
+
+private final class StreamingResampler16k: @unchecked Sendable {
+    private final class ReusableChunk: @unchecked Sendable {
+        var samples: [Float] = []
+    }
+
+    private let queue = DispatchQueue(label: "app.rasc.voice.resample", qos: .userInitiated)
+    private let poolLock = NSLock()
+    private var spareChunks: [ReusableChunk] = []
+    private let resampler: PCMResampler16k
+    private let outputPerInputRatio: Double
+    private let maxOutputFrames: Int
+    private var output: [Float] = []
+    private var failed = false
+
+    init(inputRate: Double, maxBlockFrames: Int, maxOutputFrames: Int) throws {
+        resampler = try PCMResampler16k(inputRate: inputRate, maxBlockFrames: maxBlockFrames)
+        outputPerInputRatio = 16_000.0 / inputRate
+        self.maxOutputFrames = max(1_600, maxOutputFrames)
+    }
+
+    func takeReusableChunk(capacity: Int) -> [Float] {
+        if let recycled = poolLock.withLock({ spareChunks.popLast() }) {
+            var chunk: [Float] = []
+            swap(&chunk, &recycled.samples)
+            return chunk
+        }
+        var chunk: [Float] = []
+        chunk.reserveCapacity(capacity)
+        return chunk
+    }
+
+    func enqueue(_ chunk: inout [Float]) {
+        guard !chunk.isEmpty else { return }
+        let holder = ReusableChunk()
+        swap(&holder.samples, &chunk)
+        queue.async { [self] in
+            appendSync(holder.samples)
+            recycle(holder)
+        }
+    }
+
+    func finalize(trailingChunks: inout [[Float]]) -> [Float]? {
+        var holders: [ReusableChunk] = []
+        holders.reserveCapacity(trailingChunks.count)
+        for index in trailingChunks.indices where !trailingChunks[index].isEmpty {
+            let holder = ReusableChunk()
+            swap(&holder.samples, &trailingChunks[index])
+            holders.append(holder)
+        }
+        trailingChunks = []
+
+        return queue.sync { [self] in
+            for holder in holders {
+                appendSync(holder.samples)
+                holder.samples = []
+            }
+            poolLock.withLock { spareChunks = [] }
+            guard !failed else {
+                output = []
+                return nil
+            }
+            do {
+                ensureCapacity(forAdditional: 1_024)
+                try resampler.finish(into: &output)
+            } catch {
+                output = []
+                return nil
+            }
+            var result: [Float] = []
+            swap(&result, &output)
+            return result
+        }
+    }
+
+    private func recycle(_ holder: ReusableChunk) {
+        holder.samples.removeAll(keepingCapacity: true)
+        poolLock.withLock {
+            if spareChunks.count < 2 {
+                spareChunks.append(holder)
+            } else {
+                holder.samples = []
+            }
+        }
+    }
+
+    private func appendSync(_ chunk: [Float]) {
+        guard !failed else { return }
+        let expectedAdd = Int(ceil(Double(chunk.count) * outputPerInputRatio)) + 128
+        ensureCapacity(forAdditional: expectedAdd)
+        do {
+            try chunk.withUnsafeBufferPointer { source in
+                try resampler.append(source, into: &output)
+            }
+        } catch {
+            failed = true
+            output = []
+        }
+    }
+
+    private func ensureCapacity(forAdditional additional: Int) {
+        let needed = output.count + additional
+        guard output.capacity < needed else { return }
+        // Below 15 s (<= 240k floats, < 1 MiB) grow in compact small-zone steps;
+        // once a capture crosses 15 s reserve maxOutputFrames once to avoid
+        // repeated >1 MiB reallocations stalling in libmalloc's large-region cache.
+        let smallStepLimit = min(maxOutputFrames, 240_000)
+        let target: Int
+        if needed <= smallStepLimit {
+            target = max(needed, min(smallStepLimit, output.capacity + 80_000))
+        } else {
+            target = max(needed, maxOutputFrames)
+        }
+        output.reserveCapacity(target)
     }
 }
 
@@ -123,10 +307,12 @@ final class MicBuffer: @unchecked Sendable {
 
     private(set) var rate: Double
     let maxDurationSeconds: Double
+    private let compactTo16kDuringCapture: Bool
     private var limit: Int
     private var chunkCapacity: Int
     private let lock = NSLock()
     private var chunks: [[Float]] = []
+    private var streamingResampler: StreamingResampler16k?
     private var frameCount = 0
     private var level: Float = 0
     private var peak: Float = 0
@@ -137,11 +323,20 @@ final class MicBuffer: @unchecked Sendable {
     private var first: ContinuousClock.Instant?
     private var last: ContinuousClock.Instant?
 
-    init(rate: Double, maxDurationSeconds: Double = defaultMaxDurationSeconds) {
+    init(
+        rate: Double,
+        maxDurationSeconds: Double = defaultMaxDurationSeconds,
+        compactTo16kDuringCapture: Bool = false
+    ) {
         self.rate = rate
         self.maxDurationSeconds = maxDurationSeconds
+        self.compactTo16kDuringCapture = compactTo16kDuringCapture
         limit = max(1, Int(rate * maxDurationSeconds))
         chunkCapacity = max(1, min(limit, Int(rate * 5)))
+    }
+
+    private var shouldLiveResample: Bool {
+        compactTo16kDuringCapture && rate.isFinite && (8000...192000).contains(rate) && rate != 16_000
     }
 
     func append(_ block: AVAudioPCMBuffer) {
@@ -180,8 +375,30 @@ final class MicBuffer: @unchecked Sendable {
             var appended = 0
             while appended < count {
                 if chunks.isEmpty || chunks[chunks.count - 1].count >= chunkCapacity {
-                    var nextChunk: [Float] = []
-                    nextChunk.reserveCapacity(chunkCapacity)
+                    if shouldLiveResample, !chunks.isEmpty {
+                        if streamingResampler == nil {
+                            let maxOut = Int(ceil(maxDurationSeconds * 16_000)) + 1_024
+                            streamingResampler = try? StreamingResampler16k(
+                                inputRate: rate,
+                                maxBlockFrames: chunkCapacity,
+                                maxOutputFrames: maxOut
+                            )
+                        }
+                        if let streamingResampler {
+                            var fullChunk: [Float] = []
+                            swap(&fullChunk, &chunks[0])
+                            chunks.removeFirst()
+                            streamingResampler.enqueue(&fullChunk)
+                        }
+                    }
+                    let nextChunk: [Float]
+                    if shouldLiveResample, let streamingResampler {
+                        nextChunk = streamingResampler.takeReusableChunk(capacity: chunkCapacity)
+                    } else {
+                        var fresh: [Float] = []
+                        fresh.reserveCapacity(chunkCapacity)
+                        nextChunk = fresh
+                    }
                     chunks.append(nextChunk)
                 }
                 let lastIndex = chunks.count - 1
@@ -233,31 +450,79 @@ final class MicBuffer: @unchecked Sendable {
     }
 
     func audio() -> VoiceAudio {
-        lock.withLock {
+        var remainingChunks: [[Float]] = []
+        let snapshot: (
+            rate: Double,
+            peak: Float,
+            activitySeconds: Double,
+            frameCount: Int,
+            chunkCapacity: Int,
+            liveResample: Bool,
+            resampler: StreamingResampler16k?
+        ) = lock.withLock {
             sealed = true
             let remainder = windowEnergy > Float(windowFrames) * 0.000004 ? windowFrames : 0
-            let finalSamples: [Float]
-            if chunks.isEmpty {
-                finalSamples = []
-            } else if chunks.count == 1 {
-                let only = chunks[0]
-                if only.count < only.capacity / 2 {
-                    finalSamples = only.withUnsafeBufferPointer { Array($0) }
-                } else {
-                    finalSamples = only
-                }
-            } else {
-                var flattened: [Float] = []
-                flattened.reserveCapacity(frameCount)
-                for chunk in chunks {
-                    flattened.append(contentsOf: chunk)
-                }
-                finalSamples = flattened
-            }
+            remainingChunks = chunks
             chunks = []
-            return VoiceAudio(samples: finalSamples, rate: rate, peak: peak,
-                              activitySeconds: Double(activeFrames + remainder) / rate)
+            let activeResampler = streamingResampler
+            streamingResampler = nil
+            return (
+                rate: rate,
+                peak: peak,
+                activitySeconds: Double(activeFrames + remainder) / rate,
+                frameCount: frameCount,
+                chunkCapacity: chunkCapacity,
+                liveResample: shouldLiveResample,
+                resampler: activeResampler
+            )
         }
+
+        if snapshot.liveResample, snapshot.frameCount > 0 {
+            let maxOut = Int(ceil(maxDurationSeconds * 16_000)) + 1_024
+            let activeResampler = snapshot.resampler
+                ?? (try? StreamingResampler16k(
+                    inputRate: snapshot.rate,
+                    maxBlockFrames: snapshot.chunkCapacity,
+                    maxOutputFrames: maxOut
+                ))
+            if let converted = activeResampler?.finalize(trailingChunks: &remainingChunks) {
+                return VoiceAudio(
+                    samples: converted,
+                    rate: 16_000,
+                    peak: snapshot.peak,
+                    activitySeconds: snapshot.activitySeconds,
+                    isFiniteVerified: true
+                )
+            }
+        }
+
+        let finalSamples: [Float]
+        if remainingChunks.isEmpty {
+            finalSamples = []
+        } else if remainingChunks.count == 1 {
+            let only = remainingChunks[0]
+            remainingChunks = []
+            if only.count < only.capacity / 2 {
+                finalSamples = only.withUnsafeBufferPointer { Array($0) }
+            } else {
+                finalSamples = only
+            }
+        } else {
+            var flattened: [Float] = []
+            flattened.reserveCapacity(snapshot.frameCount)
+            for index in remainingChunks.indices {
+                flattened.append(contentsOf: remainingChunks[index])
+                remainingChunks[index] = []
+            }
+            remainingChunks = []
+            finalSamples = flattened
+        }
+        return VoiceAudio(
+            samples: finalSamples,
+            rate: snapshot.rate,
+            peak: snapshot.peak,
+            activitySeconds: snapshot.activitySeconds
+        )
     }
 
     var hasReceivedFrames: Bool {
@@ -297,7 +562,7 @@ actor VoiceMicrophone {
         activeRouteChange = onRouteChange
         handshakeReconfigureCount = 0
 
-        let buffer = MicBuffer(rate: 16_000)
+        let buffer = MicBuffer(rate: 16_000, compactTo16kDuringCapture: true)
         activeBuffer = buffer
 
         for delayMs in Self.startupBackoffMs {

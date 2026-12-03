@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 struct RefineEvalLanguageAxisMetric: Codable, Sendable {
@@ -208,3 +209,4 @@ enum RefineEvalLanguageBehaviorMetrics {
         }
     }
 }
+#endif
