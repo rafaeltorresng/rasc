@@ -1,3 +1,4 @@
+import Accelerate
 import CoreML
 import CryptoKit
 import FluidAudio
@@ -509,6 +510,9 @@ enum VoiceRecordingTranscription {
     private static let maximum = ASRConstants.maxModelSamples
     private static let frame = ASRConstants.samplesPerEncoderFrame
     private static let minimumSignalPower: Float = 0.00000036
+    // Soft human speech inside mixed-gain windows can sit around -67 dBFS;
+    // level those quiet blocks alongside neighboring -60 dBFS speech once contrast triggers.
+    private static let quietSpeechFloor: Float = 0.00000009
 
     static func transcribe(_ samples: [Float], using manager: AsrManager) async throws -> String {
         if samples.count <= maximum {
@@ -542,13 +546,19 @@ enum VoiceRecordingTranscription {
         return windows
     }
 
+    private static func sliceEnergy(_ slice: ArraySlice<Float>) -> Float {
+        slice.withUnsafeBufferPointer { buffer in
+            guard buffer.baseAddress != nil, !buffer.isEmpty else { return 0 }
+            let energy = vDSP.sumOfSquares(buffer)
+            return energy.isFinite ? energy : 0
+        }
+    }
+
     private static func quietCut(in samples: [Float], from earliest: Int, through latest: Int) -> Int {
         var cut = latest
         var bestEnergy = Float.infinity
         for candidate in stride(from: latest, through: earliest, by: -frame) {
-            let energy = samples[(candidate - frame)..<(candidate + frame)].reduce(Float(0)) {
-                $0 + $1 * $1
-            }
+            let energy = sliceEnergy(samples[(candidate - frame)..<(candidate + frame)])
             if energy < bestEnergy {
                 bestEnergy = energy
                 cut = candidate
@@ -561,16 +571,46 @@ enum VoiceRecordingTranscription {
         in samples: [Float], range: Range<Int>, result: ASRResult, using manager: AsrManager
     ) async throws -> String {
         guard range.count >= 4 * sampleRate else { return result.text }
-        let starts = result.tokenTimings?.map(\.startTime) ?? []
-        let uncovered = uncoveredFrames(in: samples[range], tokenStarts: starts)
-        guard uncovered >= 10 else { return result.text }
+        var bestText = result.text
+        var bestTokens = result.tokenTimings ?? []
+        var bestUncovered = uncoveredFrames(in: samples[range], tokenStarts: bestTokens.map(\.startTime))
+        guard bestUncovered >= 10 else { return bestText }
 
-        // A different cut changes the model's acoustic context. Retry at most
-        // once and only replace the text if the retry accounts for more audio.
+        func adoptIfBetter(candidateText: String, candidateTokens: [TokenTiming], starts: [Double]) -> Bool {
+            let candidateIDs = Set(candidateTokens.map(\.tokenId))
+            let retained = bestTokens.count(where: { candidateIDs.contains($0.tokenId) })
+            let candidateUncovered = uncoveredFrames(in: samples[range], tokenStarts: starts)
+            guard starts.count >= bestTokens.count,
+                  retained * 4 >= bestTokens.count * 3,
+                  candidateUncovered <= bestUncovered - 10
+            else { return false }
+            bestText = candidateText
+            bestTokens = candidateTokens
+            bestUncovered = candidateUncovered
+            return true
+        }
+
+        // First retry the full window with block leveling when contrast exists,
+        // avoiding a split that can clip quiet tail clauses.
+        let (retryAudio, leveled) = levelQuietBlocks(samples[range])
+        if leveled {
+            try Task.checkCancellation()
+            let whole = try await manager.transcribe(retryAudio, source: .microphone)
+            let wholeTokens = whole.tokenTimings ?? []
+            if adoptIfBetter(
+                candidateText: whole.text,
+                candidateTokens: wholeTokens,
+                starts: wholeTokens.map(\.startTime)
+            ), bestUncovered < 10 {
+                return bestText
+            }
+        }
+
+        // A different cut changes the model's acoustic context and isolates
+        // mixed-language transitions. Retry at most once via a quiet split.
         let middle = (range.lowerBound + range.count / 2) / frame * frame
         let cut = quietCut(in: samples, from: middle - 12 * frame, through: middle + 12 * frame)
         try Task.checkCancellation()
-        let retryAudio = levelQuietBlocks(samples[range])
         let localCut = cut - range.lowerBound
         let left = try await manager.transcribe(Array(retryAudio[..<localCut]), source: .microphone)
         try Task.checkCancellation()
@@ -579,14 +619,9 @@ enum VoiceRecordingTranscription {
         let leftTokens = left.tokenTimings ?? []
         let rightTokens = right.tokenTimings ?? []
         let retryStarts = leftTokens.map(\.startTime) + rightTokens.map { $0.startTime + offset }
-        let retryIDs = Set((leftTokens + rightTokens).map(\.tokenId))
-        let retained = result.tokenTimings?.count(where: { retryIDs.contains($0.tokenId) }) ?? 0
-        let retry = [left.text, right.text].filter { !$0.isEmpty }.joined(separator: " ")
-        guard retryStarts.count >= starts.count,
-              retained * 4 >= starts.count * 3,
-              uncoveredFrames(in: samples[range], tokenStarts: retryStarts) <= uncovered - 10
-        else { return result.text }
-        return retry
+        let retryText = [left.text, right.text].filter { !$0.isEmpty }.joined(separator: " ")
+        _ = adoptIfBetter(candidateText: retryText, candidateTokens: leftTokens + rightTokens, starts: retryStarts)
+        return bestText
     }
 
     static func uncoveredFrames(in samples: ArraySlice<Float>, tokenStarts: [Double]) -> Int {
@@ -600,8 +635,7 @@ enum VoiceRecordingTranscription {
             let next = samples.startIndex + min(samples.count, max(0, Int(time * Double(sampleRate))))
             if next - previous >= 30 * frame {
                 for offset in stride(from: previous + 4 * frame, to: next - 5 * frame, by: frame) {
-                    let energy = samples[offset..<(offset + frame)].reduce(Float(0)) { $0 + $1 * $1 }
-                    if energy > signalEnergy { uncovered += 1 }
+                    if sliceEnergy(samples[offset..<(offset + frame)]) > signalEnergy { uncovered += 1 }
                 }
             }
             previous = next
@@ -609,26 +643,37 @@ enum VoiceRecordingTranscription {
         return uncovered
     }
 
-    private static func levelQuietBlocks(_ samples: ArraySlice<Float>) -> [Float] {
+    static func levelQuietBlocks(_ samples: ArraySlice<Float>) -> (audio: [Float], leveled: Bool) {
         let powers = stride(from: samples.startIndex, to: samples.endIndex, by: sampleRate).map { start in
-            let block = samples[start..<min(start + sampleRate, samples.endIndex)]
-            return block.reduce(Float(0)) { $0 + $1 * $1 } / Float(block.count)
+            let end = min(start + sampleRate, samples.endIndex)
+            return sliceEnergy(samples[start..<end]) / Float(end - start)
         }
         guard let loudest = powers.max(),
-              powers.contains(where: { $0 > minimumSignalPower && $0 * 256 < loudest })
-        else { return Array(samples) }
+              powers.contains(where: { $0 > quietSpeechFloor && $0 * 256 < loudest })
+        else { return (Array(samples), false) }
 
         let gains = powers.map { power in
-            power > minimumSignalPower ? max(1, min(24, 0.025 / power.squareRoot())) : 1
+            power > quietSpeechFloor ? max(1, min(24, 0.025 / power.squareRoot())) : 1
         }
-        // Interpolating avoids a gain discontinuity at one-second boundaries.
-        return samples.enumerated().map { index, sample in
-            let block = index / sampleRate
-            let next = min(block + 1, gains.count - 1)
-            let fraction = Float(index % sampleRate) / Float(sampleRate)
-            let gain = gains[block] + (gains[next] - gains[block]) * fraction
-            return max(-1, min(1, sample * gain))
+        // Interpolate linearly per 1 s block so there is no gain discontinuity or per-sample division.
+        var leveled: [Float] = []
+        leveled.reserveCapacity(samples.count)
+        samples.withUnsafeBufferPointer { source in
+            guard let base = source.baseAddress else { return }
+            for block in 0..<gains.count {
+                let offset = block * sampleRate
+                let count = min(sampleRate, source.count - offset)
+                let startGain = gains[block]
+                let endGain = gains[min(block + 1, gains.count - 1)]
+                let step = (endGain - startGain) / Float(sampleRate)
+                var gain = startGain
+                for i in 0..<count {
+                    leveled.append(max(-1, min(1, base[offset + i] * gain)))
+                    gain += step
+                }
+            }
         }
+        return (leveled, true)
     }
 }
 

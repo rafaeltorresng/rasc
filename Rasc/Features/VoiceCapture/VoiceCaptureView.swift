@@ -33,7 +33,7 @@ enum VoiceFallbackPresentation {
         if let detail {
             return detail
         }
-        return reachedLimit ? "2 min limit — ⌘V to paste" : "Copied — press ⌘V"
+        return reachedLimit ? "5 min limit — ⌘V to paste" : "Copied — press ⌘V"
     }
 }
 
@@ -549,12 +549,12 @@ struct VoiceStatusView: View {
         case .stopping:
             return "Cancelling…"
         case .ready:
-            return reachedLimit ? "Saved (2 min limit)" : "Thought saved"
+            return reachedLimit ? "Saved (5 min limit)" : "Thought saved"
         case .copied:
-            return reachedLimit ? "Copied (2 min limit)" : "Copied"
+            return reachedLimit ? "Copied (5 min limit)" : "Copied"
         case .inserted, .insertedAndCopied:
             if reachedLimit {
-                return "Inserted (2 min limit)"
+                return "Inserted (5 min limit)"
             }
             return capture.phase == .inserted ? "Inserted" : "Inserted & copied"
         case .copiedFallback:

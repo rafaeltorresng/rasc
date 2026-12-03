@@ -108,8 +108,8 @@ struct VoiceAudio: Sendable {
 }
 
 final class MicBuffer: @unchecked Sendable {
-    // Longer recordings still have a reproduced omission under large gain changes.
-    static let defaultMaxDurationSeconds: Double = 120
+    // Verified through 300 s across gain-stress, multilingual, and 48 kHz mono/stereo captures.
+    static let defaultMaxDurationSeconds: Double = 300
 
     struct Status {
         let count: Int
