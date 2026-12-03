@@ -42,6 +42,10 @@ Resolved Swift packages are GRDB **7.11.1** (commit `b83108d10f42680d78f23fe4d4d
 
 When updating a dependency, review its license and update the bundled notice along with `Package.resolved`. SQLite's upstream source identifies its code as public domain; see GRDB's SQLite distribution license.
 
+## Sparkle 2
+
+Updater-enabled distributions embed **Sparkle** (`Vendor/Sparkle/Sparkle.xcframework`), which is licensed under permissive MIT terms alongside external notices (`bsdiff` and `SUSignatureVerifier` under 2-clause BSD, `sais-lite` under MIT, and `orlp/ed25519` under zlib). All Sparkle copyright and external license texts from `Vendor/Sparkle/LICENSE` are reproduced in `Rasc/Resources/ThirdPartyNotices.txt`.
+
 ## Voice Capture
 
 Rasc uses the [FluidAudio maintainer fork](https://github.com/altic-dev/FluidAudio/tree/386f7195670b77f2954c7ee143ec63fcb50b6c3b) (Apache 2.0) for local inference. The Xcode lockfile pins the Swift dependency graph. Runtime and applicable dependency notices appear in the bundled `ThirdPartyNotices.txt`.

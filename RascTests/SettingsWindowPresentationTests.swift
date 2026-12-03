@@ -59,4 +59,19 @@ struct SettingsWindowPresentationTests {
 
         #expect(!window.collectionBehavior.contains(.fullScreenAuxiliary))
     }
+
+    @Test
+    func bundledThirdPartyNoticesIncludeSparkleAndCoreDependencies() throws {
+        let bundle = Bundle(for: BundleToken.self)
+        let appBundle = Bundle.main.url(forResource: "ThirdPartyNotices", withExtension: "txt") != nil
+            ? Bundle.main
+            : bundle
+        let text = RascLegalNotices.loadThirdPartyNotices(in: appBundle)
+        #expect(text.contains("Sparkle 2"))
+        #expect(text.contains("Apache License"))
+        #expect(text.contains("GRDB"))
+        #expect(text.contains("KeyboardShortcuts"))
+    }
 }
+
+private final class BundleToken {}

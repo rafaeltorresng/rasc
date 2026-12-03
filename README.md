@@ -122,5 +122,8 @@ reliability and conservative Refine improvements are welcome.
 
 ## License
 
-[MIT](LICENSE). Dependency licenses and provenance are listed in
-[third-party notices](docs/THIRD_PARTY_NOTICES.md) and included in the app bundle.
+[Apache License 2.0](LICENSE) (see also [NOTICE](NOTICE)). The **Rasc** name,
+**Twin Fish** app icon, and brand assets are reserved under the
+[trademark policy](TRADEMARKS.md). Dependency licenses and provenance are listed
+in [third-party notices](docs/THIRD_PARTY_NOTICES.md) and included in the app
+bundle.
