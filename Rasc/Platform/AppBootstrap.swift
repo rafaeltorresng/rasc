@@ -114,13 +114,20 @@ final class AppBootstrap {
     }
 
     func awaitPanel() async -> PanelController? {
-        if let panelController {
-            return panelController
+        while panelController == nil {
+            if loadTask == nil {
+                guard !hasLoadFailure else { return nil }
+                start()
+            }
+            guard let task = loadTask else { return panelController }
+            if let resolved = await task.value {
+                return resolved
+            }
+            if task == loadTask {
+                return nil
+            }
         }
-        if loadTask == nil {
-            start()
-        }
-        return await loadTask?.value
+        return panelController
     }
 
     func openHome() async {

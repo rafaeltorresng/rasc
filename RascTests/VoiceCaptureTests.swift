@@ -1658,7 +1658,7 @@ struct VoiceCaptureTests {
             hasAccessibilityAccess: false,
             reachedLimit: false,
             needsManualGrant: true
-        ) == "Add this build in Accessibility")
+        ) == "Enable Rasc in Accessibility")
     }
 
     @Test func accessibilityRequestGuidesManualGrantWhenPromptIsSuppressed() async throws {
@@ -1685,7 +1685,7 @@ struct VoiceCaptureTests {
         try await wait { capture.accessibilitySetupGuidance && flow.settingsOpens == 1 }
         #expect(flow.prompts == 1)
         #expect(flow.settingsOpens == 1)
-        #expect(capture.accessibilitySetupInstructions.contains(Bundle.main.bundleURL.path))
+        #expect(capture.accessibilitySetupInstructions.contains("Accessibility"))
     }
 
     @Test func focusChangePolicyProtectsCapturedExternalTargetOnly() {
@@ -2222,5 +2222,15 @@ struct VoiceAudioPipelineTests {
             maxDiff = max(maxDiff, abs(a - b))
         }
         #expect(maxDiff < 1e-5)
+    }
+
+    @Test func smartLeadingSpaceHandlesCurrencyAndEditorialPunctuation() {
+        #expect(VoiceTextInsertion.textWithSmartLeadingSpace("100", precedingCharacter: "$") == "100")
+        #expect(VoiceTextInsertion.textWithSmartLeadingSpace("100", precedingCharacter: "€") == "100")
+        #expect(VoiceTextInsertion.textWithSmartLeadingSpace("100", precedingCharacter: "£") == "100")
+        #expect(VoiceTextInsertion.textWithSmartLeadingSpace("100", precedingCharacter: "¥") == "100")
+        #expect(VoiceTextInsertion.textWithSmartLeadingSpace("note", precedingCharacter: "—") == "note")
+        #expect(VoiceTextInsertion.textWithSmartLeadingSpace("hola", precedingCharacter: "¡") == "hola")
+        #expect(VoiceTextInsertion.textWithSmartLeadingSpace("cómo", precedingCharacter: "¿") == "cómo")
     }
 }

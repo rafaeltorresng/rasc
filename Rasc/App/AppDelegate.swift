@@ -450,11 +450,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         }
         #endif
         let alert = NSAlert()
-        alert.messageText = "Updates are not available in this build."
-        alert.informativeText = "This build was not packaged with the Sparkle updater. Download the latest version from rasc.app."
+        alert.messageText = "Automatic updates aren't available in this copy."
+        alert.informativeText = "Check rasc.app for the latest version of Rasc."
         alert.alertStyle = .informational
         alert.addButton(withTitle: "OK")
-        alert.runModal()
+        alert.addButton(withTitle: "Open rasc.app")
+        if alert.runModal() == .alertSecondButtonReturn, let url = URL(string: "https://rasc.app") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     func menuBarSendFeedback() {

@@ -553,6 +553,7 @@ actor VoiceMicrophone {
     private var activeBuffer: MicBuffer?
     private var activeRouteChange: (@Sendable () -> Void)?
     private var handshakeReconfigureCount = 0
+    private var reconfigureGeneration = 0
 
     func start(id: UUID, onRouteChange: @escaping @Sendable () -> Void) async throws -> MicBuffer {
         try Task.checkCancellation()
@@ -583,6 +584,7 @@ actor VoiceMicrophone {
 
     func stop(id: UUID) {
         guard owner == id else { return }
+        reconfigureGeneration &+= 1
         tearDownEngine()
         activeBuffer = nil
         activeRouteChange = nil
@@ -650,15 +652,20 @@ actor VoiceMicrophone {
         }
 
         handshakeReconfigureCount += 1
+        reconfigureGeneration &+= 1
+        let generation = reconfigureGeneration
         for delayMs in [120, 220, 320] {
             try? await Task.sleep(for: .milliseconds(delayMs))
-            guard owner == id else { return }
+            guard owner == id, reconfigureGeneration == generation else { return }
+            if buffer.hasReceivedFrames {
+                return
+            }
             if tryStartEngine(id: id, buffer: buffer, onRouteChange: onRouteChange) {
                 return
             }
         }
 
-        if owner == id {
+        if owner == id, reconfigureGeneration == generation {
             onRouteChange()
         }
     }

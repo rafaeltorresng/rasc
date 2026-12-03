@@ -176,7 +176,7 @@ final class ModifierShortcutMonitor {
     private nonisolated(unsafe) var localMonitor: Any?
     private nonisolated(unsafe) var globalScrollMonitor: Any?
     private nonisolated(unsafe) var localScrollMonitor: Any?
-    private nonisolated(unsafe) var workspaceObserver: (any NSObjectProtocol)?
+    private nonisolated(unsafe) var workspaceObservers: [any NSObjectProtocol] = []
     private nonisolated(unsafe) var appObservers: [any NSObjectProtocol] = []
     private var recognizers: [ModifierShortcut: ModifierTapRecognizer] = [:]
     private var handlers: [ModifierShortcut: () -> Void] = [:]
@@ -201,7 +201,7 @@ final class ModifierShortcutMonitor {
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         if let globalScrollMonitor { NSEvent.removeMonitor(globalScrollMonitor) }
         if let localScrollMonitor { NSEvent.removeMonitor(localScrollMonitor) }
-        if let workspaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(workspaceObserver) }
+        for observer in workspaceObservers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
         for observer in appObservers { NotificationCenter.default.removeObserver(observer) }
     }
 
@@ -238,14 +238,23 @@ final class ModifierShortcutMonitor {
             return event
         }
         syncScrollMonitors()
-        workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.reset()
-            }
+        for name in [
+            NSWorkspace.didActivateApplicationNotification,
+            NSWorkspace.willSleepNotification,
+            NSWorkspace.didWakeNotification,
+            NSWorkspace.sessionDidResignActiveNotification
+        ] {
+            workspaceObservers.append(
+                NSWorkspace.shared.notificationCenter.addObserver(
+                    forName: name,
+                    object: nil,
+                    queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.reset()
+                    }
+                }
+            )
         }
         for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
             appObservers.append(
@@ -263,13 +272,13 @@ final class ModifierShortcutMonitor {
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         if let globalScrollMonitor { NSEvent.removeMonitor(globalScrollMonitor) }
         if let localScrollMonitor { NSEvent.removeMonitor(localScrollMonitor) }
-        if let workspaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(workspaceObserver) }
+        for observer in workspaceObservers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
         for observer in appObservers { NotificationCenter.default.removeObserver(observer) }
         globalMonitor = nil
         localMonitor = nil
         globalScrollMonitor = nil
         localScrollMonitor = nil
-        workspaceObserver = nil
+        workspaceObservers = []
         appObservers = []
         recognizers = [:]
         handlers = [:]

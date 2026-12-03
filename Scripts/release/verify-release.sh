@@ -46,9 +46,55 @@ verify_app() {
   signature="$(codesign --display --verbose=4 "${app_path}" 2>&1)"
   if ! grep -q '^Authority=Developer ID Application:' <<<"${signature}" \
     || ! grep -Eq '^TeamIdentifier=[A-Z0-9]{10}$' <<<"${signature}" \
-    || ! grep -Eq '^.*flags=.*runtime' <<<"${signature}"; then
-    echo "error: a Developer ID signature, Team ID and hardened runtime are required" >&2
+    || ! grep -Eq '^.*flags=.*runtime' <<<"${signature}" \
+    || ! grep -q '^Timestamp=' <<<"${signature}"; then
+    echo "error: a timestamped Developer ID signature, Team ID and hardened runtime are required" >&2
     exit 1
+  fi
+
+  local team_id
+  team_id="$(sed -n 's/^TeamIdentifier=//p' <<<"${signature}" | head -n 1)"
+
+  local xpc_path="${app_path}/${VOICE_DOWNLOADER_XPC_REL}"
+  if [[ -d "${xpc_path}" ]]; then
+    echo "==> Verifying VoiceModelDownloader.xpc signature and entitlements"
+    codesign --verify --strict --verbose=2 "${xpc_path}"
+    local xpc_sig
+    xpc_sig="$(codesign --display --verbose=4 "${xpc_path}" 2>&1)"
+    if ! grep -q "^TeamIdentifier=${team_id}$" <<<"${xpc_sig}" \
+      || ! grep -Eq '^.*flags=.*runtime' <<<"${xpc_sig}" \
+      || ! grep -q '^Timestamp=' <<<"${xpc_sig}"; then
+      echo "error: VoiceModelDownloader.xpc must be timestamped with TeamIdentifier=${team_id} and hardened runtime" >&2
+      exit 1
+    fi
+    verify_voice_downloader_entitlements "${xpc_path}"
+  fi
+
+  local sparkle_path="${app_path}/Contents/Frameworks/Sparkle.framework"
+  if [[ -d "${sparkle_path}" ]]; then
+    echo "==> Verifying embedded Sparkle.framework"
+    codesign --verify --deep --strict --verbose=2 "${sparkle_path}"
+    local sparkle_bin
+    for sparkle_bin in \
+      "${sparkle_path}" \
+      "${sparkle_path}/Versions/B/Autoupdate" \
+      "${sparkle_path}/Versions/B/Updater.app" \
+      "${sparkle_path}/Versions/B/XPCServices/Installer.xpc" \
+      "${sparkle_path}/Versions/B/XPCServices/Downloader.xpc"; do
+      local sparkle_sig
+      sparkle_sig="$(codesign --display --verbose=4 "${sparkle_bin}" 2>&1)"
+      if ! grep -q "^TeamIdentifier=${team_id}$" <<<"${sparkle_sig}" \
+        || ! grep -q '^Timestamp=' <<<"${sparkle_sig}"; then
+        echo "error: Sparkle component ${sparkle_bin} must match TeamIdentifier=${team_id} with secure timestamp" >&2
+        exit 1
+      fi
+    done
+    local sparkle_key
+    sparkle_key="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "${app_path}/Contents/Info.plist" 2>/dev/null || true)"
+    if [[ -z "${sparkle_key}" || "${sparkle_key}" == "REPLACE_WITH_ED25519_PUBLIC_KEY" ]]; then
+      echo "error: Sparkle release must inject a real SUPublicEDKey" >&2
+      exit 1
+    fi
   fi
 
   echo "==> entitlements"

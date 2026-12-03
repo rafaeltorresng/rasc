@@ -1411,6 +1411,14 @@ struct NoteRepositoryTests {
         let docNote = try await repository.createScratch(document: doc, origin: .scratch)
 
         try await repository.backup(to: backupURL)
+
+        // Overwriting an existing backup writes atomically with private 0600 permissions.
+        _ = try await repository.createScratch(content: "second snapshot entry", origin: .scratch)
+        try await repository.backup(to: backupURL)
+        let attrs = try FileManager.default.attributesOfItem(atPath: backupURL.path)
+        let posix = (attrs[.posixPermissions] as? NSNumber)?.intValue
+        #expect(posix == 0o600)
+
         await repository.checkpointForTermination()
         try repository.closeForTesting()
 
@@ -1418,7 +1426,7 @@ struct NoteRepositoryTests {
         defer { try? restoredRepo.closeForTesting() }
 
         let all = try await restoredRepo.fetchAllNonDeleted()
-        #expect(all.count == 2)
+        #expect(all.count == 3)
         let fetchedDictated = try #require(try await restoredRepo.fetch(id: dictated.id))
         #expect(fetchedDictated.isKept)
         #expect(fetchedDictated.origin == .dictation)

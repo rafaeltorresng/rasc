@@ -21,7 +21,7 @@ struct BetaFeedbackTests {
         let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
         let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value ?? "") })
 
-        #expect(query["subject"] == "Rasc beta feedback")
+        #expect(query["subject"] == "Rasc Feedback")
 
         let body = try #require(query["body"])
         #expect(body.contains("Rasc version: 0.1.0-beta.1 (2)"))
@@ -49,6 +49,6 @@ struct BetaFeedbackTests {
 
         let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
         let subject = components.queryItems?.first(where: { $0.name == "subject" })?.value
-        #expect(subject == "Rasc beta feedback")
+        #expect(subject == "Rasc Feedback")
     }
 }

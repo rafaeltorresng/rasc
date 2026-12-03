@@ -110,7 +110,8 @@ enum VoiceTextInsertion {
     private static let enhancedUserInterfaceAttribute = "AXEnhancedUserInterface"
     private static let secureTextFieldIdentifier = "AXSecureTextField"
     private static let smartSpaceOpeningCharacters: Set<Character> = [
-        "(", "[", "{", "\"", "'", "“", "‘", "/", "-", "\n", "\t"
+        "(", "[", "{", "\"", "'", "“", "‘", "«", "¿", "¡",
+        "/", "-", "—", "–", "$", "€", "£", "¥", "@", "#", "\n", "\t"
     ]
 
     struct FocusedTarget {
@@ -139,13 +140,21 @@ enum VoiceTextInsertion {
                 Unmanaged<FocusWatch>.fromOpaque(context).takeUnretainedValue().markChanged()
             }, &observer) == .success, let observer else { return nil }
             let context = Unmanaged.passUnretained(watch).toOpaque()
+            var attachedRequired = false
             for (object, notification) in [
                 (root, kAXFocusedUIElementChangedNotification),
-                (root, kAXFocusedWindowChangedNotification),
+                (root, kAXFocusedWindowChangedNotification)
+            ] {
+                if AXObserverAddNotification(observer, object, notification as CFString, context) == .success {
+                    attachedRequired = true
+                }
+            }
+            guard attachedRequired else { return nil }
+            for (object, notification) in [
                 (element, kAXSelectedTextChangedNotification),
                 (element, kAXValueChangedNotification)
             ] {
-                guard AXObserverAddNotification(observer, object, notification as CFString, context) == .success else { return nil }
+                _ = AXObserverAddNotification(observer, object, notification as CFString, context)
             }
             watch.observer = observer
             CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
@@ -302,16 +311,37 @@ enum VoiceTextInsertion {
             copy(text, to: pasteboard)
             return .copiedToClipboard(.focusChanged)
         }
-        guard let prepared = unicodeEventText(text, precedingCharacter: precedingCharacter(in: target.snapshot)),
-              let down = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true),
-              let up = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false) else {
+        guard let prepared = unicodeEventText(text, precedingCharacter: precedingCharacter(in: target.snapshot)) else {
             copy(text, to: pasteboard)
             return .copiedToClipboard(.unsupportedText)
         }
         let units = Array(prepared.utf16)
-        units.withUnsafeBufferPointer { down.keyboardSetUnicodeString(stringLength: $0.count, unicodeString: $0.baseAddress) }
-        down.postToPid(app.processIdentifier)
-        up.postToPid(app.processIdentifier)
+        let chunkSize = 20
+        var offset = 0
+        while offset < units.count {
+            guard !Task.isCancelled else { return nil }
+            guard target.watch?.changed != true else {
+                copy(text, to: pasteboard)
+                return .copiedToClipboard(.focusChanged)
+            }
+            var end = min(offset + chunkSize, units.count)
+            if end < units.count,
+               UTF16.isLeadSurrogate(units[end - 1]),
+               UTF16.isTrailSurrogate(units[end]) {
+                end -= 1
+            }
+            guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true),
+                  let up = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false) else {
+                copy(text, to: pasteboard)
+                return .copiedToClipboard(.unsupportedText)
+            }
+            Array(units[offset..<end]).withUnsafeBufferPointer {
+                down.keyboardSetUnicodeString(stringLength: $0.count, unicodeString: $0.baseAddress)
+            }
+            down.postToPid(app.processIdentifier)
+            up.postToPid(app.processIdentifier)
+            offset = end
+        }
         guard let expected = expectedValue(
             afterInserting: prepared,
             in: target.snapshot,
@@ -575,8 +605,16 @@ enum VoiceTextInsertion {
             let settableStatus = AXUIElementIsAttributeSettable(element, selectedTextAttribute as CFString, &settable)
             if settableStatus == .success, settable.boolValue {
                 let status = AXUIElementSetAttributeValue(element, selectedTextAttribute as CFString, text as CFTypeRef)
-                if status == .success, textSnapshot(of: element).value == expected {
-                    return .confirmed
+                if status == .success {
+                    let afterValue = textSnapshot(of: element).value
+                    if afterValue == expected {
+                        return .confirmed
+                    }
+                    // If the target partially mutated or modified its value asynchronously,
+                    // avoid falling through to a full AXValue rewrite that could duplicate text.
+                    if let afterValue, afterValue != beforeSnapshot.value {
+                        return .unconfirmed
+                    }
                 }
             }
         }

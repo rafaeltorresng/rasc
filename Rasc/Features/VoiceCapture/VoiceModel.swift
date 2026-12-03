@@ -157,62 +157,76 @@ enum VoiceModelAssets {
         defer { box.connection.invalidate() }
 
         let entries = expected.sorted { $0.key < $1.key }
-        try await withTaskCancellationHandler {
-            for (path, file) in entries {
-                try Task.checkCancellation()
-                let handle: FileHandle = try await withCheckedThrowingContinuation { continuation in
-                    let proxy = box.connection.remoteObjectProxyWithErrorHandler { error in
-                        continuation.resume(throwing: error)
-                    } as? VoiceModelDownloaderProtocol
-                    guard let proxy else {
-                        continuation.resume(throwing: Issue.missing)
-                        return
-                    }
-                    proxy.downloadFile(revision: revision, relativePath: path, expectedBytes: Int64(file.bytes)) { fileHandle, error in
-                        if let error {
+        do {
+            try await withTaskCancellationHandler {
+                for (path, file) in entries {
+                    try Task.checkCancellation()
+                    let handle: FileHandle = try await withCheckedThrowingContinuation { continuation in
+                        let proxy = box.connection.remoteObjectProxyWithErrorHandler { error in
                             continuation.resume(throwing: error)
-                        } else if let fileHandle {
-                            continuation.resume(returning: fileHandle)
-                        } else {
-                            continuation.resume(throwing: Issue.invalid)
+                        } as? VoiceModelDownloaderProtocol
+                        guard let proxy else {
+                            continuation.resume(throwing: Issue.missing)
+                            return
+                        }
+                        proxy.downloadFile(revision: revision, relativePath: path, expectedBytes: Int64(file.bytes)) { fileHandle, error in
+                            if let error {
+                                continuation.resume(throwing: error)
+                            } else if let fileHandle {
+                                continuation.resume(returning: fileHandle)
+                            } else {
+                                continuation.resume(throwing: Issue.invalid)
+                            }
                         }
                     }
-                }
-                defer { try? handle.close() }
-                try Task.checkCancellation()
-
-                let destination = staging.appending(path: path)
-                try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-                fm.createFile(atPath: destination.path, contents: nil)
-                let output = try FileHandle(forWritingTo: destination)
-                defer { try? output.close() }
-
-                var hash = SHA256()
-                var writtenBytes = 0
-                while let block = try handle.read(upToCount: 1 << 20), !block.isEmpty {
+                    defer { try? handle.close() }
                     try Task.checkCancellation()
-                    try output.write(contentsOf: block)
-                    hash.update(data: block)
-                    writtenBytes += block.count
-                }
-                guard writtenBytes == file.bytes else { throw Issue.invalid }
-                let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
-                guard digest == file.sha256 else { throw Issue.invalid }
-            }
 
-            try Task.checkCancellation()
-            if fm.fileExists(atPath: installed.path) {
-                _ = try fm.replaceItemAt(installed, withItemAt: staging)
-            } else {
-                try fm.moveItem(at: staging, to: installed)
+                    let destination = staging.appending(path: path)
+                    try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    fm.createFile(atPath: destination.path, contents: nil)
+                    let output = try FileHandle(forWritingTo: destination)
+                    defer { try? output.close() }
+
+                    var hash = SHA256()
+                    var writtenBytes = 0
+                    while let block = try handle.read(upToCount: 1 << 20), !block.isEmpty {
+                        try Task.checkCancellation()
+                        try output.write(contentsOf: block)
+                        hash.update(data: block)
+                        writtenBytes += block.count
+                    }
+                    guard writtenBytes == file.bytes else { throw Issue.invalid }
+                    let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
+                    guard digest == file.sha256 else { throw Issue.invalid }
+                }
+
+                try Task.checkCancellation()
+                if fm.fileExists(atPath: installed.path) {
+                    _ = try fm.replaceItemAt(installed, withItemAt: staging)
+                } else {
+                    try fm.moveItem(at: staging, to: installed)
+                }
+                pruneOtherRevisions(in: storage, keeping: revision)
+            } onCancel: {
+                (box.connection.remoteObjectProxy as? VoiceModelDownloaderProtocol)?.cancelDownload()
             }
-            pruneOtherRevisions(in: storage, keeping: revision)
-        } onCancel: {
-            (box.connection.remoteObjectProxy as? VoiceModelDownloaderProtocol)?.cancelDownload()
+        } catch Issue.invalid {
+            await clearDownloaderCacheAsync(using: box.connection)
+            throw Issue.invalid
+        } catch let error as NSError where
+            (error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError)
+            || (error.domain == NSPOSIXErrorDomain && error.code == Int(ENOSPC)) {
+            await clearDownloaderCacheAsync(using: box.connection)
+            throw VoiceModel.PreparationError.lowDiskSpace
         }
 
+        await clearDownloaderCacheAsync(using: box.connection)
+    }
+
+    private static func clearDownloaderCacheAsync(using connection: NSXPCConnection) async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let proxy = box.connection.remoteObjectProxyWithErrorHandler { _ in
+            let proxy = connection.remoteObjectProxyWithErrorHandler { _ in
                 continuation.resume()
             } as? VoiceModelDownloaderProtocol
             guard let proxy else {
@@ -317,7 +331,7 @@ actor VoiceModel {
 
     private let retention: Duration?
     private var models: AsrModels?
-    private var loading: (id: UUID, task: Task<AsrModels, Error>)?
+    private var loading: (id: UUID, task: Task<AsrModels, Error>, waiters: Set<UUID>)?
     private var prediction: (id: UUID, task: Task<String, Error>)?
     private var expiry: Task<Void, Never>?
     private var expiryID: UUID?
@@ -354,15 +368,29 @@ actor VoiceModel {
                 return models
             }
         }
-        let job: (id: UUID, task: Task<AsrModels, Error>)
-        if let loading {
-            job = loading
+        let waiterID = UUID()
+        let job: (id: UUID, task: Task<AsrModels, Error>, waiters: Set<UUID>)
+        if var existing = loading {
+            existing.waiters.insert(waiterID)
+            loading = existing
+            job = existing
         } else {
-            job = (UUID(), Task { try await Self.loadModels() })
-            loading = job
+            let created: (id: UUID, task: Task<AsrModels, Error>, waiters: Set<UUID>) = (
+                UUID(),
+                Task { try await Self.loadModels() },
+                [waiterID]
+            )
+            loading = created
+            job = created
         }
+        let jobID = job.id
+        defer { releaseLoadingWaiter(jobID, waiterID: waiterID, cancelIfEmpty: false) }
         do {
-            let loaded = try await job.task.value
+            let loaded = try await withTaskCancellationHandler {
+                try await job.task.value
+            } onCancel: {
+                Task { await self.releaseLoadingWaiter(jobID, waiterID: waiterID, cancelIfEmpty: true) }
+            }
             guard !job.task.isCancelled else { throw CancellationError() }
             if loading?.id == job.id {
                 loading = nil
@@ -375,6 +403,15 @@ actor VoiceModel {
         } catch {
             if loading?.id == job.id { loading = nil }
             throw error
+        }
+    }
+
+    private func releaseLoadingWaiter(_ id: UUID, waiterID: UUID, cancelIfEmpty: Bool) {
+        guard var current = loading, current.id == id else { return }
+        guard current.waiters.remove(waiterID) != nil else { return }
+        loading = current
+        if cancelIfEmpty && current.waiters.isEmpty {
+            current.task.cancel()
         }
     }
 

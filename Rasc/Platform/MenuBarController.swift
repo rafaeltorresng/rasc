@@ -60,7 +60,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(recoveryItem)
 
         let scratch = makeItem(
-            title: "Open Scratch",
+            title: "Open Scratchpad",
             action: #selector(openScratch),
             keyEquivalent: ""
         )

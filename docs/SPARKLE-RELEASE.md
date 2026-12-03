@@ -1,6 +1,6 @@
 # Production runbook: Sparkle updates via Library Load Constraint (ad-hoc signed)
 
-Status: **v0.2.0/build 32 is the current release (2026-12-01), superseding v0.1.16/build 22; v0.1.7/build 13 was the first updater release.** Earlier feed entries (`v0.1.7`–`v0.1.16`) are retained unchanged for delta and full upgrades. The default Release build weak-links Sparkle and cannot update itself. This document is the canonical procedure for the updater-enabled build. Please read fully before publishing.
+Status: **v0.2.1/build 33 is the latest published release (2026-12-01), superseding v0.2.0/build 32 and v0.1.16/build 22; v0.1.7/build 13 was the first updater release.** Earlier feed entries (`v0.1.7`–`v0.2.0`) are retained unchanged for delta and full upgrades. The default Release build weak-links Sparkle and cannot update itself. This document is the canonical procedure for the updater-enabled build. Please read fully before publishing.
 
 Audience: the maintainer preparing the next public release.
 
@@ -52,17 +52,20 @@ here (Release keeps the weak link); ad-hoc signature:
 3. Embeds and signs Sparkle helpers (`Installer.xpc`, `Downloader.xpc`,
    `Autoupdate`, `Updater.app`, `Sparkle.framework`) plus any loose
    `Contents/Frameworks/*.dylib` (such as `libswiftCompatibilitySpan.dylib`),
-   preserving identifiers and entitlements.
+   preserving identifiers (and entitlements only for ad-hoc LLC builds; Developer ID
+   builds strip third-party `com.apple.application-identifier` metadata so Apple Library
+   Validation and Notarization stay clean).
 4. Discovers every Mach-O framework binary and `*.dylib` under `Contents/Frameworks/`,
    computes the `cdhash` for each shipped slice (`lipo -archs` intersected with
    `RASC_RC_ARCHS`), validates the LLC with `codesign --validate-constraint`, and
    re-signs the outer app bundle (without `--deep`) with `--library-constraint` +
-   the expanded entitlements.
-5. Deep-verifies (`codesign --verify --deep --strict`), asserts `Has Library Load Constraints`,
-   re-checks every embedded library/dylib `cdhash` against `library-constraint.plist`,
+   the expanded entitlements (ad-hoc only; Developer ID builds rely on matching Team ID).
+5. Deep-verifies (`codesign --verify --deep --strict`), asserts `Has Library Load Constraints`
+   (ad-hoc only), re-checks every embedded library/dylib `cdhash` against `library-constraint.plist`,
    re-verifies `VoiceModelDownloader.xpc` entitlements, and refuses to package if any check fails.
-6. Writes the DMG + `.sha256` (and optionally runs `notarytool` + `stapler` + `spctl --assess`
-   when `RASC_SIGNING_IDENTITY` and `RASC_NOTARY_PROFILE` are configured).
+6. When `RASC_SIGNING_IDENTITY` and `RASC_NOTARY_PROFILE` are configured, notarizes and staples
+   the `.app` bundle before packaging the DMG, then notarizes and staples the DMG and runs
+   `spctl --assess`; writes the DMG + `.sha256`.
 
 Routine builds take the public key from the **login keychain** account
 `rasc-sparkle` (see the key ceremony below) via `generate_keys -p --account`.

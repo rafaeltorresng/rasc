@@ -2,14 +2,23 @@ import AppKit
 import Foundation
 
 enum BetaFeedback {
-    /// Set this address before distributing the private beta.
     static let recipientEmail = "rafaeltorresng@gmail.com"
 
-    static let subject = "Rasc beta feedback"
+    static let subject = "Rasc Feedback"
 
+    @MainActor
     static func open() {
         guard let url = mailtoURL() else { return }
-        NSWorkspace.shared.open(url)
+        if !NSWorkspace.shared.open(url) {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(recipientEmail, forType: .string)
+            let alert = NSAlert()
+            alert.messageText = "Mail app isn't available"
+            alert.informativeText = "Feedback email copied to your clipboard: \(recipientEmail)"
+            alert.alertStyle = .informational
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+        }
     }
 
     static func mailtoURL(

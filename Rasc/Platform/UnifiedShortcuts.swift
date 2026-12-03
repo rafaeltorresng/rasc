@@ -438,6 +438,12 @@ final class GlobalShortcutStore: ObservableObject {
         KeyboardShortcuts.Shortcut(.w, modifiers: [.command]),
         KeyboardShortcuts.Shortcut(.h, modifiers: [.command]),
         KeyboardShortcuts.Shortcut(.m, modifiers: [.command]),
+        KeyboardShortcuts.Shortcut(.c, modifiers: [.command]),
+        KeyboardShortcuts.Shortcut(.v, modifiers: [.command]),
+        KeyboardShortcuts.Shortcut(.x, modifiers: [.command]),
+        KeyboardShortcuts.Shortcut(.z, modifiers: [.command]),
+        KeyboardShortcuts.Shortcut(.z, modifiers: [.command, .shift]),
+        KeyboardShortcuts.Shortcut(.a, modifiers: [.command]),
         KeyboardShortcuts.Shortcut(.comma, modifiers: [.command]),
         KeyboardShortcuts.Shortcut(.tab, modifiers: [.command]),
         KeyboardShortcuts.Shortcut(.tab, modifiers: [.command, .shift]),
@@ -600,6 +606,11 @@ final class ActiveCaptureEscapeInterceptor {
     private func handleLocalKeyDown(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         guard modifiers.isEmpty else { return false }
+        if NSApp.isActive,
+           let inputClient = NSApp.keyWindow?.firstResponder as? NSTextInputClient,
+           inputClient.hasMarkedText() {
+            return false
+        }
 
         if event.keyCode == UInt16(kVK_Escape) {
             fireIfNotDebounced()
@@ -702,19 +713,27 @@ final class UnifiedShortcutRecorderModel: ObservableObject {
 
     private let action: GlobalShortcutAction
     private let store: GlobalShortcutStore
+    private let allowsClear: Bool
     private var modifierInterfered = false
+    private nonisolated(unsafe) var didBeginSuspension = false
     private nonisolated(unsafe) var monitor: Any?
     private nonisolated(unsafe) var resignObserver: (any NSObjectProtocol)?
     private weak var anchorView: NSView?
 
-    init(action: GlobalShortcutAction, store: GlobalShortcutStore = .shared) {
+    init(action: GlobalShortcutAction, store: GlobalShortcutStore = .shared, allowsClear: Bool = true) {
         self.action = action
         self.store = store
+        self.allowsClear = allowsClear
     }
 
     deinit {
         if let monitor { NSEvent.removeMonitor(monitor) }
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
+        if didBeginSuspension {
+            Task { @MainActor in
+                GlobalShortcutRecordingSuspension.end()
+            }
+        }
     }
 
     func attachAnchor(_ view: NSView) {
@@ -741,6 +760,7 @@ final class UnifiedShortcutRecorderModel: ObservableObject {
         isRecording = true
 
         GlobalShortcutRecordingSuspension.begin()
+        didBeginSuspension = true
 
         monitor = NSEvent.addLocalMonitorForEvents(
             matching: [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown]
@@ -790,8 +810,8 @@ final class UnifiedShortcutRecorderModel: ObservableObject {
             return true
         }
 
-        // Delete / Forward Delete (bare) clears the current shortcut.
-        if (keyCode == kVK_Delete || keyCode == kVK_ForwardDelete) && mods.isEmpty {
+        // Delete / Forward Delete (bare) clears the current shortcut when clearing is allowed.
+        if allowsClear, (keyCode == kVK_Delete || keyCode == kVK_ForwardDelete) && mods.isEmpty {
             errorMessage = store.set(nil, for: action)
             endRecordingAfterCommit()
             return true
@@ -879,6 +899,10 @@ final class UnifiedShortcutRecorderModel: ObservableObject {
         resignObserver = nil
         if Self.activeRecorder === self {
             Self.activeRecorder = nil
+            didBeginSuspension = false
+            GlobalShortcutRecordingSuspension.end()
+        } else if didBeginSuspension {
+            didBeginSuspension = false
             GlobalShortcutRecordingSuspension.end()
         }
     }
@@ -907,7 +931,11 @@ struct UnifiedShortcutRecorder: View {
         self.prominent = prominent
         self.showsValidationError = showsValidationError
         self.showsClearButton = showsClearButton
-        _model = StateObject(wrappedValue: UnifiedShortcutRecorderModel(action: action, store: store))
+        _model = StateObject(wrappedValue: UnifiedShortcutRecorderModel(
+            action: action,
+            store: store,
+            allowsClear: showsClearButton
+        ))
     }
 
     var body: some View {

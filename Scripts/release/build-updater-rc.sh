@@ -53,6 +53,7 @@ RC_FEED_URL="${RASC_RC_FEED_URL:-https://rasc.app/appcast.xml}"
 RC_DIR="${RASC_RC_OUTPUT_DIR:-${BUILD_DIR}/updater-rc/${RC_VERSION}}"
 SIGNING_IDENTITY="${RASC_SIGNING_IDENTITY:--}"
 NOTARY_PROFILE="${RASC_NOTARY_PROFILE:-}"
+LLC_PLIST=""
 RC_DERIVED_DATA="${RC_DIR}/DerivedData"
 RC_EXPORT_DIR="${RC_DIR}/export"
 RC_APP_PATH="${RC_EXPORT_DIR}/Rasc.app"
@@ -191,22 +192,28 @@ embed_and_sign_sparkle() {
   local app="$1"
   local identity="$2"
   local framework="${app}/Contents/Frameworks/Sparkle.framework"
+  local preserve_flags="identifier,entitlements"
+  if [[ "${identity}" != "-" ]]; then
+    # Developer ID binaries must not retain Sparkle's third-party
+    # com.apple.application-identifier entitlement without a matching profile.
+    preserve_flags="identifier,flags"
+  fi
   mkdir -p "${app}/Contents/Frameworks"
   ditto "${SPARKLE_FRAMEWORK_SOURCE}" "${framework}"
   codesign_with_identity "${identity}" \
-    --preserve-metadata=identifier,entitlements \
+    --preserve-metadata="${preserve_flags}" \
     "${framework}/Versions/B/XPCServices/Installer.xpc"
   codesign_with_identity "${identity}" \
-    --preserve-metadata=identifier,entitlements \
+    --preserve-metadata="${preserve_flags}" \
     "${framework}/Versions/B/XPCServices/Downloader.xpc"
   codesign_with_identity "${identity}" \
-    --preserve-metadata=identifier,entitlements \
+    --preserve-metadata="${preserve_flags}" \
     "${framework}/Versions/B/Autoupdate"
   codesign_with_identity "${identity}" \
-    --preserve-metadata=identifier,entitlements \
+    --preserve-metadata="${preserve_flags}" \
     "${framework}/Versions/B/Updater.app"
   codesign_with_identity "${identity}" \
-    --preserve-metadata=identifier,entitlements \
+    --preserve-metadata="${preserve_flags}" \
     "${framework}"
 }
 
@@ -359,22 +366,32 @@ if [[ -d "${RC_APP_PATH}/${VOICE_DOWNLOADER_XPC_REL}" ]]; then
   verify_voice_downloader_entitlements "${RC_APP_PATH}/${VOICE_DOWNLOADER_XPC_REL}"
 fi
 
-echo "==> Packaging DMG..."
-package_dmg "${RC_APP_PATH}" "${DMG_PATH}" "${RC_STAGING_DIR}"
-
-echo "==> Writing SHA-256 checksum..."
-write_sha256_checksum "${DMG_PATH}" "${CHECKSUM_PATH}"
-
 if [[ "${SIGNING_IDENTITY}" != "-" && -n "${NOTARY_PROFILE}" ]]; then
   require_command xcrun
   require_command spctl
+  APP_NOTARY_ZIP="${RC_DIR}/Rasc-${RC_VERSION}-app-notary.zip"
+  echo "==> Submitting app bundle for notarization (profile ${NOTARY_PROFILE})..."
+  ditto -c -k --keepParent "${RC_APP_PATH}" "${APP_NOTARY_ZIP}"
+  xcrun notarytool submit "${APP_NOTARY_ZIP}" --keychain-profile "${NOTARY_PROFILE}" --wait
+  rm -f "${APP_NOTARY_ZIP}"
+  xcrun stapler staple "${RC_APP_PATH}"
+  xcrun stapler validate "${RC_APP_PATH}"
+  echo "==> Gatekeeper assessment (app)..."
+  spctl --assess --type execute --verbose=4 "${RC_APP_PATH}"
+fi
+
+echo "==> Packaging DMG..."
+package_dmg "${RC_APP_PATH}" "${DMG_PATH}" "${RC_STAGING_DIR}"
+
+if [[ "${SIGNING_IDENTITY}" != "-" && -n "${NOTARY_PROFILE}" ]]; then
   echo "==> Submitting DMG for notarization (profile ${NOTARY_PROFILE})..."
   xcrun notarytool submit "${DMG_PATH}" --keychain-profile "${NOTARY_PROFILE}" --wait
   xcrun stapler staple "${DMG_PATH}"
   xcrun stapler validate "${DMG_PATH}"
-  echo "==> Gatekeeper assessment..."
-  spctl --assess --type execute --verbose=4 "${RC_APP_PATH}"
 fi
+
+echo "==> Writing SHA-256 checksum..."
+write_sha256_checksum "${DMG_PATH}" "${CHECKSUM_PATH}"
 
 cat <<EOF
 
@@ -383,7 +400,7 @@ Updater RC ready:
   App:        ${RC_APP_PATH}
   DMG:        ${DMG_PATH}
   Checksum:   ${CHECKSUM_PATH}
-  LLC plist:  ${LLC_PLIST}
+  LLC plist:  ${LLC_PLIST:-none (Developer ID)}
 
   Version:    ${RC_VERSION}
   Build:      ${RC_BUILD}

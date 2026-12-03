@@ -89,6 +89,7 @@ final class ScratchpadSession {
             contentRevision &+= 1
             onTextDidChange?(text)
             if isApplyingAcceptedRefinement { return }
+            completionFailure = nil
             if activeRefinementID != nil {
                 cancelRefinement()
             } else if surface == .message {
@@ -202,6 +203,8 @@ final class ScratchpadSession {
     private var isApplyingAcceptedRefinement = false
     private var commandPaletteCompletionEligible = false
     private var inFlightNoteCreate: InFlightNoteCreate?
+    private var lastPersistedPlainRevision = 0
+    private var isLoadFailure = false
     #if DEBUG
     private var persistEntryProbe: (@MainActor (String) -> Void)?
     private var persistExitProbe: (@MainActor (String) -> Void)?
@@ -253,10 +256,12 @@ final class ScratchpadSession {
     }
 
     func markLoadFailed() {
+        isLoadFailure = true
         saveErrorMessage = "Couldn't load local notes."
     }
 
     func markStructuredContentUnavailable() {
+        isLoadFailure = true
         saveErrorMessage = "Couldn't open this thought safely. It remains saved in Home."
     }
 
@@ -457,6 +462,18 @@ final class ScratchpadSession {
     }
 
     func retrySave() async {
+        if isLoadFailure {
+            do {
+                try await restore()
+                isLoadFailure = false
+                saveErrorMessage = nil
+            } catch NoteRepository.PersistenceError.structuredContentRequiresDocument {
+                markStructuredContentUnavailable()
+            } catch {
+                markLoadFailed()
+            }
+            return
+        }
         do { try await flush() }
         catch { saveErrorMessage = "Couldn't save locally. Your text is still here. Try again." }
     }
@@ -533,6 +550,14 @@ final class ScratchpadSession {
         try await flushCurrentContent()
     }
 
+    func flushForTermination() async throws {
+        if let pendingImageImport {
+            _ = try? await pendingImageImport.value
+            self.pendingImageImport = nil
+        }
+        try await flushCurrentContent()
+    }
+
     private func flushCurrentContent() async throws {
         try await acceptanceTask?.value
 
@@ -565,6 +590,7 @@ final class ScratchpadSession {
     func openSearch() async throws {
         try await acceptanceTask?.value
         dismissTransientSurfaces(except: .search)
+        completionFailure = nil
         searchTask?.cancel()
         searchTask = nil
         surface = .search
@@ -721,6 +747,7 @@ final class ScratchpadSession {
 
     func openCommandPalette() {
         guard acceptanceTask == nil else { return }
+        completionFailure = nil
         commandPaletteCompletionEligible = surface == .editor || surface == .message
         dismissTransientSurfaces(except: .commandPalette)
         surface = .commandPalette
@@ -832,6 +859,7 @@ final class ScratchpadSession {
         if surface == .commandPalette {
             resetCommandPaletteState()
         }
+        completionFailure = nil
         cancelRefinement()
         clearMessage(returnToEditor: false)
 
@@ -1060,8 +1088,18 @@ final class ScratchpadSession {
         }
 
         do {
-            if let document { try await persistDocument(document) }
-            else { try await persist(draft.text) }
+            do {
+                if let document { try await persistDocument(document) }
+                else { try await persist(draft.text) }
+            } catch {
+                guard isCurrent(draft), !Task.isCancelled else { return }
+                activeRefinementID = nil
+                activeRefinementRequest = nil
+                refinementPreview = nil
+                refinementTask = nil
+                saveErrorMessage = "Couldn't save locally."
+                return
+            }
             guard isCurrent(draft), let noteID else {
                 logRefinementRejection(Task.isCancelled ? .cancelled : .staleResult)
                 return
@@ -1249,9 +1287,12 @@ final class ScratchpadSession {
         defer { persistExitProbe?(content) }
         #endif
         let epoch = sessionEpoch
+        let writeRevision = contentRevision
         if content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if let noteID {
+                guard writeRevision >= lastPersistedPlainRevision || text == content else { return }
                 try await repository.update(id: noteID, content: content)
+                lastPersistedPlainRevision = max(lastPersistedPlainRevision, writeRevision)
                 guard sessionEpoch == epoch, self.noteID == noteID else { return }
                 activeNoteStore.noteID = noteID
             } else if let flight = inFlightNoteCreate {
@@ -1269,6 +1310,7 @@ final class ScratchpadSession {
                 }
                 guard sessionEpoch == epoch else { return }
                 try await repository.update(id: createdID, content: content)
+                lastPersistedPlainRevision = max(lastPersistedPlainRevision, writeRevision)
                 guard sessionEpoch == epoch, self.noteID == nil || self.noteID == createdID else { return }
                 noteID = createdID
                 activeNoteStore.noteID = createdID
@@ -1278,14 +1320,18 @@ final class ScratchpadSession {
                 guard sessionEpoch == epoch else { return }
                 activeNoteStore.noteID = nil
             }
+            isLoadFailure = false
             saveErrorMessage = nil
             return
         }
 
         if let noteID {
+            guard writeRevision >= lastPersistedPlainRevision || text == content else { return }
             try await repository.update(id: noteID, content: content)
+            lastPersistedPlainRevision = max(lastPersistedPlainRevision, writeRevision)
             guard sessionEpoch == epoch, self.noteID == noteID else { return }
             activeNoteStore.noteID = noteID
+            isLoadFailure = false
             saveErrorMessage = nil
             return
         }
@@ -1315,12 +1361,15 @@ final class ScratchpadSession {
             inFlightNoteCreate = nil
         }
 
-        if content != flight.content {
+        let shouldWrite = (content != flight.content || (sessionEpoch == epoch && text == content && writeRevision > lastPersistedPlainRevision))
+        if shouldWrite && writeRevision >= lastPersistedPlainRevision {
             try await repository.update(id: createdID, content: content)
+            lastPersistedPlainRevision = max(lastPersistedPlainRevision, writeRevision)
         }
         guard sessionEpoch == epoch, self.noteID == nil || self.noteID == createdID else { return }
         noteID = createdID
         activeNoteStore.noteID = createdID
+        isLoadFailure = false
         saveErrorMessage = nil
     }
 
@@ -1450,6 +1499,7 @@ final class ScratchpadSession {
                 self.persistedDocument = snapshot
                 self.activeNoteStore.noteID = created.id
             }
+            self.isLoadFailure = false
             self.saveErrorMessage = nil
         }
         documentWriteTask = task
@@ -1466,9 +1516,11 @@ final class ScratchpadSession {
     private func adoptDisplayedNote(_ note: Note, document: NoteDocument?) {
         if noteID != note.id { editorIdentity &+= 1 }
         sessionEpoch &+= 1
+        isLoadFailure = false
         saveErrorMessage = nil
         discardRestoreErrorMessage = nil
         completionFailure = nil
+        lastPersistedPlainRevision = 0
         noteID = note.id
         self.document = document
         persistedDocument = document
@@ -1481,8 +1533,10 @@ final class ScratchpadSession {
     private func clearDisplayedIdentity() {
         sessionEpoch &+= 1
         editorIdentity &+= 1
+        isLoadFailure = false
         discardRestoreErrorMessage = nil
         completionFailure = nil
+        lastPersistedPlainRevision = 0
         noteID = nil
         document = nil
         persistedDocument = nil

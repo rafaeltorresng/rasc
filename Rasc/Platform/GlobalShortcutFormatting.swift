@@ -399,10 +399,19 @@ final class InternalShortcutStore: ObservableObject {
     }
 
     private func conflictingGlobalTitle(_ shortcut: InternalShortcut) -> String? {
+        let targetKey = shortcut.key.lowercased()
+        let targetMods = shortcut.modifierMask.intersection([.command, .option, .control, .shift])
         for action in GlobalShortcutAction.allCases {
             guard case let .chord(global) = GlobalShortcutStore.shared.trigger(for: action) else { continue }
-            let normalized = global.description.replacingOccurrences(of: " ", with: "")
-            if normalized == shortcut.displayString {
+            let globalMods = global.modifiers.intersection([.command, .option, .control, .shift])
+            if let keyEquivalent = global.nsMenuItemKeyEquivalent?.lowercased(),
+               !keyEquivalent.isEmpty,
+               keyEquivalent == targetKey,
+               globalMods == targetMods {
+                return action.title
+            }
+            let normalized = global.description.replacingOccurrences(of: " ", with: "").lowercased()
+            if normalized == shortcut.displayString.lowercased() {
                 return action.title
             }
         }

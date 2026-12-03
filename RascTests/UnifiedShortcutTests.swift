@@ -221,6 +221,22 @@ struct UnifiedShortcutTests {
         #expect(recorder.handleKeyInput(keyCode: kVK_Delete, modifiers: [], chordCandidate: nil))
         #expect(!recorder.isRecording)
         #expect(store.trigger(for: .voiceScratchpad) == nil)
+
+        // 6. Standard system editing chords are reserved globally
+        #expect(GlobalShortcutStore.reservedChordReason(KeyboardShortcuts.Shortcut(.c, modifiers: [.command])) != nil)
+        #expect(GlobalShortcutStore.reservedChordReason(KeyboardShortcuts.Shortcut(.v, modifiers: [.command])) != nil)
+        #expect(GlobalShortcutStore.reservedChordReason(KeyboardShortcuts.Shortcut(.z, modifiers: [.command])) != nil)
+
+        // 7. Recorder disallowing clear preserves toggle shortcut on bare Delete
+        let nonClearingRecorder = UnifiedShortcutRecorderModel(
+            action: .toggleScratchpad,
+            store: store,
+            allowsClear: false
+        )
+        let before = store.trigger(for: .toggleScratchpad)
+        nonClearingRecorder.begin()
+        _ = nonClearingRecorder.handleKeyInput(keyCode: kVK_Delete, modifiers: [], chordCandidate: nil)
+        #expect(store.trigger(for: .toggleScratchpad) == before)
     }
 
     private func makeIsolatedStore() throws -> (GlobalShortcutStore, () -> Void) {

@@ -16,7 +16,7 @@ final class VoiceModelDownloaderMain: NSObject, NSXPCListenerDelegate {
         let service = VoiceModelDownloaderService(connection: newConnection)
         newConnection.exportedObject = service
         newConnection.invalidationHandler = { [weak service] in
-            service?.cancelDownload()
+            service?.invalidate()
         }
         newConnection.resume()
         return true
@@ -28,6 +28,7 @@ final class VoiceModelDownloaderService: NSObject, VoiceModelDownloaderProtocol,
     private let lock = NSLock()
     private weak var connection: NSXPCConnection?
     private var activeTasks: [Int: DownloadState] = [:]
+    private var isInvalidated = false
     private lazy var session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.waitsForConnectivity = false
@@ -105,6 +106,7 @@ final class VoiceModelDownloaderService: NSObject, VoiceModelDownloaderProtocol,
 
             let task = session.dataTask(with: request)
             let state = DownloadState(
+                revision: revision,
                 relativePath: relativePath,
                 expectedBytes: expectedBytes,
                 partialURL: partialURL,
@@ -112,8 +114,14 @@ final class VoiceModelDownloaderService: NSObject, VoiceModelDownloaderProtocol,
                 initialOffset: existingBytes,
                 reply: reply
             )
-            lock.withLock {
+            let invalidated: Bool = lock.withLock {
+                guard !isInvalidated else { return true }
                 activeTasks[task.taskIdentifier] = state
+                return false
+            }
+            guard !invalidated else {
+                reply(nil, NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError))
+                return
             }
             if existingBytes > 0 {
                 progressProxy()?.didSetInitialBytes(existingBytes, forPath: relativePath)
@@ -126,6 +134,7 @@ final class VoiceModelDownloaderService: NSObject, VoiceModelDownloaderProtocol,
 
     func cancelDownload() {
         let tasks = lock.withLock { Array(activeTasks.keys) }
+        guard !tasks.isEmpty else { return }
         session.getTasksWithCompletionHandler { dataTasks, _, _ in
             for task in dataTasks where tasks.contains(task.taskIdentifier) {
                 task.cancel()
@@ -133,7 +142,27 @@ final class VoiceModelDownloaderService: NSObject, VoiceModelDownloaderProtocol,
         }
     }
 
+    func invalidate() {
+        let shouldInvalidate = lock.withLock { () -> Bool in
+            guard !isInvalidated else { return false }
+            isInvalidated = true
+            return true
+        }
+        guard shouldInvalidate else { return }
+        session.invalidateAndCancel()
+    }
+
     func clearCache(revision: String, reply: @escaping @Sendable () -> Void) {
+        let pendingTasks = lock.withLock {
+            activeTasks.filter { $0.value.revision == revision }.map(\.key)
+        }
+        if !pendingTasks.isEmpty {
+            session.getTasksWithCompletionHandler { dataTasks, _, _ in
+                for task in dataTasks where pendingTasks.contains(task.taskIdentifier) {
+                    task.cancel()
+                }
+            }
+        }
         if Self.isValidRevision(revision), let dir = try? Self.cacheDirectory(revision: revision) {
             try? FileManager.default.removeItem(at: dir)
         }
@@ -243,6 +272,9 @@ extension VoiceModelDownloaderService: URLSessionDataDelegate {
                 }
                 completionHandler(.allow)
             } else {
+                if http.statusCode == 416 {
+                    try? FileManager.default.removeItem(at: state.partialURL)
+                }
                 state.httpError = NSError(
                     domain: VoiceModelDownloaderConstants.errorDomain,
                     code: VoiceModelDownloaderConstants.invalidResponseCode,
@@ -315,6 +347,7 @@ extension VoiceModelDownloaderService: URLSessionDataDelegate {
 }
 
 private final class DownloadState: @unchecked Sendable {
+    let revision: String
     let relativePath: String
     let expectedBytes: Int64
     let partialURL: URL
@@ -326,6 +359,7 @@ private final class DownloadState: @unchecked Sendable {
     var httpError: NSError?
 
     init(
+        revision: String,
         relativePath: String,
         expectedBytes: Int64,
         partialURL: URL,
@@ -333,6 +367,7 @@ private final class DownloadState: @unchecked Sendable {
         initialOffset: Int64,
         reply: @escaping @Sendable (FileHandle?, NSError?) -> Void
     ) {
+        self.revision = revision
         self.relativePath = relativePath
         self.expectedBytes = expectedBytes
         self.partialURL = partialURL

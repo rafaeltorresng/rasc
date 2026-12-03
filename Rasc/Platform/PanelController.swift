@@ -168,6 +168,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private var lastAutoHeight: CGFloat?
+    private var presentationGeneration = 0
+    private var isHiding = false
 
     var scratchpadSession: ScratchpadSession {
         session
@@ -352,8 +354,8 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     func openNote(id: UUID) async {
         do {
-            if !panel.isVisible {
-                try await session.restore()
+            if panel.isVisible {
+                try await session.flush()
             }
             let opened = try await session.openNote(id: id)
             guard opened else { return }
@@ -363,6 +365,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             return
         } catch {
             session.markLoadFailed()
+            presentPanel()
             return
         }
 
@@ -383,6 +386,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func presentPanel() {
+        presentationGeneration &+= 1
         let startedAt = ContinuousClock.now
         let surfaceLabel = session.surfaceDiagnosticLabel
         AppDiagnostics.panelPresentStarted(surface: surfaceLabel)
@@ -410,14 +414,20 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     func hide(restorePreviousApplication: Bool = true) async {
-        guard panel.attachedSheet == nil else { return }
+        guard !isHiding, panel.attachedSheet == nil else { return }
+        isHiding = true
+        defer { isHiding = false }
+        let generation = presentationGeneration
         session.cancelRefinement()
         session.closeCommandPalette()
+        session.closeSearch()
+        ListTextView.closeAllPreviews()
         do {
             try await session.flush()
         } catch {
             return
         }
+        guard presentationGeneration == generation else { return }
 
         stopOcclusionMonitoring()
         windowFrameStore.save(panel)
@@ -444,7 +454,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         session.closeCommandPalette()
         windowFrameStore.save(panel)
         do {
-            try await session.flush()
+            try await session.flushForTermination()
             return true
         } catch {
             return false
