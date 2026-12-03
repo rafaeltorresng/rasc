@@ -37,4 +37,4 @@ Report sensitive problems privately through [SECURITY](SECURITY.md).
 
 Keep changes focused and explain platform tradeoffs. Be respectful and follow the
 [community conduct](CODE_OF_CONDUCT.md). No CLA is required; contributions use the
-repository's MIT license.
+repository's Apache License 2.0 (`LICENSE`).

@@ -114,6 +114,7 @@ struct SettingsView: View {
         unsupportedSavedLocaleIdentifier: nil
     )
     @State private var showStandardShortcuts = false
+    @State private var showThirdPartyNotices = false
 
     init(
         refinementProvider: any RefinementProvider = FoundationModelsRefinementProvider(),
@@ -490,7 +491,22 @@ struct SettingsView: View {
                     }
                     .buttonStyle(SettingsPillButtonStyle())
                 }
+
+                SettingsRowDivider()
+
+                SettingsRow(
+                    title: "Licenses & Notices",
+                    subtitle: "Apache License 2.0 and third-party attributions."
+                ) {
+                    Button("View Notices…") {
+                        showThirdPartyNotices = true
+                    }
+                    .buttonStyle(SettingsPillButtonStyle())
+                }
             }
+        }
+        .sheet(isPresented: $showThirdPartyNotices) {
+            ThirdPartyNoticesSheet()
         }
     }
 
@@ -1642,5 +1658,69 @@ struct SettingsHeaderButtonStyle: ButtonStyle {
             }
             .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
             .onHover { isHovered = $0 }
+    }
+}
+
+enum RascLegalNotices {
+    static func loadThirdPartyNotices(in bundle: Bundle = .main) -> String {
+        if let url = bundle.url(forResource: "ThirdPartyNotices", withExtension: "txt"),
+           let contents = try? String(contentsOf: url, encoding: .utf8),
+           !contents.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return contents
+        }
+        return """
+        Rasc is licensed under the Apache License, Version 2.0.
+        Copyright 2026 Rafael Torres.
+
+        The Rasc name and Twin Fish brand assets remain reserved under TRADEMARKS.md.
+        Full third-party license notices are packaged in Rasc.app/Contents/Resources/ThirdPartyNotices.txt
+        and available at https://github.com/rafaeltorresng/rasc.
+        """
+    }
+}
+
+private struct ThirdPartyNoticesSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+
+    private let noticesText = RascLegalNotices.loadThirdPartyNotices()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Licenses & Third-Party Notices")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(palette.noteText(for: colorScheme))
+                    Text("Apache License 2.0 · Rasc name & Twin Fish mark reserved")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(palette.secondaryText(for: colorScheme))
+                }
+                Spacer(minLength: 8)
+                Button("Done") {
+                    dismiss()
+                }
+                .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
+                .keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+
+            Rectangle()
+                .fill(palette.border(for: colorScheme).opacity(0.45))
+                .frame(height: 1)
+
+            ScrollView {
+                Text(noticesText)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .foregroundStyle(palette.noteText(for: colorScheme))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+            }
+        }
+        .frame(width: 560, height: 420)
+        .rascWindowSurface()
     }
 }

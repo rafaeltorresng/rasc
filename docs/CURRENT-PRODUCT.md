@@ -4,8 +4,10 @@ This describes the current source. The latest published build and its installati
 
 Rasc is **a scratchpad for unfinished thoughts**: the place before the note.
 The core flow is Invoke → Capture → optional Refine → Keep → return to work.
-The project is open source under MIT. GitHub is source/transparency;
-download remains the primary product action when a verified artifact is available.
+The project is open source under the Apache License 2.0 (`LICENSE`, `NOTICE`); the
+Rasc name and Twin Fish brand assets remain reserved under `TRADEMARKS.md`. GitHub is
+source/transparency; download remains the primary product action when a verified
+artifact is available.
 Private-beta access requests, checkout and licensing are not current priorities.
 
 ## Lifecycle
