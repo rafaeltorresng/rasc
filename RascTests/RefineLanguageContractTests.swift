@@ -299,4 +299,28 @@ struct RefineLanguageContractTests {
         let request = RefinementRequest(snapshot: NoteSnapshot(noteID: UUID(), revision: 1, text: "test"))
         #expect(request.languagePolicy == .matchNote)
     }
+
+    @Test
+    func boundaryAwareAssessorAvoidsSubstringLanguageFalsePositivesAndApostropheTrap() {
+        let assessment = RefineIndependentLanguageAssessor.assess(text: "server comment label")
+        #expect(assessment.markerLabel == .ambiguous)
+
+        let contractReq = RefinementRequest(
+            snapshot: NoteSnapshot(noteID: UUID(), revision: 1, text: "John's car isn't working")
+        )
+        let expanded = RefinementResult(decision: .changed, kind: .messyText, text: "John's car is not working.")
+        #expect(RefineProtectedLiteralValidator.finalize(expanded, for: contractReq).decision == .changed)
+
+        let yenSource = "Budget ¥100 today"
+        let yenReq = RefinementRequest(snapshot: NoteSnapshot(noteID: UUID(), revision: 1, text: yenSource))
+        let yenChanged = RefinementResult(decision: .changed, kind: .messyText, text: "Budget ¥200 today.")
+        #expect(RefineMoneyLiteralValidator.finalize(yenChanged, for: yenReq).decision == .noChange)
+
+        let noteText = "Section one repeated header.\n\nSection two repeated header."
+        let selection = noteText.range(of: "Section two repeated header.")!
+        let selReq = RefinementRequest(
+            snapshot: NoteSnapshot(noteID: UUID(), revision: 1, text: noteText, selection: selection)
+        )
+        #expect(selReq.isReplacementOnly("Section 2 repeated header."))
+    }
 }

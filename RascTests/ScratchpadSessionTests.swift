@@ -1538,4 +1538,25 @@ extension ScratchpadSessionTests {
         #expect(Set(session.searchResults.map(\.id)) == [thought.id, keptDictation.id, historyDictation.id])
         #expect(session.searchResults.last?.id == historyDictation.id)
     }
+
+    @Test
+    @MainActor
+    func retrySaveRetriesFailedLoadAndClearsCompletionFailureOnEdit() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let note = try await fixture.repository.createScratch(content: "Existing thought")
+        fixture.userDefaults.set(note.id.uuidString, forKey: "activeNoteID")
+
+        let session = ScratchpadSession(repository: fixture.repository, userDefaults: fixture.userDefaults)
+        session.markLoadFailed()
+        #expect(session.saveErrorMessage != nil)
+        await session.retrySave()
+        #expect(session.saveErrorMessage == nil)
+        #expect(session.text == "Existing thought")
+
+        session.reportCompletionFailure(.copy)
+        #expect(session.completionFailure == .copy)
+        session.text = "Existing thought edited"
+        #expect(session.completionFailure == nil)
+    }
 }

@@ -20,7 +20,7 @@ enum RefineIndependentLanguageAssessor {
     static let minimumNaturalLanguageCharacterCount = 12
 
     static func assess(text: String) -> RefineIndependentLanguageAssessment {
-        let markerLabel = RefineLanguageDetection.detect(in: text, ignoreTechnicalEnglishBoost: true)
+        let markerLabel = boundaryAwareMarkerLabel(in: text)
 
         if let naturalLanguage = assessWithNaturalLanguage(text) {
             return RefineIndependentLanguageAssessment(
@@ -48,6 +48,23 @@ enum RefineIndependentLanguageAssessor {
             markerLabel: markerLabel,
             disagreesWithMarkers: false
         )
+    }
+
+    private static func boundaryAwareMarkerLabel(in text: String) -> RefineLanguageLabel {
+        if text.count <= 3 {
+            return .ambiguous
+        }
+        let sorted = RefineLanguageDetection.markerScores(in: text, boundaryAware: true)
+            .sorted { $0.score > $1.score }
+        let top = sorted[0]
+        let second = sorted[1]
+        if top.score == 0 && second.score == 0 {
+            return .ambiguous
+        }
+        if top.score > 0 && second.score > 0 && abs(top.score - second.score) <= 1 {
+            return .mixed
+        }
+        return top.label
     }
 
     private static func assessWithNaturalLanguage(

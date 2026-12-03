@@ -269,6 +269,9 @@ final class OnboardingCoordinator {
     func dismissByWindowClose() {
         let wasReplaying = isReplaying
         isReplaying = false
+        if !wasReplaying {
+            store.markCompleted()
+        }
         tearDown(preservePracticeNote: wasReplaying)
     }
 
@@ -537,6 +540,15 @@ final class OnboardingCoordinator {
             scratchpadGuidance.showEmptyHint = false
             scratchpadGuidance.showRefineHint = environment.isRefineAvailable
             scratchpadGuidance.showEscapeHint = true
+            panelController?.scratchpadGuidance = scratchpadGuidance
+        } else if practiceMeaningfulTextEntered {
+            practiceMeaningfulTextEntered = false
+            if !isReplaying && !store.practiceKept && !store.refineAttempted {
+                store.meaningfulTextEntered = false
+            }
+            scratchpadGuidance.showEmptyHint = true
+            scratchpadGuidance.showRefineHint = false
+            scratchpadGuidance.showEscapeHint = false
             panelController?.scratchpadGuidance = scratchpadGuidance
         }
     }

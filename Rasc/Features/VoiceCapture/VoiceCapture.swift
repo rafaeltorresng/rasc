@@ -553,7 +553,7 @@ final class VoiceCapture: ObservableObject {
     /// that belongs to an older build and silently skip the prompt, so the user
     /// must replace that entry with this exact app bundle.
     var accessibilitySetupInstructions: String {
-        "Remove the existing Rasc entry in Accessibility, choose + and add this build: \(Bundle.main.bundleURL.path). Then return to Rasc."
+        "Open System Settings → Privacy & Security → Accessibility and enable Rasc."
     }
 
     func refreshAccessibilityStatus() {
@@ -676,8 +676,14 @@ final class VoiceCapture: ObservableObject {
         switch setup {
         case .installed:
             prepareModel()
-        case .missing, .downloadFailed:
+        case .missing, .downloadFailed, .lowDiskSpace:
             downloadModel()
+        case .failed:
+            if speech.assetsAvailable() {
+                prepareModel()
+            } else {
+                downloadModel()
+            }
         case .unchecked:
             checkSetup(prepare: true, downloadIfMissing: true)
         default:
@@ -737,8 +743,10 @@ final class VoiceCapture: ObservableObject {
             } catch {
                 guard !Task.isCancelled else { return }
                 setupTask = nil
-                if (error as? VoiceModel.PreparationError) == .lowDiskSpace ||
-                    (error as NSError).domain == NSCocoaErrorDomain && (error as NSError).code == NSFileWriteOutOfSpaceError {
+                let nsError = error as NSError
+                if (error as? VoiceModel.PreparationError) == .lowDiskSpace
+                    || (nsError.domain == NSCocoaErrorDomain && nsError.code == NSFileWriteOutOfSpaceError)
+                    || (nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(ENOSPC)) {
                     setup = .lowDiskSpace
                 } else {
                     setup = .downloadFailed
@@ -920,6 +928,7 @@ final class VoiceCapture: ObservableObject {
 
     private func begin() {
         guard repository != nil, setup != .importing else { return }
+        refreshAccessibilityStatus()
         resetInput()
         interruptionReason = .none
         timeLimitWarningSeconds = nil
@@ -1268,6 +1277,7 @@ final class VoiceCapture: ObservableObject {
         case .scratchpad:
             await saveAndOpenScratch(owner: token)
         case .dictate:
+            refreshAccessibilityStatus()
             pendingTranscript = nil
             lastFallbackReason = nil
             switch dictationDelivery {
@@ -1636,7 +1646,10 @@ final class VoiceCapture: ObservableObject {
         phase = next
         updateEscapeInterceptor(for: next)
         switch next {
-        case .idle, .issue, .saving, .copied, .inserted, .insertedAndCopied, .copiedFallback:
+        case .idle:
+            if releaseAfterCapture { releaseModelWhenSafe() }
+            else if releasedForResourceConstraint { scheduleReprepareAfterConstraint(delay: .seconds(1)) }
+        case .issue, .saving, .copied, .inserted, .insertedAndCopied, .copiedFallback:
             if releaseAfterCapture { releaseModelWhenSafe() }
         default:
             break

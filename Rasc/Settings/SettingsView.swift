@@ -176,6 +176,9 @@ struct SettingsView: View {
         .registersSettingsOpenAction()
         .onAppear {
             handlePendingNavigation()
+            refreshLaunchAtLoginState()
+            refreshLanguageSettings()
+            Task { await refreshRefineStatus() }
         }
         .onReceive(NotificationCenter.default.publisher(for: SettingsNavigation.revealNotification)) { _ in
             handlePendingNavigation()
@@ -239,6 +242,7 @@ struct SettingsView: View {
                 if themeStore.isCustomized || selectedTheme != .system {
                     Button("Restore Default Theme") {
                         themeStore.reset()
+                        customDraft = .standard
                         selectMode(.system)
                     }
                     .buttonStyle(SettingsHeaderButtonStyle())
@@ -1028,6 +1032,7 @@ private final class InternalShortcutRecorderModel: ObservableObject {
 
     private let command: InternalCommand
     private let store: InternalShortcutStore
+    private nonisolated(unsafe) var didBeginSuspension = false
     private nonisolated(unsafe) var monitor: Any?
     private nonisolated(unsafe) var resignObserver: (any NSObjectProtocol)?
     private weak var anchorView: NSView?
@@ -1040,6 +1045,11 @@ private final class InternalShortcutRecorderModel: ObservableObject {
     deinit {
         if let monitor { NSEvent.removeMonitor(monitor) }
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
+        if didBeginSuspension {
+            Task { @MainActor in
+                GlobalShortcutRecordingSuspension.end()
+            }
+        }
     }
 
     func attachAnchor(_ view: NSView) {
@@ -1063,6 +1073,7 @@ private final class InternalShortcutRecorderModel: ObservableObject {
         errorMessage = nil
         isRecording = true
         GlobalShortcutRecordingSuspension.begin()
+        didBeginSuspension = true
 
         monitor = NSEvent.addLocalMonitorForEvents(
             matching: [.keyDown, .leftMouseDown, .rightMouseDown]
@@ -1127,6 +1138,10 @@ private final class InternalShortcutRecorderModel: ObservableObject {
         resignObserver = nil
         if Self.activeRecorder === self {
             Self.activeRecorder = nil
+            didBeginSuspension = false
+            GlobalShortcutRecordingSuspension.end()
+        } else if didBeginSuspension {
+            didBeginSuspension = false
             GlobalShortcutRecordingSuspension.end()
         }
     }

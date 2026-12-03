@@ -249,25 +249,29 @@ struct RefinementRequest: Equatable, Sendable {
         return !Self.containsUnchangedContext(
             in: text,
             context: precedingContext,
-            minimumCharacters: contextMatchCharacters
+            minimumCharacters: contextMatchCharacters,
+            allowedInput: inputText
         ) && !Self.containsUnchangedContext(
             in: text,
             context: followingContext,
-            minimumCharacters: contextMatchCharacters
+            minimumCharacters: contextMatchCharacters,
+            allowedInput: inputText
         )
     }
 
     private static func containsUnchangedContext(
         in replacement: String,
         context: String,
-        minimumCharacters: Int
+        minimumCharacters: Int,
+        allowedInput: String
     ) -> Bool {
         let characters = Array(context)
         guard characters.count >= minimumCharacters else { return false }
 
         for start in 0...(characters.count - minimumCharacters) {
             let end = start + minimumCharacters
-            if replacement.contains(String(characters[start..<end])) {
+            let slice = String(characters[start..<end])
+            if replacement.contains(slice), !allowedInput.contains(slice) {
                 return true
             }
         }

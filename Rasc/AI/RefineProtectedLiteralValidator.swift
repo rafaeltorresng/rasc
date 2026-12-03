@@ -162,7 +162,7 @@ enum RefineProtectedLiteralValidator {
 
     private static func quotedLiteralMatches(in text: String) -> [LocatedLiteral] {
         matches(in: text, pattern: #"\"[^\"\n]{2,}\""#, literalClass: .quotedLiteral)
-            + matches(in: text, pattern: #"'[^'\n]{2,}'"#, literalClass: .quotedLiteral)
+            + matches(in: text, pattern: #"(?<![\p{L}\p{N}])'[^'\n]{2,}'(?![\p{L}\p{N}])"#, literalClass: .quotedLiteral)
             + matches(in: text, pattern: #"`[^`\n]+`"#, literalClass: .quotedLiteral)
     }
 
@@ -248,6 +248,7 @@ enum RefineMoneyCurrencyIdentity: String, Equatable, Sendable {
     case ambiguousDollar
     case eur
     case gbp
+    case jpy
 }
 
 enum RefineMoneyAmountParseOutcome: Equatable, Sendable {
@@ -266,7 +267,7 @@ struct RefineMoneyLiteral: Equatable, Sendable {
 /// A conservative semantic validator for explicitly marked money literals.
 /// It intentionally does not parse dates, times, percentages, or bare numbers.
 enum RefineMoneyLiteralValidator {
-    private static let moneyPattern = #"(?<![\p{L}\p{N}_])(R\$|US\$|BRL|USD|EUR|GBP|\$|€|£)(?:\s*([+-]?\d+(?:[.,]\d+)*))?(?![\p{L}\p{N}_])"#
+    private static let moneyPattern = #"(?<![\p{L}\p{N}_])(R\$|US\$|BRL|USD|EUR|GBP|JPY|\$|€|£|¥)(?:\s*([+-]?\d+(?:[.,]\d+)*))?(?![\p{L}\p{N}_])"#
     private static let bareNumberPattern = #"(?<![\p{L}\p{N}_])[-+]?\d+(?:[.,]\d+)*(?![\p{L}\p{N}_%])"#
 
     static func extract(from text: String) -> [RefineMoneyLiteral] {
@@ -445,6 +446,7 @@ enum RefineMoneyLiteralValidator {
         case "$": .ambiguousDollar
         case "€", "EUR": .eur
         case "£", "GBP": .gbp
+        case "¥", "JPY": .jpy
         default: nil
         }
     }

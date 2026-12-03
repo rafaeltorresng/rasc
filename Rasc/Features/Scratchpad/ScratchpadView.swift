@@ -307,7 +307,7 @@ struct ScratchpadView: View {
                 systemName: "command",
                 action: { session.openCommandPalette() }
             )
-            .help("Command Palette (\(RascShortcutCatalog.commandPalette.shortcut))")
+            .help("Command Palette (\(InternalShortcutStore.shared.displayString(for: .commandPalette)))")
             .accessibilityLabel("Command Palette")
 
             scratchpadHomeButton
@@ -612,6 +612,12 @@ private struct ScratchEditor: NSViewRepresentable {
         return scroll
     }
 
+    static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
+        guard let editor = scroll.documentView as? ListTextView else { return }
+        editor.closePreviewWindow()
+        editor.undoManager?.removeAllActions(withTarget: editor)
+    }
+
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let editor = scroll.documentView as? ListTextView else { return }
         context.coordinator.session = session
@@ -678,7 +684,7 @@ private struct ScratchEditor: NSViewRepresentable {
                 session.text = editor.string
                 session.scheduleAutosave()
             }
-            editor.applyParagraphStyles()
+            editor.applyParagraphStylesForRecentEdit()
             updateSelection(editor)
         }
 
@@ -755,7 +761,9 @@ final class ListTextView: NSTextView {
     var imageBoundaryFailure: (() -> Void)?
     var imageCopyFailure: (() -> Void)?
     var imageCopySuccess: ((NoteDocument) -> Void)?
+    private static let openPreviewControllers = NSHashTable<NSWindow>.weakObjects()
     private var previewWindow: NSWindow?
+    private var pendingParagraphStyleRange: NSRange?
     private let marker = "• "
     private var bodyFont = RascSurfaceMetrics.noteFont
     private var bodyInk = NSColor.labelColor
@@ -780,6 +788,17 @@ final class ListTextView: NSTextView {
                 self.focusWhenAttached = false
             }
         }
+    }
+
+    static func closeAllPreviews() {
+        for window in openPreviewControllers.allObjects {
+            window.close()
+        }
+    }
+
+    func closePreviewWindow() {
+        previewWindow?.close()
+        previewWindow = nil
     }
 
     override func cancelOperation(_ sender: Any?) { escapeAction?() }
@@ -826,30 +845,15 @@ final class ListTextView: NSTextView {
 
     override func paste(_ sender: Any?) {
         let board = NSPasteboard.general
-        if (board.types ?? []).contains(NoteHandoff.documentPasteboardType) {
-            imagePaste?([.documentPasteboard(name: board.name.rawValue, type: NoteHandoff.documentPasteboardType.rawValue, changeCount: board.changeCount)])
-            return
-        }
-        if let sources = Self.preferredImportSources(from: board) {
+        switch Self.resolvePasteboardImport(from: board) {
+        case .sources(let sources):
             imagePaste?(sources)
             return
-        }
-        if Self.containsImage(board) {
-            let fileItemCount = (board.pasteboardItems ?? []).filter { $0.types.contains(.fileURL) }.count
-            let urls = Self.fileURLs(in: board)
-            let images = urls.filter { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) == true }
-            if fileItemCount > 0, urls.count != fileItemCount || images.count != urls.count {
-                imagePasteFailure?()
-            } else if !images.isEmpty {
-                imagePaste?(images.map { .file($0) })
-            } else {
-                imagePasteFailure?()
-            }
+        case .mixedFailure:
+            imagePasteFailure?()
             return
-        }
-        if (board.types ?? []).contains(.rtfd) {
-            imagePaste?([.documentPasteboard(name: board.name.rawValue, type: NSPasteboard.PasteboardType.rtfd.rawValue, changeCount: board.changeCount)])
-            return
+        case .none:
+            break
         }
         super.pasteAsPlainText(sender)
     }
@@ -881,11 +885,63 @@ final class ListTextView: NSTextView {
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        if Self.containsImage(sender.draggingPasteboard) {
+        let board = sender.draggingPasteboard
+        switch Self.resolvePasteboardImport(from: board) {
+        case .sources(let sources):
+            imagePaste?(sources)
+            return true
+        case .mixedFailure:
             imagePasteFailure?()
             return false
+        case .none:
+            if (sender.draggingSource as? ListTextView) === self {
+                return super.performDragOperation(sender)
+            }
+            if let plain = board.string(forType: .string) {
+                let point = convert(sender.draggingLocation, from: nil)
+                let index = characterIndexForInsertion(at: point)
+                let safeLocation = index == NSNotFound ? selectedRange().location : min(index, (string as NSString).length)
+                let targetRange = NSRange(location: safeLocation, length: 0)
+                if shouldChangeText(in: targetRange, replacementString: plain) {
+                    replaceCharacters(in: targetRange, with: plain)
+                    didChangeText()
+                    setSelectedRange(NSRange(location: safeLocation + (plain as NSString).length, length: 0))
+                    return true
+                }
+                return false
+            }
+            return false
         }
-        return super.performDragOperation(sender)
+    }
+
+    private enum PasteboardImportResolution {
+        case sources([NoteImageImport.Source])
+        case mixedFailure
+        case none
+    }
+
+    private static func resolvePasteboardImport(from board: NSPasteboard) -> PasteboardImportResolution {
+        if (board.types ?? []).contains(NoteHandoff.documentPasteboardType) {
+            return .sources([.documentPasteboard(name: board.name.rawValue, type: NoteHandoff.documentPasteboardType.rawValue, changeCount: board.changeCount)])
+        }
+        let fileItemCount = (board.pasteboardItems ?? []).filter { $0.types.contains(.fileURL) }.count
+        if fileItemCount > 0 {
+            let urls = fileURLs(in: board)
+            let images = urls.filter { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) == true }
+            if !images.isEmpty {
+                if urls.count != fileItemCount || images.count != urls.count {
+                    return .mixedFailure
+                }
+                return .sources(images.map { .file($0) })
+            }
+        }
+        if let sources = preferredImportSources(from: board) {
+            return .sources(sources)
+        }
+        if (board.types ?? []).contains(.rtfd) {
+            return .sources([.documentPasteboard(name: board.name.rawValue, type: NSPasteboard.PasteboardType.rtfd.rawValue, changeCount: board.changeCount)])
+        }
+        return .none
     }
 
     static func fileURLs(in pasteboard: NSPasteboard) -> [URL] {
@@ -894,22 +950,13 @@ final class ListTextView: NSTextView {
     }
 
     static func containsImage(_ pasteboard: NSPasteboard) -> Bool {
-        if preferredImportSources(from: pasteboard) != nil { return true }
-        if (pasteboard.types ?? []).contains(.rtfd) { return true }
-        for item in pasteboard.pasteboardItems ?? [] {
-            guard let value = item.string(forType: .fileURL),
-                  let url = URL(string: value), url.isFileURL,
-                  let type = UTType(filenameExtension: url.pathExtension),
-                  type.conforms(to: .image) else { continue }
-            return true
-        }
+        if case .sources = resolvePasteboardImport(from: pasteboard) { return true }
+        if case .mixedFailure = resolvePasteboardImport(from: pasteboard) { return true }
         return false
     }
 
     static func canImportImage(from pasteboard: NSPasteboard) -> Bool {
-        if (pasteboard.types ?? []).contains(NoteHandoff.documentPasteboardType) { return true }
-        if preferredImportSources(from: pasteboard) != nil { return true }
-        return containsImage(pasteboard)
+        containsImage(pasteboard)
     }
 
     /// Clipboard screenshots and copy-image usually include bitmap bytes; RTFD can fail in sandboxed apps.
@@ -937,18 +984,31 @@ final class ListTextView: NSTextView {
 
     private static func preferredImportSources(in items: [NSPasteboardItem]?, name: String, changeCount: Int) -> [NoteImageImport.Source]? {
         guard let items else { return nil }
-        for item in items {
+        var collected: [NoteImageImport.Source] = []
+        for (index, item) in items.enumerated() {
+            var matchedForItem: NoteImageImport.Source?
             for raw in preferredPasteboardTypeOrder {
                 let type = NSPasteboard.PasteboardType(raw)
-                guard item.data(forType: type) != nil else { continue }
-                return [.pasteboard(name: name, type: raw, changeCount: changeCount)]
+                guard let data = item.data(forType: type) else { continue }
+                matchedForItem = index == 0
+                    ? .pasteboard(name: name, type: raw, changeCount: changeCount)
+                    : .data(data)
+                break
             }
-            for type in item.types where UTType(type.rawValue)?.conforms(to: .image) == true {
-                guard item.data(forType: type) != nil else { continue }
-                return [.pasteboard(name: name, type: type.rawValue, changeCount: changeCount)]
+            if matchedForItem == nil {
+                for type in item.types where UTType(type.rawValue)?.conforms(to: .image) == true {
+                    guard let data = item.data(forType: type) else { continue }
+                    matchedForItem = index == 0
+                        ? .pasteboard(name: name, type: type.rawValue, changeCount: changeCount)
+                        : .data(data)
+                    break
+                }
+            }
+            if let matchedForItem {
+                collected.append(matchedForItem)
             }
         }
-        return nil
+        return collected.isEmpty ? nil : collected
     }
 
     private static let preferredPasteboardTypeOrder = [
@@ -1048,6 +1108,7 @@ final class ListTextView: NSTextView {
             window.center()
             self.previewWindow?.close()
             self.previewWindow = window
+            Self.openPreviewControllers.add(window)
             window.makeKeyAndOrderFront(nil)
         }
     }
@@ -1057,20 +1118,24 @@ final class ListTextView: NSTextView {
         applyBodyAttributes()
     }
 
-    func applyBodyAttributes() {
+    func applyBodyAttributes(in targetRange: NSRange? = nil) {
         typingAttributes = bodyAttributes
         guard !hasMarkedText(), let storage = textStorage else { return }
+        let fullLength = storage.length
+        let scope = targetRange.map { NSIntersectionRange($0, NSRange(location: 0, length: fullLength)) }
+            ?? NSRange(location: 0, length: fullLength)
+        guard scope.length > 0 else { return }
         storage.beginEditing()
         defer { storage.endEditing() }
-        let text = storage.string as NSString
-        var location = 0
-        while location < text.length {
+        var location = scope.location
+        let end = NSMaxRange(scope)
+        while location < end {
             if imageAttachment(at: location) != nil {
                 location += 1
                 continue
             }
             var range = NSRange(location: location, length: 0)
-            while range.location + range.length < text.length, imageAttachment(at: range.location + range.length) == nil {
+            while range.location + range.length < end, imageAttachment(at: range.location + range.length) == nil {
                 range.length += 1
             }
             guard range.length > 0 else { break }
@@ -1239,7 +1304,14 @@ final class ListTextView: NSTextView {
                 return false
             }
         }
-        return super.shouldChangeText(in: affectedCharRange, replacementString: replacementString)
+        let shouldAllow = super.shouldChangeText(in: affectedCharRange, replacementString: replacementString)
+        if shouldAllow {
+            pendingParagraphStyleRange = NSRange(
+                location: affectedCharRange.location,
+                length: (replacementString as NSString).length
+            )
+        }
+        return shouldAllow
     }
 
     override func insertText(_ insertString: Any, replacementRange: NSRange) {
@@ -1328,14 +1400,34 @@ final class ListTextView: NSTextView {
         super.deleteForward(sender)
     }
 
-    func applyParagraphStyles() {
-        applyBodyAttributes()
-        guard let layoutManager, let textStorage else { return }
-        let full = NSRange(location: 0, length: textStorage.length)
-        layoutManager.removeTemporaryAttribute(.paragraphStyle, forCharacterRange: full)
+    func applyParagraphStylesForRecentEdit() {
+        let recent = pendingParagraphStyleRange
+        pendingParagraphStyleRange = nil
+        applyParagraphStyles(in: recent)
+    }
+
+    func applyParagraphStyles(in editedRange: NSRange? = nil) {
+        guard let layoutManager, let textStorage else {
+            applyBodyAttributes()
+            return
+        }
         let text = string as NSString
-        var location = 0
-        while location < text.length {
+        let targetRange: NSRange
+        if let editedRange, editedRange.location <= text.length {
+            let safeRange = NSRange(
+                location: editedRange.location,
+                length: min(editedRange.length, text.length - editedRange.location)
+            )
+            targetRange = text.lineRange(for: safeRange)
+        } else {
+            targetRange = NSRange(location: 0, length: textStorage.length)
+        }
+        applyBodyAttributes(in: targetRange)
+        guard targetRange.length > 0 else { return }
+        layoutManager.removeTemporaryAttribute(.paragraphStyle, forCharacterRange: targetRange)
+        var location = targetRange.location
+        let end = NSMaxRange(targetRange)
+        while location < end {
             let line = text.lineRange(for: NSRange(location: location, length: 0))
             let style = NSMutableParagraphStyle()
             style.lineSpacing = RascSurfaceMetrics.noteLineSpacing

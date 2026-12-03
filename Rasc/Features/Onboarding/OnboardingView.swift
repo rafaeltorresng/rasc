@@ -324,7 +324,7 @@ struct OnboardingView: View {
                         Text(
                             coordinator.environment.isVoiceSupported
                                 ? (
-                                    hasVoiceScratchShortcut
+                                    voiceCapture.enabled && hasVoiceScratchShortcut
                                         ? "Start typing right away, or press \(voiceScratchShortcut) to speak straight into Scratchpad."
                                         : "Start typing right away, or pair Scratchpad with Voice on the next step."
                                 )
@@ -520,33 +520,41 @@ struct OnboardingView: View {
                 }
 
                 if showsDictatePracticeField {
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack {
-                            Text("Try Dictate here")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(secondaryText)
-                            Spacer(minLength: 8)
-                            if dictateHasText {
-                                Label("Captured", systemImage: "checkmark.circle.fill")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(palette.keepAccent(for: colorScheme))
-                            }
-                        }
-
-                        TextField("Press \(globalShortcuts.displayString(for: .voiceDictate)) and say something…", text: $dictationPracticeDraft)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.callout)
-                            .focused($dictationPracticeFocused)
-                            .onAppear {
-                                DispatchQueue.main.async {
-                                    dictationPracticeFocused = true
+                    if voiceCapture.dictationDelivery == .clipboard {
+                        Text("Press \(globalShortcuts.displayString(for: .voiceDictate)) anywhere to dictate straight to your clipboard.")
+                            .font(.caption)
+                            .foregroundStyle(secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 2)
+                    } else {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack {
+                                Text("Try Dictate here")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(secondaryText)
+                                Spacer(minLength: 8)
+                                if dictateHasText {
+                                    Label("Captured", systemImage: "checkmark.circle.fill")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(palette.keepAccent(for: colorScheme))
                                 }
                             }
-                            .onChange(of: dictationPracticeFocused) { _, focused in
-                                if focused { focusedTarget = nil }
-                            }
+
+                            TextField("Press \(globalShortcuts.displayString(for: .voiceDictate)) and say something…", text: $dictationPracticeDraft)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.callout)
+                                .focused($dictationPracticeFocused)
+                                .onAppear {
+                                    DispatchQueue.main.async {
+                                        dictationPracticeFocused = true
+                                    }
+                                }
+                                .onChange(of: dictationPracticeFocused) { _, focused in
+                                    if focused { focusedTarget = nil }
+                                }
+                        }
+                        .padding(.top, 2)
                     }
-                    .padding(.top, 2)
                 }
             }
             .padding(16)
@@ -832,6 +840,14 @@ struct OnboardingView: View {
                 .padding(.vertical, 11)
                 .frame(maxWidth: OnboardingLayout.completionMaxWidth)
                 .onboardingFeatureSurface()
+
+                if coordinator.loginItemState == .requiresApproval {
+                    Button("Open Login Items Settings") {
+                        LoginItemController().openSystemSettings()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
 
                 if let loginError = coordinator.loginItemError {
                     Text(loginError)

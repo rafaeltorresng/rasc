@@ -692,21 +692,42 @@ actor NoteRepository {
         } catch {
             throw error
         }
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: stagingURL.path)
 
-        if !FileManager.default.fileExists(atPath: destinationURL.path) {
-            try Data().write(to: destinationURL, options: [])
+        let tempSiblingURL = parentDirectory.appending(path: ".\(destinationURL.lastPathComponent).tmp-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tempSiblingURL) }
+
+        FileManager.default.createFile(
+            atPath: tempSiblingURL.path,
+            contents: nil,
+            attributes: [.posixPermissions: 0o600]
+        )
+        do {
+            let reader = try FileHandle(forReadingFrom: stagingURL)
+            defer { try? reader.close() }
+            let writer = try FileHandle(forWritingTo: tempSiblingURL)
+            var closedWriter = false
+            defer {
+                if !closedWriter { try? writer.close() }
+            }
+            while true {
+                let chunk = try reader.read(upToCount: 1_048_576)
+                guard let chunk, !chunk.isEmpty else { break }
+                try writer.write(contentsOf: chunk)
+            }
+            try writer.synchronize()
+            try writer.close()
+            closedWriter = true
+        } catch {
+            throw error
         }
-        let reader = try FileHandle(forReadingFrom: stagingURL)
-        defer { try? reader.close() }
-        let writer = try FileHandle(forWritingTo: destinationURL)
-        defer { try? writer.close() }
-        try writer.truncate(atOffset: 0)
-        while true {
-            let chunk = try reader.read(upToCount: 1_048_576)
-            guard let chunk, !chunk.isEmpty else { break }
-            try writer.write(contentsOf: chunk)
+
+        if FileManager.default.fileExists(atPath: destinationURL.path) {
+            _ = try FileManager.default.replaceItemAt(destinationURL, withItemAt: tempSiblingURL)
+        } else {
+            try FileManager.default.moveItem(at: tempSiblingURL, to: destinationURL)
         }
-        try writer.synchronize()
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destinationURL.path)
     }
 
     func checkpointForTermination() {

@@ -87,31 +87,42 @@ private extension FoundationModelsRefinementProvider {
         let legacyResolvedLanguage = RefineLanguageResolverV1.resolve(request: request)
         #endif
 
-        // LanguageModelSession is intentionally scoped to this one operation.
-        let session = LanguageModelSession(
-            model: model,
-            instructions: RefinementPrompt.instructions(
-                for: request.scope,
-                resolvedLanguage: resolvedLanguage
-            )
-        )
-
         do {
             let prompt = try RefinementPrompt.contentPrompt(for: request)
-            var result: RefinementResult
-            switch request.scope {
-            case .wholeNote:
-                let response = try await session.respond(
-                    to: prompt,
-                    generating: FoundationRefinementOutput.self
-                )
-                result = try response.content.refinementResult(inputText: request.inputText)
-            case .selection:
-                let response = try await session.respond(
-                    to: prompt,
-                    generating: SelectionRefinementOutput.self
-                )
-                result = try response.content.refinementResult(inputText: request.inputText)
+            var result = try await withThrowingTaskGroup(of: RefinementResult.self) { group in
+                group.addTask {
+                    let systemModel = SystemLanguageModel.default
+                    let localSession = LanguageModelSession(
+                        model: systemModel,
+                        instructions: RefinementPrompt.instructions(
+                            for: request.scope,
+                            resolvedLanguage: resolvedLanguage
+                        )
+                    )
+                    switch request.scope {
+                    case .wholeNote:
+                        let response = try await localSession.respond(
+                            to: prompt,
+                            generating: FoundationRefinementOutput.self
+                        )
+                        return try response.content.refinementResult(inputText: request.inputText)
+                    case .selection:
+                        let response = try await localSession.respond(
+                            to: prompt,
+                            generating: SelectionRefinementOutput.self
+                        )
+                        return try response.content.refinementResult(inputText: request.inputText)
+                    }
+                }
+                group.addTask {
+                    try await Task.sleep(for: .seconds(60))
+                    throw RefinementError.providerFailure
+                }
+                guard let finished = try await group.next() else {
+                    throw CancellationError()
+                }
+                group.cancelAll()
+                return finished
             }
 
             let rawResult = result

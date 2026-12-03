@@ -19,7 +19,7 @@ enum VoiceFallbackPresentation {
         needsManualGrant: Bool = false
     ) -> String {
         if showsAccessibilityAction(reason: reason, hasAccessibilityAccess: hasAccessibilityAccess) {
-            return needsManualGrant ? "Add this build in Accessibility" : "Accessibility needed — copied"
+            return needsManualGrant ? "Enable Rasc in Accessibility" : "Accessibility needed — copied"
         }
         let detail: String? = switch reason {
         case .focusChanged: "Focus changed — copied"
@@ -512,8 +512,8 @@ struct VoiceStatusView: View {
                     action(
                         "Allow…",
                         accessibilityLabel: capture.accessibilitySetupGuidance
-                            ? "Open Accessibility Settings for this build"
-                            : "Grant Accessibility access to this build",
+                            ? "Open Accessibility Settings for Rasc"
+                            : "Grant Accessibility access to Rasc",
                         isProminent: !capture.fallbackNeedsCopy
                     ) {
                         capture.requestAccessibilityForInsertion()

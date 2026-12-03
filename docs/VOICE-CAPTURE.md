@@ -46,7 +46,7 @@ can import that same directory through **Choose Model Folder…**.
   Accessibility trust without keylogging unrelated events). When Scratchpad already has
   focus, its native key handler also consumes the assigned shortcut so it cannot type into
   the note. The capsule is a non-activating `.screenSaver`-level HUD during capture
-  and shows a countdown warning during the final 15 s of the temporary **120 s (2-minute)** limit.
+  and shows a countdown warning during the final 15 s of the **300 s (5-minute)** limit.
 - Audio capture allocates memory lazily in 5 s chunks up to the capture limit (`MicBuffer`), selects
   the active channel via `vDSP.maximumMagnitude` on multi-channel/USB interfaces, compacts
   short captures off the CoreAudio callback, resamples non-16 kHz streams through a reusable
@@ -71,13 +71,10 @@ can import that same directory through **Choose Model Folder…**.
   restricted to the target captured at start; a changed app or editor window produces an
   honest clipboard fallback instead of inserting elsewhere. The HUD distinguishes missing
   Accessibility, no focused field, incompatible target, failed insertion, and focus changes.
-  Accessibility trust is re-read when Rasc becomes active, so the **Allow…** action appears
-  only while this running build truly lacks permission. **Allow…** first prompts for this
-  build's TCC identity; macOS may silently skip that prompt when an older Rasc entry is
-  still enabled, so if trust has not changed Rasc opens Accessibility once and shows the
-  concrete resolution: remove the old entry, add this exact bundle with **+**, then return.
-  The same guidance appears onboarding and in Settings → Voice. An ad-hoc RC is a distinct
-  Accessibility client from the distributed app and from every other ad-hoc build.
+  Accessibility trust is re-read when Rasc becomes active, before capture, and before delivery,
+  so the **Allow…** action appears only while this running app lacks permission. **Allow…**
+  prompts for macOS Accessibility access and, if trust has not changed, opens Accessibility
+  Settings once with clear instructions to enable Rasc.
 - Standard Rasc distributions do not bundle the 622 MiB speech model. When you
   enable Voice Capture and choose **Download Speech Model**, an embedded
   sandboxed XPC helper (`com.rafaeltorres.rasc.VoiceModelDownloader.xpc`,
@@ -125,7 +122,7 @@ can import that same directory through **Choose Model Folder…**.
   windows chosen near pauses, in recording order. A bounded retry can recover a gap
   that contains audio energy. The retry adjusts gain only for wide level differences
   and is accepted only when it accounts for more audio and retains most earlier token IDs.
-  The 120 s cap bounds capture while a five-minute gain-stress omission remains open.
+  Captures are capped at **300 s (5 minutes)** with streaming `16 kHz` chunk compaction (`MicBuffer`).
   [Long-form follow-up](../Experiments/VoiceCapture/Round5/REPORT.md#reliability-follow-up-after-5c4e5ad)
 - The pinned batch path uses no streaming decoder or vocabulary rescoring.
   `VoiceTranscriptSanitizer.clean` normalizes spacing and strips

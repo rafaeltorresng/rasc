@@ -1250,7 +1250,7 @@ private struct HomeNewScratchButton: View {
         .onHover { isHovered = $0 }
         .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
         .accessibilityLabel("New Scratch")
-        .help("New Scratch (⌘N)")
+        .help("New Scratch (\(InternalShortcutStore.shared.displayString(for: .newScratch)))")
     }
 }
 
