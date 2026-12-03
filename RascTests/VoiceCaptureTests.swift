@@ -1398,14 +1398,14 @@ struct VoiceCaptureTests {
         #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
     }
 
-    @Test func micBufferEnforcesTwoMinuteCapAndPicksActiveUsbChannel() throws {
+    @Test func micBufferEnforcesFiveMinuteCapAndPicksActiveUsbChannel() throws {
         let buffer = MicBuffer(rate: 100)
-        #expect(buffer.maxDurationSeconds == 120)
-        #expect(buffer.status().remainingSeconds == 120)
-        let overCap = Array(repeating: Float(0.2), count: 12_150)
+        #expect(buffer.maxDurationSeconds == 300)
+        #expect(buffer.status().remainingSeconds == 300)
+        let overCap = Array(repeating: Float(0.2), count: 30_150)
         overCap.withUnsafeBufferPointer { buffer.append($0) }
         #expect(buffer.status().full)
-        #expect(buffer.status().count == 12_000)
+        #expect(buffer.status().count == 30_000)
 
         let limited = MicBuffer(rate: 100, maxDurationSeconds: 1.0)
         let samples = Array(repeating: Float(0.2), count: 150)
@@ -1437,6 +1437,30 @@ struct VoiceCaptureTests {
         #expect(VoiceCapture.transcriptionTimeoutSeconds(forAudioSeconds: 10) == 30)
         #expect(VoiceCapture.transcriptionTimeoutSeconds(forAudioSeconds: 120) == 75)
         #expect(VoiceCapture.transcriptionTimeoutSeconds(forAudioSeconds: 300) == 165)
+    }
+
+    @Test func levelQuietBlocksBoostsUltraSoftSpeechUnderHighGainContrast() {
+        let rate = 16_000
+        let phaseStep = 2.0 * Double.pi * 220.0 / Double(rate)
+        let softAmp = 0.00052 * sqrt(2.0)
+        var loud: [Float] = []
+        var ultraSoft: [Float] = []
+        loud.reserveCapacity(rate)
+        ultraSoft.reserveCapacity(rate)
+        for i in 0..<rate {
+            let s = sin(phaseStep * Double(i))
+            loud.append(Float(0.12 * s))
+            ultraSoft.append(Float(softAmp * s))
+        }
+        let combined = loud + ultraSoft
+        let (leveled, didLevel) = VoiceRecordingTranscription.levelQuietBlocks(combined[...])
+        #expect(didLevel)
+        let boostedTail = leveled[rate...].map(abs).max() ?? 0
+        #expect(boostedTail > 0.01)
+
+        let (uniformOut, uniformDidLevel) = VoiceRecordingTranscription.levelQuietBlocks(loud[...])
+        #expect(!uniformDidLevel)
+        #expect(uniformOut == loud)
     }
 
     @Test func frontmostRascWithoutFocusedEditorFallsBackToClipboardWithoutLeakingToBackgroundApp() async throws {
@@ -1623,7 +1647,7 @@ struct VoiceCaptureTests {
             reason: nil,
             hasAccessibilityAccess: true,
             reachedLimit: true
-        ) == "2 min limit — ⌘V to paste")
+        ) == "5 min limit — ⌘V to paste")
         #expect(VoiceFallbackPresentation.fallbackTitle(
             reason: nil,
             hasAccessibilityAccess: true,

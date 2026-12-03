@@ -43,7 +43,7 @@ standard global shortcut or a clean single-modifier tap (`Option`, `Command`, `C
 or `Shift`; Accessibility permission is requested only when using global modifier-only
 shortcuts or cursor insertion). The menu bar can also start, finish, or dismiss capture.
 
-- **Voice Capture** (temporary max **2 minutes / 120 s** with a 15 s warning countdown): wait for
+- **Voice Capture** (max **5 minutes / 300 s** with a 15 s warning countdown): wait for
   Listening, speak naturally, then press again. The transcript opens in Scratchpad as a
   new unfinished thought (`origin = .scratch`) with the caret at the end. Continue writing,
   use Refine, or Keep or Discard with the usual commands; any previous scratch stays
@@ -119,7 +119,7 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 ## Known limitations and scope boundaries
 
 - **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are ad-hoc signed with Hardened Runtime and `cdhash`-pinned Library Load Constraints—not Developer ID signed or notarized. Updates are manual via Sparkle (`Check for Updates…`).
-- **Dictate & Voice Capture:** Requires macOS 26+ on Apple silicon and the opt-in `622.09 MiB` offline speech model. Recordings have a temporary `120 s` cap. Multiline Dictate transcripts stay on the clipboard rather than replaying `Return`, and target-app focus changes during capture fall back to the clipboard (`Focus changed — copied`).
+- **Dictate & Voice Capture:** Requires macOS 26+ on Apple silicon and the opt-in `622.09 MiB` offline speech model. Recordings have a `300 s` (5-minute) cap. Multiline Dictate transcripts stay on the clipboard rather than replaying `Return`, and target-app focus changes during capture fall back to the clipboard (`Focus changed — copied`).
 - **Refine:** Requires macOS 26+ with Apple Intelligence enabled; may still alter a detail or decline an edit, which is why acceptance is always explicit.
 - **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Future capabilities (such as Developer ID notarization or optional vocabulary customization) are not shipped in `0.2.1`.
 

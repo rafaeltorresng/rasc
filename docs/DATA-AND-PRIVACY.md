@@ -42,7 +42,7 @@ downloader use network access for their explicit purposes.
 Voice Capture is off by default. Rasc requests microphone permission when you
 explicitly start a recording. It activates the microphone only for that
 recording, including a short end buffer. It stops before transcription and
-releases the tap and engine. The current reliability candidate caps a recording at **2 minutes (120 seconds)** and
+releases the tap and engine. Rasc caps a recording at **5 minutes (300 seconds)** and
 records microphone input only.
 
 Fluid Speech Pro transcribes on this Mac using Core ML. The main app has no
