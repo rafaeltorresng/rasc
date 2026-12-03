@@ -6,6 +6,7 @@ enum RefineLanguagePolicy: Equatable, Sendable {
 
     static let productionDefault: RefineLanguagePolicy = .matchNote
 
+    #if DEBUG
     init(corpusPolicy: RefineCorpusLanguagePolicy) {
         switch corpusPolicy.mode {
         case .matchNote:
@@ -15,4 +16,5 @@ enum RefineLanguagePolicy: Equatable, Sendable {
             self = .fixed(Locale(identifier: identifier))
         }
     }
+    #endif
 }

@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 enum RefineEvalDatasetLoader {
@@ -71,3 +72,4 @@ enum RefineEvalDatasetLoader {
         manifest.assignments[caseID]
     }
 }
+#endif

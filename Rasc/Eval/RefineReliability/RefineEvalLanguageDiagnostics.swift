@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 enum RefineEvalLanguageRootCause: String, Codable, Sendable {
@@ -195,4 +196,4 @@ enum RefineEvalLanguageDiagnosticsBuilder {
         }
     }
 }
-
+#endif

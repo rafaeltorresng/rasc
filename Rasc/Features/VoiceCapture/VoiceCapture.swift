@@ -79,17 +79,21 @@ final class VoiceCapture: ObservableObject {
         var download: @Sendable (@escaping DownloadProgress) async throws -> Void = { _ in }
         var removeInstalled: @Sendable () throws -> Void = {}
         var prepare: @Sendable () async throws -> Void
+        var warmIfNeeded: @Sendable () async -> Void = {}
         var transcribe: @Sendable (VoiceAudio, @escaping Ready) async throws -> String
         var release: @Sendable () async -> Void
 
         static func local() -> Self {
-            let model = VoiceModel()
+            // Release Core ML ASR models after 3 minutes idle to return standby
+            // footprint to ~24.5 MiB (re-warmed in parallel once mic opens).
+            let model = VoiceModel(retention: .seconds(180))
             return Self(assetsAvailable: { (try? VoiceModelAssets.availableFolder()) != nil },
                         hasInstalledAssets: { VoiceModelAssets.hasInstalledFolder() },
                         downloadSizeBytes: { VoiceModelAssets.totalManifestBytes() },
                         download: { try await VoiceModelAssets.installFromDownloader(progress: $0) },
                         removeInstalled: { try VoiceModelAssets.removeInstalled() },
                         prepare: { try await model.prepare() },
+                        warmIfNeeded: { await model.warmIfNeeded() },
                         transcribe: { try await model.transcribe($0, modelReady: $1) },
                         release: { await model.releaseForMemoryPressure() })
         }
@@ -1018,7 +1022,10 @@ final class VoiceCapture: ObservableObject {
                 guard owns(token) else { await input.stop(token); return }
                 buffer = audio
                 monitor(audio, owner: token)
-                // Mic readiness takes priority over a cold encoder specialization.
+                // Mic readiness takes priority over a cold encoder specialization;
+                // once open, quietly re-warm expired Core ML models while the user speaks.
+                let speech = self.speech
+                Task(priority: .utility) { await speech.warmIfNeeded() }
             } catch {
                 if owns(token) {
                     await input.stop(token)

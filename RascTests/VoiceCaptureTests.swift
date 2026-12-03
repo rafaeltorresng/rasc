@@ -2176,4 +2176,51 @@ struct VoiceAudioPipelineTests {
         #expect(!buffer.resetRateIfEmpty(24_000))
         #expect(buffer.rate == 16_000)
     }
+
+    @Test func micBufferStreamsLive48kHzCaptureTo16kHzMatchingOneShotResample() throws {
+        let rate48 = 48_000.0
+        let totalFrames = Int(rate48 * 16.2)
+        let phaseStep = 2.0 * Double.pi * 280.0 / rate48
+        var input = [Float]()
+        input.reserveCapacity(totalFrames)
+        for i in 0..<totalFrames {
+            input.append(Float(0.25 * sin(phaseStep * Double(i))))
+        }
+
+        let liveBuffer = MicBuffer(
+            rate: rate48,
+            maxDurationSeconds: 20,
+            compactTo16kDuringCapture: true
+        )
+        // Feed 1024-frame blocks across multiple 5 s chunks and past the 15 s
+        // small-step -> maxOutputFrames transition to verify pool reuse & parity.
+        var offset = 0
+        while offset < input.count {
+            let len = min(1024, input.count - offset)
+            input.withUnsafeBufferPointer { base in
+                liveBuffer.append(UnsafeBufferPointer(start: base.baseAddress! + offset, count: len))
+            }
+            offset += len
+        }
+
+        let streamedAudio = liveBuffer.audio()
+        #expect(streamedAudio.rate == 16_000)
+        #expect(abs(streamedAudio.activitySeconds - 16.2) < 0.05)
+
+        let oneShot = try VoiceAudio(
+            samples: input,
+            rate: rate48,
+            peak: 0.25,
+            activitySeconds: 16.2
+        ).mono16k()
+        #expect(streamedAudio.samples.count == oneShot.count)
+        let zeroCopy = try streamedAudio.mono16k()
+        #expect(zeroCopy.count == oneShot.count)
+
+        var maxDiff: Float = 0
+        for (a, b) in zip(zeroCopy, oneShot) {
+            maxDiff = max(maxDiff, abs(a - b))
+        }
+        #expect(maxDiff < 1e-5)
+    }
 }

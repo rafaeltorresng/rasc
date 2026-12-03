@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 struct RefineEvalComparisonCaseDelta: Codable, Sendable {
@@ -253,3 +254,4 @@ enum RefineEvalComparator {
         return result
     }
 }
+#endif

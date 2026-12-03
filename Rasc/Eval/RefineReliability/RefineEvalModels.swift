@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 enum RefineEvalCorpusVersion: String, Codable, Sendable {
@@ -350,3 +351,4 @@ struct RefineEvalRunConfiguration: Sendable {
         return candidate
     }
 }
+#endif

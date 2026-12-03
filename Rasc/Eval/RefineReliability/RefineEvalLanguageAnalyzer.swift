@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 enum RefineEvalLanguageAnalyzer {
@@ -23,3 +24,4 @@ enum RefineEvalLanguageAnalyzer {
         return independent.drift
     }
 }
+#endif

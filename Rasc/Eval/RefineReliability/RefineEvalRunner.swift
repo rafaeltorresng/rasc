@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 struct RefineEvalEnvironment: Codable, Sendable {
@@ -309,3 +310,4 @@ enum RefineEvalRunner {
         Date().timeIntervalSince(start) * 1000
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 enum RefineEvalScorer {
@@ -259,3 +260,4 @@ enum RefineEvalScorer {
         ProtectedTokenExtractor.normalize(text)
     }
 }
+#endif
