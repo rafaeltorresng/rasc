@@ -45,6 +45,7 @@ final class VoiceCaptureWindows {
     private var previousKeyWindow: NSWindow?
     private var previousFirstResponder: NSResponder?
     private var screenFrame: CGRect?
+    private var visibilityGeneration = 0
 
     init(capture: VoiceCapture) {
         self.capture = capture
@@ -99,6 +100,7 @@ final class VoiceCaptureWindows {
         if let frame = screenFrame {
             panel.setFrameOrigin(CGPoint(x: frame.midX - panel.frame.width / 2, y: frame.minY + 18))
         }
+        visibilityGeneration &+= 1
         if !wasVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             panel.alphaValue = 0
             panel.orderFrontRegardless()
@@ -136,10 +138,33 @@ final class VoiceCaptureWindows {
     }
 
     func hideStatus() {
-        status?.orderOut(nil)
+        visibilityGeneration &+= 1
         previousApp = nil
         previousKeyWindow = nil
         previousFirstResponder = nil
+
+        guard let panel = status, panel.isVisible else {
+            status?.orderOut(nil)
+            return
+        }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            panel.orderOut(nil)
+            panel.alphaValue = 1
+            return
+        }
+
+        let generation = visibilityGeneration
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = RascMotion.microDuration * 0.85
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            panel.animator().alphaValue = 0
+        } completionHandler: { [weak self, weak panel] in
+            MainActor.assumeIsolated {
+                guard let self, let panel, self.visibilityGeneration == generation else { return }
+                panel.orderOut(nil)
+                panel.alphaValue = 1
+            }
+        }
     }
 
     func announce(_ phase: VoiceCapture.Phase) {
@@ -236,6 +261,12 @@ struct VoiceStatusView: View {
         "\(showsConfirmation)-\(capture.phase)-\(capture.fallbackNeedsCopy)"
     }
 
+    private var actionSlotTransition: AnyTransition {
+        reduceMotion
+            ? .opacity
+            : .opacity.combined(with: .scale(scale: 0.94, anchor: .trailing))
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             leadingBadge
@@ -247,14 +278,17 @@ struct VoiceStatusView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .fixedSize(horizontal: true, vertical: false)
+                .contentTransition(reduceMotion ? .identity : .opacity)
+                .animation(RascMotion.micro(reduceMotion: reduceMotion), value: title)
 
             Spacer(minLength: 4)
 
             actions
         }
         .padding(.horizontal, 10)
-        .frame(minWidth: 236, maxWidth: 440, minHeight: 48, maxHeight: 48)
+        .frame(minWidth: 288, maxWidth: 440, minHeight: 48, maxHeight: 48)
         .fixedSize(horizontal: true, vertical: false)
+        .clipShape(outline)
         .background {
             outline
                 .fill(palette.raisedFill(for: scheme))
@@ -281,25 +315,30 @@ struct VoiceStatusView: View {
         .accessibilityLabel(capture.activeIntent == .dictate ? "Dictation" : "Voice Capture")
     }
 
-    @ViewBuilder
     private var leadingBadge: some View {
-        if isDrawnActive {
-            VoiceDrawnBadge(
-                phase: capture.phase,
-                input: capture.inputLevel
-            )
-            .accessibilityHidden(true)
-        } else {
-            Image(systemName: icon)
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(badgeForeground)
-                .frame(width: 28, height: 28)
-                .background(badgeFill, in: Circle())
-                .overlay {
-                    Circle().strokeBorder(badgeStroke, lineWidth: 1)
-                }
+        ZStack {
+            if isDrawnActive {
+                VoiceDrawnBadge(
+                    phase: capture.phase,
+                    input: capture.inputLevel
+                )
+                .transition(.opacity)
                 .accessibilityHidden(true)
+            } else {
+                Image(systemName: icon)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(badgeForeground)
+                    .frame(width: 28, height: 28)
+                    .background(badgeFill, in: Circle())
+                    .overlay {
+                        Circle().strokeBorder(badgeStroke, lineWidth: 1)
+                    }
+                    .transition(.opacity)
+                    .accessibilityHidden(true)
+            }
         }
+        .frame(width: 28, height: 28)
+        .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isDrawnActive)
     }
 
     private var badgeForeground: Color {
@@ -367,22 +406,25 @@ struct VoiceStatusView: View {
 
     @ViewBuilder private var actions: some View {
         if showsConfirmation {
-            action(
-                "Keep",
-                accessibilityLabel: "Keep recording",
-                restingFill: palette.subtleFill(for: scheme)
-            ) {
-                capture.keepRecording()
+            Group {
+                action(
+                    "Keep",
+                    accessibilityLabel: "Keep recording",
+                    restingFill: palette.subtleFill(for: scheme)
+                ) {
+                    capture.keepRecording()
+                }
+                action(
+                    "Discard ↵",
+                    accessibilityLabel: "Discard recording, press Return or Escape to confirm",
+                    foreground: palette.destructiveText(for: scheme),
+                    restingFill: palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.14 : 0.08),
+                    hoverFill: palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.22 : 0.14)
+                ) {
+                    capture.confirmDiscard()
+                }
             }
-            action(
-                "Discard ↵",
-                accessibilityLabel: "Discard recording, press Return or Escape to confirm",
-                foreground: palette.destructiveText(for: scheme),
-                restingFill: palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.14 : 0.08),
-                hoverFill: palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.22 : 0.14)
-            ) {
-                capture.confirmDiscard()
-            }
+            .transition(actionSlotTransition)
         } else {
             switch capture.phase {
             case .ready:
@@ -393,61 +435,75 @@ struct VoiceStatusView: View {
                 ) {
                     capture.activate()
                 }
+                .transition(actionSlotTransition)
                 action("Dismiss", icon: "xmark") { capture.cancel() }
+                    .id("voice-hud-close")
             case .listening:
-                HStack(spacing: 8) {
-                    if let remaining = capture.timeLimitWarningSeconds {
-                        Text("\(remaining)s left")
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(palette.focus(for: scheme))
-                            .contentTransition(reduceMotion ? .identity : .numericText())
-                            .accessibilityLabel("\(remaining) seconds remaining")
-                    } else {
-                        Text(formattedDuration(capture.recordingElapsedSeconds))
-                            .font(.system(size: 11.5, weight: .medium))
-                            .monospacedDigit()
-                            .foregroundStyle(palette.metadataText(for: scheme))
-                            .contentTransition(reduceMotion ? .identity : .numericText())
-                            .accessibilityLabel("Recording duration \(capture.recordingElapsedSeconds) seconds")
+                HStack(spacing: 10) {
+                    HStack(spacing: 8) {
+                        if let remaining = capture.timeLimitWarningSeconds {
+                            Text("\(remaining)s left")
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(palette.focus(for: scheme))
+                                .contentTransition(reduceMotion ? .identity : .numericText())
+                                .accessibilityLabel("\(remaining) seconds remaining")
+                        } else {
+                            Text(formattedDuration(capture.recordingElapsedSeconds))
+                                .font(.system(size: 11.5, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(palette.metadataText(for: scheme))
+                                .contentTransition(reduceMotion ? .identity : .numericText())
+                                .accessibilityLabel("Recording duration \(capture.recordingElapsedSeconds) seconds")
+                        }
+                        VoiceLevelMeter(input: capture.inputLevel)
                     }
-                    VoiceLevelMeter(input: capture.inputLevel)
+                    .padding(.trailing, 2)
+                    action(
+                        "Finish recording",
+                        icon: "stop.fill",
+                        accessibilityLabel: "Finish recording",
+                        foreground: palette.noteText(for: scheme),
+                        restingFill: palette.subtleFill(for: scheme)
+                    ) {
+                        capture.finish()
+                    }
                 }
-                .padding(.trailing, 2)
-                action(
-                    "Finish recording",
-                    icon: "stop.fill",
-                    accessibilityLabel: "Finish recording",
-                    foreground: palette.noteText(for: scheme),
-                    restingFill: palette.subtleFill(for: scheme)
-                ) {
-                    capture.finish()
-                }
+                .transition(actionSlotTransition)
                 action("Cancel recording", icon: "xmark") { capture.requestCancel(fromEscape: false) }
+                    .id("voice-hud-close")
             case .issue(let issue):
                 if issue == .secureInputBlocked {
                     action("Dismiss", icon: "xmark") { capture.cancel() }
+                        .id("voice-hud-close")
                 } else {
                     if issue == .permission {
                         action("Settings", accessibilityLabel: "Open Microphone Settings", isProminent: true) {
                             capture.openMicrophoneSettings()
                         }
+                        .transition(actionSlotTransition)
                     } else if capture.canRetryAudio {
                         action("Retry", accessibilityLabel: "Retry transcription", isProminent: true) {
                             capture.recover()
                         }
+                        .transition(actionSlotTransition)
                     } else {
                         action("Try again", isProminent: true) { capture.recover() }
+                            .transition(actionSlotTransition)
                     }
                     action(issue == .persistence ? "Discard capture" : "Dismiss", icon: "xmark") { capture.cancel() }
+                        .id("voice-hud-close")
                 }
             case .checking, .starting, .finishing, .waitingForModel, .transcribing:
                 action("Cancel recording", icon: "xmark") { capture.requestCancel(fromEscape: false) }
+                    .id("voice-hud-close")
             case .copied, .inserted, .insertedAndCopied:
                 action("Dismiss", icon: "xmark") { capture.cancel() }
+                    .id("voice-hud-close")
             case .copiedFallback:
                 if capture.fallbackNeedsCopy {
                     action("Copy", isProminent: true) { capture.copyPendingClipboardTranscript() }
+                        .transition(actionSlotTransition)
                 }
                 if VoiceFallbackPresentation.showsAccessibilityAction(
                     reason: capture.lastFallbackReason,
@@ -462,8 +518,10 @@ struct VoiceStatusView: View {
                     ) {
                         capture.requestAccessibilityForInsertion()
                     }
+                    .transition(actionSlotTransition)
                 }
                 action("Dismiss", icon: "xmark") { capture.cancel() }
+                    .id("voice-hud-close")
             default:
                 EmptyView()
             }
