@@ -43,6 +43,7 @@ struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.undoManager) private var undoManager
     @ObservedObject private var internalShortcuts = InternalShortcutStore.shared
+    private let updaterState = AppUpdaterState.shared
     @FocusState private var searchIsFocused: Bool
     @FocusState private var listIsFocused: Bool
     private var activeGridColumns: Int {
@@ -326,6 +327,12 @@ struct HomeView: View {
             }
 
             HomeNewScratchButton(style: .header, action: onNewScratch)
+
+            if let availableUpdate = updaterState.availableUpdate {
+                HomeUpdateIconButton(update: availableUpdate) {
+                    updaterState.checkForUpdates()
+                }
+            }
 
             HomeSettingsIconButton()
         }
@@ -1072,6 +1079,53 @@ private struct HomeNoteRowView: View {
         }
         components.append(timestamp)
         return components.joined(separator: ", ")
+    }
+}
+
+private struct HomeUpdateIconButton: View {
+    let update: AppUpdaterState.AvailableUpdate
+    let action: () -> Void
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .topTrailing) {
+                Image(systemName: "arrow.down.circle")
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(isHovered ? palette.noteText(for: colorScheme) : palette.secondaryText(for: colorScheme))
+                    .frame(width: 28, height: 28)
+
+                Circle()
+                    .fill(
+                        colorScheme == .dark
+                            ? Color(.sRGB, red: 146 / 255, green: 132 / 255, blue: 236 / 255, opacity: 1)
+                            : Color(.sRGB, red: 117 / 255, green: 100 / 255, blue: 216 / 255, opacity: 1)
+                    )
+                    .frame(width: 6, height: 6)
+                    .overlay {
+                        Circle()
+                            .strokeBorder(palette.canvas(for: colorScheme), lineWidth: 1.2)
+                            .frame(width: 8, height: 8)
+                    }
+                    .offset(x: -3.5, y: 4)
+            }
+            .background {
+                if isHovered {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(palette.subtleFill(for: colorScheme))
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
+        .accessibilityLabel("Update Rasc to \(update.displayVersion)")
+        .help("Update to Rasc \(update.displayVersion)")
     }
 }
 

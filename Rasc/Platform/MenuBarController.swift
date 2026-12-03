@@ -33,6 +33,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private var voiceItems: [NSMenuItem] = []
     private var storageRecoveryItem: NSMenuItem?
+    private var updatesItem: NSMenuItem?
 
     private func configureMenu() {
         guard let button = statusItem.button else { return }
@@ -104,11 +105,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             keyEquivalent: ",",
             modifierMask: .command
         ))
-        menu.addItem(makeItem(
+        let checkUpdatesItem = makeItem(
             title: "Check for Updates…",
             action: #selector(checkForUpdates),
             keyEquivalent: ""
-        ))
+        )
+        updatesItem = checkUpdatesItem
+        menu.addItem(checkUpdatesItem)
         menu.addItem(makeItem(
             title: "Send Feedback…",
             action: #selector(sendFeedback),
@@ -172,6 +175,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         KeyboardShortcuts.disable(.toggleScratchpad, .toggleHome)
         GlobalModifierDispatcher.shared.isSuspended = true
         storageRecoveryItem?.isHidden = !(delegate?.menuBarNeedsStorageRecovery ?? false)
+        if let available = AppUpdaterState.shared.availableUpdate {
+            updatesItem?.title = "Update to \(available.displayVersion)…"
+        } else {
+            updatesItem?.title = "Check for Updates…"
+        }
         guard voiceItems.count == 3 else { return }
         let capture = VoiceCapture.shared
         let phase = capture.phase

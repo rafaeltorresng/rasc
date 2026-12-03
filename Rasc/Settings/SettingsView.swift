@@ -84,6 +84,7 @@ struct SettingsView: View {
     @ObservedObject private var voiceCapture: VoiceCapture
     @ObservedObject private var globalShortcuts = GlobalShortcutStore.shared
     @ObservedObject private var internalShortcuts = InternalShortcutStore.shared
+    private let updaterState = AppUpdaterState.shared
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -407,6 +408,48 @@ struct SettingsView: View {
                 SettingsRowDivider()
 
                 SettingsRow(
+                    title: "Updates",
+                    subtitle: appVersionSummary
+                ) {
+                    HStack(spacing: 8) {
+                        if let update = updaterState.availableUpdate {
+                            SettingsStatusBadge(
+                                text: "v\(update.displayVersion) available",
+                                tone: .warm
+                            )
+                            Button("Update…") {
+                                updaterState.checkForUpdates()
+                            }
+                            .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
+                        } else {
+                            Button("Check for Updates…") {
+                                updaterState.checkForUpdates()
+                            }
+                            .buttonStyle(SettingsPillButtonStyle())
+                        }
+                    }
+                }
+
+                if updaterState.isConfigured {
+                    SettingsRowDivider()
+
+                    Toggle(
+                        "Check for updates automatically",
+                        isOn: Binding(
+                            get: { updaterState.automaticallyChecksForUpdates },
+                            set: { updaterState.setAutomaticallyChecksForUpdates($0) }
+                        )
+                    )
+                    .toggleStyle(.switch)
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.noteText(for: colorScheme))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                }
+
+                SettingsRowDivider()
+
+                SettingsRow(
                     title: "Welcome Guide",
                     subtitle: "Replay the interactive setup and capture walkthrough."
                 ) {
@@ -445,6 +488,12 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    private var appVersionSummary: String {
+        let short = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.2.1"
+        let build = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? ""
+        return build.isEmpty ? "Version \(short)" : "Version \(short) (\(build))"
     }
 
     // MARK: - Shortcuts

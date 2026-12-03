@@ -61,7 +61,13 @@ DMG_PATH="${RC_DIR}/Rasc-${RC_VERSION}-updater.dmg"
 CHECKSUM_PATH="${DMG_PATH}.sha256"
 
 SPARKLE_FRAMEWORK_SOURCE="${ROOT_DIR}/Vendor/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
-SPARKLE_ENTITLEMENTS_SOURCE="${ROOT_DIR}/Rasc/Rasc.sparkle.entitlements"
+if [[ "${SIGNING_IDENTITY}" == "-" ]]; then
+  SPARKLE_ENTITLEMENTS_SOURCE="${ROOT_DIR}/Rasc/Rasc.sparkle.entitlements"
+else
+  # Developer ID signing shares a Team ID between Rasc.app and Sparkle.framework,
+  # so Apple Library Validation works without com.apple.security.cs.disable-library-validation.
+  SPARKLE_ENTITLEMENTS_SOURCE="${ROOT_DIR}/Rasc/Rasc.entitlements"
+fi
 SPARKLE_TOOLS_BIN="${ROOT_DIR}/build/sparkle-tools/bin"
 SPARKLE_ACCOUNT="${SPARKLE_ACCOUNT:-rasc-sparkle}"
 
@@ -307,29 +313,39 @@ PY
 embed_and_sign_sparkle "${RC_APP_PATH}" "${SIGNING_IDENTITY}"
 sign_loose_framework_dylibs "${RC_APP_PATH}" "${SIGNING_IDENTITY}"
 
-echo "==> Computing the Library Load Constraint for shipped archs..."
-LLC_PLIST="${RC_DIR}/library-constraint.plist"
-run_llc_tool generate "${LLC_PLIST}"
+if [[ "${SIGNING_IDENTITY}" == "-" ]]; then
+  echo "==> Computing the Library Load Constraint for shipped archs..."
+  LLC_PLIST="${RC_DIR}/library-constraint.plist"
+  run_llc_tool generate "${LLC_PLIST}"
 
-codesign --validate-constraint "${LLC_PLIST}"
+  codesign --validate-constraint "${LLC_PLIST}"
 
-echo "==> Re-signing the app with the LLC..."
-codesign_with_identity "${SIGNING_IDENTITY}" \
-  --entitlements "${XCENT}" \
-  --library-constraint "${LLC_PLIST}" \
-  "${RC_APP_PATH}"
+  echo "==> Re-signing the app with the LLC..."
+  codesign_with_identity "${SIGNING_IDENTITY}" \
+    --entitlements "${XCENT}" \
+    --library-constraint "${LLC_PLIST}" \
+    "${RC_APP_PATH}"
 
-echo "==> Verifying the signed app matches the pinned constraint..."
-codesign --verify --deep --strict --verbose=2 "${RC_APP_PATH}"
+  echo "==> Verifying the signed app matches the pinned constraint..."
+  codesign --verify --deep --strict --verbose=2 "${RC_APP_PATH}"
 
-DISPLAY_OUT="$(codesign -dvvv "${RC_APP_PATH}" 2>&1)"
-if ! grep -q 'Has Library Load Constraints' <<< "${DISPLAY_OUT}"; then
-  echo "error: the bundle is signed but shows no Library Load Constraints" >&2
-  echo "       the constraint was not embedded; refusing to package" >&2
-  exit 1
+  DISPLAY_OUT="$(codesign -dvvv "${RC_APP_PATH}" 2>&1)"
+  if ! grep -q 'Has Library Load Constraints' <<< "${DISPLAY_OUT}"; then
+    echo "error: the bundle is signed but shows no Library Load Constraints" >&2
+    echo "       the constraint was not embedded; refusing to package" >&2
+    exit 1
+  fi
+
+  run_llc_tool verify "${LLC_PLIST}"
+else
+  echo "==> Signing the main app with Developer ID identity..."
+  codesign_with_identity "${SIGNING_IDENTITY}" \
+    --entitlements "${XCENT}" \
+    "${RC_APP_PATH}"
+
+  echo "==> Verifying deep signature under Developer ID..."
+  codesign --verify --deep --strict --verbose=2 "${RC_APP_PATH}"
 fi
-
-run_llc_tool verify "${LLC_PLIST}"
 
 echo "==> Confirming no network entitlement on the signed main app..."
 ENTITLEMENTS_OUT="$(codesign -d --entitlements :- "${RC_APP_PATH}" 2>/dev/null)"
