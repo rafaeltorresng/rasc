@@ -33,8 +33,9 @@
 	<key>LSUIElement</key>
 	<true/>
 	<!-- Sparkle stays inactive until SUPublicEDKey is replaced with a real
-	     Ed25519 public key and Sparkle is embedded with a matching Team ID.
-	     The default Release build embeds no Sparkle and cannot self-update. -->
+	     Ed25519 public key and Sparkle is embedded (matching Team ID for
+	     Developer ID, or LLC for ad-hoc). Background checks run silently
+	     and surface an update indicator in Home without modal popups. -->
 	<key>SUEnableInstallerLauncherService</key>
 	<true/>
 	<key>SUEnableDownloaderService</key>
@@ -46,7 +47,7 @@
 	<key>SUVerifyUpdateBeforeExtraction</key>
 	<true/>
 	<key>SUEnableAutomaticChecks</key>
-	<false/>
+	<true/>
 	<key>SUAllowsAutomaticUpdates</key>
 	<false/>
 	<key>SUAutomaticallyUpdate</key>

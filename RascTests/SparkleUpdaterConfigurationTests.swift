@@ -90,4 +90,39 @@ struct SparkleUpdaterConfigurationTests {
             ) == nil
         )
     }
+
+    @MainActor
+    @Test
+    func appUpdaterStateTracksAvailableUpdateAndAutomaticToggle() {
+        let state = AppUpdaterState()
+        var checkedCount = 0
+        var toggledValues: [Bool] = []
+
+        state.configure(
+            isConfigured: true,
+            automaticallyChecks: true,
+            onCheck: { checkedCount += 1 },
+            onToggleAutomaticChecks: { toggledValues.append($0) }
+        )
+
+        #expect(state.isConfigured)
+        #expect(state.automaticallyChecksForUpdates)
+        #expect(state.availableUpdate == nil)
+
+        state.markUpdateAvailable(displayVersion: "0.2.2", buildVersion: "34")
+        #expect(state.availableUpdate == .init(displayVersion: "0.2.2", buildVersion: "34"))
+
+        state.markUpdateAvailable(displayVersion: "  ", buildVersion: "35")
+        #expect(state.availableUpdate == .init(displayVersion: "35", buildVersion: "35"))
+
+        state.checkForUpdates()
+        #expect(checkedCount == 1)
+
+        state.setAutomaticallyChecksForUpdates(false)
+        #expect(!state.automaticallyChecksForUpdates)
+        #expect(toggledValues == [false])
+
+        state.clearAvailableUpdate()
+        #expect(state.availableUpdate == nil)
+    }
 }

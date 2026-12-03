@@ -1,8 +1,60 @@
 import AppKit
 import KeyboardShortcuts
+import Observation
 #if RASC_SPARKLE
 import Sparkle
 #endif
+
+@MainActor
+@Observable
+final class AppUpdaterState {
+    struct AvailableUpdate: Equatable, Sendable {
+        let displayVersion: String
+        let buildVersion: String
+    }
+
+    static let shared = AppUpdaterState()
+
+    private(set) var availableUpdate: AvailableUpdate?
+    private(set) var isConfigured = false
+    var automaticallyChecksForUpdates = true
+
+    @ObservationIgnored
+    private var checkAction: (@MainActor () -> Void)?
+    @ObservationIgnored
+    private var toggleAutomaticChecksAction: (@MainActor (Bool) -> Void)?
+
+    func checkForUpdates() {
+        checkAction?()
+    }
+
+    func setAutomaticallyChecksForUpdates(_ enabled: Bool) {
+        automaticallyChecksForUpdates = enabled
+        toggleAutomaticChecksAction?(enabled)
+    }
+
+    func configure(
+        isConfigured: Bool,
+        automaticallyChecks: Bool,
+        onCheck: @escaping @MainActor () -> Void,
+        onToggleAutomaticChecks: @escaping @MainActor (Bool) -> Void
+    ) {
+        self.isConfigured = isConfigured
+        self.automaticallyChecksForUpdates = automaticallyChecks
+        self.checkAction = onCheck
+        self.toggleAutomaticChecksAction = onToggleAutomaticChecks
+    }
+
+    func markUpdateAvailable(displayVersion: String, buildVersion: String) {
+        let trimmedDisplay = displayVersion.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedDisplay = trimmedDisplay.isEmpty ? buildVersion : trimmedDisplay
+        availableUpdate = AvailableUpdate(displayVersion: resolvedDisplay, buildVersion: buildVersion)
+    }
+
+    func clearAvailableUpdate() {
+        availableUpdate = nil
+    }
+}
 
 struct SparkleUpdaterConfiguration: Equatable {
     static let placeholderPublicKey = "REPLACE_WITH_ED25519_PUBLIC_KEY"
@@ -96,12 +148,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         #if RASC_SPARKLE
         if SparkleUpdaterConfiguration.current() != nil,
            NSClassFromString("SPUStandardUpdaterController") != nil {
-            updaterController = SPUStandardUpdaterController(
+            let controller = SPUStandardUpdaterController(
                 startingUpdater: true,
-                updaterDelegate: nil,
-                userDriverDelegate: nil
+                updaterDelegate: self,
+                userDriverDelegate: self
+            )
+            updaterController = controller
+            AppUpdaterState.shared.configure(
+                isConfigured: true,
+                automaticallyChecks: controller.updater.automaticallyChecksForUpdates,
+                onCheck: { [weak self] in self?.checkForUpdates() },
+                onToggleAutomaticChecks: { [weak controller] enabled in
+                    controller?.updater.automaticallyChecksForUpdates = enabled
+                    if enabled {
+                        controller?.updater.resetUpdateCycleAfterShortDelay()
+                    }
+                }
+            )
+        } else {
+            AppUpdaterState.shared.configure(
+                isConfigured: false,
+                automaticallyChecks: false,
+                onCheck: { [weak self] in self?.checkForUpdates() },
+                onToggleAutomaticChecks: { _ in }
             )
         }
+        #else
+        AppUpdaterState.shared.configure(
+            isConfigured: false,
+            automaticallyChecks: false,
+            onCheck: { [weak self] in self?.checkForUpdates() },
+            onToggleAutomaticChecks: { _ in }
+        )
         #endif
         InternalShortcutStore.shared.applyToMainMenu()
         VoiceCapture.shared.onRefreshGlobalModifiers = { [weak self] in
@@ -401,3 +479,60 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     }
     #endif
 }
+
+#if RASC_SPARKLE
+extension AppDelegate: SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
+    nonisolated var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    nonisolated func standardUserDriverShouldHandleShowingScheduledUpdate(
+        _ update: SUAppcastItem,
+        andInImmediateFocus immediateFocus: Bool
+    ) -> Bool {
+        // Surface scheduled updates passively in Home and the menu bar instead
+        // of interrupting typing or recording with an unsolicited alert.
+        false
+    }
+
+    nonisolated func standardUserDriverWillHandleShowingUpdate(
+        _ handleShowingUpdate: Bool,
+        forUpdate update: SUAppcastItem,
+        state: SPUUserUpdateState
+    ) {
+        let display = update.displayVersionString
+        let build = update.versionString
+        Task { @MainActor in
+            AppUpdaterState.shared.markUpdateAvailable(displayVersion: display, buildVersion: build)
+        }
+    }
+
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        AppUpdaterState.shared.markUpdateAvailable(
+            displayVersion: item.displayVersionString,
+            buildVersion: item.versionString
+        )
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) {
+        AppUpdaterState.shared.clearAvailableUpdate()
+    }
+
+    func updater(
+        _ updater: SPUUpdater,
+        userDidMake choice: SPUUserUpdateChoice,
+        forUpdate updateItem: SUAppcastItem,
+        state: SPUUserUpdateState
+    ) {
+        switch choice {
+        case .install, .skip:
+            AppUpdaterState.shared.clearAvailableUpdate()
+        case .dismiss:
+            AppUpdaterState.shared.markUpdateAvailable(
+                displayVersion: updateItem.displayVersionString,
+                buildVersion: updateItem.versionString
+            )
+        @unknown default:
+            break
+        }
+    }
+}
+#endif

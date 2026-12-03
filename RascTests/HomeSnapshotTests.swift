@@ -661,6 +661,11 @@ struct HomeSnapshotTests {
         await emptySession.selectBrowseView(.dictationHistory)
         try renderPNG(homeView(session: emptySession, scheme: .light), width: 880, height: 560, scheme: .light, name: "home-dictation-empty-light")
         try renderPNG(homeView(session: emptySession, scheme: .dark), width: 880, height: 560, scheme: .dark, name: "home-dictation-empty-dark")
+
+        AppUpdaterState.shared.markUpdateAvailable(displayVersion: "0.2.2", buildVersion: "34")
+        defer { AppUpdaterState.shared.clearAvailableUpdate() }
+        try renderPNG(homeView(session: session, scheme: .light), width: 880, height: 560, scheme: .light, name: "home-update-available-light")
+        try renderPNG(homeView(session: session, scheme: .dark), width: 880, height: 560, scheme: .dark, name: "home-update-available-dark")
     }
 }
 
