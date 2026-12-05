@@ -2,6 +2,14 @@
 
 All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md`.
 
+## [0.2.4] (build 36) — 2026-12-05
+
+- Reduced resting memory footprint to `18 MB` and released Neural Engine idle retention (`0 B`) after voice transcription (`Rasc-0.2.4-updater.dmg`, `9.42 MiB`).
+
+## [0.2.3] (build 35) — 2026-12-05
+
+- Hardened current-focus **Dictate** text insertion and delivery across macOS apps.
+
 ## [0.2.2] (build 34) — 2026-12-05
 
 - Hardened Dictate focused-field insertion (`VoiceTextInsertion`), automatic AXObserver recovery when granting Accessibility mid-flow, non-destructive clipboard fallback, and 5-minute capture limit with quiet-clause recovery and AirPods/Bluetooth HFP startup stability.

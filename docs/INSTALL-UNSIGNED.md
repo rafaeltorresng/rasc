@@ -6,7 +6,7 @@ project; macOS simply cannot tie it to a registered Apple developer.
 
 ## Before you start
 
-- **App:** the latest release is **v0.2.2, build 34**, an Apple silicon DMG for macOS 14 or
+- **App:** the latest release is **v0.2.4, build 36**, an Apple silicon DMG for macOS 14 or
   later, ad-hoc signed with Hardened Runtime and `cdhash`-pinned Library Load Constraints,
   and not notarized (Developer ID & notarization remain out of scope).
 - **Refine:** additionally requires macOS 26 or later, an Apple Intelligence-capable
@@ -17,17 +17,17 @@ project; macOS simply cannot tie it to a registered Apple developer.
 
 ## Install the published DMG
 
-1. Download `Rasc-0.2.2-updater.dmg` and `Rasc-0.2.2-updater.dmg.sha256` from the
-   [official v0.2.2 release](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.2).
+1. Download `Rasc-0.2.4-updater.dmg` and `Rasc-0.2.4-updater.dmg.sha256` from the
+   [official v0.2.4 release](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.4).
    Keep both files in the same folder.
 2. Verify the checksum:
 
    ```sh
-   shasum -a 256 -c Rasc-0.2.2-updater.dmg.sha256
+   shasum -a 256 -c Rasc-0.2.4-updater.dmg.sha256
    ```
 
-   The command should report `Rasc-0.2.2-updater.dmg: OK`. The published SHA-256 is
-   `8b85387e1b2a384ffa346158c2d8c01abb994ea43a670b8e616e9d27f782161a`.
+   The command should report `Rasc-0.2.4-updater.dmg: OK`. The published SHA-256 is
+   `347e14a094bda78655dbb9dde712ff394d09782971f4660473fcd4c240e18c01`.
    Download both files again if it does not match.
 
 3. Open the DMG and drag **Rasc** to Applications.
@@ -40,7 +40,7 @@ project; macOS simply cannot tie it to a registered Apple developer.
 
 ## Updates in ad-hoc builds
 
-Rasc 0.2.2 checks for updates passively in the background (`SUEnableAutomaticChecks = true`) and installs updates only after explicit user action via Sparkle. Nothing
+Rasc 0.2.2+ checks for updates passively in the background (`SUEnableAutomaticChecks = true`) and installs updates only after explicit user action via Sparkle. Nothing
 downloads or installs silently. The v0.1.5 release and the v0.1.6 pre-release
 have no updater: download the latest DMG once and install it by hand. To replace
 an older build by hand, quit Rasc, verify the new DMG, drag **Rasc** to Applications

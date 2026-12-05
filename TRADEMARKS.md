@@ -11,7 +11,7 @@ This policy follows the Model Trademark Guidelines principles to clarify what is
 The following remain exclusively owned by Rafael Torres:
 
 - The name **Rasc** when used to identify desktop software, mobile software, developer tools, or cloud/sync services
-- The **Rasc Twin Fish** symbol, app icons, menu bar mark, and exported brand artwork in `Rasc/Resources/Brand/` and `Rasc/Assets.xcassets/AppIcon.appiconset/`
+- The **Rasc Twin Fish** symbol, app icons, menu bar mark, and exported brand artwork in `Rasc/Resources/Brand/` and `Rasc/Resources/Assets.xcassets/AppIcon.appiconset/`
 - The bundle identifier `com.rafaeltorres.rasc` and associated updater feed/distribution domain `rasc.app`
 
 ## Redistributing forks or modified builds
