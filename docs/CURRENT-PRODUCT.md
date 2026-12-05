@@ -123,14 +123,14 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 - **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are ad-hoc signed with Hardened Runtime and `cdhash`-pinned Library Load Constraints—not Developer ID signed or notarized. Updates are manual via Sparkle (`Check for Updates…`).
 - **Dictate & Voice Capture:** Requires macOS 26+ on Apple silicon and the opt-in `622.09 MiB` offline speech model. Recordings have a `300 s` (5-minute) cap. Multiline Dictate transcripts stay on the clipboard rather than replaying `Return`, and target-app focus changes during capture fall back to the clipboard (`Focus changed — copied`).
 - **Refine:** Requires macOS 26+ with Apple Intelligence enabled; may still alter a detail or decline an edit, which is why acceptance is always explicit.
-- **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Future capabilities (such as Developer ID notarization or optional vocabulary customization) are not shipped in `0.2.1`.
+- **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Future capabilities (such as Developer ID notarization or optional vocabulary customization) are not shipped in `0.2.2`.
 
 ## Validation boundaries
 
 Automated domain tests cannot validate VoiceOver, Full Keyboard Access, active-window
-focus or Spaces (`631` domain tests in `49` suites + `AppReliabilityScaleTests`,
-`116` native AppKit tests in `16` suites, and `8` `HomeSnapshotTests` pass on
-`main`; synthetic Light/Dark UI captures in [docs/evidence/screenshots/](evidence/screenshots/manifest.json)
+focus or Spaces (`649` domain tests in `49` suites + `AppReliabilityScaleTests`, and
+`703` tests in `56` suites in the full `xcodebuild test` run pass on `main`; synthetic
+Light/Dark UI captures in [docs/evidence/screenshots/](evidence/screenshots/manifest.json)
 are historical layout evidence from `30c5c14`). Physical desktop interaction items
 remain tracked in the [manual checklist](NATIVE-UI-VALIDATION.md).
 

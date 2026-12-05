@@ -202,6 +202,8 @@ final class VoiceCapture: ObservableObject {
     private var deliveryDismissTask: Task<Void, Never>?
     private var standaloneHistoryTask: Task<Void, Never>?
     private var accessibilityPromptTask: Task<Void, Never>?
+    private var accessibilityWatchTask: Task<Void, Never>?
+    private var microphoneWatchTask: Task<Void, Never>?
     private var lastActivation: ContinuousClock.Instant?
     private var activatedAt: ContinuousClock.Instant?
     private var recordingStartedAt: ContinuousClock.Instant?
@@ -557,6 +559,7 @@ final class VoiceCapture: ObservableObject {
     }
 
     func refreshAccessibilityStatus() {
+        let wasTrusted = hasAccessibilityAccess
         let trusted = accessibilityTrusted()
         hasAccessibilityAccess = trusted
         modifierShortcutHasAccess = trusted
@@ -564,7 +567,31 @@ final class VoiceCapture: ObservableObject {
             accessibilitySetupGuidance = false
             accessibilityPromptTask?.cancel()
             accessibilityPromptTask = nil
+            stopAccessibilityTrustWatch()
         }
+        if !wasTrusted && trusted {
+            refreshModifierShortcut()
+        }
+    }
+
+    func beginAccessibilityTrustWatch(timeout: Duration = .seconds(90)) {
+        refreshAccessibilityStatus()
+        guard !hasAccessibilityAccess, accessibilityWatchTask == nil else { return }
+        accessibilityWatchTask = Task { [weak self] in
+            let deadline = ContinuousClock.now.advanced(by: timeout)
+            while !Task.isCancelled, ContinuousClock.now < deadline {
+                do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+                guard let self, !Task.isCancelled else { return }
+                self.refreshAccessibilityStatus()
+                if self.hasAccessibilityAccess { return }
+            }
+            self?.accessibilityWatchTask = nil
+        }
+    }
+
+    func stopAccessibilityTrustWatch() {
+        accessibilityWatchTask?.cancel()
+        accessibilityWatchTask = nil
     }
 
     func requestAccessibilityForInsertion() {
@@ -573,6 +600,8 @@ final class VoiceCapture: ObservableObject {
         // Rasc entry stays enabled, leaving the user with no way to grant.
         // Prompt first, then, if trust did not change, open Settings once and
         // explain how to replace that entry with this build.
+        deliveryDismissTask?.cancel()
+        deliveryDismissTask = nil
         accessibilityPrompt()
         refreshAccessibilityStatus()
         refreshModifierShortcut()
@@ -588,12 +617,21 @@ final class VoiceCapture: ObservableObject {
             guard !self.hasAccessibilityAccess else { return }
             self.accessibilitySetupGuidance = true
             self.accessibilitySettingsOpener()
+            self.beginAccessibilityTrustWatch()
         }
     }
 
     func openAccessibilitySettings() {
-        ModifierShortcutAccess.openSettings()
-        if !hasAccessibilityAccess { accessibilitySetupGuidance = true }
+        deliveryDismissTask?.cancel()
+        deliveryDismissTask = nil
+        accessibilityPromptTask?.cancel()
+        accessibilityPromptTask = nil
+        accessibilitySettingsOpener()
+        refreshAccessibilityStatus()
+        if !hasAccessibilityAccess {
+            accessibilitySetupGuidance = true
+            beginAccessibilityTrustWatch()
+        }
     }
 
     func resetModifierShortcutState() {
@@ -894,6 +932,7 @@ final class VoiceCapture: ObservableObject {
 
     func activate(intent: VoiceCaptureIntent? = nil, fromShortcut: Bool = false) {
         guard support else { return }
+        refreshAccessibilityStatus()
         guard enabled else {
             if !fromShortcut { SettingsNavigation.revealVoiceCapture() }
             return
@@ -915,8 +954,17 @@ final class VoiceCapture: ObservableObject {
         case .listening:
             finish()
         case .ready:
-            transition(.opening)
-            operation = Task { await openSavedScratch() }
+            if resolvedIntent == .dictate {
+                dismiss()
+                activeIntent = .dictate
+                begin()
+            } else {
+                transition(.opening)
+                operation = Task { await openSavedScratch() }
+            }
+        case .checking where resolvedIntent == activeIntent,
+             .starting where resolvedIntent == activeIntent:
+            cancel()
         case .copied, .inserted, .insertedAndCopied, .copiedFallback:
             dismiss()
             activeIntent = resolvedIntent
@@ -940,8 +988,8 @@ final class VoiceCapture: ObservableObject {
         let token = UUID()
         id = token
         if presentWindows, windows.hasBlockingSheet {
-            transition(.issue(.blocked))
             windows.showStatus()
+            transition(.issue(.blocked))
             return
         }
         activatedAt = .now
@@ -964,7 +1012,8 @@ final class VoiceCapture: ObservableObject {
             capturedInAppEditor = VoiceTextInsertion.captureInAppEditor(window: targetEditorWindow, responder: targetEditorResponder)
         } else {
             targetApplication = frontmostApplicationProvider().flatMap { $0 == .current ? nil : $0 }
-            capturedExternalTarget = presentWindows && activeIntent == .dictate && dictationDelivery == .insertAtCursor
+            let deferExternalCapture = input.authorization() == .notDetermined
+            capturedExternalTarget = !deferExternalCapture && presentWindows && activeIntent == .dictate && dictationDelivery == .insertAtCursor
                 ? targetApplication.flatMap { VoiceTextInsertion.captureTarget($0) } : nil
             targetEditorWindow = nil
             targetEditorResponder = nil
@@ -976,8 +1025,8 @@ final class VoiceCapture: ObservableObject {
             transition(.issue(.secureInputBlocked))
             return
         }
-        transition(.checking)
         if presentWindows { windows.showStatus() }
+        transition(.checking)
         observeResources()
 
         operation = Task {
@@ -1004,6 +1053,21 @@ final class VoiceCapture: ObservableObject {
                 guard granted else {
                     transition(.issue(.permission))
                     return
+                }
+                // Let the previous application regain key focus after the TCC dialog closes
+                // before creating the FocusWatch snapshot for Dictate insertion.
+                if presentWindows && activeIntent == .dictate && dictationDelivery == .insertAtCursor && !startedInRasc {
+                    do { try await Task.sleep(for: .milliseconds(160)) } catch { return }
+                    guard owns(token) else { return }
+                    if targetApplication == nil, !isCurrentAppFrontmost(),
+                       let frontmost = frontmostApplicationProvider(), frontmost != .current {
+                        targetApplication = frontmost
+                    }
+                    capturedExternalTarget = targetApplication.flatMap { VoiceTextInsertion.captureTarget($0) }
+                    if VoiceTextInsertion.secureInputActive || capturedExternalTarget?.isSecure == true {
+                        transition(.issue(.secureInputBlocked))
+                        return
+                    }
                 }
             default:
                 transition(.issue(.permission))
@@ -1376,6 +1440,9 @@ final class VoiceCapture: ObservableObject {
         VoiceTextInsertion.copy(text, to: pasteboard)
         lastFallbackReason = reason
         transition(.copiedFallback)
+        if reason == .noAccessibilityPermission && presentWindows {
+            beginAccessibilityTrustWatch()
+        }
         scheduleDeliveryDismiss(.copiedFallback, after: .seconds(4))
     }
 
@@ -1583,6 +1650,32 @@ final class VoiceCapture: ObservableObject {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
             NSWorkspace.shared.open(url)
         }
+        beginMicrophonePermissionWatch()
+    }
+
+    func refreshMicrophonePermissionStatusIfNeeded() {
+        guard phase == .issue(.permission), input.authorization() == .authorized else { return }
+        microphoneWatchTask?.cancel()
+        microphoneWatchTask = nil
+        dismiss()
+    }
+
+    private func beginMicrophonePermissionWatch(timeout: Duration = .seconds(90)) {
+        refreshMicrophonePermissionStatusIfNeeded()
+        guard phase == .issue(.permission), microphoneWatchTask == nil else { return }
+        microphoneWatchTask = Task { [weak self] in
+            let deadline = ContinuousClock.now.advanced(by: timeout)
+            while !Task.isCancelled, ContinuousClock.now < deadline {
+                do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+                guard let self, !Task.isCancelled, self.phase == .issue(.permission) else {
+                    self?.microphoneWatchTask = nil
+                    return
+                }
+                self.refreshMicrophonePermissionStatusIfNeeded()
+                if self.phase != .issue(.permission) { return }
+            }
+            self?.microphoneWatchTask = nil
+        }
     }
 
     private func owns(_ token: UUID) -> Bool {
@@ -1593,6 +1686,8 @@ final class VoiceCapture: ObservableObject {
         clearCancelConfirmation()
         deliveryDismissTask?.cancel()
         deliveryDismissTask = nil
+        microphoneWatchTask?.cancel()
+        microphoneWatchTask = nil
         targetApplication = nil
         capturedExternalTarget = nil
         targetEditorWindow = nil

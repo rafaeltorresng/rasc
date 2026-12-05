@@ -360,6 +360,9 @@ struct SettingsView: View {
                         .padding(.vertical, 10)
                 }
             }
+            .onChange(of: launchAtLoginError) { _, message in
+                if let message { RascAccessibility.announce(message) }
+            }
 
             SettingsSectionCard(title: "Local Storage") {
                 SettingsRow(
@@ -393,6 +396,9 @@ struct SettingsView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
                 }
+            }
+            .onChange(of: databaseBackupFeedback) { _, message in
+                if let message { RascAccessibility.announce(message) }
             }
 
             SettingsSectionCard(title: "About & Privacy") {
@@ -438,18 +444,21 @@ struct SettingsView: View {
                 if updaterState.isConfigured {
                     SettingsRowDivider()
 
-                    Toggle(
-                        "Check for updates automatically",
-                        isOn: Binding(
-                            get: { updaterState.automaticallyChecksForUpdates },
-                            set: { updaterState.setAutomaticallyChecksForUpdates($0) }
+                    SettingsRow(
+                        title: "Check for updates automatically",
+                        subtitle: "Download update info silently in the background."
+                    ) {
+                        Toggle(
+                            "Check for updates automatically",
+                            isOn: Binding(
+                                get: { updaterState.automaticallyChecksForUpdates },
+                                set: { updaterState.setAutomaticallyChecksForUpdates($0) }
+                            )
                         )
-                    )
-                    .toggleStyle(.switch)
-                    .font(.system(size: 13))
-                    .foregroundStyle(palette.noteText(for: colorScheme))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .accessibilityHint("Automatically check for app updates in the background.")
+                    }
                 }
 
                 SettingsRowDivider()
@@ -487,6 +496,7 @@ struct SettingsView: View {
                             Text("Source on GitHub")
                             Image(systemName: "arrow.up.forward")
                                 .font(.system(size: 10, weight: .semibold))
+                                .accessibilityHidden(true)
                         }
                     }
                     .buttonStyle(SettingsPillButtonStyle())
@@ -511,7 +521,7 @@ struct SettingsView: View {
     }
 
     private var appVersionSummary: String {
-        let short = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.2.1"
+        let short = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.2.2"
         let build = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? ""
         return build.isEmpty ? "Version \(short)" : "Version \(short) (\(build))"
     }
@@ -585,9 +595,23 @@ struct SettingsView: View {
                             }
                             .buttonStyle(SettingsPillButtonStyle())
                         }
+                        if voiceCapture.accessibilitySetupGuidance {
+                            Text(voiceCapture.accessibilitySetupInstructions)
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(palette.secondaryText(for: colorScheme))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityLabel("Accessibility setup: \(voiceCapture.accessibilitySetupInstructions)")
+                        }
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
+                    .onAppear { voiceCapture.beginAccessibilityTrustWatch() }
+                    .onDisappear { voiceCapture.stopAccessibilityTrustWatch() }
+                    .onChange(of: voiceCapture.accessibilitySetupGuidance) { _, shown in
+                        if shown {
+                            RascAccessibility.announce(voiceCapture.accessibilitySetupInstructions)
+                        }
+                    }
                 }
             }
             .id(SettingsNavigation.keyboardShortcutsID)
@@ -1220,6 +1244,7 @@ private struct InternalShortcutEditor: View {
                 .onHover { isHovered = $0 }
                 .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
                 .accessibilityLabel("\(command.title) shortcut")
+                .accessibilityValue(model.isRecording ? "Recording" : store.displayString(for: command))
                 .accessibilityHint(model.isRecording ? "Type the new shortcut, or Escape to cancel" : "Activate to record a new shortcut")
             }
 
@@ -1344,6 +1369,7 @@ private struct SettingsTabButton: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         Button(action: action) {
@@ -1376,9 +1402,16 @@ private struct SettingsTabButton: View {
                         .fill(palette.raisedFill(for: colorScheme).opacity(0.65))
                 }
             }
+            .overlay {
+                if isFocused {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(palette.focus(for: colorScheme).opacity(0.85), lineWidth: 1.5)
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
+        .focused($isFocused)
         .onHover { isHovered = $0 }
         .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
         .accessibilityLabel(tab.title)

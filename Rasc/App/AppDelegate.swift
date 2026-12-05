@@ -243,6 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 VoiceCapture.shared.refreshAccessibilityStatus()
+                VoiceCapture.shared.refreshMicrophonePermissionStatusIfNeeded()
                 self?.refreshGlobalModifierDispatcher()
             }
         }
@@ -252,6 +253,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     private func triggerScratchpadShortcut() {
         Task { @MainActor [weak self] in
             guard let self else { return }
+            if self.bootstrap.hasLoadFailure {
+                self.bootstrap.retryIfFailed()
+                return
+            }
             if self.onboardingCoordinator.shouldFlashShortcutKeycap() {
                 self.onboardingCoordinator.flashShortcutKeycap()
             }
@@ -265,7 +270,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
 
     private func triggerHomeShortcut() {
         Task { @MainActor [weak self] in
-            await self?.bootstrap.toggleHome()
+            guard let self else { return }
+            if self.bootstrap.hasLoadFailure {
+                self.bootstrap.retryIfFailed()
+                return
+            }
+            await self.bootstrap.toggleHome()
         }
     }
 
@@ -414,6 +424,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
 
     func menuBarOpenScratch() {
         Task { @MainActor in
+            if onboardingCoordinator.shouldInterceptPanelToggle(),
+               await onboardingCoordinator.handleGlobalShortcut() {
+                return
+            }
             await bootstrap.awaitPanel()?.show()
         }
     }

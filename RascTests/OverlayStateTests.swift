@@ -580,4 +580,44 @@ struct CommandPaletteDestructiveGateTests {
         #expect(session.focusRequest == focusBefore + 1)
         #expect(!session.handleEscape())
     }
+
+    @Test
+    func openCommandPaletteIsIgnoredWhileRefinementPreviewIsActive() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+
+        let session = ScratchpadSession(
+            repository: fixture.repository,
+            refinementProvider: PaletteGuardRefinementProvider(),
+            userDefaults: fixture.userDefaults
+        )
+        session.text = "raw sentence"
+        session.startRefinement()
+
+        let deadline = Date().addingTimeInterval(2)
+        while session.surface != .refinementPreview, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(session.surface == .refinementPreview)
+
+        session.openCommandPalette()
+        #expect(session.surface == .refinementPreview)
+        #expect(session.refinementPreview != nil)
+    }
+}
+
+private struct PaletteGuardRefinementProvider: RefinementProvider {
+    let metadata = RefinementMetadata(
+        provider: "test",
+        modelIdentifier: "test-v1",
+        promptVersion: "test"
+    )
+
+    func availability(for _: RefinementRequest) async -> RefinementAvailability {
+        .available
+    }
+
+    func refine(_: RefinementRequest) async throws -> RefinementResult {
+        RefinementResult(decision: .changed, kind: .messyText, text: "Refined sentence.")
+    }
 }

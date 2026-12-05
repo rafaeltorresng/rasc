@@ -56,29 +56,41 @@ struct OnboardingView: View {
                             .frame(maxWidth: OnboardingLayout.contentMaxWidth)
                             .padding(.horizontal, 32)
                             .padding(.vertical, 26)
+                            .transition(RascMotion.stageTransition(reduceMotion: reduceMotion))
+                            .id(stageTransitionKey)
                     }
                     .frame(maxWidth: .infinity, minHeight: 540)
                 }
             }
-            .transition(RascMotion.stageTransition(reduceMotion: reduceMotion))
-            .id(stageTransitionKey)
         }
-        // One exact frame for every step: the window never resizes or moves
-        // during the normal flow. The scroll view remains the fallback on very
-        // small displays and at large accessibility text sizes.
+        // Ideal size matches the standard onboarding frame; shrinks cleanly to
+        // onboardingMinimum and scrolls when needed on smaller displays or larger text.
         .frame(
-            width: RascWindowMetrics.onboarding.width,
-            height: RascWindowMetrics.onboarding.height
+            minWidth: RascWindowMetrics.onboardingMinimum.width,
+            idealWidth: RascWindowMetrics.onboarding.width,
+            maxWidth: .infinity,
+            minHeight: RascWindowMetrics.onboardingMinimum.height,
+            idealHeight: RascWindowMetrics.onboarding.height,
+            maxHeight: .infinity
         )
         .tint(Color.primary)
         .animation(RascMotion.surface(reduceMotion: reduceMotion), value: stageTransitionKey)
         .onAppear {
             focusCurrentStep()
+            announceCurrentStep()
             coordinator.refreshEnvironmentSync()
+            coordinator.beginAccessibilityTrustWatchIfNeeded()
+        }
+        .onDisappear {
+            coordinator.stopAccessibilityTrustWatch()
         }
         .onChange(of: stageTransitionKey) {
             focusCurrentStep()
             announceCurrentStep()
+            coordinator.beginAccessibilityTrustWatchIfNeeded()
+        }
+        .onChange(of: voiceCapture.hasAccessibilityAccess) { _, _ in
+            coordinator.refreshEnvironmentSync()
         }
         .onGlobalShortcutChange {
             shortcutRevision += 1
@@ -89,6 +101,13 @@ struct OnboardingView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             coordinator.refreshEnvironmentSync()
+        }
+        .onExitCommand {
+            if coordinator.presentedStep == .completion {
+                coordinator.finish()
+            } else if coordinator.isReplaying || coordinator.presentedStep == .welcome {
+                coordinator.skipSetup()
+            }
         }
     }
 
@@ -201,6 +220,7 @@ struct OnboardingView: View {
                         .foregroundStyle(palette.noteText(for: colorScheme))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
 
                     Text(welcomeSubtitle)
                         .font(.system(size: 14))
@@ -259,6 +279,7 @@ struct OnboardingView: View {
                     .tracking(-0.4)
                     .foregroundStyle(palette.noteText(for: colorScheme))
                     .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
 
                 Text(
                     coordinator.environment.isVoiceSupported
@@ -294,7 +315,7 @@ struct OnboardingView: View {
                         showsClearButton: false
                     )
                     .scaleEffect(coordinator.shortcutKeycapPressed && !reduceMotion ? 0.96 : 1)
-                    .animation(RascMotion.keycapPress, value: coordinator.shortcutKeycapPressed)
+                    .animation(reduceMotion ? nil : RascMotion.keycapPress, value: coordinator.shortcutKeycapPressed)
                 }
 
                 if coordinator.needsAccessibilityForScratchpadShortcut {
@@ -315,6 +336,7 @@ struct OnboardingView: View {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
                         .frame(width: 20, height: 20)
+                        .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(coordinator.environment.isVoiceSupported ? "Write or speak in the same space" : "Autosaves on every keystroke")
@@ -376,6 +398,7 @@ struct OnboardingView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 12, weight: .semibold))
+                        .accessibilityHidden(true)
                     Text("Saved automatically")
                         .font(.caption.weight(.semibold))
                 }
@@ -389,6 +412,7 @@ struct OnboardingView: View {
                     .tracking(-0.4)
                     .foregroundStyle(palette.noteText(for: colorScheme))
                     .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
 
                 Text("Press \(shortcutLabel) anytime to pick up where you left off.")
                     .font(.system(size: 13.5))
@@ -463,6 +487,7 @@ struct OnboardingView: View {
                     .font(.system(size: 24, weight: .medium))
                     .tracking(-0.4)
                     .foregroundStyle(palette.noteText(for: colorScheme))
+                    .accessibilityAddTraits(.isHeader)
 
                 Text("Two ways to speak. Audio stays on your Mac, even offline.")
                     .font(.system(size: 13.5))
@@ -544,9 +569,13 @@ struct OnboardingView: View {
                                 .textFieldStyle(.roundedBorder)
                                 .font(.callout)
                                 .focused($dictationPracticeFocused)
+                                .accessibilityLabel("Try Dictate here")
+                                .onSubmit { dictationPracticeFocused = false }
                                 .onAppear {
                                     DispatchQueue.main.async {
-                                        dictationPracticeFocused = true
+                                        if !coordinator.needsAccessibilityForVoiceSetup && coordinator.environment.isMicrophoneAuthorized {
+                                            dictationPracticeFocused = true
+                                        }
                                     }
                                 }
                                 .onChange(of: dictationPracticeFocused) { _, focused in
@@ -568,7 +597,7 @@ struct OnboardingView: View {
                     }
                     .buttonStyle(OnboardingProminentButtonStyle(fullWidth: false))
                     .frame(minWidth: OnboardingLayout.ctaMinWidth)
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(dictationPracticeFocused ? nil : .defaultAction)
                     .focused($focusedTarget, equals: .voiceContinue)
                 } else {
                     Button("Enable Voice") {
@@ -576,7 +605,7 @@ struct OnboardingView: View {
                     }
                     .buttonStyle(OnboardingProminentButtonStyle(fullWidth: false))
                     .frame(minWidth: OnboardingLayout.ctaMinWidth)
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(dictationPracticeFocused ? nil : .defaultAction)
                     .focused($focusedTarget, equals: .voiceContinue)
                 }
 
@@ -647,14 +676,17 @@ struct OnboardingView: View {
                         .foregroundStyle(secondaryText)
                     ProgressView(value: Double(min(downloaded, max(total, 1))), total: Double(max(total, 1)))
                         .frame(width: 96)
+                        .accessibilityLabel("Downloading speech model")
+                        .accessibilityValue("\(formattedSize(downloaded)) of \(formattedSize(total))")
                 }
             case .preparing, .importing:
                 HStack(spacing: 6) {
-                    ProgressView().controlSize(.small)
+                    ProgressView().controlSize(.small).accessibilityHidden(true)
                     Text("Preparing…")
                         .font(.caption)
                         .foregroundStyle(secondaryText)
                 }
+                .accessibilityElement(children: .combine)
             case .installed:
                 Text(voiceCapture.enabled ? "Ready" : "Installed")
                     .font(.caption.weight(.medium))
@@ -753,6 +785,7 @@ struct OnboardingView: View {
                     .font(.system(size: 24, weight: .medium))
                     .tracking(-0.4)
                     .foregroundStyle(palette.noteText(for: colorScheme))
+                    .accessibilityAddTraits(.isHeader)
 
                 Text(completionSubtitle)
                     .font(.system(size: 13.5))

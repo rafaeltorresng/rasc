@@ -48,6 +48,9 @@ final class AppBootstrap {
                 controller.onDidHide = { [weak self] in
                     self?.reloadHomeIfVisible()
                 }
+                controller.onNotesMutated = { [weak self] in
+                    self?.reloadHomeIfVisible()
+                }
                 panelController = controller
                 hasLoadFailure = false
                 VoiceCapture.shared.connect(repository: repository)
@@ -103,6 +106,11 @@ final class AppBootstrap {
                 NSWorkspace.shared.open(databaseURL.deletingLastPathComponent())
             }
         }
+    }
+
+    func retryIfFailed() {
+        guard hasLoadFailure, loadTask == nil else { return }
+        start()
     }
 
     func panelIfReady() -> PanelController? {

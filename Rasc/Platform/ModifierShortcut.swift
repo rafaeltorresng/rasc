@@ -181,6 +181,12 @@ final class ModifierShortcutMonitor {
     private var recognizers: [ModifierShortcut: ModifierTapRecognizer] = [:]
     private var handlers: [ModifierShortcut: () -> Void] = [:]
     private var lastFlags: NSEvent.ModifierFlags = []
+    private let trustProvider: () -> Bool
+    private var startedWithTrust = false
+
+    init(trustProvider: @escaping () -> Bool = { AXIsProcessTrusted() }) {
+        self.trustProvider = trustProvider
+    }
 
     var isSuspended = false {
         didSet {
@@ -195,6 +201,7 @@ final class ModifierShortcutMonitor {
 
     var isRunning: Bool { globalMonitor != nil || localMonitor != nil }
     var isMonitoringScroll: Bool { globalScrollMonitor != nil || localScrollMonitor != nil }
+    private(set) var monitorGeneration = 0
 
     deinit {
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
@@ -214,11 +221,16 @@ final class ModifierShortcutMonitor {
             stop()
             return
         }
-        if isRunning, Set(bindings.keys) == Set(recognizers.keys) {
+        let currentlyTrusted = trustProvider()
+        // Recreate the global monitor whenever Accessibility trust flips so
+        // pre-grant dead global monitors begin receiving external events live.
+        if isRunning, Set(bindings.keys) == Set(recognizers.keys), currentlyTrusted == startedWithTrust {
             handlers = bindings
             return
         }
         stop()
+        startedWithTrust = currentlyTrusted
+        monitorGeneration &+= 1
         recognizers = Dictionary(uniqueKeysWithValues: bindings.keys.map { ($0, ModifierTapRecognizer(shortcut: $0)) })
         handlers = bindings
         lastFlags = currentFlags()
@@ -283,6 +295,7 @@ final class ModifierShortcutMonitor {
         recognizers = [:]
         handlers = [:]
         lastFlags = []
+        startedWithTrust = false
     }
 
     func reset() {

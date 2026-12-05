@@ -746,7 +746,7 @@ final class ScratchpadSession {
     }
 
     func openCommandPalette() {
-        guard acceptanceTask == nil else { return }
+        guard acceptanceTask == nil, surface != .refinementPreview else { return }
         completionFailure = nil
         commandPaletteCompletionEligible = surface == .editor || surface == .message
         dismissTransientSurfaces(except: .commandPalette)

@@ -70,6 +70,7 @@ final class HomeSession {
     private let discoveryStore: OnboardingStore
     private let calendar: Calendar
     private var reloadTask: Task<Void, Never>?
+    private var discardBannerDismissTask: Task<Void, Never>?
     private var now: Date
 
     init(
@@ -337,6 +338,7 @@ final class HomeSession {
         }
         lastDiscardBatch = receipts
         lastDiscard = nil
+        scheduleDiscardBannerDismiss()
         if let undoManager {
             let actionName = receipts.count == 1 ? "Discard Thought" : "Discard \(receipts.count) Thoughts"
             let registration = DiscardUndoRegistration(manager: undoManager, actionName: actionName) { [weak self] in
@@ -356,7 +358,11 @@ final class HomeSession {
         do {
             let restored = try await repository.restoreDiscards(batch)
             for receipt in batch { removeDiscardUndoRegistration(for: receipt.id)?.invalidate() }
-            if lastDiscardBatch == batch { lastDiscardBatch = [] }
+            if lastDiscardBatch == batch {
+                lastDiscardBatch = []
+                discardBannerDismissTask?.cancel()
+                discardBannerDismissTask = nil
+            }
             actionErrorMessage = nil
             if restored.contains(where: \.isKept) { showsAllKept = true }
             selectedNoteIDs = Set(restored.map(\.id))
@@ -395,6 +401,7 @@ final class HomeSession {
         if let receipt {
             lastDiscard = receipt
             lastDiscardBatch = []
+            scheduleDiscardBannerDismiss()
             selectedNoteIDs.remove(id)
             if selectionAnchorID == id { selectionAnchorID = nil }
             if let undoManager {
@@ -415,13 +422,35 @@ final class HomeSession {
         do {
             let note = try await repository.restoreDiscard(receipt)
             removeDiscardUndoRegistration(for: receipt.id)?.invalidate()
-            if lastDiscard == receipt { lastDiscard = nil }
+            if lastDiscard == receipt {
+                lastDiscard = nil
+                discardBannerDismissTask?.cancel()
+                discardBannerDismissTask = nil
+            }
             actionErrorMessage = nil
             selectedNoteID = note.id
             if note.isKept { showsAllKept = true }
             await reloadImmediately()
         } catch {
             actionErrorMessage = "Couldn't restore this thought. Try Undo again."
+        }
+    }
+
+    func dismissDiscardBanner() {
+        discardBannerDismissTask?.cancel()
+        discardBannerDismissTask = nil
+        lastDiscard = nil
+        lastDiscardBatch = []
+    }
+
+    private func scheduleDiscardBannerDismiss() {
+        discardBannerDismissTask?.cancel()
+        discardBannerDismissTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            guard let self else { return }
+            self.lastDiscard = nil
+            self.lastDiscardBatch = []
+            self.discardBannerDismissTask = nil
         }
     }
 

@@ -97,6 +97,39 @@ verify_app() {
     fi
   fi
 
+  local frameworks_dir="${app_path}/Contents/Frameworks"
+  if [[ -d "${frameworks_dir}" ]]; then
+    while IFS= read -r -d '' dylib; do
+      echo "==> Verifying embedded dylib $(basename "${dylib}")"
+      codesign --verify --strict --verbose=2 "${dylib}"
+      local dylib_sig
+      dylib_sig="$(codesign --display --verbose=4 "${dylib}" 2>&1)"
+      if ! grep -q "^TeamIdentifier=${team_id}$" <<<"${dylib_sig}" \
+        || ! grep -Eq '^.*flags=.*runtime' <<<"${dylib_sig}" \
+        || ! grep -q '^Timestamp=' <<<"${dylib_sig}"; then
+        echo "error: embedded dylib $(basename "${dylib}") must carry TeamIdentifier=${team_id}, hardened runtime, and timestamp" >&2
+        exit 1
+      fi
+    done < <(find "${frameworks_dir}" -maxdepth 1 -type f -name '*.dylib' -print0)
+  fi
+
+  local resources_dir="${app_path}/Contents/Resources"
+  if [[ -d "${resources_dir}" ]]; then
+    while IFS= read -r -d '' bundle; do
+      if [[ -d "${bundle}/Contents/_CodeSignature" || -d "${bundle}/_CodeSignature" ]]; then
+        echo "==> Verifying signed resource bundle $(basename "${bundle}")"
+        codesign --verify --strict --verbose=2 "${bundle}"
+        local bundle_sig
+        bundle_sig="$(codesign --display --verbose=4 "${bundle}" 2>&1)"
+        if ! grep -q "^TeamIdentifier=${team_id}$" <<<"${bundle_sig}" \
+          || ! grep -q '^Timestamp=' <<<"${bundle_sig}"; then
+          echo "error: signed resource bundle $(basename "${bundle}") must carry TeamIdentifier=${team_id} and timestamp" >&2
+          exit 1
+        fi
+      fi
+    done < <(find "${resources_dir}" -maxdepth 1 -type d -name '*.bundle' -print0)
+  fi
+
   echo "==> entitlements"
   codesign --display --entitlements :- "${app_path}" | plutil -p -
 
@@ -115,12 +148,18 @@ verify_app() {
     echo "error: unexpected network entitlements" >&2
     exit 1
   fi
+  if plutil -p - <<<"${entitlements}" | grep -Eq '"com.apple.security.cs.disable-library-validation" => (1|true)'; then
+    echo "error: Developer ID builds must rely on Apple Library Validation without disable-library-validation" >&2
+    exit 1
+  fi
 
+  local expected_version="${RASC_EXPECTED_VERSION:-$(marketing_version_from_project)}"
+  local expected_build="${RASC_EXPECTED_BUILD:-$(build_number_from_project)}"
   local info="${app_path}/Contents/Info.plist"
   if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${info}")" != "${BUNDLE_ID}" ]] \
-    || [[ "$(marketing_version_from_app "${app_path}")" != "$(marketing_version_from_project)" ]] \
-    || [[ "$(build_number_from_app "${app_path}")" != "$(build_number_from_project)" ]]; then
-    echo "error: bundle identifier, version or build differs from the source candidate" >&2
+    || [[ "$(marketing_version_from_app "${app_path}")" != "${expected_version}" ]] \
+    || [[ "$(build_number_from_app "${app_path}")" != "${expected_build}" ]]; then
+    echo "error: bundle identifier, version or build differs from expected (${BUNDLE_ID} ${expected_version} build ${expected_build})" >&2
     exit 1
   fi
   if find "${app_path}" \( -name '*.xctest' -o -name '*.sqlite' -o -name '*.sqlite-wal' -o -name 'RefinementEvals.v1.json' -o -name '*.debug.dylib' \) -print -quit | grep -q .; then

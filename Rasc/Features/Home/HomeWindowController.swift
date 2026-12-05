@@ -83,6 +83,7 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
         self.session = session
         if !wasVisible {
             session.browseView = .thoughts
+            session.searchQuery = ""
             session.recordHomeVisit()
         }
         session.requestSearchFocus()

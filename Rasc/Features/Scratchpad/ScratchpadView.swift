@@ -92,7 +92,14 @@ struct ScratchpadView: View {
             }
         }
         .onChange(of: session.surface) { _, surface in
-            if surface == .refinementPreview { RascAccessibility.announce("Refinement preview. Compare the suggestion with your original before accepting.") }
+            if surface != .editor {
+                ListTextView.closeAllPreviews()
+            }
+            if surface == .refinementPreview {
+                RascAccessibility.announce("Refinement preview. Compare the suggestion with your original before accepting.")
+            } else if surface == .refining {
+                RascAccessibility.announce("Refining")
+            }
         }
         .onChange(of: session.previewMode) { _, _ in
             if session.surface == .refinementPreview {
@@ -110,6 +117,12 @@ struct ScratchpadView: View {
         }
         .onChange(of: session.transientFeedback) { _, feedback in
             if let feedback { RascAccessibility.announce(feedback) }
+        }
+        .onChange(of: session.lastDiscard) { _, receipt in
+            if receipt != nil { RascAccessibility.announce("Thought discarded. Undo is available.") }
+        }
+        .onChange(of: session.discardRestoreErrorMessage) { _, error in
+            if let error { RascAccessibility.announce(error) }
         }
     }
 
@@ -230,6 +243,7 @@ struct ScratchpadView: View {
                 Circle()
                     .fill(palette.keepAccent(for: colorScheme))
                     .frame(width: 5, height: 5)
+                    .accessibilityHidden(true)
             }
             Text(text)
                 .font(.caption.weight(.medium))
@@ -1094,17 +1108,19 @@ final class ListTextView: NSTextView {
             window.title = "Image"
             window.level = self.window?.level ?? .normal
             window.isReleasedWhenClosed = false
-            let scroll = NSScrollView(frame: NSRect(origin: .zero, size: size))
-            scroll.hasVerticalScroller = true
-            scroll.hasHorizontalScroller = true
-            scroll.autoresizingMask = [.width, .height]
             let imageSize = NSSize(width: image.width, height: image.height)
-            let view = NSImageView(frame: NSRect(origin: .zero, size: imageSize))
+            let fitScale = min(1.0, min(size.width / max(imageSize.width, 1), size.height / max(imageSize.height, 1)))
+            let fittedSize = NSSize(
+                width: max(1, floor(imageSize.width * fitScale)),
+                height: max(1, floor(imageSize.height * fitScale))
+            )
+            let view = NSImageView(frame: NSRect(origin: .zero, size: fittedSize))
             view.image = NSImage(cgImage: image, size: imageSize)
-            view.imageScaling = .scaleNone
+            view.imageScaling = .scaleProportionallyDown
+            view.autoresizingMask = [.width, .height]
             view.setAccessibilityLabel("Image preview")
-            scroll.documentView = view
-            window.contentView = scroll
+            window.contentView = view
+            window.setContentSize(fittedSize)
             window.center()
             self.previewWindow?.close()
             self.previewWindow = window

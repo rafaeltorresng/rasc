@@ -95,6 +95,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     var onVoiceDictate: (() -> Void)?
     var onVoiceCaptureShortcut: ((NSEvent) -> Bool)?
     var onDidHide: (() -> Void)?
+    var onNotesMutated: (() -> Void)?
 
     var scratchpadGuidance: OnboardingScratchpadGuidance = .inactive {
         didSet {
@@ -276,6 +277,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     func keepActiveNote() async {
         do {
             let outcome = try await session.keepActiveNote()
+            onNotesMutated?()
             onboardingDelegate?.sessionDidKeepNote()
             if outcome == .keptShouldHide {
                 let keptIdentity = session.editorIdentity
@@ -299,6 +301,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     func unkeepActiveNote() async {
         do {
             try await session.unkeepActiveNote()
+            onNotesMutated?()
         } catch {
             session.reportCompletionFailure(.unkeep)
         }
@@ -334,6 +337,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     func discardActiveNote() async {
         do {
             try await session.discardActiveNote(undoManager: panel.undoManager)
+            onNotesMutated?()
         } catch {
             session.reportCompletionFailure(.discard)
         }
@@ -430,11 +434,12 @@ final class PanelController: NSObject, NSWindowDelegate {
         guard presentationGeneration == generation else { return }
 
         stopOcclusionMonitoring()
-        windowFrameStore.save(panel)
 
-        let shouldRestorePreviousApplication = restorePreviousApplication && NSApp.isActive && panel.isKeyWindow
+        let shouldRestorePreviousApplication = restorePreviousApplication && NSApp.isActive
 
         panel.orderOut(nil)
+        resizePanelForTransientSurface(allowWhileHiding: true)
+        windowFrameStore.save(panel)
 
         if shouldRestorePreviousApplication {
             previousApplication?.activate(options: [])
@@ -516,7 +521,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// Keep the transient panel compact when only a few rows are on screen.
     /// Switching surfaces must never move a panel the user sized themselves:
     /// auto-sizing applies only to the default height or the last height we set.
-    private func resizePanelForTransientSurface() {
+    private func resizePanelForTransientSurface(allowWhileHiding: Bool = false) {
+        if isHiding && !allowWhileHiding { return }
         let currentHeight = panel.frame.size.height
         let isUserSized = currentHeight != RascWindowMetrics.scratchpadDefault.height
             && abs(currentHeight - (lastAutoHeight ?? -1)) > 0.5
@@ -912,7 +918,11 @@ final class PanelController: NSObject, NSWindowDelegate {
             Task { await exportActiveThought() }
         case .exportThoughts:
             session.closeCommandPalette()
-            Task { await noteExport.exportThoughts(from: panel, prepare: prepareThoughtsForExport) }
+            Task { [weak self] in
+                guard let self else { return }
+                await self.noteExport.exportThoughts(from: self.panel, prepare: self.prepareThoughtsForExport)
+                self.focusActiveSurface()
+            }
         case .discardNote:
             Task { await discardActiveNote() }
         case .newScratch:
@@ -927,7 +937,14 @@ final class PanelController: NSObject, NSWindowDelegate {
         case .dictate:
             session.closeCommandPalette()
             focusActiveSurface()
-            DispatchQueue.main.async { [weak self] in
+            Task { @MainActor [weak self] in
+                for _ in 0..<12 {
+                    guard let self else { return }
+                    if self.panel.firstResponder is ListTextView || self.session.surface != .editor {
+                        break
+                    }
+                    try? await Task.sleep(for: .milliseconds(10))
+                }
                 self?.onVoiceDictate?()
             }
         case .openHome:

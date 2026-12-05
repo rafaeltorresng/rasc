@@ -32,19 +32,22 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     private var voiceItems: [NSMenuItem] = []
+    private var noteRequiringItems: [NSMenuItem] = []
     private var storageRecoveryItem: NSMenuItem?
     private var updatesItem: NSMenuItem?
+    private var baseIconImage: NSImage?
 
     private func configureMenu() {
-        guard let button = statusItem.button else { return }
+        guard statusItem.button != nil else { return }
 
         if let image = NSImage(named: "MenuBarIcon") {
-            button.image = image
+            image.isTemplate = true
+            baseIconImage = image
         } else if let fallback = NSImage(systemSymbolName: "note.text", accessibilityDescription: nil) {
             fallback.isTemplate = true
-            button.image = fallback
+            baseIconImage = fallback
         }
-        button.setAccessibilityLabel("Rasc")
+        observeUpdaterBadge()
 
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -65,6 +68,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             keyEquivalent: ""
         )
         scratch.setShortcut(for: .toggleScratchpad)
+        noteRequiringItems.append(scratch)
         menu.addItem(scratch)
         let home = makeItem(
             title: "Open Home",
@@ -72,19 +76,24 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             keyEquivalent: ""
         )
         home.setShortcut(for: .toggleHome)
+        noteRequiringItems.append(home)
         menu.addItem(home)
-        menu.addItem(makeItem(
+        let newScratchItem = makeItem(
             title: "New Scratch",
             action: #selector(newScratch),
             keyEquivalent: "n",
             modifierMask: .command
-        ))
-        menu.addItem(makeItem(
+        )
+        noteRequiringItems.append(newScratchItem)
+        menu.addItem(newScratchItem)
+        let searchItem = makeItem(
             title: "Search thoughts",
             action: #selector(openSearch),
             keyEquivalent: "p",
             modifierMask: .command
-        ))
+        )
+        noteRequiringItems.append(searchItem)
+        menu.addItem(searchItem)
         if VoiceCapture.isSupported {
             voiceItems = [
                 makeItem(title: "Voice to Scratchpad…", action: #selector(voiceToScratchpad), keyEquivalent: ""),
@@ -94,11 +103,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             voiceItems.forEach(menu.addItem)
         }
         menu.addItem(.separator())
-        menu.addItem(makeItem(
+        let exportItem = makeItem(
             title: "Export Thoughts…",
             action: #selector(exportThoughts),
             keyEquivalent: ""
-        ))
+        )
+        noteRequiringItems.append(exportItem)
+        menu.addItem(exportItem)
         menu.addItem(makeItem(
             title: "Settings…",
             action: #selector(openSettings),
@@ -171,10 +182,69 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         return item
     }
 
+    private func observeUpdaterBadge() {
+        withObservationTracking {
+            _ = AppUpdaterState.shared.availableUpdate
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.refreshStatusButtonAppearance()
+                self?.observeUpdaterBadge()
+            }
+        }
+        refreshStatusButtonAppearance()
+    }
+
+    func refreshStatusButtonAppearance() {
+        guard let button = statusItem.button, let baseImage = baseIconImage else { return }
+        let needsRecovery = delegate?.menuBarNeedsStorageRecovery ?? false
+        let hasUpdate = AppUpdaterState.shared.availableUpdate != nil
+
+        if needsRecovery {
+            button.setAccessibilityLabel("Rasc — Notes unavailable")
+            button.toolTip = "Rasc — Notes unavailable"
+        } else if let update = AppUpdaterState.shared.availableUpdate {
+            button.setAccessibilityLabel("Rasc — Update to \(update.displayVersion) available")
+            button.toolTip = "Rasc — Update to \(update.displayVersion) available"
+        } else {
+            button.setAccessibilityLabel("Rasc")
+            button.toolTip = nil
+        }
+
+        guard hasUpdate || needsRecovery else {
+            button.image = baseImage
+            return
+        }
+
+        let badgeColor: NSColor = needsRecovery ? .systemRed : .systemOrange
+        let size = baseImage.size
+        let badged = NSImage(size: size, flipped: false) { rect in
+            if let tinted = baseImage.copy() as? NSImage {
+                tinted.isTemplate = false
+                tinted.lockFocus()
+                NSColor.labelColor.set()
+                NSRect(origin: .zero, size: size).fill(using: .sourceIn)
+                tinted.unlockFocus()
+                tinted.draw(in: rect)
+            } else {
+                baseImage.draw(in: rect)
+            }
+            let dotSize: CGFloat = 5
+            let dotRect = NSRect(x: size.width - dotSize, y: 0, width: dotSize, height: dotSize)
+            badgeColor.setFill()
+            NSBezierPath(ovalIn: dotRect).fill()
+            return true
+        }
+        badged.isTemplate = false
+        button.image = badged
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
         KeyboardShortcuts.disable(.toggleScratchpad, .toggleHome)
         GlobalModifierDispatcher.shared.isSuspended = true
-        storageRecoveryItem?.isHidden = !(delegate?.menuBarNeedsStorageRecovery ?? false)
+        let needsRecovery = delegate?.menuBarNeedsStorageRecovery ?? false
+        storageRecoveryItem?.isHidden = !needsRecovery
+        noteRequiringItems.forEach { $0.isEnabled = !needsRecovery }
+        refreshStatusButtonAppearance()
         if let available = AppUpdaterState.shared.availableUpdate {
             updatesItem?.title = "Update to \(available.displayVersion)…"
         } else {
@@ -198,23 +268,34 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
 
         scratchItem.isHidden = false
+        let isScratchIssue = {
+            if case .issue = phase { return capture.activeIntent == .scratchpad }
+            return false
+        }()
+        let isDictateIssue = {
+            if case .issue = phase { return capture.activeIntent == .dictate }
+            return false
+        }()
+
         scratchItem.title = switch phase {
         case .listening where capture.activeIntent == .scratchpad:
             "Finish Voice to Scratchpad"
         case .ready:
             "Open Captured Thought"
-        case .issue(.permission) where capture.needsMicrophoneAccess:
+        case .issue(.permission) where isScratchIssue && capture.needsMicrophoneAccess:
             "Open Microphone Settings…"
-        case .issue where capture.canRetryAudio:
+        case .issue(.persistence) where isScratchIssue:
+            "Retry Save"
+        case .issue where isScratchIssue && capture.canRetryAudio:
             "Retry Transcription"
-        case .issue:
+        case .issue where isScratchIssue:
             "Try Voice to Scratchpad Again"
         default:
             "Voice to Scratchpad"
         }
         scratchItem.isEnabled = switch phase {
         case .idle, .ready, .copied, .inserted, .insertedAndCopied, .copiedFallback, .issue:
-            true
+            !needsRecovery
         case .listening:
             capture.activeIntent == .scratchpad
         default:
@@ -225,11 +306,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         dictateItem.title = switch phase {
         case .listening where capture.activeIntent == .dictate:
             "Finish Dictation"
+        case .issue(.permission) where isDictateIssue && capture.needsMicrophoneAccess:
+            "Open Microphone Settings…"
+        case .issue where isDictateIssue && capture.canRetryAudio:
+            "Retry Transcription"
+        case .issue where isDictateIssue:
+            "Try Dictate Again"
         default:
             "Dictate"
         }
         dictateItem.isEnabled = switch phase {
-        case .idle, .copied, .inserted, .insertedAndCopied, .copiedFallback:
+        case .idle, .copied, .inserted, .insertedAndCopied, .copiedFallback, .issue:
             true
         case .listening:
             capture.activeIntent == .dictate

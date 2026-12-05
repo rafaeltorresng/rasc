@@ -1,6 +1,6 @@
 # Production runbook: Sparkle updates via Library Load Constraint (ad-hoc signed)
 
-Status: **v0.2.1/build 33 is the latest published release (2026-12-01), superseding v0.2.0/build 32 and v0.1.16/build 22; v0.1.7/build 13 was the first updater release.** Earlier feed entries (`v0.1.7`–`v0.2.0`) are retained unchanged for delta and full upgrades. The default Release build weak-links Sparkle and cannot update itself. This document is the canonical procedure for the updater-enabled build. Please read fully before publishing.
+Status: **v0.2.2/build 34 is the latest published release (2026-12-05), superseding v0.2.1/build 33, v0.2.0/build 32 and v0.1.16/build 22; v0.1.7/build 13 was the first updater release.** Earlier feed entries (`v0.1.7`–`v0.2.1`) are retained unchanged for delta and full upgrades. The default Release build weak-links Sparkle and cannot update itself. This document is the canonical procedure for the updater-enabled build. Please read fully before publishing.
 
 Audience: the maintainer preparing the next public release.
 
@@ -138,8 +138,7 @@ v0.1.5 DMG download → Gatekeeper → Open Anyway (first run only for unsigned 
   → notes, shortcuts, preferences preserved
 ```
 
-Updates are **manual**. `SUEnableAutomaticChecks=false`, `SUAutomaticallyUpdate=false`,
-`SUAllowsAutomaticUpdates=false` — both stay that way for this release.
+Automatic checks run silently in the background (`SUEnableAutomaticChecks=true`, user-configurable in Settings → General) with unsolicited modal reminders disabled (`standardUserDriverShouldHandleShowingScheduledUpdate` returns `false`). Available updates appear passively in Home, Settings, and the menu bar icon; `SUAutomaticallyUpdate=false` and `SUAllowsAutomaticUpdates=false` stay disabled so Rasc never installs updates behind the user's back.
 
 ## Clean-machine verification (mandatory before publishing)
 
@@ -298,9 +297,9 @@ cost and can remain as belt-and-braces.
 - The `disable-library-validation` entitlement is an opt-out; reviewers must
   confirm the LLC pins every shipped architecture (done by the pipeline) and
   that the default Release build remains without it.
-- `SUEnableAutomaticChecks=false`, `SUAutomaticallyUpdate=false`,
-  `SUAllowsAutomaticUpdates=false`: updates are always manual. Do
-  **not** flip them for this release.
+- `SUEnableAutomaticChecks=true`, `SUAutomaticallyUpdate=false`,
+  `SUAllowsAutomaticUpdates=false`: background checks are passive and never
+  interrupt typing or recording; installation always remains user-initiated.
 - `activeNoteID` (classic defaults domain) is not expected to survive relaunch;
   convenience state, not user data. Notes, preferences, shortcuts survive.
 
@@ -320,8 +319,22 @@ completed run records belong in the release notes.
 - [ ] Website download link changed only after the feed is live and verified
 - [ ] `git status --porcelain` shows only the intended files; no `build/`
 
-## Current status (2026-12-01)
+## Current status (2026-12-05)
 
+- **Published (`v0.2.2`, build `34`, tag `v0.2.2`):** Built cleanly at
+  `build/updater-rc/0.2.2/` (`Rasc.app` `22,243,294 B` / `21.21 MiB`,
+  `CDHash=48aba79b43fa2033578df16ef2ee759d075b40e0`; `Rasc-0.2.2-updater.dmg`
+  `9,873,656 B` / `9.42 MiB`, SHA-256
+  `8b85387e1b2a384ffa346158c2d8c01abb994ea43a670b8e616e9d27f782161a`) and published
+  to [GitHub Release v0.2.2](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.2)
+  with deltas `Rasc34-33.delta`, `Rasc34-32.delta`, `Rasc34-22.delta`,
+  `Rasc34-21.delta`, `Rasc34-20.delta`, and `Rasc34-19.delta`. Passed
+  `verify-rc-bundle.sh`, `hdiutil verify`, `codesign --verify --deep --strict`,
+  `Has Library Load Constraints` (`Sparkle` + `libswiftCompatibilitySpan.dylib`),
+  isolated `VoiceModelDownloader.xpc` entitlements, and
+  `verify-appcast.py --tamper` (`RESULT: PASS`) in
+  `build/updater-rc/feed-v0.2.2-prep/appcast.xml` (preserving `0.1.7`–`0.2.1`
+  signatures byte-identically), deployed to `rasc-web/public/appcast.xml`.
 - **Published (`v0.2.1`, build `33`, commit `029d813`):** Built cleanly at
   `build/updater-rc/0.2.1/` (`Rasc.app` `48,849,559 B` / `46.59 MiB`,
   `CDHash=507daa9ef15d7a28073f5f41d60eb52ae6ec3cc4`; `Rasc-0.2.1-updater.dmg`

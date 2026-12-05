@@ -1082,9 +1082,10 @@ private struct UnifiedShortcutControl: View {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 13))
                             .foregroundStyle(palette.secondaryText(for: colorScheme))
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle().inset(by: -3))
                     }
                     .buttonStyle(.plain)
-                    .frame(width: 18, height: 18)
                     .help("Clear \(action.title) shortcut")
                     .accessibilityLabel("Clear \(action.title) shortcut")
                 }
@@ -1094,6 +1095,16 @@ private struct UnifiedShortcutControl: View {
                 Text(errorMessage)
                     .font(.caption)
                     .foregroundStyle(palette.destructiveText(for: colorScheme))
+            }
+        }
+        .onChange(of: model.isRecording) { _, recording in
+            if recording {
+                RascAccessibility.announce("Press shortcut, tap a modifier key, Delete to clear, or Escape to cancel.")
+            }
+        }
+        .onChange(of: model.errorMessage) { _, message in
+            if let message {
+                RascAccessibility.announce(message)
             }
         }
         .onDisappear {

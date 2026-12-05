@@ -139,8 +139,12 @@ struct RascTransientInputTextField: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> NSTextField {
-        let textField = NSTextField()
+        let textField = FocusRetryingTextField()
         textField.delegate = context.coordinator
+        textField.onWindowAttached = { [weak coordinator = context.coordinator, weak textField] in
+            guard let coordinator, let textField else { return }
+            coordinator.retryPendingFocusIfNeeded(on: textField)
+        }
         textField.isBordered = false
         textField.drawsBackground = false
         textField.focusRingType = .none
@@ -150,6 +154,17 @@ struct RascTransientInputTextField: NSViewRepresentable {
         textField.cell?.usesSingleLineMode = true
         textField.setContentHuggingPriority(.defaultLow, for: .horizontal)
         return textField
+    }
+
+    private final class FocusRetryingTextField: NSTextField {
+        var onWindowAttached: (() -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window != nil {
+                onWindowAttached?()
+            }
+        }
     }
 
     func updateNSView(_ textField: NSTextField, context: Context) {
@@ -172,6 +187,7 @@ struct RascTransientInputTextField: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var parent: RascTransientInputTextField
         private var fulfilledFocusRequest: Int?
+        private var pendingFocusRequest: Int?
 
         init(parent: RascTransientInputTextField) {
             self.parent = parent
@@ -205,14 +221,29 @@ struct RascTransientInputTextField: NSViewRepresentable {
 
         func focus(_ textField: NSTextField, for request: Int) {
             guard fulfilledFocusRequest != request else { return }
+            pendingFocusRequest = request
 
             DispatchQueue.main.async { [weak self, weak textField] in
-                guard let self, let textField, let window = textField.window else { return }
-                window.makeFirstResponder(textField)
-                fulfilledFocusRequest = request
-                parent.isFocused = window.firstResponder === textField.currentEditor()
-                    || window.firstResponder === textField
+                guard let self, let textField else { return }
+                self.attemptFocus(textField, for: request)
             }
+        }
+
+        func retryPendingFocusIfNeeded(on textField: NSTextField) {
+            guard let request = pendingFocusRequest, fulfilledFocusRequest != request else { return }
+            DispatchQueue.main.async { [weak self, weak textField] in
+                guard let self, let textField else { return }
+                self.attemptFocus(textField, for: request)
+            }
+        }
+
+        private func attemptFocus(_ textField: NSTextField, for request: Int) {
+            guard fulfilledFocusRequest != request, let window = textField.window else { return }
+            window.makeFirstResponder(textField)
+            fulfilledFocusRequest = request
+            pendingFocusRequest = nil
+            parent.isFocused = window.firstResponder === textField.currentEditor()
+                || window.firstResponder === textField
         }
     }
 }

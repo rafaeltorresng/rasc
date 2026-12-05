@@ -205,6 +205,23 @@ sign_loose_framework_dylibs() {
   done < <(find "${frameworks_dir}" -maxdepth 1 -type f -name '*.dylib' -print0)
 }
 
+sign_resource_bundles() {
+  local app_path="$1"
+  local identity="${2:--}"
+  local resources_dir="${app_path}/Contents/Resources"
+  if [[ ! -d "${resources_dir}" ]]; then
+    return 0
+  fi
+  while IFS= read -r -d '' bundle; do
+    if [[ -d "${bundle}/Contents/_CodeSignature" || -d "${bundle}/_CodeSignature" ]]; then
+      echo "==> Signing resource bundle $(basename "${bundle}")..."
+      codesign_with_identity "${identity}" \
+        --preserve-metadata=identifier \
+        "${bundle}"
+    fi
+  done < <(find "${resources_dir}" -maxdepth 1 -type d -name '*.bundle' -print0)
+}
+
 sign_app_inside_out() {
   local app_path="$1"
   local app_entitlements="$2"
@@ -213,6 +230,7 @@ sign_app_inside_out() {
 
   sign_voice_downloader_xpc "${app_path}" "${identity}"
   sign_loose_framework_dylibs "${app_path}" "${identity}"
+  sign_resource_bundles "${app_path}" "${identity}"
 
   local sign_args=(--entitlements "${app_entitlements}")
   if [[ -n "${llc_plist}" ]]; then

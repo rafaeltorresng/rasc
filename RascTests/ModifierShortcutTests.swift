@@ -295,4 +295,22 @@ struct ModifierShortcutTests {
         monitor.reset()
         #expect(!monitor.isMonitoringScroll)
     }
+
+    @Test func monitorRecreatesMonitorsWhenAccessibilityTrustTransitionsToGranted() {
+        let trustState = OSAllocatedUnfairLock(initialState: false)
+        let monitor = ModifierShortcutMonitor(trustProvider: { trustState.withLock { $0 } })
+        monitor.start(bindings: [.option: {}])
+        defer { monitor.stop() }
+
+        #expect(monitor.monitorGeneration == 1)
+
+        // Calling start again with unchanged trust and bindings keeps existing monitors.
+        monitor.start(bindings: [.option: {}])
+        #expect(monitor.monitorGeneration == 1)
+
+        // Once Accessibility trust flips true, global monitors must be recreated cleanly.
+        trustState.withLock { $0 = true }
+        monitor.start(bindings: [.option: {}])
+        #expect(monitor.monitorGeneration == 2)
+    }
 }

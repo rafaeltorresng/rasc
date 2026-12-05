@@ -6,7 +6,7 @@ project; macOS simply cannot tie it to a registered Apple developer.
 
 ## Before you start
 
-- **App:** the latest release is **v0.2.1, build 33**, an Apple silicon DMG for macOS 14 or
+- **App:** the latest release is **v0.2.2, build 34**, an Apple silicon DMG for macOS 14 or
   later, ad-hoc signed with Hardened Runtime and `cdhash`-pinned Library Load Constraints,
   and not notarized (Developer ID & notarization remain out of scope).
 - **Refine:** additionally requires macOS 26 or later, an Apple Intelligence-capable
@@ -17,17 +17,17 @@ project; macOS simply cannot tie it to a registered Apple developer.
 
 ## Install the published DMG
 
-1. Download `Rasc-0.2.1-updater.dmg` and `Rasc-0.2.1-updater.dmg.sha256` from the
-   [official v0.2.1 release](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.1).
+1. Download `Rasc-0.2.2-updater.dmg` and `Rasc-0.2.2-updater.dmg.sha256` from the
+   [official v0.2.2 release](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.2).
    Keep both files in the same folder.
 2. Verify the checksum:
 
    ```sh
-   shasum -a 256 -c Rasc-0.2.1-updater.dmg.sha256
+   shasum -a 256 -c Rasc-0.2.2-updater.dmg.sha256
    ```
 
-   The command should report `Rasc-0.2.1-updater.dmg: OK`. The published SHA-256 is
-   `10abe49e5d9ff2615a3977c8085265267ad532f07c68da98c0fd12e55ca83743`.
+   The command should report `Rasc-0.2.2-updater.dmg: OK`. The published SHA-256 is
+   `8b85387e1b2a384ffa346158c2d8c01abb994ea43a670b8e616e9d27f782161a`.
    Download both files again if it does not match.
 
 3. Open the DMG and drag **Rasc** to Applications.
@@ -40,7 +40,7 @@ project; macOS simply cannot tie it to a registered Apple developer.
 
 ## Updates in ad-hoc builds
 
-Rasc 0.1.7 and later include Sparkle for **manual** Check for Updates. Nothing
+Rasc 0.2.2 checks for updates passively in the background (`SUEnableAutomaticChecks = true`) and installs updates only after explicit user action via Sparkle. Nothing
 downloads or installs silently. The v0.1.5 release and the v0.1.6 pre-release
 have no updater: download the latest DMG once and install it by hand. To replace
 an older build by hand, quit Rasc, verify the new DMG, drag **Rasc** to Applications
@@ -58,7 +58,7 @@ preserved, and direct-distribution builds (`0.2.0`+) preserve notes in
 
 The updater has been exercised on macOS 26.5.1; behavior on macOS 14–25
 remains unverified. See [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md) and the
-[v0.2.1 release notes](RELEASE-NOTES-v0.2.1.md).
+[v0.2.2 release notes](RELEASE-NOTES-v0.2.2.md).
 
 A matching checksum verifies the file against the published checksum; it does not
 establish notarization or independently prove authenticity. See [Apple’s guidance
