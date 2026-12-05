@@ -160,10 +160,12 @@ final class VoiceCapture: ObservableObject {
     private let accessibilitySettingsOpener: @MainActor @Sendable () -> Void
     private let promptSettlingDelay: Duration
     private let pasteboard: NSPasteboard
-    private let insertText: @MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result
+    private let insertText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result)?
+    private let deliverExternalText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard, Bool, Int) async -> VoiceTextInsertion.Result?)?
     private let insertInCurrentApp: @MainActor @Sendable (String, NSWindow?, NSResponder?) -> Bool
     private let isCurrentAppFrontmost: @MainActor @Sendable () -> Bool
     private let frontmostApplicationProvider: @MainActor @Sendable () -> NSRunningApplication?
+    private let systemFocusedApplicationProvider: @MainActor @Sendable (NSRunningApplication?) -> NSRunningApplication?
     private lazy var modifierMonitor = ModifierShortcutMonitor()
     private var repository: NoteRepository?
     private lazy var windows = VoiceCaptureWindows(capture: self)
@@ -193,12 +195,6 @@ final class VoiceCapture: ObservableObject {
     private var capturedScratchID: UUID?
     private var captureWasInterrupted: Bool { interruptionReason != .none }
     private var announcedTimeLimitWarning = false
-    private var targetApplication: NSRunningApplication?
-    private var startedInRasc = false
-    private var capturedExternalTarget: VoiceTextInsertion.FocusedTarget?
-    private var targetEditorWindow: NSWindow?
-    private var targetEditorResponder: NSResponder?
-    private var capturedInAppEditor: VoiceTextInsertion.InAppSnapshot?
     private var deliveryDismissTask: Task<Void, Never>?
     private var standaloneHistoryTask: Task<Void, Never>?
     private var accessibilityPromptTask: Task<Void, Never>?
@@ -252,20 +248,19 @@ final class VoiceCapture: ObservableObject {
         },
         promptSettlingDelay: Duration = .seconds(1.2),
         pasteboard: NSPasteboard = .general,
-        insertText: @escaping @MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result = {
-            VoiceTextInsertion.insert($0, target: $1, pasteboard: $2)
-        },
-        insertInCurrentApp: @escaping @MainActor @Sendable (String, NSWindow?, NSResponder?) -> Bool = { text, capturedWindow, capturedResponder in
+        insertText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result)? = nil,
+        deliverExternalText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard, Bool, Int) async -> VoiceTextInsertion.Result?)? = nil,
+        insertInCurrentApp: @escaping @MainActor @Sendable (String, NSWindow?, NSResponder?) -> Bool = { text, _, _ in
             guard NSApp.isActive,
                   NSWorkspace.shared.frontmostApplication == .current,
-                  capturedWindow == nil || NSApp.keyWindow === capturedWindow
+                  let window = NSApp.keyWindow
             else {
                 return false
             }
             return VoiceTextInsertion.insertIntoWindowEditor(
                 text,
-                window: NSApp.keyWindow,
-                responder: capturedResponder
+                window: window,
+                responder: nil
             )
         },
         isCurrentAppFrontmost: @escaping @MainActor @Sendable () -> Bool = {
@@ -273,6 +268,9 @@ final class VoiceCapture: ObservableObject {
         },
         frontmostApplicationProvider: @escaping @MainActor @Sendable () -> NSRunningApplication? = {
             NSWorkspace.shared.frontmostApplication
+        },
+        systemFocusedApplicationProvider: @escaping @MainActor @Sendable (NSRunningApplication?) -> NSRunningApplication? = {
+            VoiceTextInsertion.systemFocusedApplication(frontmost: $0)
         }
     ) {
         self.preferences = preferences
@@ -292,9 +290,11 @@ final class VoiceCapture: ObservableObject {
         self.promptSettlingDelay = promptSettlingDelay
         self.pasteboard = pasteboard
         self.insertText = insertText
+        self.deliverExternalText = deliverExternalText
         self.insertInCurrentApp = insertInCurrentApp
         self.isCurrentAppFrontmost = isCurrentAppFrontmost
         self.frontmostApplicationProvider = frontmostApplicationProvider
+        self.systemFocusedApplicationProvider = systemFocusedApplicationProvider
         modifierShortcut = modifierStore.shortcut
         let trusted = accessibilityTrusted()
         modifierShortcutHasAccess = trusted
@@ -342,8 +342,7 @@ final class VoiceCapture: ObservableObject {
     func debugDeliverTranscript(_ text: String) {
         guard repository != nil, !text.isEmpty else { return }
         // While a real capture is listening, replace only the transcription
-        // step so the captured destination, focus guards and delivery path are
-        // exactly the ones the app would use.
+        // step so current focus guards and delivery path match production.
         if phase == .listening, let token = id {
             operation?.cancel()
             transition(.transcribing)
@@ -367,27 +366,6 @@ final class VoiceCapture: ObservableObject {
         let token = UUID()
         id = token
         activeIntent = .dictate
-        startedInRasc = isCurrentAppFrontmost()
-        if startedInRasc {
-            targetApplication = nil
-            capturedExternalTarget = nil
-            targetEditorWindow = NSApp.keyWindow
-            if let responder = NSApp.keyWindow?.firstResponder {
-                targetEditorResponder = (responder as? NSTextView)?.delegate as? NSTextField ?? responder
-            } else {
-                targetEditorResponder = nil
-            }
-            capturedInAppEditor = VoiceTextInsertion.captureInAppEditor(
-                window: targetEditorWindow,
-                responder: targetEditorResponder
-            )
-        } else {
-            targetApplication = frontmostApplicationProvider().flatMap { $0 == .current ? nil : $0 }
-            capturedExternalTarget = targetApplication.flatMap { VoiceTextInsertion.captureTarget($0) }
-            targetEditorWindow = nil
-            targetEditorResponder = nil
-            capturedInAppEditor = nil
-        }
         transition(.transcribing)
         operation = Task { await deliverTranscript(text, owner: token) }
     }
@@ -555,7 +533,7 @@ final class VoiceCapture: ObservableObject {
     /// that belongs to an older build and silently skip the prompt, so the user
     /// must replace that entry with this exact app bundle.
     var accessibilitySetupInstructions: String {
-        "Open System Settings → Privacy & Security → Accessibility and enable Rasc."
+        "Open System Settings → Privacy & Security → Accessibility and enable Rasc. If Rasc isn't listed, click + and select it from Applications."
     }
 
     func refreshAccessibilityStatus() {
@@ -993,34 +971,7 @@ final class VoiceCapture: ObservableObject {
             return
         }
         activatedAt = .now
-        // Remember the destination before any permission prompt or HUD appears.
-        // Delivery only ever targets this app/window, never whichever app happens
-        // to be frontmost when transcription finishes.
-        startedInRasc = isCurrentAppFrontmost()
-        if startedInRasc {
-            targetApplication = nil
-            capturedExternalTarget = nil
-            targetEditorWindow = NSApp.keyWindow
-            if let responder = NSApp.keyWindow?.firstResponder {
-                // A SwiftUI TextField's first responder can be the NSTextField;
-                // remember its actual field editor before any HUD appears.
-                // A field editor may be reused by multiple fields; retain its owner.
-                targetEditorResponder = (responder as? NSTextView)?.delegate as? NSTextField ?? responder
-            } else {
-                targetEditorResponder = nil
-            }
-            capturedInAppEditor = VoiceTextInsertion.captureInAppEditor(window: targetEditorWindow, responder: targetEditorResponder)
-        } else {
-            targetApplication = frontmostApplicationProvider().flatMap { $0 == .current ? nil : $0 }
-            let deferExternalCapture = input.authorization() == .notDetermined
-            capturedExternalTarget = !deferExternalCapture && presentWindows && activeIntent == .dictate && dictationDelivery == .insertAtCursor
-                ? targetApplication.flatMap { VoiceTextInsertion.captureTarget($0) } : nil
-            targetEditorWindow = nil
-            targetEditorResponder = nil
-            capturedInAppEditor = nil
-        }
-        if activeIntent == .dictate &&
-            (VoiceTextInsertion.secureInputActive || targetEditorResponder is NSSecureTextField || capturedExternalTarget?.isSecure == true) {
+        if activeIntent == .dictate && isSecureFieldOrInputActive() {
             if presentWindows { windows.showStatus() }
             transition(.issue(.secureInputBlocked))
             return
@@ -1054,17 +1005,10 @@ final class VoiceCapture: ObservableObject {
                     transition(.issue(.permission))
                     return
                 }
-                // Let the previous application regain key focus after the TCC dialog closes
-                // before creating the FocusWatch snapshot for Dictate insertion.
-                if presentWindows && activeIntent == .dictate && dictationDelivery == .insertAtCursor && !startedInRasc {
+                if presentWindows && activeIntent == .dictate && dictationDelivery == .insertAtCursor {
                     do { try await Task.sleep(for: .milliseconds(160)) } catch { return }
                     guard owns(token) else { return }
-                    if targetApplication == nil, !isCurrentAppFrontmost(),
-                       let frontmost = frontmostApplicationProvider(), frontmost != .current {
-                        targetApplication = frontmost
-                    }
-                    capturedExternalTarget = targetApplication.flatMap { VoiceTextInsertion.captureTarget($0) }
-                    if VoiceTextInsertion.secureInputActive || capturedExternalTarget?.isSecure == true {
+                    if isSecureFieldOrInputActive() {
                         transition(.issue(.secureInputBlocked))
                         return
                     }
@@ -1074,16 +1018,6 @@ final class VoiceCapture: ObservableObject {
                 return
             }
             transition(.starting)
-            // A system permission prompt can leave another app frontmost on
-            // return. Only adopt it when no destination was captured at start;
-            // otherwise keep the original target and let delivery detect the
-            // focus change.
-            if targetApplication == nil, !startedInRasc, !isCurrentAppFrontmost(),
-               let frontmost = frontmostApplicationProvider(), frontmost != .current {
-                targetApplication = frontmost
-                targetEditorWindow = nil
-                targetEditorResponder = nil
-            }
             let input = self.input
             do {
                 let audio = try await input.start(token) { [weak self] in
@@ -1317,24 +1251,17 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    /// Dictation must never land in an app that gained focus after recording
-    /// began. When Rasc was frontmost at the start, switching away is also a
-    /// focus change: the transcript stays on the clipboard instead of being
-    /// inserted into whichever app happened to come forward.
-    static func focusChangedDuringCapture(
-        startedWithExternalTarget: NSRunningApplication?,
-        startedInRasc: Bool,
-        currentTarget: NSRunningApplication?,
-        rascIsFrontmost: Bool
-    ) -> Bool {
-        if let started = startedWithExternalTarget {
-            return rascIsFrontmost || currentTarget != started
-        }
-        return startedInRasc && !rascIsFrontmost
+    /// Checks system-wide Secure Input and any active in-app `NSSecureTextField`.
+    private func isSecureFieldOrInputActive() -> Bool {
+        if VoiceTextInsertion.secureInputActive { return true }
+        guard isCurrentAppFrontmost(), let responder = NSApp.keyWindow?.firstResponder else { return false }
+        let owner = (responder as? NSTextView)?.delegate as? NSTextField ?? responder
+        return owner is NSSecureTextField || NSStringFromClass(type(of: responder)) == "NSSecureTextView"
     }
 
     /// Deliver a finished transcript according to `activeIntent` and `dictationDelivery`.
-    /// Focus is never stolen; no Scratchpad window opens in `.dictate` mode.
+    /// Delivers to whichever editable field is focused now; never steals focus or
+    /// opens a Scratchpad window in `.dictate` mode.
     private func deliverTranscript(_ text: String, owner token: UUID) async {
         guard owns(token) else { return }
         switch activeIntent {
@@ -1355,67 +1282,108 @@ final class VoiceCapture: ObservableObject {
                 }
             case .insertAtCursor:
                 let frontmostIsRasc = isCurrentAppFrontmost()
-                let app = currentTargetApplication()
-                // Insertion is only valid for the destination captured when
-                // recording began. A changed app or editor window is reported
-                // honestly instead of typing into an unrelated field.
-                let focusChanged = Self.focusChangedDuringCapture(
-                    startedWithExternalTarget: targetApplication,
-                    startedInRasc: startedInRasc,
-                    currentTarget: app,
-                    rascIsFrontmost: frontmostIsRasc
-                )
-                if VoiceTextInsertion.secureInputActive {
+                let app = frontmostIsRasc ? nil : currentTargetApplication()
+                if isSecureFieldOrInputActive() {
                     canRetryAudio = false
                     transition(.issue(.secureInputBlocked))
                     return
-                } else if focusChanged {
-                    copyFallback(text, reason: .focusChanged)
-                } else if presentWindows, targetApplication != nil, let capturedExternalTarget,
-                          capturedExternalTarget.isSecure {
-                    canRetryAudio = false
-                    transition(.issue(.secureInputBlocked))
-                    return
-                } else if presentWindows, let app = targetApplication,
-                          let capturedExternalTarget,
-                          !VoiceTextInsertion.targetUnchanged(capturedExternalTarget, app: app) {
-                    copyFallback(text, reason: .focusChanged)
-                } else if presentWindows, targetApplication != nil, capturedExternalTarget == nil {
-                    copyFallback(text, reason: AXIsProcessTrusted() ? .noFocusedTextField : .noAccessibilityPermission)
-                } else if presentWindows, frontmostIsRasc, let capturedInAppEditor,
-                          !VoiceTextInsertion.inAppEditorUnchanged(capturedInAppEditor, window: targetEditorWindow) {
-                    copyFallback(text, reason: .focusChanged)
-                } else if presentWindows, frontmostIsRasc, capturedInAppEditor == nil {
-                    copyFallback(text, reason: .noFocusedTextField)
-                } else if insertInCurrentApp(text, targetEditorWindow, targetEditorResponder) {
+                }
+                if insertInCurrentApp(text, NSApp.keyWindow, NSApp.keyWindow?.firstResponder) {
                     commitInsertion(text, owner: token)
                 } else if frontmostIsRasc {
                     // Rasc is frontmost with no editable field in focus; never leak into a background app.
                     copyFallback(text, reason: .noFocusedTextField)
-                } else {
+                } else if let deliverExternalText {
+                    let clipboardUntouched = pasteboard.changeCount == initialPasteboardChangeCount
+                    guard let result = await deliverExternalText(
+                        text,
+                        app,
+                        pasteboard,
+                        dictationAlsoCopiesToClipboard,
+                        initialPasteboardChangeCount
+                    ), owns(token) else { return }
+                    guard applyExternalDeliveryResult(result, text: text, clipboardUntouched: clipboardUntouched, owner: token) else { return }
+                } else if let insertText {
                     let stagingPasteboard = NSPasteboard.withUniqueName()
                     defer { stagingPasteboard.releaseGlobally() }
-                    let result: VoiceTextInsertion.Result
-                    if presentWindows, let app, let capturedExternalTarget,
-                       VoiceTextInsertion.prefersUnicodeEventInsertion(for: app) {
-                        guard let delivered = await VoiceTextInsertion.insertUnicode(text, app: app, target: capturedExternalTarget, pasteboard: stagingPasteboard), owns(token) else { return }
-                        result = delivered
-                    } else {
-                        result = insertText(text, app, stagingPasteboard)
-                    }
-                    switch result {
-                    case .inserted:
-                        commitInsertion(text, owner: token)
-                    case .copiedToClipboard(let reason):
-                        copyFallback(text, reason: reason)
-                    case .blockedBySecureInput:
-                        canRetryAudio = false
-                        transition(.issue(.secureInputBlocked))
-                        return
-                    }
+                    let result = insertText(text, app, stagingPasteboard)
+                    guard applyLegacyExternalDeliveryResult(result, text: text, owner: token) else { return }
+                } else {
+                    let clipboardUntouched = pasteboard.changeCount == initialPasteboardChangeCount
+                    guard let result = await VoiceTextInsertion.deliver(
+                        text,
+                        target: app,
+                        pasteboard: pasteboard,
+                        alsoCopyToClipboard: dictationAlsoCopiesToClipboard,
+                        initialPasteboardChangeCount: initialPasteboardChangeCount,
+                        isTrusted: accessibilityTrusted
+                    ), owns(token) else { return }
+                    guard applyExternalDeliveryResult(result, text: text, clipboardUntouched: clipboardUntouched, owner: token) else { return }
                 }
             }
             enqueueStandaloneHistoryIfNeeded(text)
+        }
+    }
+
+    private func applyExternalDeliveryResult(
+        _ result: VoiceTextInsertion.Result,
+        text: String,
+        clipboardUntouched: Bool,
+        owner token: UUID
+    ) -> Bool {
+        guard owns(token) else { return false }
+        switch result {
+        case .inserted:
+            transition(.inserted)
+            scheduleDeliveryDismiss(.inserted, after: .milliseconds(1400))
+            return true
+        case .insertedAndCopied:
+            transition(.insertedAndCopied)
+            scheduleDeliveryDismiss(.insertedAndCopied, after: .milliseconds(1400))
+            return true
+        case .copiedToClipboard(let reason):
+            if clipboardUntouched {
+                if pasteboard.changeCount == initialPasteboardChangeCount {
+                    VoiceTextInsertion.copy(text, to: pasteboard)
+                }
+                lastFallbackReason = reason
+                transition(.copiedFallback)
+                if reason == .noAccessibilityPermission && presentWindows {
+                    beginAccessibilityTrustWatch()
+                }
+                scheduleDeliveryDismiss(.copiedFallback, after: .seconds(4))
+            } else {
+                holdClipboardTranscript(text, reason: reason)
+            }
+            return true
+        case .blockedBySecureInput:
+            canRetryAudio = false
+            transition(.issue(.secureInputBlocked))
+            return false
+        }
+    }
+
+    private func applyLegacyExternalDeliveryResult(
+        _ result: VoiceTextInsertion.Result,
+        text: String,
+        owner token: UUID
+    ) -> Bool {
+        guard owns(token) else { return false }
+        switch result {
+        case .inserted:
+            commitInsertion(text, owner: token)
+            return true
+        case .insertedAndCopied:
+            transition(.insertedAndCopied)
+            scheduleDeliveryDismiss(.insertedAndCopied, after: .milliseconds(1400))
+            return true
+        case .copiedToClipboard(let reason):
+            copyFallback(text, reason: reason)
+            return true
+        case .blockedBySecureInput:
+            canRetryAudio = false
+            transition(.issue(.secureInputBlocked))
+            return false
         }
     }
 
@@ -1479,8 +1447,11 @@ final class VoiceCapture: ObservableObject {
     }
 
     private func currentTargetApplication() -> NSRunningApplication? {
-        if let frontmost = frontmostApplicationProvider(), frontmost != .current { return frontmost }
-        return targetApplication
+        let frontmost = frontmostApplicationProvider().flatMap { $0 == .current ? nil : $0 }
+        if let systemFocused = systemFocusedApplicationProvider(frontmost), systemFocused != .current {
+            return systemFocused
+        }
+        return frontmost
     }
 
     private func scheduleDeliveryDismiss(_ phase: Phase, after delay: Duration) {
@@ -1688,11 +1659,6 @@ final class VoiceCapture: ObservableObject {
         deliveryDismissTask = nil
         microphoneWatchTask?.cancel()
         microphoneWatchTask = nil
-        targetApplication = nil
-        capturedExternalTarget = nil
-        targetEditorWindow = nil
-        targetEditorResponder = nil
-        capturedInAppEditor = nil
         modifierMonitor.reset()
         GlobalModifierDispatcher.shared.reset()
         resetInput()
