@@ -67,7 +67,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let session: ScratchpadSession
     private let windowFrameStore: WindowFrameStore
     private let occlusionWindowsProvider: @MainActor () -> [PanelOcclusionWindow]
-    private var hostingController: NSHostingController<AnyView>!
+    private var hostingController: NSHostingController<AnyView>?
     private var previousApplication: NSRunningApplication?
     private nonisolated(unsafe) var defaultObservers: [NSObjectProtocol] = []
     private nonisolated(unsafe) var workspaceObservers: [NSObjectProtocol] = []
@@ -75,8 +75,12 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var homeIsVisible = false
     private var menuIsTracking = false
     private nonisolated(unsafe) var occlusionTimer: Timer?
+    private nonisolated(unsafe) var deferredReleaseTask: Task<Void, Never>?
+    private nonisolated(unsafe) var memoryPressureSource: DispatchSourceMemoryPressure?
 
     deinit {
+        deferredReleaseTask?.cancel()
+        memoryPressureSource?.cancel()
         occlusionTimer?.invalidate()
         if let keyMonitor {
             NSEvent.removeMonitor(keyMonitor)
@@ -122,16 +126,32 @@ final class PanelController: NSObject, NSWindowDelegate {
             contentRect: NSRect(origin: .zero, size: RascWindowMetrics.scratchpadDefault),
             styleMask: [.titled, .resizable, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered,
-            defer: false
+            defer: true
         )
 
         super.init()
 
+        panel.onBeforeOrderFront = { [weak self] in
+            self?.ensureHostingControllerAttached()
+        }
         wireSessionObservation()
         configurePanel()
         observeDisplayChanges()
         observeActivation()
+        observeMemoryPressure()
         installKeyMonitor()
+    }
+
+    @discardableResult
+    private func ensureHostingControllerAttached() -> NSHostingController<AnyView> {
+        if let hostingController {
+            if hostingController.view.superview !== panel.contentView,
+               let container = panel.contentView {
+                hostingController.view.frame = container.bounds
+                container.addSubview(hostingController.view, positioned: .below, relativeTo: container.subviews.first)
+            }
+            return hostingController
+        }
         let session = self.session
         let onboardingActions = self.onboardingScratchpadActions()
         let rootView = RascAppearanceView {
@@ -159,13 +179,48 @@ final class PanelController: NSObject, NSWindowDelegate {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
 
-        hostingController = NSHostingController(rootView: AnyView(rootView))
-        hostingController.sizingOptions = [.minSize]
-        panel.contentViewController = hostingController
+        let controller = NSHostingController(rootView: AnyView(rootView))
+        controller.sizingOptions = [.minSize]
+        hostingController = controller
+        if let container = panel.contentView {
+            controller.view.frame = container.bounds
+            controller.view.autoresizingMask = [.width, .height]
+            container.addSubview(controller.view, positioned: .below, relativeTo: container.subviews.first)
+        }
+        panel.layoutIfNeeded()
+        return controller
+    }
+
+    private func scheduleDeferredHostingRelease() {
+        deferredReleaseTask?.cancel()
+        deferredReleaseTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            self?.releaseHiddenHostingControllerIfNeeded()
+        }
+    }
+
+    private func releaseHiddenHostingControllerIfNeeded() {
+        guard !panel.isVisible, !isHiding, panel.attachedSheet == nil, let hostingController else { return }
+        hostingController.view.removeFromSuperview()
+        self.hostingController = nil
+        Task.detached(priority: .utility) {
+            malloc_zone_pressure_relief(nil, 0)
+        }
+    }
+
+    private func observeMemoryPressure() {
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        source.setEventHandler { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.releaseHiddenHostingControllerIfNeeded()
+            }
+        }
+        source.resume()
+        memoryPressureSource = source
     }
 
     var contentHostingSizingOptions: NSHostingSizingOptions {
-        hostingController.sizingOptions
+        ensureHostingControllerAttached().sizingOptions
     }
 
     private var lastAutoHeight: CGFloat?
@@ -390,6 +445,9 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func presentPanel() {
+        deferredReleaseTask?.cancel()
+        deferredReleaseTask = nil
+        ensureHostingControllerAttached()
         presentationGeneration &+= 1
         let startedAt = ContinuousClock.now
         let surfaceLabel = session.surfaceDiagnosticLabel
@@ -448,6 +506,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         previousApplication = nil
         onboardingDelegate?.panelDidHide()
         onDidHide?()
+        scheduleDeferredHostingRelease()
     }
 
     func flushActiveNoteIfMatching(id: UUID) async throws {

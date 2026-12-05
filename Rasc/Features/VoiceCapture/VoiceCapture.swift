@@ -84,9 +84,9 @@ final class VoiceCapture: ObservableObject {
         var release: @Sendable () async -> Void
 
         static func local() -> Self {
-            // Release Core ML ASR models after 3 minutes idle to return standby
-            // footprint to ~24.5 MiB (re-warmed in parallel once mic opens).
-            let model = VoiceModel(retention: .seconds(180))
+            // Keep Core ML ASR models unloaded at rest and release them 60s after
+            // use (re-warmed in parallel on mic open) to keep standby footprint minimal.
+            let model = VoiceModel(retention: .seconds(60))
             return Self(assetsAvailable: { (try? VoiceModelAssets.availableFolder()) != nil },
                         hasInstalledAssets: { VoiceModelAssets.hasInstalledFolder() },
                         downloadSizeBytes: { VoiceModelAssets.totalManifestBytes() },
@@ -377,7 +377,7 @@ final class VoiceCapture: ObservableObject {
             GlobalShortcutStore.shared.migrateLegacyPreferencesIfNeeded()
             reloadDictationPreferences()
         }
-        if enabled { checkSetup(prepare: true) }
+        if enabled { checkSetup(prepare: false) }
         guard support, presentWindows, !handlesShortcut else { return }
         handlesShortcut = true
         if !enabled {

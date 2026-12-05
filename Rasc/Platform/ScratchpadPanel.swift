@@ -13,6 +13,7 @@ final class ScratchpadPanel: NSPanel {
     /// control) would otherwise swallow.
     var keyDownHandler: ((NSEvent) -> Bool)?
     var escapeHandler: (() -> Bool)?
+    var onBeforeOrderFront: (() -> Void)?
 
     override init(
         contentRect: NSRect,
@@ -30,6 +31,28 @@ final class ScratchpadPanel: NSPanel {
 
     override func cancelOperation(_ sender: Any?) {
         _ = escapeHandler?()
+    }
+
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        if flag {
+            onBeforeOrderFront?()
+        }
+        super.setFrame(frameRect, display: flag)
+    }
+
+    override func orderFront(_ sender: Any?) {
+        onBeforeOrderFront?()
+        super.orderFront(sender)
+    }
+
+    override func orderFrontRegardless() {
+        onBeforeOrderFront?()
+        super.orderFrontRegardless()
+    }
+
+    override func makeKeyAndOrderFront(_ sender: Any?) {
+        onBeforeOrderFront?()
+        super.makeKeyAndOrderFront(sender)
     }
 
     override func sendEvent(_ event: NSEvent) {

@@ -373,6 +373,9 @@ struct VoiceCaptureTests {
                 return "Prepared during capture."
             }, release: { await model.release() }
         ))
+        try await wait { capture.setup == .installed }
+        #expect(await model.preparations == 0)
+        capture.prepareModel()
         try await wait { capture.setup == .preparing }
         await model.waitUntilPrepared()
         #expect(await model.preparations == 1)
@@ -559,7 +562,9 @@ struct VoiceCaptureTests {
             release: { store.recordRelease() }
         ))
         try await wait { capture.setup == .installed }
-        #expect(store.prepares == 1)
+        #expect(store.prepares == 0)
+        capture.prepareModel()
+        try await wait { store.prepares == 1 }
 
         capture.handleResourceConstraint()
         try await wait { store.releases == 1 }
@@ -589,7 +594,9 @@ struct VoiceCaptureTests {
             release: { store.recordRelease() }
         ))
         try await wait { capture.setup == .installed }
-        #expect(store.prepares == 1)
+        #expect(store.prepares == 0)
+        capture.prepareModel()
+        try await wait { store.prepares == 1 }
 
         // Spurious .normal memory pressure while already prepared must be a no-op.
         capture.scheduleReprepareAfterConstraint(delay: .milliseconds(15))
@@ -637,6 +644,9 @@ struct VoiceCaptureTests {
             transcribe: { _, ready in await ready(); return "" },
             release: { store.recordRelease() }
         ))
+        try await wait { capture.setup == .installed }
+        #expect(store.prepares == 0)
+        capture.prepareModel()
         try await wait { capture.setup == .failed }
         #expect(store.prepares == 1)
 
