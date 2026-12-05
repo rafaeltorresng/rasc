@@ -17,10 +17,10 @@ For a pull request, describe the concrete problem, resulting behavior and releva
 validation. Include before/after screenshots for visual changes, using synthetic
 thoughts. Report the macOS version, appearance and window size; disclose anything
 not verified. Persistence, search, lifecycle and Refine changes need meaningful
-regression tests. Changes involving focus or windows need native verification.
+regression tests (`xcodebuild ... test`, or `python3 Scripts/test-domain.py` for non-window suites). Changes involving focus or windows need native verification.
 
 Keep SwiftUI presentation separate from sessions and persistence. Keep the existing
-brand symbol and app icon separate from any character exploration. The Thinking Orb has been removed from the interface. [Brand exports](docs/BRAND.md) must
+brand symbol and app icon distinct from any UI state graphics. [Brand exports](docs/BRAND.md) must
 remain reproducible from the existing master.
 
 ## User data and errors
