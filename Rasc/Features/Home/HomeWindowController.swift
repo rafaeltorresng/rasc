@@ -26,6 +26,7 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
     private nonisolated(unsafe) var defaultObservers: [NSObjectProtocol] = []
     private nonisolated(unsafe) var workspaceObservers: [NSObjectProtocol] = []
     private var suppressNextBecomeKeyReload = false
+    private var isApplyingProgrammaticFrame = false
 
     deinit {
         deferredReleaseTask?.cancel()
@@ -154,7 +155,9 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
     }
 
     private func hideWindow(_ window: NSWindow) {
-        windowFrameStore.save(window)
+        if windowFrameStore.hasSavedFrame {
+            windowFrameStore.save(window)
+        }
         window.orderOut(nil)
         scheduleDeferredHiddenRelease(for: window)
         onVisibilityChange?(false)
@@ -192,12 +195,12 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowDidMove(_ notification: Notification) {
-        guard let window, window.isVisible else { return }
+        guard let window, window.isVisible, !isApplyingProgrammaticFrame else { return }
         windowFrameStore.save(window)
     }
 
     func windowDidEndLiveResize(_ notification: Notification) {
-        guard let window, window.isVisible else { return }
+        guard let window, window.isVisible, !isApplyingProgrammaticFrame else { return }
         windowFrameStore.save(window)
     }
 
@@ -224,21 +227,32 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
     }
 
     private func positionWindowIfNeeded(_ window: NSWindow) {
-        RascWindowPlacement.placeHome(
-            window: window,
-            store: windowFrameStore,
-            excludingProcessID: NSRunningApplication.current.processIdentifier
-        )
+        withProgrammaticFrameUpdate {
+            RascWindowPlacement.placeHome(
+                window: window,
+                store: windowFrameStore,
+                excludingProcessID: NSRunningApplication.current.processIdentifier
+            )
+        }
     }
 
     private func revalidateWindowFrame(reason: String) {
         guard let window, window.isVisible else { return }
-        RascWindowPlacement.ensureHomeVisible(
-            window: window,
-            store: windowFrameStore,
-            excludingProcessID: NSRunningApplication.current.processIdentifier,
-            reason: reason
-        )
+        withProgrammaticFrameUpdate {
+            RascWindowPlacement.ensureHomeVisible(
+                window: window,
+                store: windowFrameStore,
+                excludingProcessID: NSRunningApplication.current.processIdentifier,
+                reason: reason
+            )
+        }
+    }
+
+    private func withProgrammaticFrameUpdate(_ body: () -> Void) {
+        let wasApplying = isApplyingProgrammaticFrame
+        isApplyingProgrammaticFrame = true
+        defer { isApplyingProgrammaticFrame = wasApplying }
+        body()
     }
 
     private func observeDisplayChanges() {

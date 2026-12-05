@@ -40,9 +40,50 @@ enum WindowFramePlacement {
         for windowSize: NSSize,
         in visibleFrame: NSRect
     ) -> NSPoint {
-        NSPoint(
-            x: visibleFrame.midX - windowSize.width / 2,
-            y: visibleFrame.midY - windowSize.height / 2
+        clampedOrigin(
+            NSPoint(
+                x: visibleFrame.midX - windowSize.width / 2,
+                y: visibleFrame.midY - windowSize.height / 2
+            ),
+            for: windowSize,
+            in: visibleFrame
+        )
+    }
+
+    /// Ensures the initial window frame fits inside the screen's visible frame with breathing room on smaller displays.
+    static func fittedContentSize(
+        _ preferred: NSSize,
+        minimum: NSSize,
+        in visibleFrame: NSRect,
+        margin: CGFloat = 32
+    ) -> NSSize {
+        guard visibleFrame.width > 0, visibleFrame.height > 0 else { return preferred }
+        let maxWidth = max(1, visibleFrame.width - margin)
+        let maxHeight = max(1, visibleFrame.height - margin)
+
+        var width = min(preferred.width, maxWidth)
+        if minimum.width <= maxWidth {
+            width = max(minimum.width, width)
+        }
+
+        var height = min(preferred.height, maxHeight)
+        if minimum.height <= maxHeight {
+            height = max(minimum.height, height)
+        }
+
+        return NSSize(width: floor(width), height: floor(height))
+    }
+
+    static func clampedOrigin(
+        _ origin: NSPoint,
+        for windowSize: NSSize,
+        in visibleFrame: NSRect
+    ) -> NSPoint {
+        let maxX = max(visibleFrame.minX, visibleFrame.maxX - windowSize.width)
+        let maxY = max(visibleFrame.minY, visibleFrame.maxY - windowSize.height)
+        return NSPoint(
+            x: min(max(origin.x, visibleFrame.minX), maxX),
+            y: min(max(origin.y, visibleFrame.minY), maxY)
         )
     }
 

@@ -142,4 +142,38 @@ struct WindowFrameStoreTests {
         #expect(contentSize == RascWindowMetrics.scratchpadDefault)
         #expect(window.frame.origin.y > geometric.y)
     }
+
+    @Test
+    func fittedContentSizePreservesDefaultOnNormalDisplayAndClampsOnCompactDisplay() {
+        let normalVisible = NSRect(x: 0, y: 70, width: 1_512, height: 874)
+        #expect(
+            WindowFramePlacement.fittedContentSize(
+                RascWindowMetrics.homeDefault,
+                minimum: RascWindowMetrics.homeMinimum,
+                in: normalVisible
+            ) == RascWindowMetrics.homeDefault
+        )
+        #expect(
+            WindowFramePlacement.fittedContentSize(
+                RascWindowMetrics.scratchpadDefault,
+                minimum: RascWindowMetrics.scratchpadMinimum,
+                in: normalVisible
+            ) == RascWindowMetrics.scratchpadDefault
+        )
+
+        let compactVisible = NSRect(x: 0, y: 60, width: 1_024, height: 540)
+        let fittedHome = WindowFramePlacement.fittedContentSize(
+            RascWindowMetrics.homeDefault,
+            minimum: RascWindowMetrics.homeMinimum,
+            in: compactVisible
+        )
+        #expect(fittedHome.width == 992)
+        #expect(fittedHome.height == 508)
+
+        let origin = WindowFramePlacement.centeredOrigin(for: fittedHome, in: compactVisible)
+        #expect(origin.x >= compactVisible.minX)
+        #expect(origin.y >= compactVisible.minY)
+        #expect(origin.x + fittedHome.width <= compactVisible.maxX)
+        #expect(origin.y + fittedHome.height <= compactVisible.maxY)
+    }
 }
