@@ -1,6 +1,7 @@
 import Accelerate
 import CoreML
 import CryptoKit
+import Darwin
 import FluidAudio
 import Foundation
 import OSLog
@@ -530,10 +531,16 @@ actor VoiceModel {
 
     func release() {
         loading?.task.cancel()
+        let hadModels = models != nil
         models = nil
         expiry?.cancel()
         expiry = nil
         expiryID = nil
+        if hadModels {
+            Task.detached(priority: .utility) {
+                malloc_zone_pressure_relief(nil, 0)
+            }
+        }
     }
 
     func releaseForMemoryPressure() {

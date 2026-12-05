@@ -46,6 +46,7 @@ final class VoiceCaptureWindows {
     private var previousFirstResponder: NSResponder?
     private var screenFrame: CGRect?
     private var visibilityGeneration = 0
+    private var deferredReleaseTask: Task<Void, Never>?
 
     init(capture: VoiceCapture) {
         self.capture = capture
@@ -54,6 +55,8 @@ final class VoiceCaptureWindows {
     var hasBlockingSheet: Bool { NSApp.modalWindow != nil || NSApp.keyWindow?.attachedSheet != nil }
 
     func showStatus() {
+        deferredReleaseTask?.cancel()
+        deferredReleaseTask = nil
         let panel: NSPanel
         if let status {
             panel = status
@@ -145,11 +148,13 @@ final class VoiceCaptureWindows {
 
         guard let panel = status, panel.isVisible else {
             status?.orderOut(nil)
+            scheduleDeferredStatusRelease(generation: visibilityGeneration)
             return
         }
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             panel.orderOut(nil)
             panel.alphaValue = 1
+            scheduleDeferredStatusRelease(generation: visibilityGeneration)
             return
         }
 
@@ -163,7 +168,20 @@ final class VoiceCaptureWindows {
                 guard let self, let panel, self.visibilityGeneration == generation else { return }
                 panel.orderOut(nil)
                 panel.alphaValue = 1
+                self.scheduleDeferredStatusRelease(generation: generation)
             }
+        }
+    }
+
+    private func scheduleDeferredStatusRelease(generation: Int) {
+        deferredReleaseTask?.cancel()
+        deferredReleaseTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            guard let self, self.visibilityGeneration == generation else { return }
+            self.status?.contentView = nil
+            self.status?.orderOut(nil)
+            self.status = nil
+            self.deferredReleaseTask = nil
         }
     }
 
