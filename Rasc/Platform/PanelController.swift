@@ -226,6 +226,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var lastAutoHeight: CGFloat?
     private var presentationGeneration = 0
     private var isHiding = false
+    private var isApplyingProgrammaticFrame = false
 
     var scratchpadSession: ScratchpadSession {
         session
@@ -497,7 +498,9 @@ final class PanelController: NSObject, NSWindowDelegate {
 
         panel.orderOut(nil)
         resizePanelForTransientSurface(allowWhileHiding: true)
-        windowFrameStore.save(panel)
+        if windowFrameStore.hasSavedFrame {
+            windowFrameStore.save(panel)
+        }
 
         if shouldRestorePreviousApplication {
             previousApplication?.activate(options: [])
@@ -516,7 +519,9 @@ final class PanelController: NSObject, NSWindowDelegate {
     func flushForTermination() async -> Bool {
         session.cancelRefinement()
         session.closeCommandPalette()
-        windowFrameStore.save(panel)
+        if windowFrameStore.hasSavedFrame {
+            windowFrameStore.save(panel)
+        }
         do {
             try await session.flushForTermination()
             return true
@@ -537,12 +542,12 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     func windowDidMove(_ notification: Notification) {
-        guard panel.isVisible else { return }
+        guard panel.isVisible, !isApplyingProgrammaticFrame else { return }
         windowFrameStore.save(panel)
     }
 
     func windowDidEndLiveResize(_ notification: Notification) {
-        guard panel.isVisible else { return }
+        guard panel.isVisible, !isApplyingProgrammaticFrame else { return }
         windowFrameStore.save(panel)
     }
 
@@ -613,26 +618,39 @@ final class PanelController: NSObject, NSWindowDelegate {
         let top = frame.maxY
         frame.size.height = target
         frame.origin.y = top - target
-        panel.setFrame(frame, display: true)
+        withProgrammaticFrameUpdate {
+            panel.setFrame(frame, display: true)
+        }
         lastAutoHeight = session.surface == .editor || session.surface == .message ? nil : target
         revalidatePanelFrame(reason: "transient-resize")
     }
 
     private func positionPanelIfNeeded() {
-        RascWindowPlacement.placeScratchpad(
-            window: panel,
-            store: windowFrameStore,
-            excludingProcessID: NSRunningApplication.current.processIdentifier
-        )
+        withProgrammaticFrameUpdate {
+            RascWindowPlacement.placeScratchpad(
+                window: panel,
+                store: windowFrameStore,
+                excludingProcessID: NSRunningApplication.current.processIdentifier
+            )
+        }
     }
 
     private func revalidatePanelFrame(reason: String) {
-        RascWindowPlacement.ensureScratchpadVisible(
-            window: panel,
-            store: windowFrameStore,
-            excludingProcessID: NSRunningApplication.current.processIdentifier,
-            reason: reason
-        )
+        withProgrammaticFrameUpdate {
+            RascWindowPlacement.ensureScratchpadVisible(
+                window: panel,
+                store: windowFrameStore,
+                excludingProcessID: NSRunningApplication.current.processIdentifier,
+                reason: reason
+            )
+        }
+    }
+
+    private func withProgrammaticFrameUpdate(_ body: () -> Void) {
+        let wasApplying = isApplyingProgrammaticFrame
+        isApplyingProgrammaticFrame = true
+        defer { isApplyingProgrammaticFrame = wasApplying }
+        body()
     }
 
     private func installKeyMonitor() {

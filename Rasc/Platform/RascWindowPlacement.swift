@@ -26,9 +26,13 @@ enum RascWindowPlacement {
         in visibleFrame: NSRect,
         verticalRatio: CGFloat = scratchpadOpticalVerticalRatio
     ) -> NSPoint {
-        NSPoint(
-            x: visibleFrame.midX - windowSize.width / 2,
-            y: visibleFrame.minY + visibleFrame.height * verticalRatio - windowSize.height / 2
+        WindowFramePlacement.clampedOrigin(
+            NSPoint(
+                x: visibleFrame.midX - windowSize.width / 2,
+                y: visibleFrame.minY + visibleFrame.height * verticalRatio - windowSize.height / 2
+            ),
+            for: windowSize,
+            in: visibleFrame
         )
     }
 
@@ -39,13 +43,23 @@ enum RascWindowPlacement {
         excludingProcessID: pid_t,
         screens: [NSScreen] = NSScreen.screens
     ) {
+        let targetScreen = presentationScreen(excludingProcessID: excludingProcessID, screens: screens)
         if !store.hasSavedFrame {
-            window.setContentSize(RascWindowMetrics.scratchpadDefault)
+            let contentSize = if let targetScreen {
+                WindowFramePlacement.fittedContentSize(
+                    RascWindowMetrics.scratchpadDefault,
+                    minimum: RascWindowMetrics.scratchpadMinimum,
+                    in: targetScreen.visibleFrame
+                )
+            } else {
+                RascWindowMetrics.scratchpadDefault
+            }
+            window.setContentSize(contentSize)
         }
 
         store.restore(
             into: window,
-            on: presentationScreen(excludingProcessID: excludingProcessID, screens: screens),
+            on: targetScreen,
             initialPlacement: .opticalCenter(),
             screens: screens
         )
@@ -75,13 +89,23 @@ enum RascWindowPlacement {
         excludingProcessID: pid_t,
         screens: [NSScreen] = NSScreen.screens
     ) {
+        let targetScreen = presentationScreen(excludingProcessID: excludingProcessID, screens: screens)
         if !store.hasSavedFrame {
-            window.setContentSize(RascWindowMetrics.homeDefault)
+            let contentSize = if let targetScreen {
+                WindowFramePlacement.fittedContentSize(
+                    RascWindowMetrics.homeDefault,
+                    minimum: RascWindowMetrics.homeMinimum,
+                    in: targetScreen.visibleFrame
+                )
+            } else {
+                RascWindowMetrics.homeDefault
+            }
+            window.setContentSize(contentSize)
         }
 
         store.restore(
             into: window,
-            on: presentationScreen(excludingProcessID: excludingProcessID, screens: screens),
+            on: targetScreen,
             initialPlacement: .geometricCenter,
             screens: screens
         )
@@ -110,13 +134,19 @@ enum RascWindowPlacement {
         excludingProcessID: pid_t,
         screens: [NSScreen] = NSScreen.screens
     ) {
-        window.setContentSize(RascWindowMetrics.onboarding)
-
         guard let screen = presentationScreen(excludingProcessID: excludingProcessID, screens: screens)
             ?? screens.first
         else {
+            window.setContentSize(RascWindowMetrics.onboarding)
             return
         }
+
+        let contentSize = WindowFramePlacement.fittedContentSize(
+            RascWindowMetrics.onboarding,
+            minimum: RascWindowMetrics.onboardingMinimum,
+            in: screen.visibleFrame
+        )
+        window.setContentSize(contentSize)
 
         window.setFrameOrigin(
             RascWindowInitialPlacement.geometricCenter.origin(

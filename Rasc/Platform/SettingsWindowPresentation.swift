@@ -140,10 +140,16 @@ enum SettingsWindowPresentation {
         configureIfNeeded(window, reposition: true)
     }
 
-    private static func positionOnPresentationScreen(_ window: NSWindow) {
+    private static func positionOnPresentationScreen(
+        _ window: NSWindow,
+        userDefaults: UserDefaults = .standard
+    ) {
         let screens = NSScreen.screens
         guard !screens.isEmpty else { return }
-        if WindowFramePlacement.screenContaining(frame: window.frame, in: screens) != nil {
+
+        let hasAutosavedFrame = userDefaults.string(forKey: "NSWindow Frame \(settingsFrameAutosaveName)") != nil
+        if hasAutosavedFrame,
+           WindowFramePlacement.screenContaining(frame: window.frame, in: screens) != nil {
             return
         }
 
