@@ -124,20 +124,31 @@ enum VoiceTextInsertion {
 
     fileprivate final class FocusWatch: @unchecked Sendable {
         private let lock = NSLock()
-        private var invalidated = false
+        private var focusInvalidated = false
+        private var contentInvalidated = false
         private var observer: AXObserver?
         private var workspaceObserver: NSObjectProtocol?
 
-        private func markChanged() { lock.withLock { invalidated = true } }
-        var changed: Bool { lock.withLock { invalidated } }
+        private func markFocusChanged() { lock.withLock { focusInvalidated = true } }
+        private func markContentChanged() { lock.withLock { contentInvalidated = true } }
+
+        var changed: Bool { lock.withLock { focusInvalidated || contentInvalidated } }
+        /// Structural focus or window change only; safe to check while posting key chunks.
+        var focusChanged: Bool { lock.withLock { focusInvalidated } }
 
         @MainActor
         static func start(app: NSRunningApplication, root: AXUIElement, element: AXUIElement) -> FocusWatch? {
             let watch = FocusWatch()
             var observer: AXObserver?
-            guard AXObserverCreate(app.processIdentifier, { _, _, _, context in
+            guard AXObserverCreate(app.processIdentifier, { _, _, notification, context in
                 guard let context else { return }
-                Unmanaged<FocusWatch>.fromOpaque(context).takeUnretainedValue().markChanged()
+                let watch = Unmanaged<FocusWatch>.fromOpaque(context).takeUnretainedValue()
+                let name = notification as String
+                if name == kAXValueChangedNotification || name == kAXSelectedTextChangedNotification {
+                    watch.markContentChanged()
+                } else {
+                    watch.markFocusChanged()
+                }
             }, &observer) == .success, let observer else { return nil }
             let context = Unmanaged.passUnretained(watch).toOpaque()
             var attachedRequired = false
@@ -164,7 +175,7 @@ enum VoiceTextInsertion {
             ) { [weak watch] notification in
                 guard let activated = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
                       activated.processIdentifier != pid else { return }
-                watch?.markChanged()
+                watch?.markFocusChanged()
             }
             return watch
         }
@@ -205,10 +216,18 @@ enum VoiceTextInsertion {
     }
 
     @MainActor
+    private static func isSecureEditor(_ responder: NSResponder) -> Bool {
+        if responder is NSSecureTextField { return true }
+        if NSStringFromClass(type(of: responder)) == "NSSecureTextView" { return true }
+        if let textView = responder as? NSTextView, textView.delegate is NSSecureTextField { return true }
+        return false
+    }
+
+    @MainActor
     static func captureInAppEditor(window: NSWindow?, responder: NSResponder?) -> InAppSnapshot? {
-        guard let window, let responder, !(responder is NSSecureTextField) else { return nil }
+        guard let window, let responder, !isSecureEditor(responder) else { return nil }
         let editor = (responder as? NSTextView) ?? (responder as? NSTextField)?.currentEditor() as? NSTextView
-        guard let editor, editor.isEditable, editor.window === window,
+        guard let editor, !isSecureEditor(editor), editor.isEditable, editor.window === window,
               window.firstResponder === editor else { return nil }
         return InAppSnapshot(editor: editor, value: editor.string, selection: editor.selectedRange(),
                              watch: InAppWatch(window: window, editor: editor))
@@ -217,22 +236,41 @@ enum VoiceTextInsertion {
     @MainActor
     static func inAppEditorUnchanged(_ captured: InAppSnapshot, window: NSWindow?) -> Bool {
         guard !captured.watch.changed, let window, window.firstResponder === captured.editor, captured.editor.window === window,
-              captured.editor.isEditable else { return false }
+              captured.editor.isEditable, !isSecureEditor(captured.editor) else { return false }
         return captured.editor.string == captured.value && captured.editor.selectedRange() == captured.selection
     }
 
     static var secureInputActive: Bool { IsSecureEventInputEnabled() }
 
+    private static func resolvedFocusedElement(for root: AXUIElement, pid: pid_t, wakeIfNeeded: Bool) -> AXUIElement? {
+        if let element = focusedElement(of: root) { return element }
+        if wakeIfNeeded {
+            AXUIElementSetAttributeValue(root, manualAccessibilityAttribute as CFString, kCFBooleanTrue)
+            AXUIElementSetAttributeValue(root, enhancedUserInterfaceAttribute as CFString, kCFBooleanTrue)
+            if let element = focusedElement(of: root) { return element }
+        }
+        if let systemFocused = focusedElement(of: AXUIElementCreateSystemWide()) {
+            var elementPid: pid_t = 0
+            if AXUIElementGetPid(systemFocused, &elementPid) == .success, elementPid == pid {
+                return systemFocused
+            }
+        }
+        return nil
+    }
+
+    private static func resolvedWindow(for element: AXUIElement, root: AXUIElement) -> AXUIElement? {
+        uiElementAttribute(element, windowAttribute)
+            ?? uiElementAttribute(root, "AXFocusedWindow")
+            ?? uiElementAttribute(root, mainWindowAttribute)
+    }
+
     @MainActor
     static func captureTarget(_ app: NSRunningApplication) -> FocusedTarget? {
         guard AXIsProcessTrusted(), !app.isTerminated, app != .current else { return nil }
-        let root = AXUIElementCreateApplication(app.processIdentifier)
-        if focusedElement(of: root) == nil {
-            AXUIElementSetAttributeValue(root, manualAccessibilityAttribute as CFString, kCFBooleanTrue)
-        }
-        guard let element = focusedElement(of: root),
-              let window = uiElementAttribute(element, windowAttribute)
-                ?? uiElementAttribute(root, "AXFocusedWindow") else { return nil }
+        let pid = app.processIdentifier
+        let root = AXUIElementCreateApplication(pid)
+        guard let element = resolvedFocusedElement(for: root, pid: pid, wakeIfNeeded: true),
+              let window = resolvedWindow(for: element, root: root) else { return nil }
         let secure = IsSecureEventInputEnabled() || isFocusedElementSecure(element)
         let snapshot = secure ? AXTextSnapshot(value: nil, rangeLocation: nil, rangeLength: nil) : textSnapshot(of: element)
         guard secure || snapshot.isReadable else { return nil }
@@ -243,11 +281,12 @@ enum VoiceTextInsertion {
 
     @MainActor
     static func targetUnchanged(_ captured: FocusedTarget, app: NSRunningApplication) -> Bool {
+        let pid = app.processIdentifier
+        let root = AXUIElementCreateApplication(pid)
         guard !captured.isSecure, let watch = captured.watch, !watch.changed, !IsSecureEventInputEnabled(),
               NSWorkspace.shared.frontmostApplication == app,
-              let focused = focusedElement(of: AXUIElementCreateApplication(app.processIdentifier)),
-              let window = uiElementAttribute(focused, windowAttribute)
-                ?? uiElementAttribute(AXUIElementCreateApplication(app.processIdentifier), "AXFocusedWindow"),
+              let focused = resolvedFocusedElement(for: root, pid: pid, wakeIfNeeded: false),
+              let window = resolvedWindow(for: focused, root: root),
               CFEqual(window, captured.window),
               CFEqual(focused, captured.element), !isFocusedElementSecure(focused) else { return false }
         return captured.snapshot == textSnapshot(of: focused)
@@ -320,7 +359,7 @@ enum VoiceTextInsertion {
         var offset = 0
         while offset < units.count {
             guard !Task.isCancelled else { return nil }
-            guard target.watch?.changed != true else {
+            guard target.watch?.focusChanged != true else {
                 copy(text, to: pasteboard)
                 return .copiedToClipboard(.focusChanged)
             }
@@ -350,12 +389,27 @@ enum VoiceTextInsertion {
             copy(text, to: pasteboard)
             return .copiedToClipboard(.deliveryUnconfirmed)
         }
-        for attempt in 0..<12 {
+        let pid = app.processIdentifier
+        let root = AXUIElementCreateApplication(pid)
+        let beforeValue = target.snapshot.value ?? ""
+        let selectionLocation = target.snapshot.rangeLocation ?? 0
+        let selectionLength = target.snapshot.rangeLength ?? 0
+        let maxAttempts = units.count > 200 ? 20 : 12
+        for attempt in 0..<maxAttempts {
             do { try await Task.sleep(for: .milliseconds(attempt == 0 ? 220 : 90)) } catch { return nil }
             guard !Task.isCancelled else { return nil }
-            if let focused = focusedElement(of: AXUIElementCreateApplication(app.processIdentifier)),
+            if let focused = resolvedFocusedElement(for: root, pid: pid, wakeIfNeeded: false),
                CFEqual(focused, target.element),
-               textSnapshot(of: focused).value == expected {
+               let observed = textSnapshot(of: focused).value,
+               matchesExpectedValue(
+                   observed,
+                   expected: expected,
+                   beforeValue: beforeValue,
+                   selectionLocation: selectionLocation,
+                   selectionLength: selectionLength,
+                   allowsDOMNormalization: true,
+                   allowsTrailingNewlinePlaceholder: true
+               ) {
                 return .inserted
             }
         }
@@ -463,7 +517,7 @@ enum VoiceTextInsertion {
                 break
             }
         }
-        guard let textView, textView.isEditable, textView.window === window else { return false }
+        guard let textView, textView.isEditable, !isSecureEditor(textView), textView.window === window else { return false }
         let range = textView.selectedRange()
         let preceding = precedingCharacter(in: textView.string, beforeUTF16Location: range.location)
         let prepared = textWithSmartLeadingSpace(text, precedingCharacter: preceding)
@@ -582,6 +636,39 @@ enum VoiceTextInsertion {
         return value.replacingCharacters(in: range, with: text)
     }
 
+    /// Compares the post-insertion AX value readback with `expected`, tolerating
+    /// safe DOM normalizations in web/Electron contenteditables (non-breaking spaces
+    /// for spaces, CRLF normalization, and trailing block-break newline on an
+    /// originally empty composer) while rejecting partial or unrelated edits.
+    static func matchesExpectedValue(
+        _ observed: String,
+        expected: String,
+        beforeValue: String = "",
+        selectionLocation: Int = 0,
+        selectionLength: Int = 0,
+        allowsDOMNormalization: Bool = true,
+        allowsTrailingNewlinePlaceholder: Bool = false
+    ) -> Bool {
+        if observed == expected { return true }
+        guard allowsDOMNormalization else { return false }
+        let normalize: (String) -> String = {
+            $0.replacingOccurrences(of: "\u{00a0}", with: " ")
+              .replacingOccurrences(of: "\r\n", with: "\n")
+        }
+        let normalizedObserved = normalize(observed)
+        let normalizedExpected = normalize(expected)
+        if normalizedObserved == normalizedExpected { return true }
+        if allowsTrailingNewlinePlaceholder,
+           selectionLocation == 0,
+           selectionLength == 0,
+           beforeValue.isEmpty || beforeValue == "\n",
+           !normalizedExpected.hasSuffix("\n"),
+           normalizedObserved == normalizedExpected + "\n" {
+            return true
+        }
+        return false
+    }
+
     private static func expectedValue(
         afterInserting text: String,
         in snapshot: AXTextSnapshot,
@@ -607,7 +694,15 @@ enum VoiceTextInsertion {
                 let status = AXUIElementSetAttributeValue(element, selectedTextAttribute as CFString, text as CFTypeRef)
                 if status == .success {
                     let afterValue = textSnapshot(of: element).value
-                    if afterValue == expected {
+                    if let afterValue,
+                       matchesExpectedValue(
+                           afterValue,
+                           expected: expected,
+                           beforeValue: beforeSnapshot.value ?? "",
+                           selectionLocation: beforeSnapshot.rangeLocation ?? 0,
+                           selectionLength: beforeSnapshot.rangeLength ?? 0,
+                           allowsDOMNormalization: true
+                       ) {
                         return .confirmed
                     }
                     // If the target partially mutated or modified its value asynchronously,
@@ -633,7 +728,15 @@ enum VoiceTextInsertion {
         guard AXUIElementSetAttributeValue(element, valueAttribute as CFString, expected as CFTypeRef) == .success else {
             return .unavailable
         }
-        guard textSnapshot(of: element).value == expected else { return .unconfirmed }
+        guard let afterValue = textSnapshot(of: element).value,
+              matchesExpectedValue(
+                  afterValue,
+                  expected: expected,
+                  beforeValue: beforeSnapshot.value ?? "",
+                  selectionLocation: beforeSnapshot.rangeLocation ?? 0,
+                  selectionLength: beforeSnapshot.rangeLength ?? 0,
+                  allowsDOMNormalization: true
+              ) else { return .unconfirmed }
         var caret = CFRange(location: (beforeSnapshot.rangeLocation ?? 0) + (text as NSString).length, length: 0)
         if let caretValue = AXValueCreate(.cfRange, &caret) {
             AXUIElementSetAttributeValue(element, selectedTextRangeAttribute as CFString, caretValue)

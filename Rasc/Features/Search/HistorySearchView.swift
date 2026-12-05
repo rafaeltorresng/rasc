@@ -81,6 +81,21 @@ struct HistorySearchView: View {
         .onExitCommand {
             session.closeSearch()
         }
+        .onKeyPress(.upArrow, phases: .down) { _ in
+            guard !session.searchResults.isEmpty else { return .ignored }
+            session.moveSearchSelection(by: -1)
+            return .handled
+        }
+        .onKeyPress(.downArrow, phases: .down) { _ in
+            guard !session.searchResults.isEmpty else { return .ignored }
+            session.moveSearchSelection(by: 1)
+            return .handled
+        }
+        .onKeyPress(.return, phases: .down) { _ in
+            guard !session.searchResults.isEmpty else { return .ignored }
+            openSelectedResult()
+            return .handled
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Search thoughts")
     }
@@ -153,6 +168,16 @@ struct HistorySearchView: View {
                 let note = session.searchResults[index]
                 proxy.scrollTo(note.id)
                 RascAccessibility.announce(note.displayTitle)
+            }
+            .onChange(of: session.searchResults.map(\.id)) { _, _ in
+                if session.searchResults.isEmpty {
+                    let emptyLabel = session.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? "No thoughts yet."
+                        : "No matching thoughts."
+                    RascAccessibility.announce(emptyLabel)
+                } else if session.searchResults.indices.contains(session.selectedSearchIndex) {
+                    RascAccessibility.announce(session.searchResults[session.selectedSearchIndex].displayTitle)
+                }
             }
         }
     }

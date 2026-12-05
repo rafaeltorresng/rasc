@@ -924,4 +924,40 @@ struct NoteSnippetTests {
         await session.undoDiscard()
         #expect(session.displayedNotes.map(\.id) == [historyDictation.id])
     }
+
+    @Test
+    @MainActor
+    func dismissDiscardBannerClearsSingleAndBatchReceiptsWhileNoteCountTracksAll() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "HomeBannerDismiss.\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let repo = try NoteRepository(databaseURL: dir.appending(path: "rasc.sqlite"))
+        defer { try? repo.closeForTesting() }
+
+        var notes: [Note] = []
+        for idx in 1...14 {
+            let note = try await repo.createScratch(content: "Kept note \(idx)")
+            _ = try await repo.keep(id: note.id)
+            notes.append(note)
+        }
+        let draft = try await repo.createScratch(content: "Draft note")
+
+        let suite = "HomeBannerDismiss.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let session = HomeSession(repository: repo, discoveryStore: OnboardingStore(userDefaults: defaults))
+        await session.reloadImmediately()
+        #expect(session.keptCount == 14)
+        #expect(session.noteCount == 15)
+        #expect(session.displayedNotes.count < session.noteCount)
+
+        try await session.discardNote(id: draft.id)
+        #expect(session.hasUndoableDiscard)
+        session.dismissDiscardBanner()
+        #expect(!session.hasUndoableDiscard)
+        #expect(session.lastDiscard == nil)
+        #expect(session.lastDiscardBatch.isEmpty)
+    }
 }

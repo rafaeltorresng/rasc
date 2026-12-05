@@ -1,8 +1,8 @@
 # Rasc Release Workflow
 
-> Latest release: [0.2.1, build 33](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.1), ad-hoc signed and unnotarized. Earlier published artifacts (`v0.2.0`, `v0.1.16` and prior) remain untouched. Preserve published artifacts and verify each candidate independently.
+> Latest release: [0.2.2, build 34](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.2), ad-hoc signed and unnotarized. Earlier published artifacts (`v0.2.1`, `v0.2.0`, `v0.1.16` and prior) remain untouched. Preserve published artifacts and verify each candidate independently.
 
-The current ad-hoc updater release path is documented in [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md); update checks are manual. The Developer ID and notarization steps below describe an optional signed distribution path, not a requirement for the published ad-hoc release. See [installation](INSTALL-UNSIGNED.md) and [v0.2.1 release notes](RELEASE-NOTES-v0.2.1.md).
+The current ad-hoc updater release path is documented in [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md), while Developer ID + notarized Sparkle releases use `Scripts/release/build-signed-release.sh`. Background update checks (`SUEnableAutomaticChecks = true`) surface passively in Home, Settings, and the menu bar icon without interrupting typing or recording. See [installation](INSTALL-UNSIGNED.md) and [v0.2.2 release notes](RELEASE-NOTES-v0.2.2.md).
 
 ## Current release configuration
 
@@ -10,8 +10,8 @@ The current ad-hoc updater release path is documented in [SPARKLE-RELEASE.md](SP
 | --- | --- |
 | Product name | Rasc |
 | Bundle identifier | `com.rafaeltorres.rasc` |
-| Marketing version | `0.2.1` |
-| Build number | `CURRENT_PROJECT_VERSION = 33` |
+| Marketing version | `0.2.2` |
+| Build number | `CURRENT_PROJECT_VERSION = 34` |
 | Deployment target | macOS 14.0 |
 | First public artifact | Apple silicon (`arm64`); `archive.sh` fixes the architecture |
 | Hardened Runtime | Enabled for Debug and Release |
@@ -43,7 +43,30 @@ and dylib slice in `Contents/Frameworks/` (including `Sparkle.framework` and
 
 ## Published release
 
-The latest published release is **v0.2.1 / build 33** (2026-12-01, commit `029d813`,
+The latest published release is **v0.2.2 / build 34** (2026-12-05, tag `v0.2.2`):
+ad-hoc signed, Hardened Runtime, unnotarized, Apple silicon, macOS 14+, with passive
+background Sparkle update checks (`SUEnableAutomaticChecks = true`) and user-initiated
+installation. The GitHub Release ([v0.2.2](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.2))
+contains:
+
+| Asset | Value |
+| --- | --- |
+| DMG | `Rasc-0.2.2-updater.dmg` (`9,873,656 B` / `9.42 MiB`) |
+| SHA-256 | `8b85387e1b2a384ffa346158c2d8c01abb994ea43a670b8e616e9d27f782161a` |
+| App bundle | `22,243,294 B` (`21.21 MiB`), `CDHash=48aba79b43fa2033578df16ef2ee759d075b40e0` |
+| Checksum sidecar | `Rasc-0.2.2-updater.dmg.sha256` |
+| Deltas | `Rasc34-33.delta`, `Rasc34-32.delta`, `Rasc34-22.delta`, `Rasc34-21.delta`, `Rasc34-20.delta`, `Rasc34-19.delta` |
+
+Staging appcast (`build/updater-rc/feed-v0.2.2-prep/appcast.xml`) preserves all
+entries `0.1.7`–`0.2.1` byte-identically and passed `verify-appcast.py --tamper` (`RESULT: PASS`).
+Earlier published artifacts (`v0.2.1`, `v0.2.0`, `v0.1.16`, `v0.1.15`, `v0.1.14`, `v0.1.13`) remain
+untouched; see [RELEASE-NOTES-v0.2.2.md](RELEASE-NOTES-v0.2.2.md),
+[RELEASE-NOTES-v0.2.1.md](RELEASE-NOTES-v0.2.1.md), and
+[RELEASE-NOTES-v0.2.0.md](RELEASE-NOTES-v0.2.0.md).
+
+### Previous published release (v0.2.1 / build 33)
+
+**v0.2.1 / build 33** (2026-12-01, commit `029d813`,
 [PR #122](https://github.com/rafaeltorresng/rasc/pull/122)): ad-hoc signed,
 Hardened Runtime, unnotarized, Apple silicon, macOS 14+, with manual Sparkle
 updates. The GitHub Release ([v0.2.1](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.1))
@@ -56,12 +79,6 @@ contains:
 | App bundle | `48,849,559 B` (`46.59 MiB`), `CDHash=507daa9ef15d7a28073f5f41d60eb52ae6ec3cc4` |
 | Checksum sidecar | `Rasc-0.2.1-updater.dmg.sha256` |
 | Deltas | `Rasc33-32.delta`, `Rasc33-22.delta`, `Rasc33-21.delta`, `Rasc33-20.delta`, `Rasc33-19.delta`, `Rasc33-18.delta` |
-
-Staging appcast (`build/updater-rc/feed-v0.2.1-prep/appcast.xml`) preserves all
-entries `0.1.7`–`0.2.0` byte-identically and passed `verify-appcast.py --tamper`.
-Earlier published artifacts (`v0.2.0`, `v0.1.16`, `v0.1.15`, `v0.1.14`, `v0.1.13`) remain
-untouched; see [RELEASE-NOTES-v0.2.1.md](RELEASE-NOTES-v0.2.1.md) and
-[RELEASE-NOTES-v0.2.0.md](RELEASE-NOTES-v0.2.0.md).
 
 ### Historical published v0.2.0 / build 32 (2026-12-01)
 
@@ -208,11 +225,17 @@ The profile is stored in Keychain. Team IDs identify the signing team, not a pas
 
 ## Release artifact flow
 
-These steps produce the optional Developer ID-signed DMG. The published ad-hoc
-updater DMG is produced by `Scripts/release/build-updater-rc.sh`; see
-[SPARKLE-RELEASE.md](SPARKLE-RELEASE.md).
+For a **Developer ID-signed, Apple-notarized, Sparkle-enabled production DMG**, run the unified pipeline:
 
-All scripts live in `Scripts/release/` and write artifacts to `build/`.
+```bash
+export RASC_SIGNING_IDENTITY="Developer ID Application: Your Name (YOURTEAMID)"
+export RASC_NOTARY_PROFILE="RASC_NOTARY"
+./Scripts/release/build-signed-release.sh
+```
+
+This builds `Release` (`arm64`), injects the Sparkle Ed25519 public key from login keychain account `rasc-sparkle`, embeds `Sparkle.framework`, signs inside-out (`VoiceModelDownloader.xpc`, Sparkle helpers, embedded `.dylib`s, signed resource `.bundle`s, and outer `Rasc.app` with `Rasc/Rasc.entitlements` and Apple Library Validation), notarizes and staples both `Rasc.app` and `Rasc-<version>.dmg`, and runs `./Scripts/release/verify-release.sh` against both artifacts under `build/release/<version>/`.
+
+The lower-level step scripts (`archive.sh` → `export-app.sh` → `package-dmg.sh` / `build-distributable.sh`, and `build-updater-rc.sh` for ad-hoc LLC updater builds in [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md)) also live in `Scripts/release/` and write artifacts to `build/`.
 
 ### 1. Run tests
 

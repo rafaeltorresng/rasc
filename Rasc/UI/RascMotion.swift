@@ -18,19 +18,19 @@ enum RascMotion {
     static let keycapPress = Animation.spring(response: 0.22, dampingFraction: 0.92)
 
     static func micro(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? .easeOut(duration: 0.1) : micro
+        reduceMotion ? nil : micro
     }
 
     static func selection(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? .easeOut(duration: 0.1) : .easeOut(duration: selectionDuration)
+        reduceMotion ? nil : .easeOut(duration: selectionDuration)
     }
 
     static func headerAccessoryAnimation(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? .easeOut(duration: 0.1) : .easeOut(duration: headerAccessoryDuration)
+        reduceMotion ? nil : .easeOut(duration: headerAccessoryDuration)
     }
 
     static func bodyContentAnimation(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? .easeOut(duration: 0.1) : .easeOut(duration: bodyContentDuration)
+        reduceMotion ? nil : .easeOut(duration: bodyContentDuration)
     }
 
     static func headerAccessoryTransition(reduceMotion: Bool) -> AnyTransition {
@@ -48,11 +48,11 @@ enum RascMotion {
     }
 
     static func surface(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? .easeOut(duration: 0.12) : surface
+        reduceMotion ? nil : surface
     }
 
     static func morph(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? .easeOut(duration: 0.12) : morph
+        reduceMotion ? nil : morph
     }
 
     static func heroSettle(reduceMotion: Bool) -> Animation? {

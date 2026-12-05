@@ -168,15 +168,21 @@ final class VoiceCaptureWindows {
     }
 
     func announce(_ phase: VoiceCapture.Phase) {
-        guard let status, status.isVisible else { return }
+        guard let status, status.isVisible, let app = NSApp else { return }
         let message: String
         switch phase {
+        case .checking where capture.awaitingMicrophonePermission:
+            message = "Allow microphone access"
         case .listening:
             message = capture.activeIntent == .dictate ? "Dictating" : "Listening"
         case .waitingForModel:
             message = "Preparing speech"
         case .transcribing:
             message = "Transcribing"
+        case .saving:
+            message = "Saving thought"
+        case .opening:
+            message = "Opening Scratchpad"
         case .ready:
             message = "Thought saved. Open Scratchpad."
         case .copied:
@@ -186,35 +192,44 @@ final class VoiceCaptureWindows {
         case .insertedAndCopied:
             message = "Inserted at cursor and copied."
         case .copiedFallback:
-            message = capture.fallbackNeedsCopy ? "Transcript ready. Choose Copy to replace the clipboard." : "Insertion unavailable. Transcript copied. Paste with Command V."
+            if VoiceFallbackPresentation.showsAccessibilityAction(
+                reason: capture.lastFallbackReason,
+                hasAccessibilityAccess: capture.hasAccessibilityAccess
+            ) {
+                message = "Accessibility permission needed. Transcript copied. Paste with Command V, or allow Accessibility."
+            } else {
+                message = capture.fallbackNeedsCopy
+                    ? "Transcript ready. Choose Copy to replace the clipboard."
+                    : "Insertion unavailable. Transcript copied. Paste with Command V."
+            }
         case .issue(let issue):
             message = issue.message
         default:
             return
         }
         NSAccessibility.post(
-            element: status,
+            element: app,
             notification: .announcementRequested,
             userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.medium.rawValue]
         )
     }
 
     func announceCancelConfirmation(seconds: Int) {
-        guard let status, status.isVisible else { return }
+        guard let status, status.isVisible, let app = NSApp else { return }
         NSAccessibility.post(
-            element: status,
+            element: app,
             notification: .announcementRequested,
             userInfo: [
-                .announcement: "Discard \(seconds) second recording? Choose Keep or Discard.",
+                .announcement: "Discard \(seconds) second recording? Press Return or Escape to discard, or choose Keep.",
                 .priority: NSAccessibilityPriorityLevel.high.rawValue
             ]
         )
     }
 
     func announceTimeLimitWarning(seconds: Int) {
-        guard let status, status.isVisible else { return }
+        guard let status, status.isVisible, let app = NSApp else { return }
         NSAccessibility.post(
-            element: status,
+            element: app,
             notification: .announcementRequested,
             userInfo: [
                 .announcement: "Recording stops in \(seconds) seconds",
@@ -277,13 +292,14 @@ struct VoiceStatusView: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(0)
                 .contentTransition(reduceMotion ? .identity : .opacity)
                 .animation(RascMotion.micro(reduceMotion: reduceMotion), value: title)
 
             Spacer(minLength: 4)
 
             actions
+                .layoutPriority(1)
         }
         .padding(.horizontal, 10)
         .frame(minWidth: 288, maxWidth: 440, minHeight: 48, maxHeight: 48)
@@ -487,6 +503,11 @@ struct VoiceStatusView: View {
                             capture.recover()
                         }
                         .transition(actionSlotTransition)
+                    } else if issue == .persistence {
+                        action("Retry save", accessibilityLabel: "Retry saving thought", isProminent: true) {
+                            capture.recover()
+                        }
+                        .transition(actionSlotTransition)
                     } else {
                         action("Try again", isProminent: true) { capture.recover() }
                             .transition(actionSlotTransition)
@@ -509,16 +530,25 @@ struct VoiceStatusView: View {
                     reason: capture.lastFallbackReason,
                     hasAccessibilityAccess: capture.hasAccessibilityAccess
                 ) {
-                    action(
-                        "Allow…",
-                        accessibilityLabel: capture.accessibilitySetupGuidance
-                            ? "Open Accessibility Settings for Rasc"
-                            : "Grant Accessibility access to Rasc",
-                        isProminent: !capture.fallbackNeedsCopy
-                    ) {
-                        capture.requestAccessibilityForInsertion()
+                    if capture.accessibilitySetupGuidance {
+                        action(
+                            "Settings…",
+                            accessibilityLabel: "Open Accessibility Settings for Rasc",
+                            isProminent: !capture.fallbackNeedsCopy
+                        ) {
+                            capture.openAccessibilitySettings()
+                        }
+                        .transition(actionSlotTransition)
+                    } else {
+                        action(
+                            "Allow…",
+                            accessibilityLabel: "Grant Accessibility access to Rasc",
+                            isProminent: !capture.fallbackNeedsCopy
+                        ) {
+                            capture.requestAccessibilityForInsertion()
+                        }
+                        .transition(actionSlotTransition)
                     }
-                    .transition(actionSlotTransition)
                 }
                 action("Dismiss", icon: "xmark") { capture.cancel() }
                     .id("voice-hud-close")
@@ -819,6 +849,7 @@ struct VoiceCaptureSettings: View {
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .disabled(!capture.canChangeEnabled)
+                        .accessibilityHint("On-device speech recognition. Audio stays in memory and is never sent off this Mac.")
                     }
                 }
 
@@ -884,6 +915,7 @@ struct VoiceCaptureSettings: View {
                                 ))
                                 .labelsHidden()
                                 .toggleStyle(.switch)
+                                .accessibilityHint("Keep the dictated text on the clipboard after inserting so you can paste again with Command V.")
                             }
                         }
 
@@ -899,6 +931,7 @@ struct VoiceCaptureSettings: View {
                             ))
                             .labelsHidden()
                             .toggleStyle(.switch)
+                            .accessibilityHint("Keep dictated transcripts as unfinished thoughts inside Rasc.")
                         }
                     }
 
@@ -922,10 +955,18 @@ struct VoiceCaptureSettings: View {
                                 }
                                 if capture.accessibilitySetupGuidance {
                                     detail(capture.accessibilitySetupInstructions)
+                                        .accessibilityLabel("Accessibility setup: \(capture.accessibilitySetupInstructions)")
                                 }
                             }
                             .padding(.horizontal, 14)
                             .padding(.vertical, 12)
+                            .onAppear { capture.beginAccessibilityTrustWatch() }
+                            .onDisappear { capture.stopAccessibilityTrustWatch() }
+                        }
+                        .onChange(of: capture.accessibilitySetupGuidance) { _, shown in
+                            if shown {
+                                RascAccessibility.announce(capture.accessibilitySetupInstructions)
+                            }
                         }
                     }
 
@@ -1024,7 +1065,14 @@ struct VoiceCaptureSettings: View {
         case .insertedAndCopied:
             detail("Inserted at cursor and copied to clipboard.")
         case .copiedFallback:
-            if capture.lastFallbackReason == .focusChanged {
+            if capture.fallbackNeedsCopy {
+                HStack(spacing: 10) {
+                    detail("Text ready — clipboard kept unchanged until you copy.")
+                    Spacer(minLength: 8)
+                    Button("Copy") { capture.copyPendingClipboardTranscript() }
+                        .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
+                }
+            } else if capture.lastFallbackReason == .focusChanged {
                 detail("Focus moved during dictation; copied to clipboard. Press Command V.")
             } else {
                 detail("Insertion unavailable; copied to clipboard. Press Command V.")
@@ -1055,7 +1103,12 @@ struct VoiceCaptureSettings: View {
                     Button("Dismiss") { capture.cancel() }
                         .buttonStyle(SettingsPillButtonStyle())
                 } else {
-                    Button(capture.needsMicrophoneAccess ? "Open Microphone Settings…" : capture.canRetryAudio ? "Retry Transcription" : "Try Again") {
+                    let actionTitle = capture.needsMicrophoneAccess
+                        ? "Open Microphone Settings…"
+                        : capture.canRetryAudio
+                            ? "Retry Transcription"
+                            : (issue == .persistence ? "Retry Save" : "Try Again")
+                    Button(actionTitle) {
                         capture.recover()
                     }
                     .buttonStyle(SettingsPillButtonStyle())
@@ -1152,7 +1205,9 @@ struct VoiceCaptureSettings: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("On-device Model")
-                .accessibilityValue(capture.canRemoveInstalledModel ? "Ready" : "Ready")
+                .accessibilityValue(
+                    "\(capture.canRemoveInstalledModel ? "Ready, \(formattedSize(capture.modelDownloadSizeBytes))" : "Ready"), \(modelDisclosureExpanded ? "Expanded" : "Collapsed")"
+                )
 
                 if modelDisclosureExpanded {
                     SettingsRowDivider()

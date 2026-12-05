@@ -16,6 +16,7 @@ xcodebuild \
   -configuration "${CONFIGURATION}" \
   -destination 'generic/platform=macOS' \
   -archivePath "${ARCHIVE_PATH}" \
+  ${SHARED_SOURCE_PACKAGES_ARGS[@]+"${SHARED_SOURCE_PACKAGES_ARGS[@]}"} \
   archive \
   ARCHS=arm64 \
   ONLY_ACTIVE_ARCH=NO \

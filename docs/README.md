@@ -2,7 +2,7 @@
 
 Start with the [repository README](../README.md) and [current product](CURRENT-PRODUCT.md).
 The current guides below describe the source on `main` or an explicitly named release; installation and release notes describe
-the published **v0.2.1, build 33** artifact; earlier releases remain in the archive.
+the published **v0.2.2, build 34** artifact; earlier releases remain in the archive.
 Historical snapshots below are reference only; they are not proof of current
 behavior.
 
@@ -15,8 +15,9 @@ behavior.
 | [Design system](DESIGN-SYSTEM.md) and [Brand](BRAND.md) | Current visual roles, symbol and asset exports |
 | [Native validation](NATIVE-UI-VALIDATION.md) | Manual platform and accessibility checks |
 | [Install release](INSTALL-UNSIGNED.md) | Published DMG, checksum, storage transition, and first-launch steps |
-| [Changelog](../CHANGELOG.md) | Release index from v0.1 through v0.2.1 |
-| [Release notes (v0.2.1)](RELEASE-NOTES-v0.2.1.md) | Published v0.2.1 changes, provenance, and updates |
+| [Changelog](../CHANGELOG.md) | Release index from v0.1 through v0.2.2 |
+| [Release notes (v0.2.2)](RELEASE-NOTES-v0.2.2.md) | Published v0.2.2 changes, provenance, and updates |
+| [Previous release notes (v0.2.1)](RELEASE-NOTES-v0.2.1.md) | Archived v0.2.1 changes and provenance |
 | [Previous release notes (v0.2.0)](RELEASE-NOTES-v0.2.0.md) | Archived v0.2.0 changes and provenance |
 | [Previous release notes (v0.1.15)](RELEASE-NOTES-v0.1.15.md) | Archived v0.1.15 changes and provenance |
 | [Release](RELEASE.md) | Versioning, packaging, signing and optional notarization |

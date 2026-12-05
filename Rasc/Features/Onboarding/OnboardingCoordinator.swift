@@ -43,6 +43,7 @@ final class OnboardingCoordinator {
     private(set) var isRequestingMicrophone = false
     private var practiceMeaningfulTextEntered = false
     private var practiceRefineAttemptedOrSkipped = false
+    private var preReplayActiveNoteID: UUID?
 
     var isWaitingForShortcut: Bool {
         isActive
@@ -223,17 +224,24 @@ final class OnboardingCoordinator {
             )
         )
 
-        await refreshEnvironmentAsync()
-        guard shouldPresent else { return }
+        guard shouldPresent else {
+            await refreshEnvironmentAsync()
+            return
+        }
 
+        refreshEnvironmentSync()
         activateOnboardingSession(restoringProgress: true)
+        Task { @MainActor [weak self] in
+            await self?.refreshEnvironmentAsync()
+        }
     }
 
     func replayOnboarding() async {
         if panelController == nil, let panel = await bootstrap?.awaitPanel() {
             panelController = panel
         }
-        await refreshEnvironmentAsync()
+        preReplayActiveNoteID = activeNoteStore.noteID
+        refreshEnvironmentSync()
         isReplaying = true
         if let savedFocus = store.focus {
             selectedFocus = environment.isVoiceSupported ? savedFocus : .scratchpadOnly
@@ -244,6 +252,9 @@ final class OnboardingCoordinator {
         practiceMeaningfulTextEntered = false
         practiceRefineAttemptedOrSkipped = false
         activateOnboardingSession(restoringProgress: false)
+        Task { @MainActor [weak self] in
+            await self?.refreshEnvironmentAsync()
+        }
     }
 
     func resetOnboardingStateOnly() {
@@ -262,7 +273,10 @@ final class OnboardingCoordinator {
         isReplaying = false
         if !wasReplaying {
             store.markCompleted()
+        } else if !practiceMeaningfulTextEntered && !practiceWasKept {
+            activeNoteStore.noteID = preReplayActiveNoteID
         }
+        preReplayActiveNoteID = nil
         tearDown(preservePracticeNote: wasReplaying)
     }
 
@@ -271,7 +285,10 @@ final class OnboardingCoordinator {
         isReplaying = false
         if !wasReplaying {
             store.markCompleted()
+        } else if !practiceMeaningfulTextEntered && !practiceWasKept {
+            activeNoteStore.noteID = preReplayActiveNoteID
         }
+        preReplayActiveNoteID = nil
         tearDown(preservePracticeNote: wasReplaying)
     }
 
@@ -360,6 +377,19 @@ final class OnboardingCoordinator {
 
     func openAccessibilitySettings() {
         voiceCapture.openAccessibilitySettings()
+        refreshEnvironmentSync()
+    }
+
+    func beginAccessibilityTrustWatchIfNeeded() {
+        guard needsAccessibilityForScratchpadShortcut || needsAccessibilityForVoiceSetup else {
+            voiceCapture.stopAccessibilityTrustWatch()
+            return
+        }
+        voiceCapture.beginAccessibilityTrustWatch()
+    }
+
+    func stopAccessibilityTrustWatch() {
+        voiceCapture.stopAccessibilityTrustWatch()
     }
 
     func continueFromVoiceSetup() {

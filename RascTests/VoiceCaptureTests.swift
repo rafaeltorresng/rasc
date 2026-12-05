@@ -1688,6 +1688,94 @@ struct VoiceCaptureTests {
         #expect(capture.accessibilitySetupInstructions.contains("Accessibility"))
     }
 
+    @Test func openAccessibilitySettingsCancelsPromptAndTrustRefreshReArmsState() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let flow = AccessibilityFlowBox()
+
+        let capture = VoiceCapture(
+            preferences: fixture.defaults,
+            supported: true,
+            input: .init(
+                authorization: { .authorized },
+                requestAccess: { true },
+                start: { id, route in await fixture.input.start(id, audible: true, route: route) },
+                stop: { id in await fixture.input.stop(id) }
+            ),
+            accessibilityTrusted: { flow.trusted },
+            accessibilityPrompt: { flow.prompts += 1 },
+            accessibilitySettingsOpener: { flow.settingsOpens += 1 },
+            promptSettlingDelay: .milliseconds(80)
+        )
+
+        capture.requestAccessibilityForInsertion()
+        capture.openAccessibilitySettings()
+        #expect(capture.accessibilitySetupGuidance)
+        #expect(flow.settingsOpens == 1)
+
+        // Cancelled prompt timer should not reopen System Settings a second time.
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(flow.settingsOpens == 1)
+
+        flow.trusted = true
+        capture.refreshAccessibilityStatus()
+        #expect(capture.hasAccessibilityAccess)
+        #expect(capture.modifierShortcutHasAccess)
+        #expect(!capture.accessibilitySetupGuidance)
+    }
+
+    @Test func micPermissionRefreshDismissesIssueAndDictateOverridesReadyPhase() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let micBox = AccessibilityFlowBox()
+
+        let capture = VoiceCapture(
+            preferences: fixture.defaults,
+            supported: true,
+            input: .init(
+                authorization: { micBox.trusted ? .authorized : .denied },
+                requestAccess: { micBox.trusted },
+                start: { id, route in await fixture.input.start(id, audible: true, route: route) },
+                stop: { id in await fixture.input.stop(id) }
+            ),
+            presentWindows: false,
+            speech: .init(
+                assetsAvailable: { true },
+                hasInstalledAssets: { true },
+                download: { _ in },
+                prepare: {},
+                transcribe: { _, ready in
+                    await ready()
+                    return "Ready test"
+                },
+                release: {}
+            ),
+            accessibilityTrusted: { true },
+            isCurrentAppFrontmost: { false }
+        )
+        capture.setEnabled(true)
+        capture.connect(repository: fixture.repository)
+
+        capture.activate(intent: .scratchpad)
+        try await wait { capture.phase == .issue(.permission) }
+
+        micBox.trusted = true
+        capture.refreshMicrophonePermissionStatusIfNeeded()
+        try await wait { capture.phase == .idle }
+
+        // When `.ready` is open for Scratchpad, invoking Dictate starts Dictation instead of opening Scratchpad.
+        capture.onOpenScratch = { _, _ in false }
+        capture.activate(intent: .scratchpad)
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .ready }
+
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening && capture.activeIntent == .dictate }
+        capture.cancel()
+        try await wait { capture.phase == .idle }
+    }
+
     @Test func focusChangePolicyProtectsCapturedExternalTargetOnly() {
         let target = NSRunningApplication.current
         #expect(!VoiceCapture.focusChangedDuringCapture(
@@ -1903,6 +1991,7 @@ struct VoiceCaptureTests {
 private final class AccessibilityFlowBox: @unchecked Sendable {
     nonisolated(unsafe) var prompts = 0
     nonisolated(unsafe) var settingsOpens = 0
+    nonisolated(unsafe) var trusted = false
 }
 
 private actor FakeMicrophone {
@@ -2232,5 +2321,74 @@ struct VoiceAudioPipelineTests {
         #expect(VoiceTextInsertion.textWithSmartLeadingSpace("note", precedingCharacter: "—") == "note")
         #expect(VoiceTextInsertion.textWithSmartLeadingSpace("hola", precedingCharacter: "¡") == "hola")
         #expect(VoiceTextInsertion.textWithSmartLeadingSpace("cómo", precedingCharacter: "¿") == "cómo")
+    }
+
+    @Test func matchesExpectedValueSupportsDOMNormalizationsAndRejectsPartialWrites() {
+        // Exact match.
+        #expect(VoiceTextInsertion.matchesExpectedValue("hello world", expected: "hello world"))
+        // Non-breaking space normalization in browser/Electron contenteditables.
+        #expect(VoiceTextInsertion.matchesExpectedValue(
+            "hello\u{00a0}world",
+            expected: "hello world",
+            allowsDOMNormalization: true
+        ))
+        // CRLF normalization.
+        #expect(VoiceTextInsertion.matchesExpectedValue(
+            "hello\r\nworld",
+            expected: "hello\nworld",
+            allowsDOMNormalization: true
+        ))
+        // Empty or lone-newline DOM composer adding trailing newline block break.
+        #expect(VoiceTextInsertion.matchesExpectedValue(
+            "hello\n",
+            expected: "hello",
+            beforeValue: "",
+            selectionLocation: 0,
+            selectionLength: 0,
+            allowsDOMNormalization: true,
+            allowsTrailingNewlinePlaceholder: true
+        ))
+        #expect(VoiceTextInsertion.matchesExpectedValue(
+            "hello\n",
+            expected: "hello",
+            beforeValue: "\n",
+            selectionLocation: 0,
+            selectionLength: 0,
+            allowsDOMNormalization: true,
+            allowsTrailingNewlinePlaceholder: true
+        ))
+        // Must still reject partial/truncated writes or trailing newline when field was non-empty.
+        #expect(!VoiceTextInsertion.matchesExpectedValue(
+            "hel",
+            expected: "hello",
+            allowsDOMNormalization: true,
+            allowsTrailingNewlinePlaceholder: true
+        ))
+        #expect(!VoiceTextInsertion.matchesExpectedValue(
+            "existing hello\n",
+            expected: "existing hello",
+            beforeValue: "existing",
+            selectionLocation: 8,
+            selectionLength: 0,
+            allowsDOMNormalization: true,
+            allowsTrailingNewlinePlaceholder: true
+        ))
+    }
+
+    @MainActor
+    @Test func inAppInsertionAndSnapshotRejectNSSecureTextField() {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 120),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        let secureField = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+        window.contentView = secureField
+        window.makeFirstResponder(secureField)
+
+        #expect(VoiceTextInsertion.captureInAppEditor(window: window, responder: secureField) == nil)
+        #expect(!VoiceTextInsertion.insertIntoWindowEditor("secret", window: window, responder: secureField))
+        #expect(secureField.stringValue.isEmpty)
     }
 }

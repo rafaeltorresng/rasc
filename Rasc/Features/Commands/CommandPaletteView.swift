@@ -36,8 +36,30 @@ struct CommandPaletteView: View {
         .onExitCommand {
             _ = session.handleEscape()
         }
+        .onKeyPress(.upArrow, phases: .down) { _ in
+            guard !isFocused else { return .ignored }
+            handlePaletteCommand(.moveUp)
+            return .handled
+        }
+        .onKeyPress(.downArrow, phases: .down) { _ in
+            guard !isFocused else { return .ignored }
+            handlePaletteCommand(.moveDown)
+            return .handled
+        }
+        .onKeyPress(.return, phases: .down) { _ in
+            guard !isFocused else { return .ignored }
+            handlePaletteCommand(.execute)
+            return .handled
+        }
         .onChange(of: session.selectedCommandIndex) { _, _ in
             if let command = session.selectedCommand() {
+                RascAccessibility.announce(command.title)
+            }
+        }
+        .onChange(of: session.commandPaletteQuery) { _, _ in
+            if session.filteredCommands.isEmpty {
+                RascAccessibility.announce("No matching commands")
+            } else if let command = session.selectedCommand() {
                 RascAccessibility.announce(command.title)
             }
         }

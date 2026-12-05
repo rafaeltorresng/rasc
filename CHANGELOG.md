@@ -2,6 +2,15 @@
 
 All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md`.
 
+## [0.2.2] (build 34) — 2026-12-05
+
+- Hardened Dictate focused-field insertion (`VoiceTextInsertion`), automatic AXObserver recovery when granting Accessibility mid-flow, non-destructive clipboard fallback, and 5-minute capture limit with quiet-clause recovery and AirPods/Bluetooth HFP startup stability.
+- Completed accessibility and keyboard polish across Home, Scratchpad, Settings, Command Palette, Quick Search, Onboarding, and Voice HUD (`RascMotion`, `RascSurfaceShell`, `ModifierShortcut`, `UnifiedShortcuts`), along with Graphite Paper refinements and drawn Ink Trace / vignettes.
+- Cut 5-minute voice capture memory overhead by 82% and significantly reduced idle memory retention and Release bundle footprint (`21.21 MiB` app bundle, `9.42 MiB` DMG).
+- Enabled passive background Sparkle update checks (`SUEnableAutomaticChecks = true`) with non-intrusive status indicators in Home, Settings, and the menu bar icon.
+- Added signed/notarized Sparkle release automation (`Scripts/release/build-signed-release.sh`) and adopted Apache-2.0 with `NOTICE` and trademark policy.
+- Release notes: [docs/RELEASE-NOTES-v0.2.2.md](docs/RELEASE-NOTES-v0.2.2.md)
+
 ## [0.2.1] (build 33) — 2026-12-01
 
 - Separated **Thoughts** from automatic **Dictation History** in Home (`Thoughts | Dictation History`, `⌘1` / `⌘2`), keeping **Thoughts** as the initial and primary view.

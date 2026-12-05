@@ -182,6 +182,7 @@ struct HomeView: View {
                     foreground: palette.secondaryText(for: colorScheme)
                 ) {
                     Button("Undo") { Task { await session.undoDiscard() } }
+                    Button("Dismiss") { session.dismissDiscardBanner() }
                 }
             } else if let copyFeedback {
                 homeFeedbackBanner(
@@ -194,7 +195,11 @@ struct HomeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .rascWindowSurface()
-        .onAppear { DispatchQueue.main.async { searchIsFocused = true } }
+        .onAppear {
+            if !session.showsEmptyHome {
+                DispatchQueue.main.async { searchIsFocused = true }
+            }
+        }
         .onChange(of: session.focusSearchRequestID) { _, _ in
             searchIsFocused = false
             DispatchQueue.main.async { searchIsFocused = true }
@@ -203,6 +208,11 @@ struct HomeView: View {
             HomeViewModeStore().save(mode)
         }
         .animation(RascMotion.surface(reduceMotion: reduceMotion), value: session.showsHistoryHint)
+        .onChange(of: session.selectedNoteID) { _, selectedID in
+            guard let selectedID,
+                  let note = session.displayedNotes.first(where: { $0.id == selectedID }) else { return }
+            RascAccessibility.announce(note.displayTitle)
+        }
         .onChange(of: session.actionErrorMessage) { _, message in
             if let message { RascAccessibility.announce(message) }
         }
@@ -254,7 +264,9 @@ struct HomeView: View {
             return .handled
         }
         .onKeyPress(.return) {
-            guard !searchIsFocused, listIsFocused else { return .ignored }
+            guard !searchIsFocused,
+                  listIsFocused,
+                  !(session.isSelectionMode || session.selectedCount > 0) else { return .ignored }
             openSelectedNote()
             return .handled
         }
@@ -307,11 +319,17 @@ struct HomeView: View {
             )
                 .onSubmit {
                     guard !session.displayedNotes.isEmpty else { return }
+                    if session.selectedNoteID == nil {
+                        session.moveSelection(.down, columns: activeGridColumns)
+                    }
                     searchIsFocused = false
                     listIsFocused = true
                 }
                 .onKeyPress(.downArrow) {
                     guard !session.displayedNotes.isEmpty else { return .ignored }
+                    if session.selectedNoteID == nil {
+                        session.moveSelection(.down, columns: activeGridColumns)
+                    }
                     searchIsFocused = false
                     listIsFocused = true
                     return .handled
@@ -374,7 +392,7 @@ struct HomeView: View {
             let count = session.searchResults.count
             return count == 1 ? "1 match" : "\(count) matches"
         }
-        let total = session.displayedNotes.count
+        let total = session.noteCount
         guard total > 0 else { return nil }
         if session.browseView == .dictationHistory {
             return total == 1 ? "1 dictation" : "\(total) dictations"
@@ -815,6 +833,7 @@ struct ThoughtSearchField: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(palette.metadataText(for: colorScheme))
+                    .accessibilityHidden(true)
 
                 TextField(
                     "",
@@ -825,6 +844,7 @@ struct ThoughtSearchField: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: noteTextSize.points(13.5)))
                 .focused(isFocused)
+                .accessibilityLabel(prompt)
 
                 if !text.isEmpty {
                     Button {
@@ -886,7 +906,7 @@ private struct HomeNoteRowView: View {
     @FocusState private var rowIsFocused: Bool
 
     private var showsTrailingActions: Bool {
-        isHovered
+        isHovered || isKeyboardFocused || rowIsFocused
     }
 
     private var rowExcerpt: String? {
@@ -911,6 +931,11 @@ private struct HomeNoteRowView: View {
         .buttonStyle(.plain)
         .focused($rowIsFocused)
         .onChange(of: rowIsFocused) { _, focused in if focused { onSelect() } }
+        .onKeyPress(.return) {
+            guard !showsSelectionIndicator else { return .ignored }
+            handleClick()
+            return .handled
+        }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint(showsSelectionIndicator ? "Press Space to select or deselect" : "Press Return to open")
@@ -923,7 +948,6 @@ private struct HomeNoteRowView: View {
                 .opacity(showsTrailingActions ? 1 : 0)
                 .allowsHitTesting(showsTrailingActions)
                 .disabled(!showsTrailingActions)
-                .accessibilityHidden(!showsTrailingActions)
         }
         .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         .background {
@@ -1422,7 +1446,7 @@ private struct HomeNoteCardView: View {
     }
 
     private var showsTrailingActions: Bool {
-        isHovered
+        isHovered || isKeyboardFocused || cardIsFocused
     }
 
     var body: some View {
@@ -1435,6 +1459,11 @@ private struct HomeNoteCardView: View {
             .buttonStyle(.plain)
             .focused($cardIsFocused)
             .onChange(of: cardIsFocused) { _, focused in if focused { onSelect() } }
+            .onKeyPress(.return) {
+                guard !showsSelectionIndicator else { return .ignored }
+                handleClick()
+                return .handled
+            }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(accessibilityLabel)
             .accessibilityHint(showsSelectionIndicator ? "Press Space to select or deselect" : "Press Return to open")
@@ -1446,7 +1475,6 @@ private struct HomeNoteCardView: View {
                 .opacity(showsTrailingActions ? 1 : 0)
                 .allowsHitTesting(showsTrailingActions)
                 .disabled(!showsTrailingActions)
-                .accessibilityHidden(!showsTrailingActions)
         }
         .frame(maxWidth: .infinity, minHeight: 102, maxHeight: .infinity, alignment: .topLeading)
         .contentShape(RoundedRectangle(cornerRadius: HomeLayout.gridItemCornerRadius, style: .continuous))
@@ -1714,7 +1742,6 @@ struct HomeBatchActionsBar: View {
             .disabled(isWorking)
             Button("Clear") { session.clearSelection() }
                 .buttonStyle(HomePillButtonStyle())
-                .keyboardShortcut(.cancelAction)
                 .disabled(isWorking)
         }
         .padding(.horizontal, 14)

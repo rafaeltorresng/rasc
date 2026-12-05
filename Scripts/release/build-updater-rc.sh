@@ -52,13 +52,14 @@ RC_ARCHS="${RASC_RC_ARCHS:-arm64}"
 RC_FEED_URL="${RASC_RC_FEED_URL:-https://rasc.app/appcast.xml}"
 RC_DIR="${RASC_RC_OUTPUT_DIR:-${BUILD_DIR}/updater-rc/${RC_VERSION}}"
 SIGNING_IDENTITY="${RASC_SIGNING_IDENTITY:--}"
-NOTARY_PROFILE="${RASC_NOTARY_PROFILE:-}"
+NOTARY_PROFILE="${RASC_NOTARY_PROFILE:-${RASC_NOTARY_KEYCHAIN_PROFILE:-}}"
 LLC_PLIST=""
 RC_DERIVED_DATA="${RC_DIR}/DerivedData"
 RC_EXPORT_DIR="${RC_DIR}/export"
 RC_APP_PATH="${RC_EXPORT_DIR}/Rasc.app"
 RC_STAGING_DIR="${RC_DIR}/dmg-staging"
-DMG_PATH="${RC_DIR}/Rasc-${RC_VERSION}-updater.dmg"
+DMG_FILENAME="${RASC_DMG_FILENAME:-Rasc-${RC_VERSION}-updater.dmg}"
+DMG_PATH="${RC_DIR}/${DMG_FILENAME}"
 CHECKSUM_PATH="${DMG_PATH}.sha256"
 
 SPARKLE_FRAMEWORK_SOURCE="${ROOT_DIR}/Vendor/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
@@ -192,29 +193,44 @@ embed_and_sign_sparkle() {
   local app="$1"
   local identity="$2"
   local framework="${app}/Contents/Frameworks/Sparkle.framework"
-  local preserve_flags="identifier,entitlements"
-  if [[ "${identity}" != "-" ]]; then
-    # Developer ID binaries must not retain Sparkle's third-party
-    # com.apple.application-identifier entitlement without a matching profile.
-    preserve_flags="identifier,flags"
-  fi
   mkdir -p "${app}/Contents/Frameworks"
   ditto "${SPARKLE_FRAMEWORK_SOURCE}" "${framework}"
-  codesign_with_identity "${identity}" \
-    --preserve-metadata="${preserve_flags}" \
-    "${framework}/Versions/B/XPCServices/Installer.xpc"
-  codesign_with_identity "${identity}" \
-    --preserve-metadata="${preserve_flags}" \
-    "${framework}/Versions/B/XPCServices/Downloader.xpc"
-  codesign_with_identity "${identity}" \
-    --preserve-metadata="${preserve_flags}" \
-    "${framework}/Versions/B/Autoupdate"
-  codesign_with_identity "${identity}" \
-    --preserve-metadata="${preserve_flags}" \
-    "${framework}/Versions/B/Updater.app"
-  codesign_with_identity "${identity}" \
-    --preserve-metadata="${preserve_flags}" \
-    "${framework}"
+  if [[ "${identity}" == "-" ]]; then
+    local preserve_flags="identifier,entitlements"
+    codesign_with_identity "${identity}" \
+      --preserve-metadata="${preserve_flags}" \
+      "${framework}/Versions/B/XPCServices/Installer.xpc"
+    codesign_with_identity "${identity}" \
+      --preserve-metadata="${preserve_flags}" \
+      "${framework}/Versions/B/XPCServices/Downloader.xpc"
+    codesign_with_identity "${identity}" \
+      --preserve-metadata="${preserve_flags}" \
+      "${framework}/Versions/B/Autoupdate"
+    codesign_with_identity "${identity}" \
+      --preserve-metadata="${preserve_flags}" \
+      "${framework}/Versions/B/Updater.app"
+    codesign_with_identity "${identity}" \
+      --preserve-metadata="${preserve_flags}" \
+      "${framework}"
+  else
+    # Developer ID binaries strip Sparkle's third-party application-identifier
+    # entitlement and carry hardened runtime + secure timestamp cleanly.
+    codesign_with_identity "${identity}" \
+      --preserve-metadata=identifier \
+      "${framework}/Versions/B/XPCServices/Installer.xpc"
+    codesign_with_identity "${identity}" \
+      --preserve-metadata=identifier \
+      "${framework}/Versions/B/XPCServices/Downloader.xpc"
+    codesign_with_identity "${identity}" \
+      -i "org.sparkle-project.Sparkle.Autoupdate" \
+      "${framework}/Versions/B/Autoupdate"
+    codesign_with_identity "${identity}" \
+      --preserve-metadata=identifier \
+      "${framework}/Versions/B/Updater.app"
+    codesign_with_identity "${identity}" \
+      --preserve-metadata=identifier \
+      "${framework}"
+  fi
 }
 
 run_llc_tool() {
@@ -319,6 +335,7 @@ PY
 
 embed_and_sign_sparkle "${RC_APP_PATH}" "${SIGNING_IDENTITY}"
 sign_loose_framework_dylibs "${RC_APP_PATH}" "${SIGNING_IDENTITY}"
+sign_resource_bundles "${RC_APP_PATH}" "${SIGNING_IDENTITY}"
 
 if [[ "${SIGNING_IDENTITY}" == "-" ]]; then
   echo "==> Computing the Library Load Constraint for shipped archs..."
@@ -410,12 +427,11 @@ Updater RC ready:
 Next steps (see docs/SPARKLE-RELEASE.md):
   1. Record \"spctl --assess\" + DMG SHA-256; attach DMG + .sha256 to the test
      GitHub release (never a public one for RC artifacts).
-  2. Generate appcast keychain-solved: ./Scripts/release/generate-release-appcast.sh \\
+  2. Generate appcast from keychain account: ./Scripts/release/generate-release-appcast.sh \\
        --version ${RC_VERSION} \\
        --prefix https://github.com/rafaeltorresng/rasc/releases/download/v${RC_VERSION}/ \\
        --dmg ${DMG_PATH} \\
-       --account ${SPARKLE_ACCOUNT} \\
-       --public-key-pem <public-key.pem>
+       --account ${SPARKLE_ACCOUNT}
   3. Publish only after the clean-Mac test in docs/SPARKLE-RELEASE.md passes.
 
 Routine signing reads the login-keychain account '${SPARKLE_ACCOUNT}' — no
