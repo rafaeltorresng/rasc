@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @MainActor
@@ -39,6 +40,7 @@ enum SettingsWindowPresentation {
     private static let settingsFrameAutosaveName = "com.apple.SwiftUI.Settings"
     private static var didInstallObservers = false
     private static var registeredOpenSettings: OpenSettingsAction?
+    private static var paletteObservation: AnyCancellable?
     static var onSettingsWindowWillPresent: (() async -> Void)?
 
     static func register(_ openSettings: OpenSettingsAction) {
@@ -59,6 +61,14 @@ enum SettingsWindowPresentation {
             guard let window = notification.object as? NSWindow else { return }
             Task { @MainActor in
                 configureIfNeeded(window)
+            }
+        }
+
+        paletteObservation = ThemeStore.shared.$palette.sink { palette in
+            Task { @MainActor in
+                for window in NSApp.windows where isSettingsWindow(window) {
+                    window.backgroundColor = palette.panelBackground
+                }
             }
         }
     }
@@ -91,6 +101,8 @@ enum SettingsWindowPresentation {
     static func configureIfNeeded(_ window: NSWindow, reposition: Bool = false) {
         guard isSettingsWindow(window) else { return }
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = ThemeStore.shared.palette.panelBackground
         let visibleHeight = window.screen?.visibleFrame.height
             ?? NSScreen.main?.visibleFrame.height
             ?? 680
