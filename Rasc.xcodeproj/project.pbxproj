@@ -148,6 +148,7 @@
 		A10000000000000000000001 /* ScratchpadSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* ScratchpadSession.swift */; };
 		A10000000000000000000003 /* DiscardUndoRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* DiscardUndoRegistration.swift */; };
 		010000000000000000000090 /* ThemeSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000090 /* ThemeSettings.swift */; };
+		0100000000000000000000F1 /* RascSwatchPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0200000000000000000000F1 /* RascSwatchPicker.swift */; };
 		010000000000000000000091 /* SearchMatchHighlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000091 /* SearchMatchHighlight.swift */; };
 		010000000000000000000092 /* WordDiff.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000092 /* WordDiff.swift */; };
 		010000000000000000000093 /* SearchMatchHighlightTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000093 /* SearchMatchHighlightTests.swift */; };
@@ -342,6 +343,7 @@
 		A20000000000000000000001 /* ScratchpadSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Scratchpad/ScratchpadSession.swift; sourceTree = SOURCE_ROOT; };
 		A20000000000000000000003 /* DiscardUndoRegistration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/DiscardUndoRegistration.swift; sourceTree = SOURCE_ROOT; };
 		020000000000000000000090 /* ThemeSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Settings/ThemeSettings.swift; sourceTree = SOURCE_ROOT; };
+		0200000000000000000000F1 /* RascSwatchPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Settings/RascSwatchPicker.swift; sourceTree = SOURCE_ROOT; };
 		020000000000000000000091 /* SearchMatchHighlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/UI/SearchMatchHighlight.swift; sourceTree = SOURCE_ROOT; };
 		020000000000000000000092 /* WordDiff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/UI/WordDiff.swift; sourceTree = SOURCE_ROOT; };
 		020000000000000000000093 /* SearchMatchHighlightTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchMatchHighlightTests.swift; sourceTree = "<group>"; };
@@ -434,6 +436,7 @@
 				02000000000000000000001F /* TransientSurfaceStyle.swift */,
 				020000000000000000000097 /* HomeViewMode.swift */,
 				020000000000000000000090 /* ThemeSettings.swift */,
+				0200000000000000000000F1 /* RascSwatchPicker.swift */,
 				020000000000000000000091 /* SearchMatchHighlight.swift */,
 				020000000000000000000092 /* WordDiff.swift */,
 				020000000000000000000023 /* GlobalShortcutMigration.swift */,
@@ -747,6 +750,7 @@
 				01000000000000000000001F /* SettingsView.swift in Sources */,
 				010000000000000000000027 /* AppSettings.swift in Sources */,
 				010000000000000000000090 /* ThemeSettings.swift in Sources */,
+				0100000000000000000000F1 /* RascSwatchPicker.swift in Sources */,
 				010000000000000000000091 /* SearchMatchHighlight.swift in Sources */,
 				010000000000000000000097 /* HomeViewMode.swift in Sources */,
 				010000000000000000000092 /* WordDiff.swift in Sources */,

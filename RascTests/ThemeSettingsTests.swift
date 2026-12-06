@@ -210,6 +210,29 @@ struct ThemeSettingsTests {
         defaults.set("obsolete", forKey: NoteTextSize.preferenceKey)
         #expect(preference().wrappedValue == .standard)
     }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func allCuratedSwatchCombinationsPassContrastAndMatchStandard(scheme: ColorScheme) {
+        let backgrounds = CustomThemeSwatch.backgroundSwatches(for: scheme)
+        let inks = CustomThemeSwatch.noteTextSwatches(for: scheme)
+
+        #expect(backgrounds.count >= 6)
+        #expect(inks.count >= 6)
+
+        let standard = CustomTheme.standard[scheme]
+        #expect(backgrounds.contains { $0.color.isApproximatelyEqual(to: standard.background) })
+        #expect(inks.contains { $0.color.isApproximatelyEqual(to: standard.noteText) })
+
+        for background in backgrounds {
+            for ink in inks {
+                let colors = CustomThemeColors(background: background.color.nsColor, noteText: ink.color.nsColor)
+                #expect(
+                    colors.issue(for: scheme) == nil,
+                    "Combination \(background.name) + \(ink.name) failed contrast check in \(scheme)"
+                )
+            }
+        }
+    }
 }
 
 private extension ThemeStore {

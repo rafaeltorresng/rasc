@@ -339,6 +339,29 @@ struct ThemeColor: Codable, Equatable {
         NSColor(colorSpace: .extendedSRGB, components: [red, green, blue, 1], count: 4)
     }
 
+    var hexString: String {
+        let clampedR = Int((min(max(red, 0), 1) * 255).rounded())
+        let clampedG = Int((min(max(green, 0), 1) * 255).rounded())
+        let clampedB = Int((min(max(blue, 0), 1) * 255).rounded())
+        return String(format: "#%02X%02X%02X", clampedR, clampedG, clampedB)
+    }
+
+    var relativeLuminance: Double {
+        func linear(_ component: CGFloat) -> Double {
+            let magnitude = Double(abs(component))
+            let linear = magnitude <= 0.04045 ? magnitude / 12.92 : pow((magnitude + 0.055) / 1.055, 2.4)
+            return component < 0 ? -linear : linear
+        }
+        let value = linear(red) * 0.2126 + linear(green) * 0.7152 + linear(blue) * 0.0722
+        return min(1, max(0, value))
+    }
+
+    func isApproximatelyEqual(to other: ThemeColor, tolerance: CGFloat = 0.006) -> Bool {
+        abs(red - other.red) <= tolerance
+            && abs(green - other.green) <= tolerance
+            && abs(blue - other.blue) <= tolerance
+    }
+
     static func mix(_ first: NSColor, _ second: NSColor, amount: CGFloat) -> NSColor {
         guard let first = ThemeColor(first), let second = ThemeColor(second) else { return first }
         return NSColor(colorSpace: .extendedSRGB, components: [
@@ -364,6 +387,70 @@ struct ThemeColor: Codable, Equatable {
         let first = luminance(first)
         let second = luminance(second)
         return (max(first, second) + 0.05) / (min(first, second) + 0.05)
+    }
+}
+
+struct CustomThemeSwatch: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let color: ThemeColor
+
+    static func backgroundSwatches(for scheme: ColorScheme) -> [CustomThemeSwatch] {
+        switch scheme {
+        case .light:
+            [
+                swatch("graphite-paper", "Graphite Paper", ThemePalette.graphiteLight.canvas),
+                swatch("warm-sand", "Warm Sand", rgb(0.9373, 0.8784, 0.7608)),
+                swatch("apricot-paper", "Apricot", rgb(0.9569, 0.8667, 0.8196)),
+                swatch("sage-paper", "Sage", rgb(0.8353, 0.8980, 0.8157)),
+                swatch("sky-blueprint", "Sky Paper", rgb(0.8235, 0.8941, 0.9569)),
+                swatch("lilac-paper", "Lilac", rgb(0.8941, 0.8627, 0.9569)),
+                swatch("stone-gray", "Stone", rgb(0.8667, 0.8627, 0.8431)),
+            ]
+        case .dark:
+            [
+                swatch("graphite", "Graphite", ThemePalette.graphiteDark.canvas),
+                swatch("oled-black", "True Black", rgb(0.0510, 0.0510, 0.0549)),
+                swatch("deep-navy", "Deep Navy", rgb(0.0784, 0.1373, 0.2353)),
+                swatch("pine-forest", "Pine Forest", rgb(0.0745, 0.1804, 0.1412)),
+                swatch("warm-cocoa", "Warm Cocoa", rgb(0.2000, 0.1294, 0.0980)),
+                swatch("deep-plum", "Deep Plum", rgb(0.1647, 0.0941, 0.2196)),
+                swatch("oxblood", "Oxblood", rgb(0.2196, 0.0863, 0.1176)),
+            ]
+        @unknown default:
+            backgroundSwatches(for: .light)
+        }
+    }
+
+    static func noteTextSwatches(for scheme: ColorScheme) -> [CustomThemeSwatch] {
+        switch scheme {
+        case .light:
+            [
+                swatch("graphite-ink", "Graphite Ink", ThemePalette.graphiteLight.actionPrimaryFill),
+                swatch("pure-black", "Pure Black", rgb(0.0667, 0.0667, 0.0667)),
+                swatch("cobalt-blue", "Cobalt Blue", rgb(0.0902, 0.2667, 0.5804)),
+                swatch("emerald-ink", "Emerald", rgb(0.0745, 0.3569, 0.2275)),
+                swatch("burnt-sienna", "Burnt Sienna", rgb(0.5608, 0.1804, 0.0784)),
+                swatch("royal-plum", "Royal Plum", rgb(0.3608, 0.1333, 0.4706)),
+                swatch("crimson-ink", "Crimson", rgb(0.5529, 0.1059, 0.1765)),
+            ]
+        case .dark:
+            [
+                swatch("paper-white", "Paper White", ThemePalette.graphiteDark.actionPrimaryFill),
+                swatch("warm-amber", "Warm Amber", rgb(0.9608, 0.7882, 0.4824)),
+                swatch("coral-peach", "Coral", rgb(0.9569, 0.6353, 0.5490)),
+                swatch("mint-green", "Mint", rgb(0.5451, 0.8784, 0.6902)),
+                swatch("sky-cyan", "Sky Cyan", rgb(0.5373, 0.7686, 0.9725)),
+                swatch("electric-lavender", "Lavender", rgb(0.7804, 0.6588, 0.9686)),
+                swatch("lemon-cream", "Lemon", rgb(0.9176, 0.8902, 0.5333)),
+            ]
+        @unknown default:
+            noteTextSwatches(for: .light)
+        }
+    }
+
+    private static func swatch(_ id: String, _ name: String, _ color: NSColor) -> CustomThemeSwatch {
+        CustomThemeSwatch(id: id, name: name, color: ThemeColor(color)!)
     }
 }
 

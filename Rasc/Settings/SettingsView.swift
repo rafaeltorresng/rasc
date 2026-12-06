@@ -92,6 +92,7 @@ struct SettingsView: View {
     @AppStorage(NoteTextSize.preferenceKey) private var noteTextSize: NoteTextSize = .standard
 
     @State private var selectedTab: SettingsTab
+    @Namespace private var tabBarNamespace
     @State private var customDraft: CustomTheme
     @State private var customEditingScheme: ColorScheme?
     @State private var selectedTheme: AppTheme
@@ -205,7 +206,12 @@ struct SettingsView: View {
                 SettingsTabButton(
                     tab: tab,
                     isSelected: isSelected,
-                    action: { selectedTab = tab }
+                    namespace: tabBarNamespace,
+                    action: {
+                        withAnimation(RascMotion.selection(reduceMotion: reduceMotion)) {
+                            selectedTab = tab
+                        }
+                    }
                 )
             }
         }
@@ -218,7 +224,6 @@ struct SettingsView: View {
                         .strokeBorder(palette.border(for: colorScheme).opacity(0.45), lineWidth: 1)
                 }
         }
-        .animation(RascMotion.selection(reduceMotion: reduceMotion), value: selectedTab)
     }
 
     private func settingsPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -254,17 +259,15 @@ struct SettingsView: View {
                     title: "Mode",
                     subtitle: "Match macOS or lock Light or Dark."
                 ) {
-                    Picker("Mode", selection: Binding(
-                        get: { selectedTheme },
-                        set: { selectMode($0) }
-                    )) {
-                        ForEach(AppTheme.allCases) { theme in
-                            Text(theme.displayName).tag(theme)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 226)
+                    RascSegmentedControl(
+                        options: AppTheme.allCases,
+                        selection: Binding(
+                            get: { selectedTheme },
+                            set: { selectMode($0) }
+                        ),
+                        accessibilityLabel: "Mode",
+                        title: \.displayName
+                    )
                 }
 
                 SettingsRowDivider()
@@ -273,14 +276,12 @@ struct SettingsView: View {
                     title: "Note Text Size",
                     subtitle: "Applied across Scratchpad, Search, and Cards."
                 ) {
-                    Picker("Note Text Size", selection: $noteTextSize) {
-                        ForEach(NoteTextSize.allCases) { size in
-                            Text(size.title).tag(size)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 226)
+                    RascSegmentedControl(
+                        options: NoteTextSize.allCases,
+                        selection: $noteTextSize,
+                        accessibilityLabel: "Note Text Size",
+                        title: \.title
+                    )
                 }
 
                 SettingsRowDivider()
@@ -290,7 +291,7 @@ struct SettingsView: View {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(palette.noteText(for: colorScheme))
 
-                    HStack(spacing: 14) {
+                    HStack(spacing: 10) {
                         ForEach(ThemePreset.allCases) { preset in
                             ThemePresetSwatch(
                                 preset: preset,
@@ -304,18 +305,31 @@ struct SettingsView: View {
                                 themeStore.selectPreset(preset)
                             }
                         }
-                        Spacer(minLength: 0)
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel("Theme Style")
 
                     if themeStore.preset == .custom {
-                        Rectangle()
-                            .fill(palette.border(for: colorScheme).opacity(0.4))
-                            .frame(height: 1)
-                            .padding(.top, 2)
-
                         customThemeEditor
+                            .padding(12)
+                            .background(
+                                palette.canvas(for: colorScheme).opacity(0.55),
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            )
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(palette.border(for: colorScheme).opacity(0.45), lineWidth: 1)
+                            }
+                            .padding(.top, 2)
+                    } else {
+                        themePreviewCard(
+                            for: ThemeCatalog.resolve(
+                                preset: themeStore.preset,
+                                scheme: colorScheme,
+                                custom: themeStore.custom
+                            )
+                        )
+                        .padding(.top, 2)
                     }
                 }
                 .padding(.horizontal, 14)
@@ -816,47 +830,44 @@ struct SettingsView: View {
         let preview = customDraft[scheme].palette(for: scheme)
         let issue = customDraft[scheme].issue(for: scheme) ?? customDraft[otherScheme].issue(for: otherScheme)
 
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                Picker("Custom Palette Appearance", selection: Binding(
-                    get: { customEditingScheme ?? colorScheme },
-                    set: { customEditingScheme = $0 }
-                )) {
-                    Text("Light").tag(ColorScheme.light)
-                    Text("Dark").tag(ColorScheme.dark)
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(width: 124)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 12) {
+                RascSegmentedControl(
+                    options: [ColorScheme.light, ColorScheme.dark],
+                    selection: Binding(
+                        get: { customEditingScheme ?? colorScheme },
+                        set: { customEditingScheme = $0 }
+                    ),
+                    accessibilityLabel: "Custom Palette Appearance",
+                    title: { $0 == .dark ? "Dark" : "Light" }
+                )
 
                 Spacer(minLength: 8)
 
-                Text(issue ?? "Contrast checked")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(issue == nil
-                        ? palette.metadataText(for: colorScheme)
-                        : palette.destructiveText(for: colorScheme))
-                    .lineLimit(1)
+                HStack(spacing: 5) {
+                    Image(systemName: issue == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .font(.system(size: 10.5))
+                    Text(issue ?? "Contrast checked")
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .foregroundStyle(issue == nil
+                    ? palette.metadataText(for: colorScheme)
+                    : palette.destructiveText(for: colorScheme))
+                .lineLimit(1)
             }
 
-            HStack(spacing: 16) {
-                HStack(spacing: 8) {
-                    Text("Background")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(palette.secondaryText(for: colorScheme))
-                    ColorPicker("Background", selection: colorBinding(for: scheme, \.background), supportsOpacity: false)
-                        .labelsHidden()
-                }
+            VStack(alignment: .leading, spacing: 16) {
+                RascSwatchPicker(
+                    title: "Background",
+                    swatches: CustomThemeSwatch.backgroundSwatches(for: scheme),
+                    selection: themeColorBinding(for: scheme, \.background)
+                )
 
-                Spacer(minLength: 8)
-
-                HStack(spacing: 8) {
-                    Text("Note Text")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(palette.secondaryText(for: colorScheme))
-                    ColorPicker("Note Text", selection: colorBinding(for: scheme, \.noteText), supportsOpacity: false)
-                        .labelsHidden()
-                }
+                RascSwatchPicker(
+                    title: "Note Text",
+                    swatches: CustomThemeSwatch.noteTextSwatches(for: scheme),
+                    selection: themeColorBinding(for: scheme, \.noteText)
+                )
             }
             .id(scheme)
             .onChange(of: scheme) {
@@ -865,23 +876,7 @@ struct SettingsView: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text("An unfinished thought")
-                    .font(.system(size: noteTextSize.points(RascSurfaceMetrics.noteFontSize), weight: .medium))
-                Text("A little room to think.")
-                    .font(.system(size: noteTextSize.points(13)))
-            }
-            .foregroundStyle(preview.noteText.map { Color(nsColor: $0) } ?? .primary)
-            .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-            .background(Color(nsColor: preview.canvas), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color(nsColor: preview.border), lineWidth: 1)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Palette preview")
-            .accessibilityValue("An unfinished thought. A little room to think.")
+            themePreviewCard(for: preview)
 
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
@@ -901,18 +896,35 @@ struct SettingsView: View {
                 .accessibilityLabel("Apply Custom Palette")
             }
         }
-        .padding(.top, 4)
         .accessibilityElement(children: .contain)
-        .transaction { $0.animation = nil }
     }
 
-    private func colorBinding(for scheme: ColorScheme, _ role: WritableKeyPath<CustomThemeColors, ThemeColor>) -> Binding<CGColor> {
+    private func themePreviewCard(for preview: ThemePalette) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("An unfinished thought")
+                .font(.system(size: noteTextSize.points(RascSurfaceMetrics.noteFontSize), weight: .medium))
+            Text("A little room to think.")
+                .font(.system(size: noteTextSize.points(12.5)))
+                .opacity(0.82)
+        }
+        .foregroundStyle(preview.noteText.map { Color(nsColor: $0) } ?? .primary)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading)
+        .background(Color(nsColor: preview.canvas), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(Color(nsColor: preview.border), lineWidth: 1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Palette preview")
+        .accessibilityValue("An unfinished thought. A little room to think.")
+    }
+
+    private func themeColorBinding(for scheme: ColorScheme, _ role: WritableKeyPath<CustomThemeColors, ThemeColor>) -> Binding<ThemeColor> {
         Binding(
-            get: { customDraft[scheme][keyPath: role].nsColor.cgColor },
-            set: { color in
-                guard let nativeColor = NSColor(cgColor: color), let chosenColor = ThemeColor(nativeColor) else { return }
-                customDraft[scheme][keyPath: role] = chosenColor
-            }
+            get: { customDraft[scheme][keyPath: role] },
+            set: { customDraft[scheme][keyPath: role] = $0 }
         )
     }
 
@@ -1300,21 +1312,21 @@ private struct ThemePresetSwatch: View {
                                 .strokeBorder(Color(nsColor: preview.border), lineWidth: 1)
                         }
 
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(Color(nsColor: preview.raisedFill))
-                        .frame(width: 30, height: 21)
+                        .frame(width: 40, height: 26)
                         .overlay {
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .strokeBorder(Color(nsColor: preview.border).opacity(0.65), lineWidth: 0.75)
                         }
                         .overlay {
-                            VStack(spacing: 3) {
+                            VStack(spacing: 3.5) {
                                 RoundedRectangle(cornerRadius: 1, style: .continuous)
                                     .fill(Color(nsColor: preview.noteText ?? preview.secondaryText))
-                                    .frame(width: 16, height: 2.2)
+                                    .frame(width: 22, height: 2.5)
                                 RoundedRectangle(cornerRadius: 1, style: .continuous)
                                     .fill(Color(nsColor: preview.metadataText))
-                                    .frame(width: 11, height: 2.2)
+                                    .frame(width: 15, height: 2.5)
                             }
                         }
                 }
@@ -1322,8 +1334,8 @@ private struct ThemePresetSwatch: View {
                     if isSelected {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(
-                                palette.focus(for: environmentScheme),
-                                lineWidth: contrast == .increased ? 2.5 : 1.75
+                                palette.actionPrimaryFill(for: environmentScheme).opacity(0.85),
+                                lineWidth: contrast == .increased ? 2.5 : 2
                             )
                             .padding(-3)
                     } else if isHovered {
@@ -1335,16 +1347,19 @@ private struct ThemePresetSwatch: View {
                             .padding(-2)
                     }
                 }
-                .frame(width: 54, height: 42)
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
 
                 Text(preset.displayName)
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(
                         isSelected
                             ? palette.noteText(for: environmentScheme)
                             : palette.secondaryText(for: environmentScheme)
                     )
+                    .lineLimit(1)
             }
+            .frame(maxWidth: .infinity)
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -1362,6 +1377,7 @@ private struct ThemePresetSwatch: View {
 private struct SettingsTabButton: View {
     let tab: SettingsTab
     let isSelected: Bool
+    let namespace: Namespace.ID
     let action: () -> Void
 
     @Environment(\.rascPalette) private var palette
@@ -1389,17 +1405,25 @@ private struct SettingsTabButton: View {
             .background {
                 if isSelected {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(palette.selectionFill(for: colorScheme))
+                        .fill(palette.homeCardFill(for: colorScheme))
+                        .shadow(
+                            color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.07),
+                            radius: 2.5,
+                            y: 1
+                        )
                         .overlay {
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
                                 .strokeBorder(
-                                    palette.selectionStroke(for: colorScheme),
-                                    lineWidth: contrast == .increased ? 1.5 : 1
+                                    palette.border(for: colorScheme).opacity(
+                                        contrast == .increased ? 0.9 : (colorScheme == .dark ? 0.6 : 0.4)
+                                    ),
+                                    lineWidth: 1
                                 )
                         }
+                        .matchedGeometryEffect(id: "settingsTabPill", in: namespace)
                 } else if isHovered {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(palette.raisedFill(for: colorScheme).opacity(0.65))
+                        .fill(palette.subtleFill(for: colorScheme))
                 }
             }
             .overlay {
@@ -1416,6 +1440,88 @@ private struct SettingsTabButton: View {
         .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
+    }
+}
+
+private struct RascSegmentedControl<Option: Hashable>: View {
+    let options: [Option]
+    @Binding var selection: Option
+    let accessibilityLabel: String
+    let title: (Option) -> String
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var pillNamespace
+    @State private var hoveredOption: Option?
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.self) { option in
+                let isSelected = selection == option
+                let isHovered = hoveredOption == option
+                Button {
+                    withAnimation(RascMotion.selection(reduceMotion: reduceMotion)) {
+                        selection = option
+                    }
+                } label: {
+                    Text(title(option))
+                        .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                        .lineLimit(1)
+                        .foregroundStyle(
+                            isSelected || isHovered
+                                ? palette.noteText(for: colorScheme)
+                                : palette.secondaryText(for: colorScheme)
+                        )
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 4.5)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(palette.homeCardFill(for: colorScheme))
+                                    .shadow(
+                                        color: Color.black.opacity(colorScheme == .dark ? 0.25 : 0.06),
+                                        radius: 2,
+                                        y: 1
+                                    )
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .strokeBorder(
+                                                palette.border(for: colorScheme).opacity(
+                                                    contrast == .increased ? 0.85 : (colorScheme == .dark ? 0.55 : 0.35)
+                                                ),
+                                                lineWidth: 1
+                                            )
+                                    }
+                                    .matchedGeometryEffect(id: "segmentPill", in: pillNamespace)
+                            } else if isHovered {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(palette.subtleFill(for: colorScheme))
+                            }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .onHover { hovering in
+                    hoveredOption = hovering ? option : (hoveredOption == option ? nil : hoveredOption)
+                }
+                .accessibilityLabel(title(option))
+                .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
+            }
+        }
+        .padding(2.5)
+        .fixedSize(horizontal: true, vertical: false)
+        .background {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(palette.subtleFill(for: colorScheme))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(palette.border(for: colorScheme).opacity(0.45), lineWidth: 1)
+                }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(accessibilityLabel)
     }
 }
 
@@ -1615,19 +1721,19 @@ struct SettingsPillButtonStyle: ButtonStyle {
         configuration.label
             .font(.system(size: 12, weight: tone == .prominent ? .semibold : .medium))
             .foregroundStyle(foregroundColor)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 5)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5.5)
             .background {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(backgroundFill(isPressed: configuration.isPressed))
             }
             .overlay {
-                if tone != .prominent {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                if tone != .prominent || !isEnabled {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(borderColor, lineWidth: 1)
                 }
             }
-            .opacity(isEnabled ? 1 : 0.45)
+            .opacity(isEnabled || tone == .prominent ? 1 : 0.45)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
             .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
             .onHover { isHovered = $0 }
@@ -1636,7 +1742,9 @@ struct SettingsPillButtonStyle: ButtonStyle {
     private var foregroundColor: Color {
         switch tone {
         case .prominent:
-            palette.actionPrimaryLabel(for: colorScheme)
+            isEnabled
+                ? palette.actionPrimaryLabel(for: colorScheme)
+                : palette.tertiaryText(for: colorScheme)
         case .destructive:
             palette.destructiveText(for: colorScheme)
         case .standard:
@@ -1647,13 +1755,15 @@ struct SettingsPillButtonStyle: ButtonStyle {
     private func backgroundFill(isPressed: Bool) -> Color {
         switch tone {
         case .prominent:
-            palette.actionPrimaryFill(for: colorScheme).opacity(isPressed || isHovered ? 0.88 : 1.0)
+            isEnabled
+                ? palette.actionPrimaryFill(for: colorScheme).opacity(isPressed || isHovered ? 0.88 : 1.0)
+                : palette.subtleFill(for: colorScheme)
         case .destructive:
             palette.destructiveText(for: colorScheme).opacity(isPressed || isHovered ? 0.14 : 0.08)
         case .standard:
             isPressed || isHovered
                 ? palette.selectionFill(for: colorScheme)
-                : palette.subtleFill(for: colorScheme)
+                : palette.homeCardFill(for: colorScheme)
         }
     }
 
@@ -1661,8 +1771,10 @@ struct SettingsPillButtonStyle: ButtonStyle {
         switch tone {
         case .destructive:
             palette.destructiveText(for: colorScheme).opacity(0.25)
-        case .standard, .prominent:
-            palette.border(for: colorScheme).opacity(0.65)
+        case .prominent:
+            palette.border(for: colorScheme).opacity(0.35)
+        case .standard:
+            palette.border(for: colorScheme).opacity(0.55)
         }
     }
 }
