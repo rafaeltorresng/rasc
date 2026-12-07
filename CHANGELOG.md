@@ -2,6 +2,12 @@
 
 All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md`.
 
+## [0.2.5] (build 37) — 2026-12-07
+
+- First **Developer ID signed and Apple-notarized** release (`Rasc-0.2.5.dmg`, `9.56 MiB`).
+- Added curated Light/Dark `RascSwatchPicker` with fluid selection ring and `NSColorPanel` integration, custom `RascSegmentedControl`, theme-aware Settings titlebar, and unified live Appearance preview.
+- Refined first-launch window sizing and placement (`620×370` default Scratchpad, `visibleFrame` clamping, Settings first-open centering, and frame persistence only after manual move/resize).
+
 ## [0.2.4] (build 36) — 2026-12-05
 
 - Reduced resting memory footprint to `18 MB` and released Neural Engine idle retention (`0 B`) after voice transcription (`Rasc-0.2.4-updater.dmg`, `9.42 MiB`).
