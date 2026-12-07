@@ -1358,6 +1358,7 @@ struct VoiceCaptureTests {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let probe = DownloadStateProbe()
+        probe.allowDownloadCompletion = false
 
         let capture = fixture.capture(
             enabled: false,
@@ -1367,7 +1368,9 @@ struct VoiceCaptureTests {
                 downloadSizeBytes: { 652_304_885 },
                 download: { progress in
                     progress(326_152_442, 652_304_885)
-                    try? await Task.sleep(for: .milliseconds(30))
+                    while !probe.allowDownloadCompletion {
+                        try? await Task.sleep(for: .milliseconds(10))
+                    }
                     probe.markInstalled()
                 },
                 prepare: { probe.recordPrepare() },
@@ -1382,6 +1385,7 @@ struct VoiceCaptureTests {
             if case .downloading = capture.setup { return true }
             return false
         }
+        probe.allowDownloadCompletion = true
         try await wait { capture.setup == .installed }
         #expect(probe.installed)
         #expect(probe.prepares == 1)
@@ -2340,12 +2344,17 @@ private final class DownloadStateProbe: @unchecked Sendable {
     private var _prepares = 0
     private var _releases = 0
     private var _removals = 0
+    private var _allowDownloadCompletion = true
 
     var available: Bool { lock.withLock { _available } }
     var installed: Bool { lock.withLock { _installed } }
     var prepares: Int { lock.withLock { _prepares } }
     var releases: Int { lock.withLock { _releases } }
     var removals: Int { lock.withLock { _removals } }
+    var allowDownloadCompletion: Bool {
+        get { lock.withLock { _allowDownloadCompletion } }
+        set { lock.withLock { _allowDownloadCompletion = newValue } }
+    }
 
     func markInstalled() {
         lock.withLock {
