@@ -493,10 +493,32 @@ struct OnboardingBehaviorTests {
         let defaults = fixture.userDefaults
         let shortcuts = GlobalShortcutStore(userDefaults: defaults, chordBacking: .userDefaultsOnly)
 
+        let capture = VoiceCapture(
+            preferences: defaults,
+            supported: true,
+            input: .init(
+                authorization: { .notDetermined },
+                requestAccess: { false },
+                start: { _, _ in MicBuffer(rate: 16_000) },
+                stop: { _ in }
+            ),
+            presentWindows: false,
+            speech: .init(
+                assetsAvailable: { false },
+                hasInstalledAssets: { false },
+                download: { _ in },
+                prepare: {},
+                transcribe: { _, _ in "" },
+                release: {}
+            ),
+            accessibilityTrusted: { false }
+        )
+
         let coordinator = OnboardingCoordinator(
             store: OnboardingStore(userDefaults: defaults),
             activeNoteStore: ActiveNoteStore(userDefaults: defaults),
             windowFrameStore: WindowFrameStore(userDefaults: defaults),
+            voiceCapture: capture,
             shortcutStore: shortcuts,
             isVoiceSupported: true,
             presentUIWindows: false,
@@ -588,6 +610,7 @@ struct OnboardingBehaviorTests {
             name: "onboarding-v3-voice-narrow-dark"
         )
 
+        coordinator.enableVoiceSetup()
         coordinator.continueFromVoiceSetup()
         #expect(coordinator.presentedStep == .dictatePractice)
         for scheme in [ColorScheme.light, .dark] {
