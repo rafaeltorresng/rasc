@@ -61,8 +61,13 @@ final class OnboardingCoordinator {
         environment.isVoiceSupported && selectedFocus == .scratchpadAndVoice
     }
 
+    var showsDictateStepInFlow: Bool {
+        showsVoiceStepInFlow && voiceCapture.enabled
+    }
+
     var progressStepCount: Int {
-        showsVoiceStepInFlow ? 3 : 2
+        guard showsVoiceStepInFlow else { return 2 }
+        return showsDictateStepInFlow ? 4 : 3
     }
 
     var isVoiceEnabled: Bool {
@@ -393,10 +398,22 @@ final class OnboardingCoordinator {
     }
 
     func continueFromVoiceSetup() {
-        advanceToCompletion()
+        if showsDictateStepInFlow {
+            advanceToDictatePractice()
+        } else {
+            advanceToCompletion()
+        }
     }
 
     func skipVoiceSetup() {
+        advanceToCompletion()
+    }
+
+    func continueFromDictatePractice() {
+        advanceToCompletion()
+    }
+
+    func skipDictatePractice() {
         advanceToCompletion()
     }
 
@@ -712,6 +729,14 @@ final class OnboardingCoordinator {
             }
         }
 
+        if presentedStep == .dictatePractice {
+            if !showsDictateStepInFlow {
+                presentedStep = .completion
+            } else if voiceCapture.enabled, voiceCapture.setup == .unchecked {
+                voiceCapture.checkSetup(prepare: true)
+            }
+        }
+
         if presentedStep == .completion {
             refreshLoginItemState()
         }
@@ -742,6 +767,22 @@ final class OnboardingCoordinator {
         } else {
             advanceToCompletion()
         }
+    }
+
+    private func advanceToDictatePractice() {
+        refreshEnvironmentSync()
+        guard showsDictateStepInFlow else {
+            advanceToCompletion()
+            return
+        }
+        presentedStep = .dictatePractice
+        captureSubstep = .waitingForShortcut
+        isYieldingForShortcut = false
+        if !isReplaying {
+            store.persistProgress(step: .dictatePractice)
+        }
+        beginAccessibilityTrustWatchIfNeeded()
+        presentWindow()
     }
 
     private func advanceToCompletion() {

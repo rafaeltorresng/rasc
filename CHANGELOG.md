@@ -2,6 +2,12 @@
 
 All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md`.
 
+## [0.2.6] (build 38) — 2026-12-07
+
+- Developer ID signed and Apple-notarized (`Rasc-0.2.6.dmg`, `9.58 MiB`).
+- Added a dedicated **Dictate playground** onboarding step (`"Speak naturally. In any language."`) with a multiline paper editor, live insertion/clear feedback, and 25-language auto-detection messaging, while keeping Voice setup focused on activation and permissions.
+- Aligned the `"Start Rasc at login"` switch sizing in onboarding completion with Settings.
+
 ## [0.2.5] (build 37) — 2026-12-07
 
 - First **Developer ID signed and Apple-notarized** release (`Rasc-0.2.5.dmg`, `9.56 MiB`).

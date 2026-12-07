@@ -7,7 +7,7 @@
   </p>
   <p>
     <a href="https://rasc.app">Website</a> ·
-    <a href="https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.5">Download v0.2.5</a> ·
+    <a href="https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.6">Download v0.2.6</a> ·
     <a href="docs/DATA-AND-PRIVACY.md">Privacy</a> ·
     <a href="CHANGELOG.md">Changelog</a> ·
     <a href="CONTRIBUTING.md">Contributing</a>
@@ -51,9 +51,9 @@ Most notes apps ask you to organize before you even know what you think. Most vo
 
 ## Install
 
-The latest published build is **[Rasc 0.2.5 (build 37)](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.5)** — Developer ID signed and Apple-notarized (`9.56 MiB` Apple silicon DMG, Hardened Runtime without App Sandbox).
+The latest published build is **[Rasc 0.2.6 (build 38)](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.6)** — Developer ID signed and Apple-notarized (`9.58 MiB` Apple silicon DMG, Hardened Runtime without App Sandbox).
 
-1. Download [`Rasc-0.2.5.dmg`](https://github.com/rafaeltorresng/rasc/releases/download/v0.2.5/Rasc-0.2.5.dmg) ([`.sha256`](https://github.com/rafaeltorresng/rasc/releases/download/v0.2.5/Rasc-0.2.5.dmg.sha256)).
+1. Download [`Rasc-0.2.6.dmg`](https://github.com/rafaeltorresng/rasc/releases/download/v0.2.6/Rasc-0.2.6.dmg) ([`.sha256`](https://github.com/rafaeltorresng/rasc/releases/download/v0.2.6/Rasc-0.2.6.dmg.sha256)).
 2. Open the DMG, drag **Rasc** to Applications, and launch normally.
 3. Passive update checks run in the background via Sparkle and install only when you explicitly confirm.
 

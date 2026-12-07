@@ -204,6 +204,8 @@ struct OnboardingBehaviorTests {
         // Enabling Voice starts download without blocking completion; Dictate defaults stay intact.
         coordinator.enableVoiceSetup()
         #expect(coordinator.isVoiceEnabled)
+        #expect(coordinator.showsDictateStepInFlow)
+        #expect(coordinator.progressStepCount == 4)
         #expect(coordinator.dictationAlsoCopiesToClipboard)
         #expect(coordinator.dictationSaveCopyInRasc)
         for _ in 0..<100 where capture.setup == .unchecked {
@@ -223,8 +225,10 @@ struct OnboardingBehaviorTests {
         await coordinator.requestMicrophonePermission()
         #expect(coordinator.environment.isMicrophoneAuthorized)
 
-        // User can finish onboarding immediately without waiting for download.
+        // With Voice enabled, continuing from Voice Setup enters the Dictate playground step, then completion.
         coordinator.continueFromVoiceSetup()
+        #expect(coordinator.presentedStep == .dictatePractice)
+        coordinator.continueFromDictatePractice()
         #expect(coordinator.presentedStep == .completion)
     }
 
@@ -434,6 +438,20 @@ struct OnboardingBehaviorTests {
             name: "onboarding-v3-voice-dictate-ready-light"
         )
 
+        readyCoordinator.continueFromVoiceSetup()
+        #expect(readyCoordinator.presentedStep == .dictatePractice)
+        for scheme in [ColorScheme.light, .dark] {
+            try renderer.renderPNG(
+                OnboardingView(coordinator: readyCoordinator),
+                width: RascWindowMetrics.onboarding.width,
+                height: RascWindowMetrics.onboarding.height,
+                scheme: scheme,
+                name: "onboarding-v3-dictate-practice-\(scheme)"
+            )
+        }
+        readyCoordinator.skipDictatePractice()
+        #expect(readyCoordinator.presentedStep == .completion)
+
         // Verify dynamic Keep shortcut displays in completion subtitle when customized.
         let originalKeep = InternalShortcutStore.shared.shortcut(for: .keep)
         let customKeep = InternalShortcut(key: "y", command: true, shift: true)
@@ -456,6 +474,8 @@ struct OnboardingBehaviorTests {
         customCoordinator.continueFromWelcome()
         customCoordinator.skipScratchpadPractice()
         customCoordinator.continueFromVoiceSetup()
+        #expect(customCoordinator.presentedStep == .dictatePractice)
+        customCoordinator.continueFromDictatePractice()
         #expect(customCoordinator.presentedStep == .completion)
         try renderer.renderPNG(
             OnboardingView(coordinator: customCoordinator),
@@ -569,6 +589,25 @@ struct OnboardingBehaviorTests {
         )
 
         coordinator.continueFromVoiceSetup()
+        #expect(coordinator.presentedStep == .dictatePractice)
+        for scheme in [ColorScheme.light, .dark] {
+            try renderer.renderPNG(
+                OnboardingView(coordinator: coordinator),
+                width: RascWindowMetrics.onboarding.width,
+                height: RascWindowMetrics.onboarding.height,
+                scheme: scheme,
+                name: "onboarding-v3-dictate-\(scheme)"
+            )
+        }
+        try renderer.renderPNG(
+            OnboardingView(coordinator: coordinator),
+            width: 560,
+            height: 480,
+            scheme: .dark,
+            name: "onboarding-v3-dictate-narrow-dark"
+        )
+
+        coordinator.continueFromDictatePractice()
         #expect(coordinator.presentedStep == .completion)
         for scheme in [ColorScheme.light, .dark] {
             try renderer.renderPNG(

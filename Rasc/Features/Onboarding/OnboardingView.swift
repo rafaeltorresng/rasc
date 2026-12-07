@@ -23,6 +23,7 @@ struct OnboardingView: View {
         case shortcutContinue
         case resumeOpen
         case voiceContinue
+        case dictateContinue
         case completionFinish
     }
     @FocusState private var focusedTarget: FocusTarget?
@@ -164,6 +165,8 @@ struct OnboardingView: View {
             }
         case .voiceSetup:
             voiceSetupContent
+        case .dictatePractice:
+            dictatePracticeContent
         case .completion:
             completionContent
         case .finished:
@@ -173,7 +176,7 @@ struct OnboardingView: View {
 
     private var showsOnboardingSkip: Bool {
         switch coordinator.presentedStep {
-        case .welcome, .shortcut, .capturePractice, .refinePractice, .voiceSetup:
+        case .welcome, .shortcut, .capturePractice, .refinePractice, .voiceSetup, .dictatePractice:
             true
         case .completion, .finished:
             false
@@ -189,6 +192,8 @@ struct OnboardingView: View {
             return (1, total)
         case .voiceSetup:
             return (2, total)
+        case .dictatePractice:
+            return (3, total)
         case .completion:
             return (total, total)
         }
@@ -479,9 +484,7 @@ struct OnboardingView: View {
     // MARK: - Voice & Dictate
 
     private var voiceSetupContent: some View {
-        let dictateHasText = !dictationPracticeDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-
-        return VStack(spacing: 16) {
+        VStack(spacing: 16) {
             VStack(spacing: 6) {
                 Text("Voice, where you need it.")
                     .font(.system(size: 24, weight: .medium))
@@ -543,48 +546,6 @@ struct OnboardingView: View {
                     )
                     accessibilityGuidance
                 }
-
-                if showsDictatePracticeField {
-                    if voiceCapture.dictationDelivery == .clipboard {
-                        Text("Press \(globalShortcuts.displayString(for: .voiceDictate)) anywhere to dictate straight to your clipboard.")
-                            .font(.caption)
-                            .foregroundStyle(secondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 2)
-                    } else {
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack {
-                                Text("Try Dictate here")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(secondaryText)
-                                Spacer(minLength: 8)
-                                if dictateHasText {
-                                    Label("Captured", systemImage: "checkmark.circle.fill")
-                                        .font(.caption2.weight(.semibold))
-                                        .foregroundStyle(palette.keepAccent(for: colorScheme))
-                                }
-                            }
-
-                            TextField("Press \(globalShortcuts.displayString(for: .voiceDictate)) and say something…", text: $dictationPracticeDraft)
-                                .textFieldStyle(.roundedBorder)
-                                .font(.callout)
-                                .focused($dictationPracticeFocused)
-                                .accessibilityLabel("Try Dictate here")
-                                .onSubmit { dictationPracticeFocused = false }
-                                .onAppear {
-                                    DispatchQueue.main.async {
-                                        if !coordinator.needsAccessibilityForVoiceSetup && coordinator.environment.isMicrophoneAuthorized {
-                                            dictationPracticeFocused = true
-                                        }
-                                    }
-                                }
-                                .onChange(of: dictationPracticeFocused) { _, focused in
-                                    if focused { focusedTarget = nil }
-                                }
-                        }
-                        .padding(.top, 2)
-                    }
-                }
             }
             .padding(16)
             .frame(maxWidth: OnboardingLayout.completionMaxWidth)
@@ -597,7 +558,7 @@ struct OnboardingView: View {
                     }
                     .buttonStyle(OnboardingProminentButtonStyle(fullWidth: false))
                     .frame(minWidth: OnboardingLayout.ctaMinWidth)
-                    .keyboardShortcut(dictationPracticeFocused ? nil : .defaultAction)
+                    .keyboardShortcut(.defaultAction)
                     .focused($focusedTarget, equals: .voiceContinue)
                 } else {
                     Button("Enable Voice") {
@@ -605,7 +566,7 @@ struct OnboardingView: View {
                     }
                     .buttonStyle(OnboardingProminentButtonStyle(fullWidth: false))
                     .frame(minWidth: OnboardingLayout.ctaMinWidth)
-                    .keyboardShortcut(dictationPracticeFocused ? nil : .defaultAction)
+                    .keyboardShortcut(.defaultAction)
                     .focused($focusedTarget, equals: .voiceContinue)
                 }
 
@@ -619,6 +580,241 @@ struct OnboardingView: View {
         }
         .frame(maxWidth: OnboardingLayout.completionMaxWidth)
         .accessibilityElement(children: .contain)
+    }
+
+    private var dictatePracticeContent: some View {
+        let dictateHasText = !dictationPracticeDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let dictateShortcut = globalShortcuts.displayString(for: .voiceDictate)
+
+        return VStack(spacing: 16) {
+            VStack(spacing: 6) {
+                Text("Speak naturally. In any language.")
+                    .font(.system(size: 24, weight: .medium))
+                    .tracking(-0.4)
+                    .foregroundStyle(palette.noteText(for: colorScheme))
+                    .accessibilityAddTraits(.isHeader)
+
+                Text(
+                    globalShortcuts.trigger(for: .voiceDictate) != nil
+                        ? "Auto-detects 25 languages on your Mac. Press \(dictateShortcut) and start talking."
+                        : "Auto-detects 25 languages on your Mac. Set a Dictate shortcut below to try it."
+                )
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(secondaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center, spacing: 8) {
+                    RascDrawnBadgeGlyph(kind: .voiceStroke)
+                    Text("Dictate playground")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(palette.noteText(for: colorScheme))
+
+                    Spacer(minLength: 8)
+
+                    if dictateHasText {
+                        HStack(spacing: 10) {
+                            Label("Inserted", systemImage: "checkmark.circle.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(palette.keepAccent(for: colorScheme))
+
+                            Button("Clear") {
+                                dictationPracticeDraft = ""
+                                dictationPracticeFocused = true
+                            }
+                            .buttonStyle(.borderless)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(secondaryText)
+                        }
+                    } else if globalShortcuts.trigger(for: .voiceDictate) != nil {
+                        HStack(spacing: 5) {
+                            Text("Press")
+                                .font(.caption)
+                                .foregroundStyle(secondaryText)
+                            ShortcutKeycapView(label: dictateShortcut, style: .compact)
+                        }
+                    }
+                }
+
+                if globalShortcuts.trigger(for: .voiceDictate) == nil {
+                    voiceModeRow(
+                        title: "Dictate anywhere",
+                        subtitle: "Pick a shortcut so you can dictate right here.",
+                        action: .voiceDictate
+                    )
+                }
+
+                if !coordinator.environment.isMicrophoneAuthorized {
+                    if coordinator.environment.isMicrophoneDenied {
+                        contextualPermissionRow(
+                            title: "Microphone access is off in System Settings. Allow Rasc under Privacy & Security → Microphone.",
+                            buttonTitle: "Open Microphone Settings…",
+                            action: { coordinator.openMicrophoneSettings() }
+                        )
+                    } else {
+                        contextualPermissionRow(
+                            title: globalShortcuts.trigger(for: .voiceDictate) != nil
+                                ? "Allow Microphone so Rasc can hear you when you press \(dictateShortcut)."
+                                : "Allow Microphone so Rasc can hear you when you speak.",
+                            buttonTitle: coordinator.isRequestingMicrophone ? "Waiting…" : "Allow Microphone…",
+                            secondaryTitle: "Settings…",
+                            action: {
+                                Task { await coordinator.requestMicrophonePermission() }
+                            },
+                            secondaryAction: { coordinator.openMicrophoneSettings() }
+                        )
+                    }
+                }
+
+                if coordinator.needsAccessibilityForVoiceSetup {
+                    contextualPermissionRow(
+                        title: "Allow Accessibility so Dictate can insert text right here.",
+                        buttonTitle: "Allow Accessibility…",
+                        secondaryTitle: "Settings…",
+                        action: { coordinator.requestAccessibilityPermission() },
+                        secondaryAction: { coordinator.openAccessibilitySettings() }
+                    )
+                }
+
+                switch voiceCapture.setup {
+                case .downloading(let downloaded, let total):
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text(total > 0
+                             ? "Downloading speech model (\(formattedSize(downloaded)) / \(formattedSize(total)))…"
+                             : "Downloading speech model…")
+                            .font(.caption)
+                            .foregroundStyle(secondaryText)
+                    }
+                case .importing:
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Installing speech model…")
+                            .font(.caption)
+                            .foregroundStyle(secondaryText)
+                    }
+                case .preparing:
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Preparing on-device speech engine…")
+                            .font(.caption)
+                            .foregroundStyle(secondaryText)
+                    }
+                case .failed, .downloadFailed, .lowDiskSpace:
+                    Text("Speech engine couldn't be prepared right now. You can retry later in Settings.")
+                        .font(.caption)
+                        .foregroundStyle(Color.red.opacity(0.9))
+                        .fixedSize(horizontal: false, vertical: true)
+                case .unchecked, .missing, .installed:
+                    EmptyView()
+                @unknown default:
+                    EmptyView()
+                }
+
+                if voiceCapture.dictationDelivery == .clipboard {
+                    Text("Delivery is set to Clipboard — press \(dictateShortcut), then paste here with ⌘V.")
+                        .font(.caption)
+                        .foregroundStyle(secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                ZStack(alignment: .topLeading) {
+                    if dictationPracticeDraft.isEmpty {
+                        Text(dictatePlaygroundPlaceholder)
+                            .font(.system(size: 14.5))
+                            .foregroundStyle(secondaryText.opacity(0.68))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .allowsHitTesting(false)
+                    }
+
+                    TextEditor(text: $dictationPracticeDraft)
+                        .font(.system(size: 14.5))
+                        .foregroundStyle(palette.noteText(for: colorScheme))
+                        .scrollContentBackground(.hidden)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 8)
+                        .focused($dictationPracticeFocused)
+                        .accessibilityLabel("Dictate playground")
+                        .onAppear {
+                            DispatchQueue.main.async {
+                                if isDictatePlaygroundReadyForFocus {
+                                    dictationPracticeFocused = true
+                                }
+                            }
+                        }
+                        .onChange(of: dictationPracticeFocused) { _, focused in
+                            if focused { focusedTarget = nil }
+                        }
+                        .onChange(of: isDictatePlaygroundReadyForFocus) { _, ready in
+                            if ready {
+                                DispatchQueue.main.async {
+                                    dictationPracticeFocused = true
+                                }
+                            }
+                        }
+                }
+                .frame(height: 148)
+                .background {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(palette.canvas(for: colorScheme))
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(
+                            dictationPracticeFocused
+                                ? palette.focus(for: colorScheme).opacity(0.7)
+                                : palette.border(for: colorScheme).opacity(0.65),
+                            lineWidth: dictationPracticeFocused ? 1.5 : 1
+                        )
+                }
+
+                Text("25 languages detected automatically · 100% on-device · Audio never leaves your Mac")
+                    .font(.caption)
+                    .foregroundStyle(secondaryText)
+            }
+            .padding(16)
+            .frame(maxWidth: OnboardingLayout.completionMaxWidth)
+            .onboardingFeatureSurface()
+
+            VStack(spacing: 9) {
+                Button("Continue") {
+                    coordinator.continueFromDictatePractice()
+                }
+                .buttonStyle(OnboardingProminentButtonStyle(fullWidth: false))
+                .frame(minWidth: OnboardingLayout.ctaMinWidth)
+                .keyboardShortcut(dictationPracticeFocused ? nil : .defaultAction)
+                .focused($focusedTarget, equals: .dictateContinue)
+
+                Button("Set up later") {
+                    coordinator.skipDictatePractice()
+                }
+                .buttonStyle(.borderless)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(secondaryText)
+            }
+        }
+        .frame(maxWidth: OnboardingLayout.completionMaxWidth)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var dictatePlaygroundPlaceholder: String {
+        if globalShortcuts.trigger(for: .voiceDictate) == nil {
+            return "Set a Dictate shortcut above, then click here and speak in any language."
+        }
+        return "Try English, Português, Español, Français, 日本語…\nYour words appear right here, processed locally on your Mac."
+    }
+
+    private var isDictatePlaygroundReadyForFocus: Bool {
+        coordinator.environment.isMicrophoneAuthorized
+            && !coordinator.needsAccessibilityForVoiceSetup
+            && globalShortcuts.trigger(for: .voiceDictate) != nil
     }
 
     private func voiceModeRow(
@@ -866,7 +1062,6 @@ struct OnboardingView: View {
                     )
                     .toggleStyle(.switch)
                     .labelsHidden()
-                    .controlSize(.small)
                     .disabled(coordinator.isUpdatingLoginItem)
                 }
                 .padding(.horizontal, 16)
@@ -984,29 +1179,21 @@ struct OnboardingView: View {
                 focusedTarget = nil
             }
         case .voiceSetup:
-            if showsDictatePracticeField {
-                // The practice field is the reason this step exists. Defer so
-                // the field is mounted before focus is assigned, and clear the
-                // Continue target so the two focus states never fight.
+            focusedTarget = .voiceContinue
+        case .dictatePractice:
+            if isDictatePlaygroundReadyForFocus {
                 focusedTarget = nil
                 DispatchQueue.main.async {
                     dictationPracticeFocused = true
                 }
             } else {
-                focusedTarget = .voiceContinue
+                focusedTarget = .dictateContinue
             }
         case .completion:
             focusedTarget = .completionFinish
         case .finished:
             focusedTarget = nil
         }
-    }
-
-    private var showsDictatePracticeField: Bool {
-        voiceCapture.enabled
-            && (voiceCapture.setup == .installed || voiceCapture.setup == .preparing)
-            && coordinator.environment.isMicrophoneAuthorized
-            && globalShortcuts.trigger(for: .voiceDictate) != nil
     }
 
     private func announceCurrentStep() {
@@ -1024,6 +1211,8 @@ struct OnboardingView: View {
             }
         case .voiceSetup:
             message = "Voice, where you need it."
+        case .dictatePractice:
+            message = "Speak naturally. In any language."
         case .completion:
             message = "You're ready."
         case .finished:

@@ -32,6 +32,7 @@ enum OnboardingStep: Int, Codable, CaseIterable, Sendable {
     case completion = 4
     case finished = 5
     case voiceSetup = 6
+    case dictatePractice = 7
 }
 
 enum OnboardingCaptureSubstep: String, Codable, Sendable {
