@@ -1,0 +1,12 @@
+{
+  "clips" : 60,
+  "coldLoadMs" : 193.330542,
+  "computeUnits" : "cpu-ane",
+  "footprintAfterLoadMiB" : 17.219276428222656,
+  "footprintPeakAfterRunMiB" : 48.79749298095703,
+  "langMode" : "fixed",
+  "manifest" : "\/Users\/rafatorres\/Desktop\/rasc\/Experiments\/VoiceCapture\/Round4\/corpus\/manifest.json",
+  "modelsDir" : "\/tmp\/rasc-cohere-nano\/models\/q8",
+  "transcriptMode" : "clean",
+  "warmCheckMs" : 0
+}

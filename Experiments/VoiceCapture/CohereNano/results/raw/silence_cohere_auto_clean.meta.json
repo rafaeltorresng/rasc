@@ -1,0 +1,12 @@
+{
+  "clips" : 13,
+  "coldLoadMs" : 182.037792,
+  "computeUnits" : "cpu-ane",
+  "footprintAfterLoadMiB" : 16.53179931640625,
+  "footprintPeakAfterRunMiB" : 37.51624298095703,
+  "langMode" : "auto",
+  "manifest" : "\/tmp\/rasc-cohere-nano\/silence-noise\/manifest.json",
+  "modelsDir" : "\/tmp\/rasc-cohere-nano\/models\/q8",
+  "transcriptMode" : "clean",
+  "warmCheckMs" : 4.1e-05
+}

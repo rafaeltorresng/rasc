@@ -1,0 +1,12 @@
+{
+  "clips" : 151,
+  "coldLoadMs" : 167.125667,
+  "computeUnits" : "cpu-ane",
+  "footprintAfterLoadMiB" : 16.734901428222656,
+  "footprintPeakAfterRunMiB" : 97.6100845336914,
+  "langMode" : "auto",
+  "manifest" : "\/tmp\/rasc-round5-corpora\/voicearena\/manifest.json",
+  "modelsDir" : "\/tmp\/rasc-cohere-nano\/models\/q8",
+  "transcriptMode" : "verbatim",
+  "warmCheckMs" : 4.1e-05
+}

@@ -1,0 +1,12 @@
+{
+  "clips" : 168,
+  "coldLoadMs" : 180.698917,
+  "computeUnits" : "cpu-ane",
+  "footprintAfterLoadMiB" : 16.750526428222656,
+  "footprintPeakAfterRunMiB" : 59.92253875732422,
+  "langMode" : "auto",
+  "manifest" : "\/tmp\/rasc-round5-corpora\/round3-held\/manifest.json",
+  "modelsDir" : "\/tmp\/rasc-cohere-nano\/models\/q8",
+  "transcriptMode" : "clean",
+  "warmCheckMs" : 0
+}
