@@ -42,7 +42,8 @@ xcodebuild \
   ONLY_ACTIVE_ARCH=NO \
   CODE_SIGN_STYLE=Manual \
   CODE_SIGN_IDENTITY=- \
-  DEVELOPMENT_TEAM=
+  DEVELOPMENT_TEAM= \
+  "${RELEASE_BUILD_SETTINGS[@]}"
 
 BUILT_APP="${BETA_PRODUCTS_DIR}/Rasc.app"
 if [[ ! -d "${BUILT_APP}" ]]; then

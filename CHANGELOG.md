@@ -2,6 +2,11 @@
 
 All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md`.
 
+## [0.2.7] (build 39) — 2026-12-08
+
+- Developer ID signed and Apple-notarized (`Rasc-0.2.7.dmg`, `5.72 MiB`, `17.32 MiB` app bundle).
+- Compiled Release targets (including Swift packages) with `-Osize`, thinned embedded `Sparkle.framework` and loose `.dylib`s to `arm64`, dropped build-time Sparkle headers/module maps, and switched DMG compression to LZMA (`ULMO`), cutting the download by 40.3% (`9.58 MiB → 5.72 MiB`) and the installed app bundle by 19.0% (`21.39 MiB → 17.32 MiB`).
+
 ## [0.2.6] (build 38) — 2026-12-07
 
 - Developer ID signed and Apple-notarized (`Rasc-0.2.6.dmg`, `9.58 MiB`).

@@ -233,7 +233,7 @@ export RASC_NOTARY_PROFILE="RASC_NOTARY"
 ./Scripts/release/build-signed-release.sh
 ```
 
-This builds `Release` (`arm64`), injects the Sparkle Ed25519 public key from login keychain account `rasc-sparkle`, embeds `Sparkle.framework`, signs inside-out (`VoiceModelDownloader.xpc`, Sparkle helpers, embedded `.dylib`s, signed resource `.bundle`s, and outer `Rasc.app` with `Rasc/Rasc.entitlements` and Apple Library Validation), notarizes and staples both `Rasc.app` and `Rasc-<version>.dmg`, and runs `./Scripts/release/verify-release.sh` against both artifacts under `build/release/<version>/`.
+This builds `Release` (`arm64`, `SWIFT_OPTIMIZATION_LEVEL=-Osize` for the app and every Swift package via `RELEASE_BUILD_SETTINGS` in `common.sh`), injects the Sparkle Ed25519 public key from login keychain account `rasc-sparkle`, embeds `Sparkle.framework` without headers/module maps and thinned to the shipped architectures (as are loose `.dylib`s), signs inside-out (`VoiceModelDownloader.xpc`, Sparkle helpers, embedded `.dylib`s, signed resource `.bundle`s, and outer `Rasc.app` with `Rasc/Rasc.entitlements` and Apple Library Validation), notarizes and staples both `Rasc.app` and `Rasc-<version>.dmg` (LZMA-compressed `ULMO`), and runs `./Scripts/release/verify-release.sh` against both artifacts under `build/release/<version>/`.
 
 The lower-level step scripts (`archive.sh` → `export-app.sh` → `package-dmg.sh` / `build-distributable.sh`, and `build-updater-rc.sh` for ad-hoc LLC updater builds in [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md)) also live in `Scripts/release/` and write artifacts to `build/`.
 

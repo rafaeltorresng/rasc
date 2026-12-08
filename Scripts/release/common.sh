@@ -26,6 +26,11 @@ if [[ -d "${SHARED_SOURCE_PACKAGES_DIR}" ]]; then
   )
 fi
 
+# Command-line build settings apply to Swift package targets too (project
+# settings do not), so every shipping xcodebuild call optimizes for size.
+# Measured: -14.7% executable; FTS5 search ~+2%, ASR inference unchanged.
+RELEASE_BUILD_SETTINGS=(SWIFT_OPTIMIZATION_LEVEL=-Osize)
+
 BETA_DIR="${BUILD_DIR}/private-beta"
 BETA_DERIVED_DATA="${BETA_DIR}/DerivedData"
 BETA_EXPORT_DIR="${BETA_DIR}/export"
@@ -120,11 +125,13 @@ package_dmg() {
   ditto "${app_path}" "${staging_dir}/Rasc.app"
   ln -s /Applications "${staging_dir}/Applications"
 
+  # ULMO (LZMA) needs macOS 10.15+, below the macOS 14 deployment target, and
+  # is about a third smaller than UDZO for the same bundle.
   echo "Creating DMG at ${dmg_path}..."
   hdiutil create \
     -volname "Rasc" \
     -srcfolder "${staging_dir}" \
-    -format UDZO \
+    -format ULMO \
     "${dmg_path}"
 
   echo "DMG created at ${dmg_path}"
@@ -188,6 +195,45 @@ sign_voice_downloader_xpc() {
     --entitlements "${VOICE_DOWNLOADER_ENTITLEMENTS}" \
     "${xpc_path}"
   verify_voice_downloader_entitlements "${xpc_path}"
+}
+
+# Removes Mach-O slices outside the shipped architectures from every file under
+# a directory. Run before signing: thinning invalidates existing signatures.
+thin_macho_to_archs() {
+  local root="$1"
+  local archs="$2"
+  [[ -d "${root}" ]] || return 0
+  require_command lipo
+  while IFS= read -r -d '' file; do
+    local available
+    available="$(lipo -archs "${file}" 2>/dev/null)" || continue
+    local keep=()
+    local arch
+    for arch in ${archs}; do
+      if [[ " ${available} " == *" ${arch} "* ]]; then
+        keep+=("${arch}")
+      fi
+    done
+    if [[ ${#keep[@]} -eq 0 ]]; then
+      echo "error: ${file} has archs '${available}', none matching shipped archs '${archs}'" >&2
+      exit 1
+    fi
+    if [[ "${keep[*]}" == "${available}" ]]; then
+      continue
+    fi
+    local lipo_args=()
+    if [[ ${#keep[@]} -eq 1 ]]; then
+      lipo_args=(-thin "${keep[0]}")
+    else
+      for arch in "${keep[@]}"; do
+        lipo_args+=(-extract "${arch}")
+      done
+    fi
+    echo "==> Thinning $(basename "${file}") (${available} -> ${keep[*]})..."
+    lipo "${file}" "${lipo_args[@]}" -output "${file}.thin"
+    chmod "$(stat -f '%Lp' "${file}")" "${file}.thin"
+    mv -f "${file}.thin" "${file}"
+  done < <(find "${root}" -type f -print0)
 }
 
 sign_loose_framework_dylibs() {

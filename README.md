@@ -7,7 +7,7 @@
   </p>
   <p>
     <a href="https://rasc.app">Website</a> ·
-    <a href="https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.6">Download v0.2.6</a> ·
+    <a href="https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.7">Download v0.2.7</a> ·
     <a href="docs/DATA-AND-PRIVACY.md">Privacy</a> ·
     <a href="CHANGELOG.md">Changelog</a> ·
     <a href="CONTRIBUTING.md">Contributing</a>
@@ -23,7 +23,7 @@ Most notes apps ask you to organize before you even know what you think. Most vo
 - **Instant scratchpad (`⌥\`):** Opens above any app (including fullscreen Spaces) and saves locally as you type. `Esc` hides it without discarding; `⇧⌘K` moves it into **Thoughts** and clears the slate.
 - **100% local speech (`25 languages`):** Optional on-device voice capture (`Fluid Speech Pro` via Core ML) powers both **Voice to Scratchpad** and **Dictate** (inserts directly into the focused text field of any app, with non-destructive clipboard fallback). Up to 5 minutes per recording; `0 B` of Neural Engine memory retained at rest.
 - **Conservative on-device Refine (`⌘J`):** Optional editing powered by Apple's on-device Foundation Models. Proposals open in a word-level diff (**Suggested**, **Changes**, **Original**) and never overwrite your words without explicit approval.
-- **Built to stay invisible:** `18 MB` in memory at rest, `21.67 MiB` app bundle (`9.56 MiB` DMG), local SQLite storage. No account, no cloud sync, no telemetry.
+- **Built to stay invisible:** `18 MB` in memory at rest, `17.32 MiB` app bundle (`5.72 MiB` DMG), local SQLite storage. No account, no cloud sync, no telemetry.
 - **Deliberately scoped:** No folders, tags, chat UI, background agents, or workspace sprawl.
 
 <p align="center">
@@ -51,9 +51,9 @@ Most notes apps ask you to organize before you even know what you think. Most vo
 
 ## Install
 
-The latest published build is **[Rasc 0.2.6 (build 38)](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.6)** — Developer ID signed and Apple-notarized (`9.58 MiB` Apple silicon DMG, Hardened Runtime without App Sandbox).
+The latest published build is **[Rasc 0.2.7 (build 39)](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.7)** — Developer ID signed and Apple-notarized (`5.72 MiB` Apple silicon DMG, Hardened Runtime without App Sandbox).
 
-1. Download [`Rasc-0.2.6.dmg`](https://github.com/rafaeltorresng/rasc/releases/download/v0.2.6/Rasc-0.2.6.dmg) ([`.sha256`](https://github.com/rafaeltorresng/rasc/releases/download/v0.2.6/Rasc-0.2.6.dmg.sha256)).
+1. Download [`Rasc-0.2.7.dmg`](https://github.com/rafaeltorresng/rasc/releases/download/v0.2.7/Rasc-0.2.7.dmg) ([`.sha256`](https://github.com/rafaeltorresng/rasc/releases/download/v0.2.7/Rasc-0.2.7.dmg.sha256)).
 2. Open the DMG, drag **Rasc** to Applications, and launch normally.
 3. Passive update checks run in the background via Sparkle and install only when you explicitly confirm.
 

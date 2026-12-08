@@ -140,7 +140,8 @@ xcodebuild \
   RASC_APP_ENTITLEMENTS="${SPARKLE_ENTITLEMENTS_SOURCE}" \
   MARKETING_VERSION="${RC_VERSION}" \
   CURRENT_PROJECT_VERSION="${RC_BUILD}" \
-  RASC_APP_BUNDLE_IDENTIFIER="${RASC_APP_BUNDLE_IDENTIFIER:-com.rafaeltorres.rasc}"
+  RASC_APP_BUNDLE_IDENTIFIER="${RASC_APP_BUNDLE_IDENTIFIER:-com.rafaeltorres.rasc}" \
+  "${RELEASE_BUILD_SETTINGS[@]}"
 
 BUILT_APP="${RC_DERIVED_DATA}/Build/Products/${CONFIGURATION}/Rasc.app"
 XCENT="${RC_DERIVED_DATA}/Build/Intermediates.noindex/Rasc.build/${CONFIGURATION}/Rasc.build/Rasc.app.xcent"
@@ -195,6 +196,11 @@ embed_and_sign_sparkle() {
   local framework="${app}/Contents/Frameworks/Sparkle.framework"
   mkdir -p "${app}/Contents/Frameworks"
   ditto "${SPARKLE_FRAMEWORK_SOURCE}" "${framework}"
+  # Headers and module maps are build-time only; drop them and the slices for
+  # architectures this build does not ship before the framework is re-signed.
+  rm -rf "${framework}/Headers" "${framework}/PrivateHeaders" "${framework}/Modules" \
+    "${framework}/Versions/B/Headers" "${framework}/Versions/B/PrivateHeaders" "${framework}/Versions/B/Modules"
+  thin_macho_to_archs "${framework}" "${RC_ARCHS}"
   if [[ "${identity}" == "-" ]]; then
     local preserve_flags="identifier,entitlements"
     codesign_with_identity "${identity}" \
@@ -334,6 +340,7 @@ PY
 }
 
 embed_and_sign_sparkle "${RC_APP_PATH}" "${SIGNING_IDENTITY}"
+thin_macho_to_archs "${RC_APP_PATH}/Contents/Frameworks" "${RC_ARCHS}"
 sign_loose_framework_dylibs "${RC_APP_PATH}" "${SIGNING_IDENTITY}"
 sign_resource_bundles "${RC_APP_PATH}" "${SIGNING_IDENTITY}"
 
