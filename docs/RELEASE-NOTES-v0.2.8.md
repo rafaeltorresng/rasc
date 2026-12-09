@@ -24,4 +24,4 @@ https://rasc.app
 
   Verify with `shasum -a 256 -c Rasc-0.2.8.dmg.sha256`.
 - **Verification (this build):** `xcodebuild test` — 713 tests in 56 suites passed; `Scripts/test-domain.py` — 659 tests passed; clean Release build; notarization `Accepted` for the app and the DMG; `verify-release.sh` passed for both; `spctl` accepts the app (execute) and the DMG (install/open) as *Notarized Developer ID*; appcast Ed25519 signatures verified and tampered payload rejected; each delta applied to the published 0.2.7, 0.2.6 and 0.2.5 apps reproduces this 0.2.8 bundle byte for byte; the main binary targets macOS 14.0 with `FoundationModels` weak-linked.
-<!-- MACOS15: replace with the result of the manual Voice/Dictate smoke test on a macOS 15 Mac before publishing. -->
+- **Manual test:** clean install from this DMG on a Mac with no previous Rasc data; capture, Keep, Voice to Scratchpad, Dictate and updates checked by the maintainer.
