@@ -68,8 +68,9 @@ shortcuts or cursor insertion). The menu bar can also start, finish, or dismiss 
 ## Refine
 
 Foundation Models operates on-device on macOS 26+ when Apple Intelligence and its
-model are available. The application itself supports macOS 14+, and Voice/Dictate
-macOS 15+. Capture, Keep and retrieval do not depend on Refine availability. When
+model are available. Rasc supports macOS 15+ (Voice and Dictate included). Rasc 0.2.8 still
+launches on macOS 14, which is no longer supported; the next release raises the deployment
+target to 15. Capture, Keep and retrieval do not depend on Refine availability. When
 Refine is unavailable, Rasc states the specific reason: older macOS, Apple
 Intelligence turned off, model not ready yet, Mac not eligible, or unsupported
 language.
