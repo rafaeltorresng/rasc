@@ -807,6 +807,80 @@ struct RefinementSessionTests {
         #expect(session.refinementPreview == nil)
     }
 
+    @Test
+    func paletteInstructionAppliesToOneRequestOnly() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let provider = ControlledRefinementProvider()
+        let session = fixture.makeSession(provider: provider)
+        session.text = "talk to Ana about the export tomorrow, it is broken again"
+
+        session.openCommandPalette()
+        session.commandPaletteQuery = "refine shorter"
+        #expect(session.filteredCommands == [.refine])
+        #expect(session.paletteRefineInstruction?.text == "shorter")
+        session.startRefinement()
+        let first = await provider.nextRequest()
+        #expect(first.instruction?.text == "shorter")
+        #expect(session.commandPaletteQuery.isEmpty)
+
+        await provider.succeed(requestID: first.requestID, with: .init(
+            decision: .changed, kind: .messyText, text: "Talk to Ana about the broken export tomorrow."
+        ))
+        try await waitUntil { session.surface == .refinementPreview }
+        #expect(session.text == "talk to Ana about the export tomorrow, it is broken again")
+        session.cancelRefinement()
+
+        // The next plain Refine carries no instruction: nothing is remembered.
+        session.startRefinement()
+        let second = await provider.nextRequest(after: first.requestID)
+        #expect(second.instruction == nil)
+        session.cancelRefinement()
+        await provider.fail(requestID: second.requestID, with: .providerFailure)
+        await Task.yield()
+    }
+
+    @Test
+    func instructionThatCannotBeAppliedSafelyExplainsAndKeepsTheNote() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let provider = ControlledRefinementProvider()
+        let session = fixture.makeSession(provider: provider)
+        session.text = "talvez enviar o relatório amanhã"
+
+        session.openCommandPalette()
+        session.commandPaletteQuery = "refine: more formal"
+        session.startRefinement()
+        let request = await provider.nextRequest()
+        // The hedge is dropped, so the guard turns the suggestion into noChange.
+        await provider.succeed(requestID: request.requestID, with: .init(
+            decision: .changed, kind: .messyText, text: "Enviar o relatório amanhã."
+        ))
+        try await waitUntil { session.message == .instructionNotApplied }
+        #expect(session.text == "talvez enviar o relatório amanhã")
+        #expect(session.refinementPreview == nil)
+    }
+
+    @Test
+    func translationInstructionUsesAOneRequestFixedLanguage() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let provider = ControlledRefinementProvider()
+        let session = fixture.makeSession(provider: provider)
+        session.text = "deploy"
+
+        session.openCommandPalette()
+        session.commandPaletteQuery = "refine in Portuguese"
+        session.startRefinement()
+        // Single-unit notes skip the provider only for plain Refine.
+        let request = await provider.nextRequest()
+        #expect(request.languagePolicy == .fixed(Locale(identifier: "pt-BR")))
+        #expect(request.isTranslation)
+        session.cancelRefinement()
+        await provider.fail(requestID: request.requestID, with: .providerFailure)
+        await Task.yield()
+    }
+
     private func makeFixture() throws -> RefinementFixture {
         let databaseURL = FileManager.default.temporaryDirectory
             .appending(path: UUID().uuidString)

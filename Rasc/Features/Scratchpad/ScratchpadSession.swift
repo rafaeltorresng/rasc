@@ -856,7 +856,11 @@ final class ScratchpadSession {
     func startRefinement(selection: Range<String.Index>?) {
         guard surface != .search, acceptanceTask == nil else { return }
 
+        // "refine <instruction>" typed in the Command Palette applies to this
+        // request only; the query is cleared and nothing is remembered.
+        var instruction: RefineInstruction?
         if surface == .commandPalette {
+            instruction = paletteRefineInstruction
             resetCommandPaletteState()
         }
         completionFailure = nil
@@ -889,7 +893,8 @@ final class ScratchpadSession {
             requestID: requestID,
             revision: contentRevision,
             text: capturedText,
-            selection: normalizedSelection
+            selection: normalizedSelection,
+            instruction: instruction
         )
 
         activeRefinementID = requestID
@@ -1114,11 +1119,12 @@ final class ScratchpadSession {
                     text: draft.text,
                     selection: draft.selection
                 ),
-                languagePolicy: languagePolicy
+                languagePolicy: languagePolicy,
+                instruction: draft.instruction
             )
             activeRefinementRequest = request
 
-            if RefinementPreflightPolicy.result(for: request) != nil {
+            if request.instruction == nil, RefinementPreflightPolicy.result(for: request) != nil {
                 logRefinementRejection(.noChange)
                 finishRefinement(with: .alreadyUseful)
                 return
@@ -1148,16 +1154,12 @@ final class ScratchpadSession {
                 logRefinementRejection(Task.isCancelled ? .cancelled : .staleResult)
                 return
             }
-            let exactLiteralResult = RefineProtectedLiteralValidator.finalize(providerResult, for: request)
-            let moneyResult = RefineMoneyLiteralValidator.finalize(exactLiteralResult, for: request)
-            let percentageResult = RefinePercentageLiteralValidator.finalize(moneyResult, for: request)
-            let timeResult = RefineTimeLiteralValidator.finalize(percentageResult, for: request)
-            let result = RefineUncertaintyLossGuard.finalize(timeResult, for: request)
+            let result = RefinementFinalizer.finalize(providerResult, for: request)
 
             switch result.decision {
             case .noChange:
                 logRefinementRejection(.noChange)
-                finishRefinement(with: .alreadyUseful)
+                finishRefinement(with: request.instruction == nil ? .alreadyUseful : .instructionNotApplied)
             case .changed:
                 guard !result.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                     rejectRefinementResult(request, reason: .invalidReplacement)
@@ -1177,7 +1179,7 @@ final class ScratchpadSession {
                 }
                 guard result.text != request.inputText else {
                     logRefinementRejection(.noChange)
-                    finishRefinement(with: .alreadyUseful)
+                    finishRefinement(with: request.instruction == nil ? .alreadyUseful : .instructionNotApplied)
                     return
                 }
                 refinementPreview = RefinementPreview(
@@ -1576,11 +1578,16 @@ final class ScratchpadSession {
         destructiveConfirmationRequested = false
     }
 
+    /// The one-off instruction typed as "refine <instruction>" in the Command Palette.
+    var paletteRefineInstruction: RefineInstruction? {
+        PaletteCommand.refineInstruction(in: commandPaletteQuery)
+    }
+
     private func refreshPaletteCommands() {
-        filteredCommands = PaletteCommand.filtered(
-            by: commandPaletteQuery,
-            in: paletteCommandsForCurrentState()
-        )
+        let available = paletteCommandsForCurrentState()
+        filteredCommands = paletteRefineInstruction != nil && available.contains(.refine)
+            ? [.refine]
+            : PaletteCommand.filtered(by: commandPaletteQuery, in: available)
         if !filteredCommands.indices.contains(selectedCommandIndex) {
             selectedCommandIndex = 0
         }
@@ -1679,5 +1686,6 @@ private struct PendingRefinement: Sendable {
     let revision: Int
     let text: String
     let selection: Range<String.Index>?
+    let instruction: RefineInstruction?
 }
 

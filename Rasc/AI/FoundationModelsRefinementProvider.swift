@@ -89,40 +89,42 @@ private extension FoundationModelsRefinementProvider {
 
         do {
             let prompt = try RefinementPrompt.contentPrompt(for: request)
-            var result = try await withThrowingTaskGroup(of: RefinementResult.self) { group in
-                group.addTask {
-                    let systemModel = SystemLanguageModel.default
-                    let localSession = LanguageModelSession(
-                        model: systemModel,
-                        instructions: RefinementPrompt.instructions(
-                            for: request.scope,
-                            resolvedLanguage: resolvedLanguage
+            let sessionInstructions = RefinementPrompt.instructions(for: request, resolvedLanguage: resolvedLanguage)
+            var result = try await RefinementRetry.run(isRetryable: Self.isTransient) {
+                try await withThrowingTaskGroup(of: RefinementResult.self) { group in
+                    group.addTask {
+                        // A fresh session per attempt: no context is shared across
+                        // attempts, requests or notes.
+                        let systemModel = SystemLanguageModel.default
+                        let localSession = LanguageModelSession(
+                            model: systemModel,
+                            instructions: sessionInstructions
                         )
-                    )
-                    switch request.scope {
-                    case .wholeNote:
-                        let response = try await localSession.respond(
-                            to: prompt,
-                            generating: FoundationRefinementOutput.self
-                        )
-                        return try response.content.refinementResult(inputText: request.inputText)
-                    case .selection:
-                        let response = try await localSession.respond(
-                            to: prompt,
-                            generating: SelectionRefinementOutput.self
-                        )
-                        return try response.content.refinementResult(inputText: request.inputText)
+                        switch request.scope {
+                        case .wholeNote:
+                            let response = try await localSession.respond(
+                                to: prompt,
+                                generating: FoundationRefinementOutput.self
+                            )
+                            return try response.content.refinementResult(inputText: request.inputText)
+                        case .selection:
+                            let response = try await localSession.respond(
+                                to: prompt,
+                                generating: SelectionRefinementOutput.self
+                            )
+                            return try response.content.refinementResult(inputText: request.inputText)
+                        }
                     }
+                    group.addTask {
+                        try await Task.sleep(for: .seconds(60))
+                        throw RefinementError.providerFailure
+                    }
+                    guard let finished = try await group.next() else {
+                        throw CancellationError()
+                    }
+                    group.cancelAll()
+                    return finished
                 }
-                group.addTask {
-                    try await Task.sleep(for: .seconds(60))
-                    throw RefinementError.providerFailure
-                }
-                guard let finished = try await group.next() else {
-                    throw CancellationError()
-                }
-                group.cancelAll()
-                return finished
             }
 
             let rawResult = result
@@ -151,8 +153,12 @@ private extension FoundationModelsRefinementProvider {
                 result = RefinementResult(decision: .noChange, kind: .alreadyGood, text: request.inputText)
             }
 
+            // An instruction may legitimately reword or restructure most of the
+            // text, so only the question/command checks apply to it.
             let intentRejected = result.decision == .changed && RefineDraftIntentGuard.rejects(
-                input: request.inputText, output: result.text, isFixedTarget: resolvedLanguage.isFixedTarget
+                input: request.inputText,
+                output: result.text,
+                isFixedTarget: resolvedLanguage.isFixedTarget || request.instruction != nil
             )
             if intentRejected {
                 result = RefinementResult(decision: .noChange, kind: .alreadyGood, text: request.inputText)
@@ -264,6 +270,23 @@ private extension FoundationModelsRefinementProvider {
             return "changed_validation_skipped_insufficient_resolver_confidence"
         }
         return "changed_passed_language_validation"
+    }
+
+    /// Transient failures worth one more fresh attempt. The output guardrail
+    /// fires stochastically on benign notes (for example casual Portuguese
+    /// greetings); a retry is a new sample that the guardrail checks again, so
+    /// nothing is bypassed. Timeouts, refusals, unsupported languages and
+    /// context limits are not retried.
+    static func isTransient(_ error: any Error) -> Bool {
+        if let error = error as? LanguageModelSession.GenerationError {
+            switch error {
+            case .rateLimited, .concurrentRequests, .decodingFailure, .guardrailViolation:
+                return true
+            default:
+                return false
+            }
+        }
+        return (error as? RefinementError) == .invalidOutput
     }
 
     static func refinementError(
