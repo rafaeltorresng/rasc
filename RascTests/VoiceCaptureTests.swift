@@ -276,15 +276,6 @@ struct VoiceCaptureTests {
         #expect(!VoiceTextInsertion.isElectronBundle(at: root.appendingPathComponent("Missing.app")))
     }
 
-    @Test func unicodeEventTextRejectsLineBreaksAndTabs() {
-        #expect(VoiceTextInsertion.unicodeEventText("hello", precedingCharacter: "a") == " hello")
-        #expect(VoiceTextInsertion.unicodeEventText("hello", precedingCharacter: "(") == "hello")
-        #expect(VoiceTextInsertion.unicodeEventText("Olá 👋", precedingCharacter: nil) == "Olá 👋")
-        #expect(VoiceTextInsertion.unicodeEventText("first\nsecond", precedingCharacter: nil) == nil)
-        #expect(VoiceTextInsertion.unicodeEventText("first\rsecond", precedingCharacter: nil) == nil)
-        #expect(VoiceTextInsertion.unicodeEventText("first\tsecond", precedingCharacter: nil) == nil)
-    }
-
     @Test func expectedValueHandlesSelectionsEmojiAndElectronPlaceholder() {
         #expect(VoiceTextInsertion.expectedValue(
             afterInserting: "there", in: "hello world", selectionLocation: 6, selectionLength: 5
@@ -1633,11 +1624,6 @@ struct VoiceCaptureTests {
             reachedLimit: false
         ) == "Accessibility needed — copied")
         #expect(VoiceFallbackPresentation.fallbackTitle(
-            reason: .focusChanged,
-            hasAccessibilityAccess: true,
-            reachedLimit: false
-        ) == "Focus changed — copied")
-        #expect(VoiceFallbackPresentation.fallbackTitle(
             reason: .noFocusedTextField,
             hasAccessibilityAccess: true,
             reachedLimit: false
@@ -1652,11 +1638,6 @@ struct VoiceCaptureTests {
             hasAccessibilityAccess: true,
             reachedLimit: false
         ) == "No target app — copied")
-        #expect(VoiceFallbackPresentation.fallbackTitle(
-            reason: .unsupportedText,
-            hasAccessibilityAccess: true,
-            reachedLimit: false
-        ) == "Multiline text — copied")
         #expect(VoiceFallbackPresentation.fallbackTitle(
             reason: nil,
             hasAccessibilityAccess: true,

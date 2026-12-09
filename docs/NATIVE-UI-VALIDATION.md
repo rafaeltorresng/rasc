@@ -145,7 +145,11 @@ in `49` suites plus the scale suite, and `116` AppKit cases in `16` suites on an
 unlocked macOS 26 desktop; `Scripts/test-native.sh` reported the personal
 databases unchanged.
 
-Verified in the real app:
+Verified in the real app (build 30; since 0.2.3, Dictate delivers to the field
+focused when the transcript is ready and pastes with `⌘V` in Electron, Chromium and
+Gecko targets, including multiline text, so the Unicode-event, **Multiline text —
+copied** and **Focus changed — copied** items below no longer describe current
+behavior and need a fresh pass):
 
 - [x] Onboarding **Try Dictate here** receives focus without a click; real voice
       inserts once, the caret stays, one `⌘Z` reverts it, and the transcript stays

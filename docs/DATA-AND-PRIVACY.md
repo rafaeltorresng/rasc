@@ -66,10 +66,13 @@ crashes. For **Voice Capture**, Rasc saves the text as a regular unfinished thou
 (`origin = .scratch`) in SQLite and opens it in Scratchpad. For **Dictate**, Rasc
 requests Accessibility permission only when explicitly needed, writes to the focused
 field via a verified `AXSelectedText` replacement (falling back to a verified
-`AXValue` range replacement), or sends one Unicode keyboard event in Electron
-editors that do not apply AX writes. Multiline text is never replayed as
-keystrokes; it falls back to the clipboard. Secure Input and `AXSecureTextField`
-targets are refused, and unverified delivery copies to the clipboard. If optional
+`AXValue` range replacement), or pastes with a synthesized `⌘V` in Electron,
+Chromium and Gecko editors, web apps, and fields without AX text writes. For a
+paste, the transcript is staged on the clipboard as a transient item and the
+previous clipboard contents are restored about 300 ms later unless something else
+was copied in between (or you chose to keep a copy on the clipboard). Return and
+Tab are never synthesized. Secure Input and `AXSecureTextField` targets are
+refused, and unverified delivery copies to the clipboard. If optional
 local history saving is enabled, Dictate persists the note with `origin = .dictation`,
 shown in Home's **Dictation History** view unless intentionally Kept (which preserves
 `origin = .dictation` and moves it to **Thoughts**).
