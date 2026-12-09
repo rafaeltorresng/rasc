@@ -77,6 +77,17 @@ local history saving is enabled, Dictate persists the note with `origin = .dicta
 shown in Home's **Dictation History** view unless intentionally Kept (which preserves
 `origin = .dictation` and moves it to **Thoughts**).
 
+## Inbound integrations
+
+Shortcuts/Spotlight actions (App Intents), `rasc://` links and the **New Rasc Thought from
+Selection** Services item are inbound, local entry points. They run in the Rasc process and
+save text only through the same repository insert as Voice to Scratchpad, as an unfinished
+thought in the local SQLite database. They add no network access, never log or persist the
+incoming text anywhere else (no UserDefaults, diagnostics or clipboard), and cannot Keep,
+Discard, export, or read thoughts back out. Links accept only `new`, `open` and `search`;
+anything else is ignored. Start Voice to Scratchpad uses the normal explicit-start path, so
+microphone authorization is re-checked and the microphone opens only for that recording.
+
 ## Manual backup
 
 1. Use **Settings → General → Back Up Database…** to write a consistent SQLite

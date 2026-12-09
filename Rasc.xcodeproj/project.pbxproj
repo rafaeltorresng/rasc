@@ -125,6 +125,8 @@
 		01000000000000000000007C /* AppReliabilityScaleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000079 /* AppReliabilityScaleTests.swift */; };
 		01000000000000000000007D /* HomeLifecycleGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000007D /* HomeLifecycleGrouping.swift */; };
 		01000000000000000000007E /* NoteHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000007E /* NoteHandoff.swift */; };
+		B70000000000000000000001 /* ExternalCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70000000000000000000011 /* ExternalCommands.swift */; };
+		B70000000000000000000002 /* RascAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70000000000000000000012 /* RascAppIntents.swift */; };
 		01000000000000000000007F /* ThoughtCompletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000007F /* ThoughtCompletionTests.swift */; };
 		010000000000000000000083 /* QualitySprintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000083 /* QualitySprintTests.swift */; };
 		010000000000000000000058 /* RefineReliabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000058 /* RefineReliabilityTests.swift */; };
@@ -162,6 +164,7 @@
 		EE0000000000000000000002 /* NoteExportFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0000000000000000000002 /* NoteExportFiles.swift */; };
 		EE0000000000000000000003 /* NoteExportController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0000000000000000000003 /* NoteExportController.swift */; };
 		EE0000000000000000000004 /* NoteExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0000000000000000000004 /* NoteExportTests.swift */; };
+		B70000000000000000000003 /* ExternalCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70000000000000000000013 /* ExternalCommandTests.swift */; };
 		0B00000000000000000000A2 /* ModifierShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000A1 /* ModifierShortcut.swift */; };
 		0B00000000000000000000A4 /* ModifierShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000A3 /* ModifierShortcutTests.swift */; };
 		0B00000000000000000000B2 /* VoiceTextInsertion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000B1 /* VoiceTextInsertion.swift */; };
@@ -320,6 +323,8 @@
 		020000000000000000000079 /* AppReliabilityScaleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReliabilityScaleTests.swift; sourceTree = "<group>"; };
 		02000000000000000000007D /* HomeLifecycleGrouping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Home/HomeLifecycleGrouping.swift; sourceTree = SOURCE_ROOT; };
 		02000000000000000000007E /* NoteHandoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/NoteHandoff.swift; sourceTree = SOURCE_ROOT; };
+		B70000000000000000000011 /* ExternalCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/ExternalCommands.swift; sourceTree = SOURCE_ROOT; };
+		B70000000000000000000012 /* RascAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/App/RascAppIntents.swift; sourceTree = SOURCE_ROOT; };
 		02000000000000000000007F /* ThoughtCompletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThoughtCompletionTests.swift; sourceTree = "<group>"; };
 		020000000000000000000083 /* QualitySprintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QualitySprintTests.swift; sourceTree = "<group>"; };
 		020000000000000000000058 /* RefineReliabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefineReliabilityTests.swift; sourceTree = "<group>"; };
@@ -357,6 +362,7 @@
 		EF0000000000000000000002 /* NoteExportFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/NoteExportFiles.swift; sourceTree = SOURCE_ROOT; };
 		EF0000000000000000000003 /* NoteExportController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/NoteExportController.swift; sourceTree = SOURCE_ROOT; };
 		EF0000000000000000000004 /* NoteExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteExportTests.swift; sourceTree = "<group>"; };
+		B70000000000000000000013 /* ExternalCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalCommandTests.swift; sourceTree = "<group>"; };
 		0B00000000000000000000A1 /* ModifierShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/ModifierShortcut.swift; sourceTree = SOURCE_ROOT; };
 		0B00000000000000000000A3 /* ModifierShortcutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModifierShortcutTests.swift; sourceTree = "<group>"; };
 		0B00000000000000000000B1 /* VoiceTextInsertion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/VoiceTextInsertion.swift; sourceTree = SOURCE_ROOT; };
@@ -494,6 +500,8 @@
 				02000000000000000000004A /* SettingsWindowPresentation.swift */,
 				02000000000000000000004C /* BetaFeedback.swift */,
 				02000000000000000000007E /* NoteHandoff.swift */,
+				B70000000000000000000011 /* ExternalCommands.swift */,
+				B70000000000000000000012 /* RascAppIntents.swift */,
 				EF0000000000000000000003 /* NoteExportController.swift */,
 				EF0000000000000000000002 /* NoteExportFiles.swift */,
 				02000000000000000000004E /* RefineEvalModels.swift */,
@@ -566,6 +574,7 @@
 				020000000000000000000079 /* AppReliabilityScaleTests.swift */,
 				02000000000000000000007F /* ThoughtCompletionTests.swift */,
 				EF0000000000000000000004 /* NoteExportTests.swift */,
+				B70000000000000000000013 /* ExternalCommandTests.swift */,
 				020000000000000000000083 /* QualitySprintTests.swift */,
 				020000000000000000000084 /* SparkleUpdaterConfigurationTests.swift */,
 				020000000000000000000067 /* RefineAdjudicationTests.swift */,
@@ -801,6 +810,8 @@
 				01000000000000000000004A /* SettingsWindowPresentation.swift in Sources */,
 				01000000000000000000004C /* BetaFeedback.swift in Sources */,
 				01000000000000000000007E /* NoteHandoff.swift in Sources */,
+				B70000000000000000000001 /* ExternalCommands.swift in Sources */,
+				B70000000000000000000002 /* RascAppIntents.swift in Sources */,
 				EE0000000000000000000003 /* NoteExportController.swift in Sources */,
 				EE0000000000000000000002 /* NoteExportFiles.swift in Sources */,
 				01000000000000000000004E /* RefineEvalModels.swift in Sources */,
@@ -881,6 +892,7 @@
 				01000000000000000000007C /* AppReliabilityScaleTests.swift in Sources */,
 				01000000000000000000007F /* ThoughtCompletionTests.swift in Sources */,
 				EE0000000000000000000004 /* NoteExportTests.swift in Sources */,
+				B70000000000000000000003 /* ExternalCommandTests.swift in Sources */,
 				010000000000000000000083 /* QualitySprintTests.swift in Sources */,
 				010000000000000000000084 /* SparkleUpdaterConfigurationTests.swift in Sources */,
 				010000000000000000000067 /* RefineAdjudicationTests.swift in Sources */,

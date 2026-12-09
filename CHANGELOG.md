@@ -9,6 +9,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 - Very short recordings that the speech model first returned empty are retried with leading silence; the text is used only when two retries agree. On short-crop fixtures this recovered 82 of 327 blank first passes at first-pass word precision.
 - **Push-to-talk for Voice shortcuts.** Tap a Voice to Scratchpad or Dictate shortcut to start and tap again to finish, as before, or hold it for longer than 300 ms to record while held and finish on release. Works for key chords and single-modifier triggers; a modifier used for another shortcut or click never starts a hold, and a short hold that captured nothing is dismissed quietly.
 - **Microphone choice in Settings → Voice.** Pick a specific input device or keep **System default**. Rasc remembers the device and quietly uses the system default while it is disconnected.
+- **Integrations:** Shortcuts and Spotlight actions (New Thought, Open Scratchpad, Search Thoughts, Start Voice to Scratchpad), `rasc://new`, `rasc://open` and `rasc://search` links, and a **New Rasc Thought from Selection** Services item. New Thought with text saves an unfinished thought without opening a window. All inbound and local only; nothing Keeps, discards or edits an existing thought.
 
 ## [0.2.8] (build 40) — 2026-12-09
 
