@@ -278,15 +278,52 @@ struct RefinementContractTests {
         #expect(RefinementMessage.unavailable(.deviceNotEligible).text ==
             "Refine requires a Mac that supports Apple Intelligence.")
         #expect(RefinementMessage.unavailable(.modelNotReady).text ==
-            "Apple Intelligence is still preparing its on-device model. Try again later.")
+            "Apple Intelligence is still getting ready. Try again in a few minutes.")
         #expect(RefinementMessage.unavailable(.unsupportedEnvironment).text ==
-            "Refine needs macOS 26 or later and Apple Intelligence. Capture and Keep still work.")
+            "Refine needs macOS 26 or later. Capture and Keep still work.")
         #expect(RefinementMessage.unavailable(.unknown).text ==
             "Refine is unavailable right now. Capture and Keep still work.")
+        #expect(RefinementMessage.unsupportedLanguage.text ==
+            "Refine doesn't support this language yet.")
+        #expect(!RefinementMessage.unsupportedLanguage.isTransient)
         #expect(RefinementMessage.couldNotSafelyRefineSelection.text ==
             "Couldn't safely refine this selection.")
         #expect(RefinementMessage.couldNotSaveRefinement.text ==
             "Couldn't save this refinement.")
+    }
+
+    @Test
+    func settingsRefineStatusStatesTheDetectedReason() {
+        #expect(RefineStatusDescription.make(from: .unavailable(.unsupportedEnvironment)) == RefineStatusDescription(
+            headline: "macOS 26 required",
+            detail: "Refine needs macOS 26 or later. Capture and Keep work without it."
+        ))
+        #expect(RefineStatusDescription.make(from: .unavailable(.appleIntelligenceNotEnabled)).detail ==
+            "Turn on Apple Intelligence in System Settings to use Refine.")
+        #expect(RefineStatusDescription.make(from: .unavailable(.deviceNotEligible)).detail ==
+            "Refine requires a Mac that supports Apple Intelligence.")
+        #expect(RefineStatusDescription.make(from: .unavailable(.modelNotReady)) == RefineStatusDescription(
+            headline: "Preparing",
+            detail: "Apple Intelligence is still getting ready. Try again in a few minutes."
+        ))
+    }
+
+    @Test
+    func onboardingRefineUnavailablePresentationKeepsTheDetectedReason() {
+        typealias Presentation = OnboardingRefineUnavailablePresentation
+        #expect(Presentation(.appleIntelligenceNotEnabled) == .appleIntelligenceDisabled)
+        #expect(Presentation(.modelNotReady) == .modelPreparing)
+        #expect(Presentation(.unsupportedEnvironment) == .requiresNewerMacOS)
+        #expect(Presentation(.deviceNotEligible) == .deviceNotEligible)
+        #expect(Presentation(.unknown) == .unsupported)
+
+        #expect(Presentation.requiresNewerMacOS.unsupportedCopy?.headline == "Refine needs macOS 26 or later.")
+        #expect(Presentation.deviceNotEligible.unsupportedCopy?.headline == "Refine isn't available on this Mac.")
+        #expect(Presentation.deviceNotEligible.unsupportedCopy?.detail ==
+            "It needs a Mac that supports Apple Intelligence. Capture and Keep still work.")
+        #expect(Presentation.unsupported.unsupportedCopy?.headline == "Refine isn't available right now.")
+        #expect(Presentation.appleIntelligenceDisabled.unsupportedCopy == nil)
+        #expect(Presentation.modelPreparing.unsupportedCopy == nil)
     }
 
     @Test

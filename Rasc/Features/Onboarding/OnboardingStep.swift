@@ -45,7 +45,33 @@ enum OnboardingCaptureSubstep: String, Codable, Sendable {
 enum OnboardingRefineUnavailablePresentation: Equatable, Sendable {
     case appleIntelligenceDisabled
     case modelPreparing
+    case requiresNewerMacOS
+    case deviceNotEligible
     case unsupported
+
+    init(_ reason: RefinementUnavailableReason) {
+        switch reason {
+        case .appleIntelligenceNotEnabled: self = .appleIntelligenceDisabled
+        case .modelNotReady: self = .modelPreparing
+        case .unsupportedEnvironment: self = .requiresNewerMacOS
+        case .deviceNotEligible: self = .deviceNotEligible
+        case .unknown: self = .unsupported
+        }
+    }
+
+    /// Copy for presentations that offer no action beyond continuing without Refine.
+    var unsupportedCopy: (headline: String, detail: String)? {
+        switch self {
+        case .requiresNewerMacOS:
+            ("Refine needs macOS 26 or later.", "Capture and Keep still work.")
+        case .deviceNotEligible:
+            ("Refine isn't available on this Mac.", "It needs a Mac that supports Apple Intelligence. Capture and Keep still work.")
+        case .unsupported:
+            ("Refine isn't available right now.", "Capture and Keep still work.")
+        case .appleIntelligenceDisabled, .modelPreparing:
+            nil
+        }
+    }
 }
 
 struct OnboardingEnvironment: Equatable, Sendable {

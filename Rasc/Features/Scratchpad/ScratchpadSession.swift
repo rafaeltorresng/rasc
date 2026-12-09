@@ -1204,7 +1204,10 @@ final class ScratchpadSession {
             case let .unavailable(reason):
                 logRefinementRejection(.unavailable)
                 finishRefinement(with: .unavailable(reason))
-            case .unsupportedLanguage, .invalidOutput, .providerFailure:
+            case .unsupportedLanguage:
+                logRefinementRejection(.providerError)
+                finishRefinement(with: .unsupportedLanguage)
+            case .invalidOutput, .providerFailure:
                 logRefinementRejection(.providerError)
                 finishRefinement(with: .couldNotRefine)
             }

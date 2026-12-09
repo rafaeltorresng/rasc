@@ -7,7 +7,7 @@
   </p>
   <p>
     <a href="https://rasc.app">Website</a> ·
-    <a href="https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.7">Download v0.2.7</a> ·
+    <a href="https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.8">Download v0.2.8</a> ·
     <a href="docs/DATA-AND-PRIVACY.md">Privacy</a> ·
     <a href="CHANGELOG.md">Changelog</a> ·
     <a href="CONTRIBUTING.md">Contributing</a>
@@ -23,7 +23,7 @@ Most notes apps ask you to organize before you even know what you think. Most vo
 - **Instant scratchpad (`⌥\`):** Opens above any app (including fullscreen Spaces) and saves locally as you type. `Esc` hides it without discarding; `⇧⌘K` moves it into **Thoughts** and clears the slate.
 - **100% local speech (`25 languages`):** Optional on-device voice capture (`Fluid Speech Pro` via Core ML) powers both **Voice to Scratchpad** and **Dictate** (inserts directly into the focused text field of any app, with non-destructive clipboard fallback). Up to 5 minutes per recording; `0 B` of Neural Engine memory retained at rest.
 - **Conservative on-device Refine (`⌘J`):** Optional editing powered by Apple's on-device Foundation Models. Proposals open in a word-level diff (**Suggested**, **Changes**, **Original**) and never overwrite your words without explicit approval.
-- **Built to stay invisible:** `18 MB` in memory at rest, `17.32 MiB` app bundle (`6 MB` / `5.72 MiB` DMG), local SQLite storage. No account, no cloud sync, no telemetry.
+- **Built to stay invisible:** `18 MB` in memory at rest, `17.32 MiB` app bundle (`6 MB` / `5.73 MiB` DMG), local SQLite storage. No account, no cloud sync, no telemetry.
 - **Deliberately scoped:** No folders, tags, chat UI, background agents, or workspace sprawl.
 
 <p align="center">
@@ -51,19 +51,21 @@ Most notes apps ask you to organize before you even know what you think. Most vo
 
 ## Install
 
-The latest published build is **[Rasc 0.2.7 (build 39)](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.7)** — Developer ID signed and Apple-notarized (`6 MB` / `5.72 MiB` Apple silicon DMG, Hardened Runtime without App Sandbox).
+The latest published build is **[Rasc 0.2.8 (build 40)](https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.8)** — Developer ID signed and Apple-notarized (`6 MB` / `5.73 MiB` Apple silicon DMG, Hardened Runtime without App Sandbox).
 
-1. Download [`Rasc-0.2.7.dmg`](https://github.com/rafaeltorresng/rasc/releases/download/v0.2.7/Rasc-0.2.7.dmg) ([`.sha256`](https://github.com/rafaeltorresng/rasc/releases/download/v0.2.7/Rasc-0.2.7.dmg.sha256)).
-2. Open the DMG, drag **Rasc** to Applications, and launch normally.
+1. Download [`Rasc-0.2.8.dmg`](https://github.com/rafaeltorresng/rasc/releases/download/v0.2.8/Rasc-0.2.8.dmg) ([`.sha256`](https://github.com/rafaeltorresng/rasc/releases/download/v0.2.8/Rasc-0.2.8.dmg.sha256)).
+2. Optionally verify it with `shasum -a 256 -c Rasc-0.2.8.dmg.sha256`, open the DMG, drag **Rasc** to Applications, and launch normally. macOS shows its standard first-launch confirmation for apps downloaded from the internet; choose **Open**. See the [install guide](docs/INSTALL-UNSIGNED.md).
 3. Passive update checks run in the background via Sparkle and install only when you explicitly confirm.
 
 ### Requirements
 
+Core macOS 14+ · Voice/Dictate macOS 15+ · Refine macOS 26+ (Apple Intelligence). Apple silicon only.
+
 | Capability | Requirement |
 | --- | --- |
 | **Core app** (Scratchpad, Keep, Home, Search, Export) | macOS 14 or later · Apple silicon |
-| **Voice to Scratchpad & Dictate** (optional) | macOS 26 or later · Apple silicon · opt-in `622.09 MiB` offline speech model |
-| **Refine** (optional) | macOS 26 or later · Apple Intelligence-capable Mac with Apple Intelligence enabled |
+| **Voice to Scratchpad & Dictate** (optional) | macOS 15 or later · Apple silicon · opt-in `~650 MB` (`622.09 MiB`) offline speech model · 5-minute cap per recording |
+| **Refine** (optional) | macOS 26 or later · compatible Mac with Apple Intelligence enabled |
 | **Build from source** | Xcode 26.2 or later · Swift 6 · macOS 26 SDK |
 
 ---

@@ -26,12 +26,12 @@ struct RefineStatusDescription: Equatable, Sendable {
         case .unavailable(.modelNotReady):
             RefineStatusDescription(
                 headline: "Preparing",
-                detail: "Apple Intelligence is still preparing its on-device model. Try again later."
+                detail: "Apple Intelligence is still getting ready. Try again in a few minutes."
             )
         case .unavailable(.unsupportedEnvironment):
             RefineStatusDescription(
                 headline: "macOS 26 required",
-                detail: "Refine needs macOS 26 or later and Apple Intelligence. Capture and Keep work without it."
+                detail: "Refine needs macOS 26 or later. Capture and Keep work without it."
             )
         case .unavailable(.unknown):
             RefineStatusDescription(

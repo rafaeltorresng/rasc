@@ -40,7 +40,7 @@ Established installs are migrated as onboarding-complete and never see a forced 
 
 ## Voice Capture and Dictate
 
-On Apple silicon with macOS 26 or later, enable Voice in Settings and record either a
+On Apple silicon with macOS 15 or later, enable Voice in Settings and record either a
 standard global shortcut or a clean single-modifier tap (`Option`, `Command`, `Control`,
 or `Shift`; Accessibility permission is requested only when using global modifier-only
 shortcuts or cursor insertion). The menu bar can also start, finish, or dismiss capture.
@@ -68,8 +68,11 @@ shortcuts or cursor insertion). The menu bar can also start, finish, or dismiss 
 ## Refine
 
 Foundation Models operates on-device on macOS 26+ when Apple Intelligence and its
-model are available. The application itself supports macOS 14+. Capture, Keep and
-retrieval do not depend on Refine availability.
+model are available. The application itself supports macOS 14+, and Voice/Dictate
+macOS 15+. Capture, Keep and retrieval do not depend on Refine availability. When
+Refine is unavailable, Rasc states the specific reason: older macOS, Apple
+Intelligence turned off, model not ready yet, Mac not eligible, or unsupported
+language.
 
 Each request is isolated. A suggestion remains pending, with three comparison views:
 Suggested (the proposed text), Changes (a word-level strike/underline diff) and
@@ -120,10 +123,10 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 
 ## Known limitations and scope boundaries
 
-- **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are ad-hoc signed with Hardened Runtime and `cdhash`-pinned Library Load Constraints—not Developer ID signed or notarized. Updates are manual via Sparkle (`Check for Updates…`).
-- **Dictate & Voice Capture:** Requires macOS 26+ on Apple silicon and the opt-in `622.09 MiB` offline speech model. Recordings have a `300 s` (5-minute) cap. Multiline Dictate transcripts stay on the clipboard rather than replaying `Return`, and target-app focus changes during capture fall back to the clipboard (`Focus changed — copied`).
-- **Refine:** Requires macOS 26+ with Apple Intelligence enabled; may still alter a detail or decline an edit, which is why acceptance is always explicit.
-- **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Future capabilities (such as Developer ID notarization or optional vocabulary customization) are not shipped in `0.2.2`.
+- **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are Developer ID signed and Apple-notarized with Hardened Runtime (since `0.2.5`; the latest published release is `0.2.8`, build 40). Sparkle checks `https://rasc.app/appcast.xml` passively in the background and installs only after explicit confirmation (`Check for Updates…` is also available).
+- **Dictate & Voice Capture:** Requires macOS 15+ on Apple silicon and the opt-in `622.09 MiB` (`~650 MB`) offline speech model. Recordings have a `300 s` (5-minute) cap. Multiline Dictate transcripts stay on the clipboard rather than replaying `Return`, and target-app focus changes during capture fall back to the clipboard (`Focus changed — copied`).
+- **Refine:** Requires macOS 26+ on a compatible Mac with Apple Intelligence enabled; may still alter a detail or decline an edit, which is why acceptance is always explicit.
+- **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Future capabilities (such as optional vocabulary customization) are not shipped.
 
 ## Validation boundaries
 
@@ -136,6 +139,7 @@ remain tracked in the [manual checklist](NATIVE-UI-VALIDATION.md).
 
 No notes, clipboard contents or credentials belong in diagnostics. Streaming `16 kHz`
 audio resampling (`VoiceAudio.mono16k()` in `VoiceMicrophone.swift`), fail-closed SQLite
-WAL + `v11_scale_indexes_and_origin`, and ad-hoc Sparkle LLC distribution are current on
+WAL + `v11_scale_indexes_and_origin`, and Developer ID + notarized Sparkle distribution
+(`Scripts/release/build-signed-release.sh`) are current on
 `main` (earlier `0.1.16` build 22/31 records remain historical provenance in
 [RELEASE.md](RELEASE.md)).

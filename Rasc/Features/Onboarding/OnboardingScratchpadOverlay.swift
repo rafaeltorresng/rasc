@@ -167,10 +167,10 @@ struct OnboardingScratchpadOverlay: View {
                 }
                 .buttonStyle(.plain)
                 .font(.caption.weight(.medium))
-            case .unsupported:
-                Text("Refine isn't available on this Mac.")
+            case .requiresNewerMacOS, .deviceNotEligible, .unsupported:
+                Text(presentation.unsupportedCopy?.headline ?? "")
                     .font(.caption.weight(.semibold))
-                Text("Refine needs macOS 26 and Apple Intelligence. Capture and Keep still work.")
+                Text(presentation.unsupportedCopy?.detail ?? "")
                     .font(.caption2)
                     .foregroundStyle(palette.secondaryText(for: colorScheme))
                 Button("Continue") {

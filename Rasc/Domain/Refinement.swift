@@ -377,6 +377,7 @@ enum RefinementMessage: Equatable, Sendable {
     case alreadyUseful
     case unavailable(RefinementUnavailableReason)
     case contextTooLarge
+    case unsupportedLanguage
     case couldNotRefine
     case couldNotSafelyRefineSelection
     case couldNotSaveRefinement
@@ -393,13 +394,15 @@ enum RefinementMessage: Equatable, Sendable {
         case .unavailable(.deviceNotEligible):
             "Refine requires a Mac that supports Apple Intelligence."
         case .unavailable(.modelNotReady):
-            "Apple Intelligence is still preparing its on-device model. Try again later."
+            "Apple Intelligence is still getting ready. Try again in a few minutes."
         case .unavailable(.unknown):
             "Refine is unavailable right now. Capture and Keep still work."
         case .unavailable(.unsupportedEnvironment):
-            "Refine needs macOS 26 or later and Apple Intelligence. Capture and Keep still work."
+            "Refine needs macOS 26 or later. Capture and Keep still work."
         case .contextTooLarge:
             "This note is too long to refine at once. Select a smaller section."
+        case .unsupportedLanguage:
+            "Refine doesn't support this language yet."
         case .couldNotRefine:
             "Couldn't refine this note."
         case .couldNotSafelyRefineSelection:

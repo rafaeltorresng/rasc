@@ -407,6 +407,15 @@ fi
 echo "==> Packaging DMG..."
 package_dmg "${RC_APP_PATH}" "${DMG_PATH}" "${RC_STAGING_DIR}"
 
+if [[ "${SIGNING_IDENTITY}" != "-" ]]; then
+  # Sign the disk image container itself (not only the app inside), so
+  # Gatekeeper's install/open assessments accept the DMG. Hardened Runtime
+  # options don't apply to a disk image, hence plain codesign + timestamp.
+  echo "==> Signing DMG container..."
+  codesign --force --sign "${SIGNING_IDENTITY}" --timestamp "${DMG_PATH}"
+  codesign --verify --strict --verbose=2 "${DMG_PATH}"
+fi
+
 if [[ "${SIGNING_IDENTITY}" != "-" && -n "${NOTARY_PROFILE}" ]]; then
   echo "==> Submitting DMG for notarization (profile ${NOTARY_PROFILE})..."
   xcrun notarytool submit "${DMG_PATH}" --keychain-profile "${NOTARY_PROFILE}" --wait

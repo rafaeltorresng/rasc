@@ -14,13 +14,14 @@ behavior.
 | [Voice Capture and Dictate](VOICE-CAPTURE.md) | Opt-in speech model, Dictate insertion, permissions, and validation |
 | [Design system](DESIGN-SYSTEM.md) and [Brand](BRAND.md) | Current visual roles, symbol and asset exports |
 | [Native validation](NATIVE-UI-VALIDATION.md) | Manual platform and accessibility checks |
-| [Install release](INSTALL-UNSIGNED.md) | Published DMG, checksum, storage transition, and first-launch steps |
+| [Install release](INSTALL-UNSIGNED.md) | Notarized DMG install, optional checksum, updates, storage transition, and historical unnotarized builds |
 | [Changelog](../CHANGELOG.md) | Release index from v0.1 through v0.2.7 |
+| [Release notes (v0.2.8)](RELEASE-NOTES-v0.2.8.md) | Latest release notes and GitHub Release body |
 | [Release notes (v0.2.2)](RELEASE-NOTES-v0.2.2.md) | Published v0.2.2 changes, provenance, and updates |
 | [Previous release notes (v0.2.1)](RELEASE-NOTES-v0.2.1.md) | Archived v0.2.1 changes and provenance |
 | [Previous release notes (v0.2.0)](RELEASE-NOTES-v0.2.0.md) | Archived v0.2.0 changes and provenance |
 | [Previous release notes (v0.1.15)](RELEASE-NOTES-v0.1.15.md) | Archived v0.1.15 changes and provenance |
-| [Release](RELEASE.md) | Versioning, packaging, signing and optional notarization |
+| [Release](RELEASE.md) | Versioning, packaging, Developer ID signing and notarization |
 | [Sparkle release](SPARKLE-RELEASE.md) | Ad-hoc updater build and publication runbook |
 | [Data and privacy](DATA-AND-PRIVACY.md) | Storage, export, retention and safe manual backups |
 | [Evidence handoff](evidence/HANDOFF.md) | Factual product and evidence handoff for `rasc-web` |

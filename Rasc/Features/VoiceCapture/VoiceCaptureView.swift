@@ -1002,7 +1002,7 @@ struct VoiceCaptureSettings: View {
                 }
             } else {
                 SettingsSectionCard(title: "Voice Capture") {
-                    detail("Voice requires an Apple silicon Mac with macOS 26 or later.")
+                    detail("Voice requires an Apple silicon Mac with macOS 15 or later.")
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
                 }

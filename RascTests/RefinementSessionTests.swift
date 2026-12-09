@@ -748,6 +748,23 @@ struct RefinementSessionTests {
     }
 
     @Test
+    func unsupportedLanguageShowsSpecificMessage() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let provider = ControlledRefinementProvider()
+        let session = fixture.makeSession(provider: provider)
+        session.text = "deploy retry"
+
+        session.startRefinement()
+        let request = await provider.nextRequest()
+        await provider.fail(requestID: request.requestID, with: .unsupportedLanguage)
+        try await waitUntil { session.message == .unsupportedLanguage }
+
+        #expect(session.text == "deploy retry")
+        #expect(session.refinementPreview == nil)
+    }
+
+    @Test
     func unavailableProviderLeavesNotesUsableAndNeverRunsGeneration() async throws {
         let fixture = try makeFixture()
         defer { fixture.remove() }

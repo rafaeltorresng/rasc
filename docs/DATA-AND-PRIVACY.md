@@ -4,10 +4,12 @@ Rasc works without an account or backend. Capture, autosave, Keep, Home and FTS
 Search use a local SQLite database through GRDB. Refine uses the default on-device
 Apple Foundation Models provider on eligible macOS 26+ systems. Each request uses a
 new model session; there is no cloud fallback, analytics or Rasc network client.
-Direct-distribution builds run without App Sandbox. Local processing and the
-absence of telemetry or remote inference depend on the app's auditable
-implementation, not on sandbox network restrictions. Sparkle and the model
-downloader use network access for their explicit purposes.
+Direct-distribution builds run without App Sandbox (Hardened Runtime, Developer ID
+signed and notarized). Local processing and the absence of telemetry or remote
+inference depend on the app's auditable implementation, not on sandbox network
+restrictions. Only two components use the network: Sparkle update checks
+(`https://rasc.app/appcast.xml`) and the opt-in speech model download, which runs in
+the separate sandboxed `VoiceModelDownloader.xpc` helper.
 
 ## Storage and retention
 

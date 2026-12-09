@@ -2,6 +2,13 @@
 
 All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md`.
 
+## [0.2.8] (build 40) — 2026-12-09
+
+- Developer ID signed and Apple-notarized (`Rasc-0.2.8.dmg`, `5.73 MiB`, `17.32 MiB` app bundle); the DMG container is now code-signed too.
+- **Voice to Scratchpad** and **Dictate** now run on macOS 15 or later on Apple silicon (previously macOS 26+). The Fluid Speech Pro Core ML model needs only macOS 15.0; Refine still requires macOS 26 with Apple Intelligence, and the core app still supports macOS 14.
+- **Refine** now explains why it is unavailable: older macOS, Apple Intelligence turned off, on-device model not ready yet, Mac not eligible, or unsupported language.
+- Release notes: [docs/RELEASE-NOTES-v0.2.8.md](docs/RELEASE-NOTES-v0.2.8.md)
+
 ## [0.2.7] (build 39) — 2026-12-08
 
 - Developer ID signed and Apple-notarized (`Rasc-0.2.7.dmg`, `5.72 MiB`, `17.32 MiB` app bundle).

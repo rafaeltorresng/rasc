@@ -648,9 +648,9 @@ final class OnboardingCoordinator {
             practiceRefineAttemptedOrSkipped = true
             if !isReplaying { store.refineAttempted = true }
             scratchpadGuidance.showRefineHint = false
-            scratchpadGuidance.unavailablePresentation = mapUnavailable(reason)
+            scratchpadGuidance.unavailablePresentation = OnboardingRefineUnavailablePresentation(reason)
             panelController?.scratchpadGuidance = scratchpadGuidance
-        case .couldNotRefine, .couldNotSafelyRefineSelection, .couldNotSaveRefinement, .contextTooLarge:
+        case .couldNotRefine, .couldNotSafelyRefineSelection, .couldNotSaveRefinement, .contextTooLarge, .unsupportedLanguage:
             practiceRefineAttemptedOrSkipped = true
             if !isReplaying { store.refineAttempted = true }
             scratchpadGuidance.showRefineHint = false
@@ -811,19 +811,6 @@ final class OnboardingCoordinator {
 
     private func refreshLoginItemState() {
         loginItemState = loginItemController.state()
-    }
-
-    private func mapUnavailable(
-        _ reason: RefinementUnavailableReason
-    ) -> OnboardingRefineUnavailablePresentation {
-        switch reason {
-        case .appleIntelligenceNotEnabled:
-            .appleIntelligenceDisabled
-        case .modelNotReady:
-            .modelPreparing
-        case .deviceNotEligible, .unsupportedEnvironment, .unknown:
-            .unsupported
-        }
     }
 }
 
