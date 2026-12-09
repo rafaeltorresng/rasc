@@ -849,6 +849,7 @@ struct VoiceCaptureSettings: View {
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var scheme
     @State private var modelDisclosureExpanded = false
+    @StateObject private var inputDevices = VoiceInputDeviceList()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -866,6 +867,11 @@ struct VoiceCaptureSettings: View {
                         .toggleStyle(.switch)
                         .disabled(!capture.canChangeEnabled)
                         .accessibilityHint("On-device speech recognition. Audio stays in memory and is never sent off this Mac.")
+                    }
+
+                    if capture.enabled {
+                        SettingsRowDivider()
+                        microphoneRow
                     }
                 }
 
@@ -1016,6 +1022,45 @@ struct VoiceCaptureSettings: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             capture.refreshShortcut()
         }
+    }
+
+    private var savedInputDeviceIsMissing: Bool {
+        guard let uid = capture.inputDeviceUID else { return false }
+        return !inputDevices.devices.contains { $0.uid == uid }
+    }
+
+    private var microphoneSubtitle: String {
+        if savedInputDeviceIsMissing {
+            return "\(capture.inputDeviceName ?? "The chosen microphone") isn’t connected. Rasc uses the system default until it is."
+        }
+        return "Used by Voice to Scratchpad and Dictate."
+    }
+
+    private var microphoneRow: some View {
+        SettingsRow(title: "Microphone", subtitle: microphoneSubtitle) {
+            Picker("Microphone", selection: Binding(
+                get: { capture.inputDeviceUID },
+                set: { uid in
+                    guard uid != capture.inputDeviceUID else { return }
+                    capture.setInputDevice(uid.flatMap { uid in inputDevices.devices.first { $0.uid == uid } })
+                }
+            )) {
+                Text("System default").tag(String?.none)
+                ForEach(inputDevices.devices) { device in
+                    Text(device.name).tag(Optional(device.uid))
+                }
+                if savedInputDeviceIsMissing, let uid = capture.inputDeviceUID {
+                    Text("\(capture.inputDeviceName ?? "Saved microphone") (not connected)").tag(Optional(uid))
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .frame(maxWidth: 196, alignment: .trailing)
+            .accessibilityLabel("Microphone")
+            .accessibilityHint(microphoneSubtitle)
+        }
+        .onAppear { inputDevices.start() }
+        .onDisappear { inputDevices.stop() }
     }
 
     private var needsContextualAccessibilityPrompt: Bool {

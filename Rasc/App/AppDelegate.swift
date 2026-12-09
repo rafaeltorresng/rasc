@@ -288,7 +288,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 return VoiceCapture.shared.enabled
             }
         }
-        GlobalModifierDispatcher.shared.sync(bindings: bindings) { [weak self] action in
+        GlobalModifierDispatcher.shared.sync(bindings: bindings, onTrigger: { [weak self] action in
             switch action {
             case .toggleScratchpad:
                 self?.triggerScratchpadShortcut()
@@ -299,7 +299,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             case .voiceDictate:
                 VoiceCapture.shared.activate(intent: .dictate, fromShortcut: true)
             }
-        }
+        }, onHold: { action, event in
+            VoiceCapture.shared.handleModifierHold(event, intent: action == .voiceDictate ? .dictate : .scratchpad)
+        })
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

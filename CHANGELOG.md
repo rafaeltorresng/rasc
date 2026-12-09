@@ -7,6 +7,8 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 - **Requires macOS 15 or later** for the whole app, Voice and Dictate included (Refine still needs macOS 26 with Apple Intelligence). The deployment target is now macOS 15.0; Macs on macOS 14 stay on 0.2.8.
 - **Voice to Scratchpad** and **Dictate** remove standalone hesitation fillers ("um", "uh", "hmm", "éé", "hã", "euh", "ähm") and the commas around them, keeping real words such as Portuguese "um carro" and German "um 5 Uhr".
 - Very short recordings that the speech model first returned empty are retried with leading silence; the text is used only when two retries agree. On short-crop fixtures this recovered 82 of 327 blank first passes at first-pass word precision.
+- **Push-to-talk for Voice shortcuts.** Tap a Voice to Scratchpad or Dictate shortcut to start and tap again to finish, as before, or hold it for longer than 300 ms to record while held and finish on release. Works for key chords and single-modifier triggers; a modifier used for another shortcut or click never starts a hold, and a short hold that captured nothing is dismissed quietly.
+- **Microphone choice in Settings → Voice.** Pick a specific input device or keep **System default**. Rasc remembers the device and quietly uses the system default while it is disconnected.
 
 ## [0.2.8] (build 40) — 2026-12-09
 

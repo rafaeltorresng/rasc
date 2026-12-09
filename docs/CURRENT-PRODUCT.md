@@ -44,6 +44,11 @@ On Apple silicon with macOS 15 or later, enable Voice in Settings and record eit
 standard global shortcut or a clean single-modifier tap (`Option`, `Command`, `Control`,
 or `Shift`; Accessibility permission is requested only when using global modifier-only
 shortcuts or cursor insertion). The menu bar can also start, finish, or dismiss capture.
+A quick tap of a Voice shortcut starts recording and the next tap finishes it; holding the
+shortcut longer than 300 ms is push-to-talk, recording while held and finishing on
+release (a hold released before the microphone opens, or with nothing said, is dismissed
+quietly). Settings → Voice → **Microphone** chooses the input device (default: **System
+default**); a saved device that is disconnected falls back to the system default.
 
 - **Voice Capture** (max **5 minutes / 300 s** with a 15 s warning countdown): wait for
   Listening, speak naturally, then press again. The transcript opens in Scratchpad as a
