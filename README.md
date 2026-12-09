@@ -63,12 +63,12 @@ The latest published build is **[Rasc 0.2.8 (build 40)](https://github.com/rafae
 
 ### Requirements
 
-Core macOS 14+ · Voice/Dictate macOS 15+ · Refine macOS 26+ (Apple Intelligence). Apple silicon only.
+macOS 15+ on Apple silicon · Refine needs macOS 26+ with Apple Intelligence.
 
 | Capability | Requirement |
 | --- | --- |
-| **Core app** (Scratchpad, Keep, Home, Search, Export) | macOS 14 or later · Apple silicon |
-| **Voice to Scratchpad & Dictate** (optional) | macOS 15 or later · Apple silicon · opt-in `~650 MB` (`622.09 MiB`) offline speech model · 5-minute cap per recording |
+| **Core app** (Scratchpad, Keep, Home, Search, Export) | macOS 15 or later · Apple silicon |
+| **Voice to Scratchpad & Dictate** (optional) | Same as the app · opt-in `~650 MB` (`622.09 MiB`) offline speech model · 5-minute cap per recording |
 | **Refine** (optional) | macOS 26 or later · compatible Mac with Apple Intelligence enabled |
 | **Build from source** | Xcode 26.2 or later · Swift 6 · macOS 26 SDK |
 
