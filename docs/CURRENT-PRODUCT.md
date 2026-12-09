@@ -64,6 +64,11 @@ shortcuts or cursor insertion). The menu bar can also start, finish, or dismiss 
   (`origin = .dictation`). Home separates these automatic copies into
   **Dictation History** while keeping written notes, Voice to Scratchpad, and
   any Kept dictation in **Thoughts**. See [VOICE-CAPTURE.md](VOICE-CAPTURE.md).
+- **Transcript cleanup (both modes):** standalone hesitation fillers such as "um",
+  "uh", "hmm", "éé", "hã", "euh" or "ähm" are removed with the commas the recognizer
+  put around them, without a setting; every other word stays as spoken, including
+  "like", "tipo", "maybe" or "talvez". A very short clip that first decodes blank is
+  retried with leading silence, and the retry is kept only when two attempts agree.
 
 ## Refine
 

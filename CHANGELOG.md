@@ -4,6 +4,8 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## Unreleased
 
+- **Voice to Scratchpad** and **Dictate** remove standalone hesitation fillers ("um", "uh", "hmm", "éé", "hã", "euh", "ähm") and the commas around them, keeping real words such as Portuguese "um carro" and German "um 5 Uhr".
+- Very short recordings that the speech model first returned empty are retried with leading silence; the text is used only when two retries agree. On short-crop fixtures this recovered 82 of 327 blank first passes at first-pass word precision.
 - **Supported macOS is now 15 or later** for the whole app, Voice and Dictate included (Refine still needs macOS 26 with Apple Intelligence). 0.2.8 still launches on macOS 14; the next release raises the deployment target to 15, and Macs on 14 stay on 0.2.8.
 
 ## [0.2.8] (build 40) — 2026-12-09

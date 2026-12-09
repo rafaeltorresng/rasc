@@ -1412,6 +1412,36 @@ struct VoiceCaptureTests {
         #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
     }
 
+    @Test func dictateAndScratchpadDeliverTranscriptWithoutHesitations() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(
+            presentWindows: false,
+            pasteboard: pasteboard,
+            insertResult: .inserted,
+            decode: { _ in "Um, talvez não fazer o deploy uh ainda." }
+        )
+        capture.onOpenScratch = { _, _ in true }
+        capture.setDictationDelivery(.insertAtCursor)
+        capture.setDictationAlsoCopiesToClipboard(true)
+        capture.setStandaloneKeepsHistory(false)
+
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .insertedAndCopied }
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+
+        capture.activate(intent: .scratchpad)
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .idle }
+        let notes = try await fixture.repository.fetchAllNonDeleted()
+        #expect(notes.map(\.content) == ["Talvez não fazer o deploy ainda."])
+    }
+
     @Test func micBufferEnforcesFiveMinuteCapAndPicksActiveUsbChannel() throws {
         let buffer = MicBuffer(rate: 100)
         #expect(buffer.maxDurationSeconds == 300)
@@ -2437,6 +2467,16 @@ struct VoiceAudioPipelineTests {
         #expect(VoiceRecordingTranscription.uncoveredFrames(in: samples[..<16_000], tokenStarts: []) == 0)
     }
 
+    @Test
+    func blankRetryGateCountsOnlyFramesWithSignal() {
+        #expect(VoiceRecordingTranscription.signalFrames(in: [Float](repeating: 0, count: 16_000)) == 0)
+        // -70 dBFS hiss stays below the floor; quiet speech level (-46 dBFS) counts.
+        #expect(VoiceRecordingTranscription.signalFrames(in: [Float](repeating: 0.0003, count: 16_000)) == 0)
+        var samples = [Float](repeating: 0, count: 16_000)
+        samples.replaceSubrange(2_560..<6_400, with: repeatElement(0.005, count: 3_840))
+        #expect(VoiceRecordingTranscription.signalFrames(in: samples) == 3)
+    }
+
     @Test func mono16kFastPathSanitizesNonFiniteAndPreservesLength() throws {
         var samples: [Float] = [0.25, .nan, -0.25, .infinity, 0.5]
         samples.append(contentsOf: repeatElement(Float(0.1), count: 15_995))
@@ -2649,5 +2689,85 @@ struct VoiceAudioPipelineTests {
         #expect(VoiceTextInsertion.captureInAppEditor(window: window, responder: secureField) == nil)
         #expect(!VoiceTextInsertion.insertIntoWindowEditor("secret", window: window, responder: secureField))
         #expect(secureField.stringValue.isEmpty)
+    }
+}
+
+struct VoiceTranscriptHesitationTests {
+    @Test(arguments: [
+        // English, with the recognizer's pause commas and sentence case.
+        ("Um, so we ship.", "So we ship."),
+        ("Uh, we ship.", "We ship."),
+        ("I think uh we should ship.", "I think we should ship."),
+        ("I think, uh, we should ship.", "I think, we should ship."),
+        ("apples, uh, oranges", "apples, oranges"),
+        ("We ship, uh.", "We ship."),
+        ("We ship uh.", "We ship."),
+        ("We ship. Uh. Then we test.", "We ship. Then we test."),
+        ("We ship. Um, then we test.", "We ship. Then we test."),
+        ("So, um... we ship.", "So, we ship."),
+        ("So, umm… we ship.", "So, we ship."),
+        ("Uhm, hmm, okay.", "Okay."),
+        ("Uh, um, so.", "So."),
+        ("Erm, the v2.1 release", "The v2.1 release"),
+        ("Ehh, not sure", "Not sure"),
+        ("UH, THE PLAN", "THE PLAN"),
+        ("Um, iPhone sales are up.", "iPhone sales are up."),
+        ("- Um, buy milk", "- Buy milk"),
+        // Portuguese.
+        ("Éé, então a gente vai.", "Então a gente vai."),
+        ("Eu acho que, um, a gente pode.", "Eu acho que, a gente pode."),
+        ("Hã, não sei.", "Não sei."),
+        ("Ahn, talvez amanhã.", "Talvez amanhã."),
+        ("Hum, talvez.", "Talvez."),
+        // Spanish, German, French, Italian.
+        ("Eh, quizás mañana.", "Quizás mañana."),
+        ("Ähm, wir treffen uns.", "Wir treffen uns."),
+        ("Euh, je pense que oui.", "Je pense que oui."),
+        ("Ehm, non lo so.", "Non lo so."),
+        // Each line keeps its own sentence start.
+        ("Uh, first line\nUm, second line", "First line\nSecond line"),
+    ])
+    func removesStandaloneHesitations(input: String, expected: String) {
+        #expect(VoiceTranscriptSanitizer.clean(input) == expected)
+    }
+
+    @Test(arguments: [
+        // Real words that sound or look like fillers.
+        "Eu tenho um carro.",
+        "Um carro passou.",
+        "Um.",
+        "Um, dois, três, testando.",
+        "Tem um, tipo, problema.",
+        "É isso, é verdade.",
+        "Ele é bom.",
+        "Wir treffen uns um 5 Uhr, um zu reden.",
+        "Er ist da.",
+        "I hum along.",
+        "The umbrella and the hummus.",
+        "Humberto e Umberto chegaram.",
+        // Questions and answers that carry meaning.
+        "Hã? O quê?",
+        "Está bien, ¿eh?",
+        "Uh-huh, that works.",
+        "Uh-oh.",
+        "Mm-hmm.",
+        // Discourse words and uncertainty are kept.
+        "Bueno, este, pues, tipo, like, so.",
+        "Maybe, talvez, quizás, peut-être.",
+        "Well, I guess, you know, probably.",
+        // Quoted mentions and identifiers.
+        "He said \"um\" a lot.",
+        "Set UH_RETRY to 3.",
+        "Open uh.json and hmm/notes.md.",
+        "Mail uh@example.com now.",
+    ])
+    func keepsRealWordsAndMeaning(input: String) {
+        #expect(VoiceTranscriptSanitizer.clean(input) == input)
+    }
+
+    @Test func hesitationOnlyTranscriptBecomesEmpty() {
+        #expect(VoiceTranscriptSanitizer.clean("Uh.").isEmpty)
+        #expect(VoiceTranscriptSanitizer.clean("Hmm, uhm...").isEmpty)
+        #expect(VoiceTranscriptSanitizer.clean(" <unk> Uh. ").isEmpty)
     }
 }

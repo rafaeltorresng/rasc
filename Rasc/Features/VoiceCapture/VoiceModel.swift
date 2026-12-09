@@ -568,7 +568,8 @@ enum VoiceRecordingTranscription {
 
     static func transcribe(_ samples: [Float], using manager: AsrManager) async throws -> String {
         if samples.count <= maximum {
-            return try await manager.transcribe(samples, source: .microphone).text
+            let text = try await manager.transcribe(samples, source: .microphone).text
+            return try await recoveringBlank(text, in: samples, using: manager)
         }
 
         // Decode contiguous single-model windows. The library's overlapping path
@@ -581,6 +582,37 @@ enum VoiceRecordingTranscription {
             if !text.isEmpty { components.append(text) }
         }
         return components.joined(separator: " ")
+    }
+
+    /// A short clip that holds speech can decode to nothing: the model predicts
+    /// blank on every frame. Leading silence changes its acoustic context, but a
+    /// single retry also invents confident wrong-language text, so a recovery is
+    /// kept only when two different contexts agree on the same words.
+    private static func recoveringBlank(
+        _ text: String, in samples: [Float], using manager: AsrManager
+    ) async throws -> String {
+        guard !text.contains(where: { $0.isLetter || $0.isNumber }),
+              samples.count + sampleRate <= maximum,
+              signalFrames(in: samples) >= 3
+        else { return text }
+        var agreed: (text: String, words: [Substring])?
+        for padding in [sampleRate / 5, sampleRate] {
+            try Task.checkCancellation()
+            let retry = try await manager.transcribe(
+                [Float](repeating: 0, count: padding) + samples, source: .microphone
+            ).text
+            let words = retry.lowercased().split { !$0.isLetter && !$0.isNumber }
+            guard !words.isEmpty, agreed == nil || agreed?.words == words else { return text }
+            agreed = agreed ?? (retry, words)
+        }
+        return agreed?.text ?? text
+    }
+
+    static func signalFrames(in samples: [Float]) -> Int {
+        let signalEnergy = Float(frame) * minimumSignalPower
+        return stride(from: 0, to: samples.count - frame + 1, by: frame).count { start in
+            sliceEnergy(samples[start..<(start + frame)]) > signalEnergy
+        }
     }
 
     static func windows(in samples: [Float]) -> [Range<Int>] {
@@ -754,7 +786,7 @@ enum VoiceTranscriptSanitizer {
             .replacingOccurrences(of: "\r", with: "\n")
 
         let lines = normalizedNewlines.split(separator: "\n", omittingEmptySubsequences: false).map { line in
-            String(line)
+            removingHesitations(from: String(line))
                 .replacingOccurrences(of: #"[ \t]{2,}"#, with: " ", options: .regularExpression)
                 .trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
         }
@@ -769,5 +801,90 @@ enum VoiceTranscriptSanitizer {
         }
 
         return collapsed.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Hesitation sounds that are not words in a supported language: "uh", "uhm",
+    /// "umm", "erm", "hmm", "ehm", "äh(m)", "öhm", "euh", "éé", "ehh".
+    private static let hesitationPattern =
+        #"^(?:u+h+m*|u+m{2,}|e+r+m+|h+m{2,}|e+h+m+|ä+h+m*|ö+h+m+|e+u+h+|é{2,}|e{2,}h+|e+h{2,})$"#
+    /// Also real words or questions ("um carro", "um zu", "I hum", "eh?", "hã?").
+    /// Removed only when set off as an interjection: after a sentence start or
+    /// punctuation, and followed by a comma or an ellipsis.
+    private static let interjections: Set<String> = ["um", "hm", "eh", "hã", "ahn", "hum"]
+    private static let quotes = "\"'“”‘’«»`"
+
+    /// Removes standalone hesitation fillers with the pause marks the recognizer
+    /// attached to them, keeping every other word and the surrounding punctuation.
+    static func removingHesitations(from line: String) -> String {
+        var words: [String] = []
+        var separators = [""]
+        var inWord = false
+        let characters = Array(line)
+        for (offset, character) in characters.enumerated() {
+            // Joiners inside a word keep "uh-huh", "uh-oh", "uh.json" and "UH_RETRY" whole.
+            let joinsWord = inWord && "-'’./@:".contains(character) && offset + 1 < characters.count
+                && (characters[offset + 1].isLetter || characters[offset + 1].isNumber)
+            if character.isLetter || character.isNumber || character == "_" || joinsWord {
+                if !inWord { words.append("") }
+                inWord = true
+                words[words.count - 1].append(character)
+            } else {
+                if inWord { separators.append("") }
+                inWord = false
+                separators[separators.count - 1].append(character)
+            }
+        }
+        if inWord { separators.append("") }
+        guard !words.isEmpty else { return line }
+
+        var index = 0
+        while index < words.count {
+            let word = words[index]
+            let key = word.lowercased().precomposedStringWithCanonicalMapping
+            let before = separators[index]
+            let after = separators[index + 1]
+            var left = index == 0 ? Substring(before) : Substring(before.reversed().drop(while: \.isWhitespace).reversed())
+            var right = after.drop(while: \.isWhitespace)
+            let followedByPause = right.hasPrefix(",") || right.hasPrefix("…") || right.hasPrefix("...")
+            while let mark = [",", "…", "..."].first(where: { right.hasPrefix($0) }) {
+                right = right.dropFirst(mark.count).drop(while: \.isWhitespace)
+            }
+            let sentenceStart = index == 0 || left.last.map { ".!?".contains($0) } == true
+            let setOff = (index == 0 || left.last.map { ",;:.!?…".contains($0) } == true) && followedByPause
+            let nextWord = index + 1 < words.count ? words[index + 1].lowercased() : ""
+            let quoted = before.last.map { quotes.contains($0) } == true || after.first.map { quotes.contains($0) } == true
+            let isHesitation = key.range(of: hesitationPattern, options: .regularExpression) != nil
+                || (interjections.contains(key) && setOff && !(key == "um" && ["dois", "duas"].contains(nextWord)))
+            guard isHesitation, !quoted else {
+                index += 1
+                continue
+            }
+
+            if let mark = right.first, ".!?".contains(mark) {
+                if sentenceStart {
+                    // A sentence that was only a hesitation ("Uh. Then…") goes entirely.
+                    right = right.dropFirst().drop(while: \.isWhitespace)
+                } else if left.last == "," {
+                    left = left.dropLast()
+                }
+            }
+            var joined = String(left + right)
+            if index > 0, index + 1 < words.count, joined.last?.isWhitespace != true {
+                joined += " "
+            }
+            if sentenceStart, word.first?.isUppercase == true, index + 1 < words.count,
+               words[index + 1] == nextWord, let first = nextWord.first {
+                words[index + 1] = first.uppercased() + nextWord.dropFirst()
+            }
+            words.remove(at: index)
+            separators[index] = joined
+            separators.remove(at: index + 1)
+        }
+
+        var result = separators[0]
+        for (word, separator) in zip(words, separators.dropFirst()) {
+            result += word + separator
+        }
+        return result
     }
 }
