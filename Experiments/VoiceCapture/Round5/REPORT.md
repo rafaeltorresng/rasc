@@ -176,3 +176,45 @@ The rerun kept all 312 outputs at or below 15 s byte-identical. Across entire sh
 4. Use [score_reliability.py](scripts/score_reliability.py) with the corpus manifest and run JSONL. The local runs and diagnostics are in `build/reliability-final`. Only aggregate restricted-corpus metrics are in the web package. [Machine-readable evidence](../../../docs/evidence/voice-competitive-web-data.json)
 
 The capture matrix uses repeated, stitched, lab-recorded sources and fixture audio. A physical microphone pass, target app AX insertion, Bluetooth behavior and exact hotkey/focus/rendering latency remain separate.
+
+## 300 s re-check after the leveled whole-window retry (2026-12-09)
+
+The six-word residual and the temporary 120 s recommendation above predate `ff4967e`
+(2026-12-02), which made the first retry a leveled decode of the whole window and kept
+the mid-window split as the second retry.
+
+**Root cause.** In `long_en_us_300s_16k`, the window at 273.68–287.36 s opens with a
+low-gain FLEURS clause ("For the Springboks, it ended a five match losing streak") followed
+by louder speech. The first decode emits 32 tokens, all for the loud part, and leaves 17
+energetic encoder frames uncovered. The Round 5 `quiet_retry` build did not recover it.
+The current leveled whole-window retry returns 54 tokens with no uncovered frames, keeps
+the earlier tokens, and recovers the clause.
+
+**Re-run.** Release `RascBench voice-reliability --strategies adaptive` on the current
+sources, M3 Pro, macOS 26.5.1, pinned model `3b9d38a`. The fixtures came from
+`stage_longform_norm.py`, `stage_corpora.py` and `stage_reliability.py`, plus raw-gain
+EN, PT and mixed timelines extended to 300 s. Longest contiguous deletion is measured by
+word alignment against the reference; number formatting ("four one five" → "415") is
+not counted.
+
+| Suite | Clips | Longest deletion |
+|---|---:|---:|
+| Raw-gain long stress, 30–300 s | 16 | 2 (`long_en_us_300s_16k`; the six-word clause is present) |
+| Loudness-matched, 30–300 s | 11 | 2 |
+| Raw-gain timelines, 30–300 s | 8 | 1 |
+| Dense 35 ms-gap matrix, 30–300 s (EN, PT, mixed) | 12 | 3 (`dense_en_300s`) |
+| Speech ending at the 300 s / 120 s cap, silence, noise, 15 s window edges | 8 | 0, no text on silence or noise |
+| VoiceArena clips over 15 s | 54 | 2 |
+
+`boundary_300s_tail_en` still drops "into a ball", but that fixture truncates its source
+clip to 6 s, so those words are not in the audio. Extracting the retry rule into
+`retryIsBetter` left all 110 re-run transcripts byte-identical.
+
+**Remaining residual.** `dense_en_300s` loses "disease to Haiti" at the 141.2 s window
+boundary. With 35 ms gaps there is no pause near the window limit, so the cut lands
+inside a clause and the next window's decode drops its opening words. The split retry and
+0.25–0.5 s of leading silence do not recover them. Starting the decode 1 s earlier does,
+but that overlaps the previous window and needs a de-duplicating merge, which is not
+implemented. This is a per-seam risk on unnaturally continuous speech. It does not
+depend on recording length (it happened at 141 s), so a shorter cap would not remove it.
+The 300 s cap stays. A physical-microphone long-form pass is still outstanding.

@@ -139,7 +139,8 @@ can import that same directory through **Choose Model Folder…**.
   that contains audio energy. The retry adjusts gain only for wide level differences
   and is accepted only when it accounts for more audio and retains most earlier token IDs.
   Captures are capped at **300 s (5 minutes)** with streaming `16 kHz` chunk compaction (`MicBuffer`).
-  [Long-form follow-up](../Experiments/VoiceCapture/Round5/REPORT.md#reliability-follow-up-after-5c4e5ad)
+  [Long-form follow-up](../Experiments/VoiceCapture/Round5/REPORT.md#reliability-follow-up-after-5c4e5ad),
+  [300 s re-check](../Experiments/VoiceCapture/Round5/REPORT.md#300-s-re-check-after-the-leveled-whole-window-retry-2026-12-09)
 - The pinned batch path uses no streaming decoder or vocabulary rescoring.
   `VoiceTranscriptSanitizer.clean` normalizes spacing and strips
   isolated ASR filler/hallucination artifacts; Scratchpad and Dictate remain
