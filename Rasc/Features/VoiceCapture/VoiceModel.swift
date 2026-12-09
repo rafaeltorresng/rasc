@@ -606,7 +606,10 @@ enum VoiceRecordingTranscription {
         }
     }
 
-    private static func quietCut(in samples: [Float], from earliest: Int, through latest: Int) -> Int {
+    /// The encoder-frame boundary in `earliest...latest` with the least energy
+    /// in the two frames around it. Ties keep the latest boundary, so speech
+    /// without a pause keeps the longest window.
+    static func quietCut(in samples: [Float], from earliest: Int, through latest: Int) -> Int {
         var cut = latest
         var bestEnergy = Float.infinity
         for candidate in stride(from: latest, through: earliest, by: -frame) {
@@ -629,13 +632,13 @@ enum VoiceRecordingTranscription {
         guard bestUncovered >= 10 else { return bestText }
 
         func adoptIfBetter(candidateText: String, candidateTokens: [TokenTiming], starts: [Double]) -> Bool {
-            let candidateIDs = Set(candidateTokens.map(\.tokenId))
-            let retained = bestTokens.count(where: { candidateIDs.contains($0.tokenId) })
             let candidateUncovered = uncoveredFrames(in: samples[range], tokenStarts: starts)
-            guard starts.count >= bestTokens.count,
-                  retained * 4 >= bestTokens.count * 3,
-                  candidateUncovered <= bestUncovered - 10
-            else { return false }
+            guard retryIsBetter(
+                candidateTokenIDs: candidateTokens.map(\.tokenId),
+                candidateUncovered: candidateUncovered,
+                currentTokenIDs: bestTokens.map(\.tokenId),
+                currentUncovered: bestUncovered
+            ) else { return false }
             bestText = candidateText
             bestTokens = candidateTokens
             bestUncovered = candidateUncovered
@@ -674,6 +677,21 @@ enum VoiceRecordingTranscription {
         let retryText = [left.text, right.text].filter { !$0.isEmpty }.joined(separator: " ")
         _ = adoptIfBetter(candidateText: retryText, candidateTokens: leftTokens + rightTokens, starts: retryStarts)
         return bestText
+    }
+
+    /// A retry replaces the current decode only when it emits at least as many
+    /// tokens, keeps at least 75% of the current token IDs, and accounts for at
+    /// least 10 more energetic encoder frames. A retry can recover a dropped
+    /// clause but never trade existing text for a different reading.
+    static func retryIsBetter(
+        candidateTokenIDs: [Int], candidateUncovered: Int,
+        currentTokenIDs: [Int], currentUncovered: Int
+    ) -> Bool {
+        let candidateIDs = Set(candidateTokenIDs)
+        let retained = currentTokenIDs.count(where: { candidateIDs.contains($0) })
+        return candidateTokenIDs.count >= currentTokenIDs.count
+            && retained * 4 >= currentTokenIDs.count * 3
+            && candidateUncovered <= currentUncovered - 10
     }
 
     static func uncoveredFrames(in samples: ArraySlice<Float>, tokenStarts: [Double]) -> Int {

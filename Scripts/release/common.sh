@@ -125,7 +125,7 @@ package_dmg() {
   ditto "${app_path}" "${staging_dir}/Rasc.app"
   ln -s /Applications "${staging_dir}/Applications"
 
-  # ULMO (LZMA) needs macOS 10.15+, below the macOS 14 deployment target, and
+  # ULMO (LZMA) needs macOS 10.15+, below the macOS 15 deployment target, and
   # is about a third smaller than UDZO for the same bundle.
   echo "Creating DMG at ${dmg_path}..."
   hdiutil create \

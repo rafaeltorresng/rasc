@@ -16,7 +16,7 @@ Start with [current product](docs/CURRENT-PRODUCT.md), [Voice Capture and Dictat
 
 ## Platform floors
 
-* Apple silicon only. Supported: macOS 15 for the app, Voice to Scratchpad and Dictate; Refine: macOS 26 with Apple Intelligence. `MACOSX_DEPLOYMENT_TARGET` is still `14.0` in 0.2.8 and moves to `15.0` in the next release (with `sparkle:minimumSystemVersion` 15.0 on its appcast item).
+* Apple silicon only. Supported: macOS 15 for the app, Voice to Scratchpad and Dictate; Refine: macOS 26 with Apple Intelligence. `MACOSX_DEPLOYMENT_TARGET` is `15.0` from 0.2.9 (0.2.8 was the last build that launched on macOS 14); the 0.2.9 appcast item must carry `sparkle:minimumSystemVersion` 15.0.
 * Gate newer APIs with `#available` / `@available`; never raise the deployment target or a feature floor without explicit justification. `FoundationModels` must stay weak-linked and behind macOS 26 checks so the app launches on 15.
 * When a feature is unavailable, say why in plain language (OS version, Apple Intelligence off or preparing, ineligible Mac, unsupported language) and keep Capture, Keep, Home, and Search working.
 

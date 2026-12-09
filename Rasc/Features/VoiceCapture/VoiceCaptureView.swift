@@ -22,12 +22,10 @@ enum VoiceFallbackPresentation {
             return needsManualGrant ? "Enable Rasc in Accessibility" : "Accessibility needed — copied"
         }
         let detail: String? = switch reason {
-        case .focusChanged: "Focus changed — copied"
         case .noFocusedTextField: "No field focused — copied"
         case .insertionFailed: "Can't insert here — copied"
         case .deliveryUnconfirmed: "Check field — copied"
         case .noTargetApplication: "No target app — copied"
-        case .unsupportedText: "Multiline text — copied"
         case .noAccessibilityPermission, .emptyText, .none: nil
         }
         if let detail {
@@ -1090,8 +1088,6 @@ struct VoiceCaptureSettings: View {
                     Button("Copy") { capture.copyPendingClipboardTranscript() }
                         .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
                 }
-            } else if capture.lastFallbackReason == .focusChanged {
-                detail("Focus moved during dictation; copied to clipboard. Press Command V.")
             } else {
                 detail("Insertion unavailable; copied to clipboard. Press Command V.")
             }

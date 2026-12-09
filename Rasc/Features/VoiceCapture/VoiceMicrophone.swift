@@ -292,7 +292,9 @@ private final class StreamingResampler16k: @unchecked Sendable {
 }
 
 final class MicBuffer: @unchecked Sendable {
-    // Verified through 300 s across gain-stress, multilingual, and 48 kHz mono/stereo captures.
+    // Re-checked through 300 s on the Round 5 fixtures (gain stress, loudness-matched, dense,
+    // multilingual, 48 kHz mono/stereo). The earlier six-word loss at 300 s is recovered by
+    // the leveled whole-window retry; see Experiments/VoiceCapture/Round5/REPORT.md.
     static let defaultMaxDurationSeconds: Double = 300
 
     struct Status {

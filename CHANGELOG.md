@@ -4,7 +4,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## Unreleased
 
-- **Supported macOS is now 15 or later** for the whole app, Voice and Dictate included (Refine still needs macOS 26 with Apple Intelligence). 0.2.8 still launches on macOS 14; the next release raises the deployment target to 15, and Macs on 14 stay on 0.2.8.
+- **Requires macOS 15 or later** for the whole app, Voice and Dictate included (Refine still needs macOS 26 with Apple Intelligence). The deployment target is now macOS 15.0; Macs on macOS 14 stay on 0.2.8.
 
 ## [0.2.8] (build 40) — 2026-12-09
 

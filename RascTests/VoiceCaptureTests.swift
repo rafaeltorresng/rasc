@@ -276,15 +276,6 @@ struct VoiceCaptureTests {
         #expect(!VoiceTextInsertion.isElectronBundle(at: root.appendingPathComponent("Missing.app")))
     }
 
-    @Test func unicodeEventTextRejectsLineBreaksAndTabs() {
-        #expect(VoiceTextInsertion.unicodeEventText("hello", precedingCharacter: "a") == " hello")
-        #expect(VoiceTextInsertion.unicodeEventText("hello", precedingCharacter: "(") == "hello")
-        #expect(VoiceTextInsertion.unicodeEventText("Olá 👋", precedingCharacter: nil) == "Olá 👋")
-        #expect(VoiceTextInsertion.unicodeEventText("first\nsecond", precedingCharacter: nil) == nil)
-        #expect(VoiceTextInsertion.unicodeEventText("first\rsecond", precedingCharacter: nil) == nil)
-        #expect(VoiceTextInsertion.unicodeEventText("first\tsecond", precedingCharacter: nil) == nil)
-    }
-
     @Test func expectedValueHandlesSelectionsEmojiAndElectronPlaceholder() {
         #expect(VoiceTextInsertion.expectedValue(
             afterInserting: "there", in: "hello world", selectionLocation: 6, selectionLength: 5
@@ -1633,11 +1624,6 @@ struct VoiceCaptureTests {
             reachedLimit: false
         ) == "Accessibility needed — copied")
         #expect(VoiceFallbackPresentation.fallbackTitle(
-            reason: .focusChanged,
-            hasAccessibilityAccess: true,
-            reachedLimit: false
-        ) == "Focus changed — copied")
-        #expect(VoiceFallbackPresentation.fallbackTitle(
             reason: .noFocusedTextField,
             hasAccessibilityAccess: true,
             reachedLimit: false
@@ -1652,11 +1638,6 @@ struct VoiceCaptureTests {
             hasAccessibilityAccess: true,
             reachedLimit: false
         ) == "No target app — copied")
-        #expect(VoiceFallbackPresentation.fallbackTitle(
-            reason: .unsupportedText,
-            hasAccessibilityAccess: true,
-            reachedLimit: false
-        ) == "Multiline text — copied")
         #expect(VoiceFallbackPresentation.fallbackTitle(
             reason: nil,
             hasAccessibilityAccess: true,
@@ -2435,6 +2416,65 @@ struct VoiceAudioPipelineTests {
         #expect(VoiceRecordingTranscription.uncoveredFrames(in: samples[...], tokenStarts: []) >= 10)
         #expect(VoiceRecordingTranscription.uncoveredFrames(in: samples[...], tokenStarts: [1.1, 2.0, 3.0, 4.3]) == 0)
         #expect(VoiceRecordingTranscription.uncoveredFrames(in: samples[..<16_000], tokenStarts: []) == 0)
+    }
+
+    @Test
+    func quietCutPicksQuietestBoundaryInRangeAndKeepsLatestOnTies() {
+        let frame = 1_280
+        var samples = [Float](repeating: 0.04, count: 100 * frame)
+        #expect(VoiceRecordingTranscription.quietCut(in: samples, from: 20 * frame, through: 60 * frame) == 60 * frame)
+
+        // A pause outside the search range is ignored.
+        samples.replaceSubrange((9 * frame)..<(11 * frame), with: repeatElement(0, count: 2 * frame))
+        #expect(VoiceRecordingTranscription.quietCut(in: samples, from: 20 * frame, through: 60 * frame) == 60 * frame)
+
+        // The boundary centred on a pause inside the range wins.
+        samples.replaceSubrange((29 * frame)..<(31 * frame), with: repeatElement(0, count: 2 * frame))
+        #expect(VoiceRecordingTranscription.quietCut(in: samples, from: 20 * frame, through: 60 * frame) == 30 * frame)
+    }
+
+    @Test
+    func retryAdoptionNeedsCoverageGainAndKeepsExistingTokens() {
+        let current = [1, 2, 3, 4]
+        func adopts(_ candidate: [Int], uncovered: Int) -> Bool {
+            VoiceRecordingTranscription.retryIsBetter(
+                candidateTokenIDs: candidate, candidateUncovered: uncovered,
+                currentTokenIDs: current, currentUncovered: 20
+            )
+        }
+        #expect(adopts([1, 2, 3, 4, 5, 6], uncovered: 0))
+        #expect(adopts([1, 2, 3, 4, 5], uncovered: 10))
+        // Accounting for fewer than 10 more frames is not enough.
+        #expect(!adopts([1, 2, 3, 4, 5], uncovered: 11))
+        // A retry may not drop tokens.
+        #expect(!adopts([1, 2, 3], uncovered: 0))
+        // At least 75% of the current token IDs must survive.
+        #expect(adopts([1, 2, 3, 9], uncovered: 0))
+        #expect(!adopts([1, 2, 7, 8, 9], uncovered: 0))
+    }
+
+    @Test
+    func quietClauseAtWindowStartTriggersLeveledRetry() {
+        // Round 5 lost a low-gain clause at the start of a window next to louder
+        // speech; the decoder emitted tokens only for the loud part. That gap must
+        // trigger a retry, and leveling must lift the quiet clause.
+        let rate = 16_000
+        let quietSamples = 3 * rate
+        let samples: [Float] = (0..<(14 * rate)).map { index in
+            let amplitude: Float = index < quietSamples ? 0.0028 : 0.1
+            return amplitude * Float(sin(2 * Double.pi * 220 * Double(index) / Double(rate)))
+        }
+        let loudTokenStarts = stride(from: 3.2, through: 13.5, by: 0.5).map { $0 }
+        #expect(VoiceRecordingTranscription.uncoveredFrames(in: samples[...], tokenStarts: loudTokenStarts) >= 10)
+        let allTokenStarts = stride(from: 0.2, through: 13.5, by: 0.5).map { $0 }
+        #expect(VoiceRecordingTranscription.uncoveredFrames(in: samples[...], tokenStarts: allTokenStarts) == 0)
+
+        let (leveled, didLevel) = VoiceRecordingTranscription.levelQuietBlocks(samples[...])
+        #expect(didLevel)
+        let quietPeak = samples[..<quietSamples].map(abs).max() ?? 0
+        let leveledPeak = leveled[..<(2 * rate)].map(abs).max() ?? 0
+        #expect(leveledPeak > quietPeak * 10)
+        #expect(Array(leveled[(4 * rate)...]) == Array(samples[(4 * rate)...]))
     }
 
     @Test func mono16kFastPathSanitizesNonFiniteAndPreservesLength() throws {
