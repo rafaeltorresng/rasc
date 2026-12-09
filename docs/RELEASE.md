@@ -472,6 +472,23 @@ For each release, build from the intended source, run the applicable acceptance 
 
 [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md) records the historical ad-hoc updater path (0.2.4 and earlier); [PUBLISH-0.1.md](PUBLISH-0.1.md) records the original v0.1.0 publication checklist. Verify any claimed signing or notarization on the machine that produces the DMG.
 
+## Publishing a release (through a pull request)
+
+Release work never goes straight to `main`. After `build-signed-release.sh` has produced
+and verified the notarized DMG, the deltas and `build/updater-rc/feed/appcast.xml`:
+
+1. Commit the version bump, `CHANGELOG.md` and `docs/RELEASE-NOTES-v<version>.md` on
+   `release/v<version>` (no placeholders or HTML comments left in the notes).
+2. `Scripts/release/publish.sh pr <version> <build>` re-verifies the artifacts, pushes the
+   branch and opens the PR, using the release notes as its body.
+3. Review and merge the PR on GitHub (the maintainer merges; the script never does).
+4. `Scripts/release/publish.sh release <version> <build>` tags the merged `main`, creates
+   the GitHub Release with the DMG, `.sha256` and deltas, and checks the public DMG checksum.
+5. In `rasc-web`, open a PR that copies the appcast to `public/appcast.xml` and updates
+   `src/content/facts.ts` and `infra/download-tracker/wrangler.toml`; after it is merged,
+   run `scripts/deploy-site.sh` there to publish `dist/` to `gh-pages` and deploy the
+   download Worker.
+
 ## CI note
 
 This milestone is intentionally local and scriptable. The artifact layout (`build/export/Rasc.app`, `build/Rasc.dmg`) is stable for a future CI job to call the same scripts without redesign.
