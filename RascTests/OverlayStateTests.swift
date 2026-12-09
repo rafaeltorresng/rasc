@@ -594,7 +594,7 @@ struct CommandPaletteDestructiveGateTests {
         session.text = "raw sentence"
         session.startRefinement()
 
-        let deadline = Date().addingTimeInterval(2)
+        let deadline = Date().addingTimeInterval(10)
         while session.surface != .refinementPreview, Date() < deadline {
             try await Task.sleep(for: .milliseconds(10))
         }

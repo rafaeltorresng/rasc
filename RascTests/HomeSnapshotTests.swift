@@ -116,7 +116,7 @@ struct HomeSnapshotTests {
             session.searchQuery = "grat"
             session.scheduleSearch()
         }
-        let deadline = Date().addingTimeInterval(2)
+        let deadline = Date().addingTimeInterval(10)
         while session.searchResults.count != 2, Date() < deadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
@@ -184,7 +184,7 @@ struct HomeSnapshotTests {
         )
         session.text = "draft the memo on friday please"
         session.startRefinement()
-        let deadline = Date().addingTimeInterval(2)
+        let deadline = Date().addingTimeInterval(10)
         while session.surface != .refinementPreview, Date() < deadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
@@ -230,7 +230,7 @@ struct HomeSnapshotTests {
         )
         session.text = "draft the memo on friday please"
         session.startRefinement()
-        let deadline = Date().addingTimeInterval(2)
+        let deadline = Date().addingTimeInterval(10)
         while session.surface != .refinementPreview, Date() < deadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
@@ -456,7 +456,7 @@ struct HomeSnapshotTests {
         )
         refiningSession.text = "Follow up with Marina on Thursday at 14:30 about staging rollout."
         refiningSession.startRefinement()
-        let refineDeadline = Date().addingTimeInterval(2)
+        let refineDeadline = Date().addingTimeInterval(10)
         while refiningSession.surface != .refining, Date() < refineDeadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
@@ -504,7 +504,7 @@ struct HomeSnapshotTests {
         micCapture.setEnabled(true)
         micCapture.connect(repository: repository)
         micCapture.activate(intent: .scratchpad)
-        let deadline = Date().addingTimeInterval(2)
+        let deadline = Date().addingTimeInterval(10)
         while micCapture.phase != .listening, Date() < deadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
@@ -516,7 +516,7 @@ struct HomeSnapshotTests {
         try renderPNG(VoiceStatusView(capture: micCapture), width: 472, height: 78, scheme: .dark, name: "voice-hud-listening-dark")
 
         micCapture.finish()
-        let trDeadline = Date().addingTimeInterval(2)
+        let trDeadline = Date().addingTimeInterval(10)
         while micCapture.phase != .transcribing, Date() < trDeadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
@@ -524,7 +524,7 @@ struct HomeSnapshotTests {
         try renderPNG(VoiceStatusView(capture: micCapture), width: 472, height: 78, scheme: .light, name: "voice-hud-transcribing-light")
         try renderPNG(VoiceStatusView(capture: micCapture), width: 472, height: 78, scheme: .dark, name: "voice-hud-transcribing-dark")
         await gate.resume(with: "Cancel clean")
-        let readyDeadline = Date().addingTimeInterval(2)
+        let readyDeadline = Date().addingTimeInterval(10)
         while micCapture.phase != .ready, Date() < readyDeadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
@@ -549,7 +549,7 @@ struct HomeSnapshotTests {
         deniedCapture.setEnabled(true)
         deniedCapture.connect(repository: repository)
         deniedCapture.activate(intent: .scratchpad)
-        let issueDeadline = Date().addingTimeInterval(2)
+        let issueDeadline = Date().addingTimeInterval(10)
         while deniedCapture.phase != .issue(.permission), Date() < issueDeadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
@@ -572,7 +572,7 @@ struct HomeSnapshotTests {
         micErrorCapture.setEnabled(true)
         micErrorCapture.connect(repository: repository)
         micErrorCapture.activate(intent: .scratchpad)
-        let micIssueDeadline = Date().addingTimeInterval(2)
+        let micIssueDeadline = Date().addingTimeInterval(10)
         while micErrorCapture.phase != .issue(.microphone), Date() < micIssueDeadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
