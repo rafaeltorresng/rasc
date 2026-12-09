@@ -92,15 +92,14 @@ can import that same directory through **Choose Model Folder…**.
   prunes older revisions,
   and clears the helper cache. You can also remove the installed model from
   Settings to reclaim storage, or import a local folder with **Choose Model Folder…**.
-- Rasc starts preparing speech on opt-in and after launch when Voice Capture
-  is already enabled. A recording can share the same in-progress load. The
+- Rasc does not load the speech model at launch. It warms the model in parallel
+  when the microphone opens, so a recording shares the in-progress load. The
   microphone opens only when recording starts. The fixed 120 ms end buffer preserves
   speech near Finish. Silence never triggers Finish. The socket-free inference
   path loads one cleanly versioned Core ML pack with CPU + Neural Engine.
-  Rasc keeps the pack prepared while Voice Capture is enabled and system
-  resources permit, and releases it on sleep, under memory pressure, when
-  removed, or when the feature is disabled. Once system wake or normal memory
-  pressure returns, Rasc proactively re-prepares the model in the background.
+  Rasc releases the pack after 60 seconds idle, on sleep, under memory pressure,
+  when removed, or when the feature is disabled, and loads it again on the next
+  recording.
   A load needed by an active capture is protected until that capture finishes. Core ML can still specialize the model again on
   a cache miss. If a load fails with low available disk space, the capsule
   offers a disk-space message and **Retry** for the same recording.
