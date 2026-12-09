@@ -4,6 +4,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## Unreleased
 
+- **Integrations:** Shortcuts and Spotlight actions (New Thought, Open Scratchpad, Search Thoughts, Start Voice to Scratchpad), `rasc://new`, `rasc://open` and `rasc://search` links, and a **New Rasc Thought from Selection** Services item. New Thought with text saves an unfinished thought without opening a window. All inbound and local only; nothing Keeps, discards or edits an existing thought.
 - **Supported macOS is now 15 or later** for the whole app, Voice and Dictate included (Refine still needs macOS 26 with Apple Intelligence). 0.2.8 still launches on macOS 14; the next release raises the deployment target to 15, and Macs on 14 stay on 0.2.8.
 
 ## [0.2.8] (build 40) — 2026-12-09

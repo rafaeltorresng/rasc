@@ -28,6 +28,7 @@ Most notes apps ask you to organize before you even know what you think. Most vo
 - **100% local speech (`25 languages`):** Optional on-device voice capture (`Fluid Speech Pro` via Core ML) powers both **Voice to Scratchpad** and **Dictate** (inserts directly into the focused text field of any app, with non-destructive clipboard fallback). Up to 5 minutes per recording; the model is released on sleep and under memory pressure.
 - **Conservative on-device Refine (`⌘J`):** Optional editing powered by Apple's on-device Foundation Models. Proposals open in a word-level diff (**Suggested**, **Changes**, **Original**) and never overwrite your words without explicit approval.
 - **Built to stay invisible:** `18 MB` in memory at rest, `17.32 MiB` app bundle (`6 MB` / `5.73 MiB` DMG), local SQLite storage. No account, no cloud sync, no telemetry.
+- **Works with the rest of macOS:** Shortcuts and Spotlight actions (**New Thought**, **Open Scratchpad**, **Search Thoughts**, **Start Voice to Scratchpad**), `rasc://` links, and a **New Rasc Thought from Selection** Services item. Inbound and local only.
 - **Deliberately scoped:** No folders, tags, chat UI, background agents, or workspace sprawl.
 
 <p align="center">

@@ -587,14 +587,14 @@ final class ScratchpadSession {
         requestEditorFocus()
     }
 
-    func openSearch() async throws {
+    func openSearch(query: String = "") async throws {
         try await acceptanceTask?.value
         dismissTransientSurfaces(except: .search)
         completionFailure = nil
         searchTask?.cancel()
         searchTask = nil
         surface = .search
-        searchQuery = ""
+        searchQuery = query
         searchErrorMessage = nil
         searchFocusRequest &+= 1
 
