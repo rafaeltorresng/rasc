@@ -4,6 +4,8 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## Unreleased
 
+- **Refine one-off instructions:** type `refine` and a short instruction in the Command Palette (`refine shorter`, `refine more formal`, `refine in English`, `refine as a bullet list`). It applies to that request only, is previewed and reversible like plain Refine, and keeps names, numbers and identifiers.
+- **Refine reliability:** suggestions that drop a hedge ("talvez", "maybe"), strip accents, or complete a note ending in an ellipsis are now set aside instead of previewed, including for selections; a transient on-device model error is retried once.
 - **Supported macOS is now 15 or later** for the whole app, Voice and Dictate included (Refine still needs macOS 26 with Apple Intelligence). 0.2.8 still launches on macOS 14; the next release raises the deployment target to 15, and Macs on 14 stay on 0.2.8.
 
 ## [0.2.8] (build 40) — 2026-12-09
