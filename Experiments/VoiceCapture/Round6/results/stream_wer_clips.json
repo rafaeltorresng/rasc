@@ -1,0 +1,12 @@
+{
+ "stream_fast": {
+  "batch": 10.01,
+  "inc": 10.67,
+  "last": 10.67
+ },
+ "rasc_fast": {
+  "batch": 7.69,
+  "inc": 7.69,
+  "last": 7.67
+ }
+}

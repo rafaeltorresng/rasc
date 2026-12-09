@@ -1,0 +1,35 @@
+{
+  "voices": {
+    "en": ["Samantha", "Daniel", "Karen", "Rishi", "Moira"],
+    "pt": ["Luciana", "Flo (Portuguese (Brazil))", "Reed (Portuguese (Brazil))"],
+    "mix": ["Luciana", "Flo (Portuguese (Brazil))"]
+  },
+  "sentences": [
+    {"id": "en01", "group": "en", "text": "Can you move the Supabase migration to Vercel before Friday?"},
+    {"id": "en02", "group": "en", "text": "Siobhan said the Kubernetes cluster in Jakarta is still failing health checks."},
+    {"id": "en03", "group": "en", "text": "Ask Wojciech to add the Grafana dashboard for the Nginx error rate."},
+    {"id": "en04", "group": "en", "text": "We should rewrite the settings page in Svelte and validate the form with Zod."},
+    {"id": "en05", "group": "en", "text": "Maybe Ollama is fast enough to run locally, but I'm not sure yet."},
+    {"id": "en06", "group": "en", "text": "Priya thinks the Prisma schema drifted from the Postgres tables."},
+    {"id": "en07", "group": "en", "text": "Remind me to call Nguyen about the Tauri build on Thursday."},
+    {"id": "en08", "group": "en", "text": "The GraphQL gateway times out when Datadog tracing is enabled."},
+    {"id": "en09", "group": "en", "text": "Aoife wants Rasc to keep notes in SQLite, not in the cloud."},
+    {"id": "en10", "group": "en", "text": "Maya Chen is flying from Austin to Fortaleza next week."},
+    {"id": "en11", "group": "en", "text": "Check whether GRDB handles the migration before we ship."},
+    {"id": "en12", "group": "en", "text": "Joaquim asked if FluidAudio can run on the Neural Engine."},
+    {"id": "en13", "group": "en", "text": "Tell Marcus the FastAPI service needs a Pydantic upgrade."},
+    {"id": "en14", "group": "en", "text": "I'm meeting Thiago and Okafor in Jakarta to talk about Supabase pricing."},
+    {"id": "pt01", "group": "pt", "text": "Preciso subir a migração do Supabase na Vercel antes de sexta."},
+    {"id": "pt02", "group": "pt", "text": "A Lívia vai encontrar o João Siqueira em Fortaleza na quinta."},
+    {"id": "pt03", "group": "pt", "text": "O cluster de Kubernetes em Jakarta ainda está falhando, eu acho."},
+    {"id": "pt04", "group": "pt", "text": "Pede pro Thiago olhar o dashboard do Grafana amanhã cedo."},
+    {"id": "pt05", "group": "pt", "text": "Não sei se o Ollama roda rápido o bastante no meu Mac."},
+    {"id": "pt06", "group": "pt", "text": "O Joaquim quer trocar o Postgres por SQLite no app."},
+    {"id": "pt07", "group": "pt", "text": "Vou mandar o relatório do Datadog pro Wojciech hoje à noite."},
+    {"id": "pt08", "group": "pt", "text": "A Priya disse que o Rasc salva tudo localmente."},
+    {"id": "mx01", "group": "mix", "text": "A gente precisa do FastAPI com Pydantic, mas don't ship it yet."},
+    {"id": "mx02", "group": "mix", "text": "O Nguyen falou que o Tailwind quebrou o layout no Svelte."},
+    {"id": "mx03", "group": "mix", "text": "Manda pro Okafor o link do Figma e do Supabase."}
+  ],
+  "enrollment_voices": {"en": ["Fred", "Kathy", "Ralph"], "pt": ["Eddy (Portuguese (Brazil))", "Sandy (Portuguese (Brazil))", "Shelley (Portuguese (Brazil))"]}
+}
