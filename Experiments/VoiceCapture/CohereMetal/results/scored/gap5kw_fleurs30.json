@@ -1,0 +1,121 @@
+{
+  "corpus": "fleurs60",
+  "engines": {
+    "cmetal": {
+      "speechRecognition": {
+        "clips": 30,
+        "errors": 0,
+        "emptyTranscripts": 0,
+        "referenceWords": 637,
+        "hypothesisWords": 633,
+        "wordEdits": 36,
+        "werPercent": 5.651,
+        "cerPercent": 2.268,
+        "werPunctuationSensitivePercent": 9.524,
+        "warmTranscribeMs": {
+          "n": 29,
+          "mean": 54.025,
+          "p50": 53.447,
+          "p95": 73.641,
+          "min": 25.673,
+          "max": 87.117
+        },
+        "warmRtf": {
+          "n": 29,
+          "mean": 0.005,
+          "p50": 0.005,
+          "p95": 0.007,
+          "min": 0.004,
+          "max": 0.008
+        }
+      },
+      "speechRecognitionByGroup": {
+        "read-speech": {
+          "clips": 30,
+          "errors": 0,
+          "emptyTranscripts": 0,
+          "referenceWords": 637,
+          "hypothesisWords": 633,
+          "wordEdits": 36,
+          "werPercent": 5.651,
+          "cerPercent": 2.268,
+          "werPunctuationSensitivePercent": 9.524,
+          "warmTranscribeMs": {
+            "n": 29,
+            "mean": 54.025,
+            "p50": 53.447,
+            "p95": 73.641,
+            "min": 25.673,
+            "max": 87.117
+          },
+          "warmRtf": {
+            "n": 29,
+            "mean": 0.005,
+            "p50": 0.005,
+            "p95": 0.007,
+            "min": 0.004,
+            "max": 0.008
+          }
+        }
+      }
+    },
+    "nano": {
+      "speechRecognition": {
+        "clips": 30,
+        "errors": 0,
+        "emptyTranscripts": 0,
+        "referenceWords": 637,
+        "hypothesisWords": 633,
+        "wordEdits": 38,
+        "werPercent": 5.965,
+        "cerPercent": 2.347,
+        "werPunctuationSensitivePercent": 9.796,
+        "warmTranscribeMs": {
+          "n": 29,
+          "mean": 61.833,
+          "p50": 60.147,
+          "p95": 81.278,
+          "min": 33.705,
+          "max": 100.408
+        },
+        "warmRtf": {
+          "n": 29,
+          "mean": 0.006,
+          "p50": 0.006,
+          "p95": 0.008,
+          "min": 0.005,
+          "max": 0.009
+        }
+      },
+      "speechRecognitionByGroup": {
+        "read-speech": {
+          "clips": 30,
+          "errors": 0,
+          "emptyTranscripts": 0,
+          "referenceWords": 637,
+          "hypothesisWords": 633,
+          "wordEdits": 38,
+          "werPercent": 5.965,
+          "cerPercent": 2.347,
+          "werPunctuationSensitivePercent": 9.796,
+          "warmTranscribeMs": {
+            "n": 29,
+            "mean": 61.833,
+            "p50": 60.147,
+            "p95": 81.278,
+            "min": 33.705,
+            "max": 100.408
+          },
+          "warmRtf": {
+            "n": 29,
+            "mean": 0.006,
+            "p50": 0.006,
+            "p95": 0.008,
+            "min": 0.005,
+            "max": 0.009
+          }
+        }
+      }
+    }
+  }
+}
