@@ -14,6 +14,10 @@
   </p>
 </div>
 
+<p align="center">
+  <img src="docs/images/rasc-demo.gif" width="720" alt="Rasc demo: typing thoughts into the Scratchpad over another app, then dictating a sentence straight into a message field">
+</p>
+
 ---
 
 ## Why Rasc
@@ -21,7 +25,7 @@
 Most notes apps ask you to organize before you even know what you think. Most voice tools run in the cloud or keep heavy models pinned in memory. Rasc stays small, local, and out of the way.
 
 - **Instant scratchpad (`⌥\`):** Opens above any app (including fullscreen Spaces) and saves locally as you type. `Esc` hides it without discarding; `⇧⌘K` moves it into **Thoughts** and clears the slate.
-- **100% local speech (`25 languages`):** Optional on-device voice capture (`Fluid Speech Pro` via Core ML) powers both **Voice to Scratchpad** and **Dictate** (inserts directly into the focused text field of any app, with non-destructive clipboard fallback). Up to 5 minutes per recording; `0 B` of Neural Engine memory retained at rest.
+- **100% local speech (`25 languages`):** Optional on-device voice capture (`Fluid Speech Pro` via Core ML) powers both **Voice to Scratchpad** and **Dictate** (inserts directly into the focused text field of any app, with non-destructive clipboard fallback). Up to 5 minutes per recording; the model is released on sleep and under memory pressure.
 - **Conservative on-device Refine (`⌘J`):** Optional editing powered by Apple's on-device Foundation Models. Proposals open in a word-level diff (**Suggested**, **Changes**, **Original**) and never overwrite your words without explicit approval.
 - **Built to stay invisible:** `18 MB` in memory at rest, `17.32 MiB` app bundle (`6 MB` / `5.73 MiB` DMG), local SQLite storage. No account, no cloud sync, no telemetry.
 - **Deliberately scoped:** No folders, tags, chat UI, background agents, or workspace sprawl.
@@ -87,6 +91,7 @@ On first launch, choose **Get started** to run the short guided setup (or skip f
 | Cycle Refine diff (`Suggested` / `Changes` / `Original`) | `←` / `→` |
 | Keep and return to work | `⇧⌘K` |
 | Quick Search | `⌘P` |
+| Command Palette | `⌘K` |
 | Open Home | `⌘⌥\` |
 | Hide Scratchpad | `Esc` |
 | Voice to Scratchpad | `⌘\` *(customizable in Settings)* |

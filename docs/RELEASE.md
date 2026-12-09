@@ -11,7 +11,7 @@ Published releases use the Developer ID + notarized Sparkle path, `Scripts/relea
 | Product name | Rasc |
 | Bundle identifier | `com.rafaeltorres.rasc` |
 | Marketing version | `0.2.8` |
-| Build number | `CURRENT_PROJECT_VERSION = 39` |
+| Build number | `CURRENT_PROJECT_VERSION = 40` |
 | Deployment target | macOS 14.0 |
 | First public artifact | Apple silicon (`arm64`); `archive.sh` fixes the architecture |
 | Hardened Runtime | Enabled for Debug and Release |
@@ -19,7 +19,7 @@ Published releases use the Developer ID + notarized Sparkle path, `Scripts/relea
 | LSUIElement | `true` (menu bar utility, no Dock icon) |
 | Release signing identity | `Developer ID Application`; published builds are notarized and stapled (app and DMG) by `build-signed-release.sh` |
 | Debug signing | Ad hoc (`-`) for convenient local Xcode runs |
-| Swift package dependencies | GRDB 7.11.1, KeyboardShortcuts 3.0.1 |
+| Swift package dependencies | GRDB 7.11.1, KeyboardShortcuts 3.0.1, FluidAudio (plus its transitive packages) |
 | Sparkle | 2.9.4 vendored; default Release weak-links and does not embed it. `build-signed-release.sh` embeds and signs it under Apple Library Validation |
 
 ### Entitlements
@@ -214,9 +214,9 @@ Developer ID signing and notarization were not performed.
 
 ## Prerequisites
 
-The prerequisites below apply to the optional Developer ID/notarization path. The
-published ad-hoc updater path needs no paid Apple program; follow
-[SPARKLE-RELEASE.md](SPARKLE-RELEASE.md).
+Published releases require these prerequisites (Developer ID signing and
+notarization). The ad-hoc updater path in [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md)
+is historical (0.2.4 and earlier).
 
 1. Xcode with the Rasc project opened at least once so Swift packages resolve.
 2. An Apple Developer account with a **Developer ID Application** certificate installed in your login keychain.
@@ -407,10 +407,10 @@ Do not treat “Run from Xcode” as proof of distribution behavior.
 4. Confirm the documented first-launch path for the artifact's signing model: **Open Anyway** for ad-hoc builds, or Gatekeeper acceptance for a notarized build.
 5. Verify the global shortcut opens the scratchpad.
 6. Create a note, quit Rasc, relaunch, and confirm persistence.
-7. Open History/Search and recover the note.
+7. Open Home or Quick Search and recover the note.
 8. On supported hardware, run Refine and accept or cancel a preview.
 9. Confirm the menu bar icon is available.
-10. Enable Launch at Login in Preferences and confirm registration (approve in System Settings if required).
+10. Enable Launch at Login in Settings and confirm registration (approve in System Settings if required).
 11. With another app in native fullscreen, trigger the global shortcut and confirm the scratchpad appears above fullscreen.
 
 Record any failures with macOS version, display layout, and reproduction steps.
@@ -470,7 +470,7 @@ Output directory: `build/rc/`.
 
 For each release, build from the intended source, run the applicable acceptance checks and retain the exact artifact, checksum and provenance. For a notarized build, calculate the final checksum after stapling, which changes the artifact. Do not rename historical binaries. A version/build pair in the project does not by itself prove a published artifact; confirm the GitHub Release, its assets and the checksum.
 
-Follow [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md) for the updater-enabled ad-hoc path; [PUBLISH-0.1.md](PUBLISH-0.1.md) records the original v0.1.0 publication checklist. Verify any claimed signing or notarization on the machine that produces the DMG.
+[SPARKLE-RELEASE.md](SPARKLE-RELEASE.md) records the historical ad-hoc updater path (0.2.4 and earlier); [PUBLISH-0.1.md](PUBLISH-0.1.md) records the original v0.1.0 publication checklist. Verify any claimed signing or notarization on the machine that produces the DMG.
 
 ## CI note
 

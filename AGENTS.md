@@ -18,7 +18,7 @@ Start with [current product](docs/CURRENT-PRODUCT.md), [design system](docs/DESI
 
 * Use Swift 6 and modern Swift concurrency. Prefer `async/await`; never block the main thread with I/O or model work.
 * Use SwiftUI for presentation and AppKit where native macOS behavior requires it, especially `NSPanel`, focus, Spaces, fullscreen, and menu-bar integration.
-* Prefer Apple frameworks. Add third-party dependencies only when they remove meaningful complexity; do not add one without justification. Current dependencies: GRDB, KeyboardShortcuts, Sparkle (vendored), and ThinkingOrbsKit (vendored).
+* Prefer Apple frameworks. Add third-party dependencies only when they remove meaningful complexity; do not add one without justification. Current dependencies: GRDB, KeyboardShortcuts, FluidAudio, Sparkle (vendored), and ThinkingOrbsKit (vendored).
 * Keep architecture simple. Do not introduce speculative abstractions, broad refactors, or infrastructure for hypothetical future requirements.
 * Follow existing patterns before creating new ones. Make the smallest maintainable change that solves the task.
 * GRDB/SQLite is the source of truth for notes. Migrations must preserve user data; never reset or delete the database as error recovery.
