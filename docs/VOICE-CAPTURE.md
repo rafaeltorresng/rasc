@@ -136,6 +136,10 @@ can import that same directory through **Choose Model Folder…**.
 
 ## Release gates
 
+- **macOS 15 on real hardware** *(passed, 2026-12-09)*. The maintainer installed the
+  published Rasc 0.2.8 on an Apple-silicon Mac running macOS 15 and reported Rasc,
+  Voice to Scratchpad and Dictate working as expected. This is a manual check: the
+  exact 15.x version and Mac model were not recorded here.
 - **Microphone consent across Sparkle updates** *(historical, ad-hoc era; since 0.2.5 releases share a stable Developer ID designated requirement)*. Two strict-verified
   integrated app builds shared the same bundle identifier, but their ad-hoc
   designated requirements failed cross-verification. The prior genuine local
