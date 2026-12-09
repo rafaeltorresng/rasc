@@ -483,16 +483,22 @@ final class GlobalModifierDispatcher {
         actions[action]
     }
 
+    /// Voice actions also receive push-to-talk hold events through `onHold`.
     func sync(
         bindings: [GlobalShortcutAction: ModifierShortcut],
-        onTrigger: @escaping (GlobalShortcutAction) -> Void
+        onTrigger: @escaping (GlobalShortcutAction) -> Void,
+        onHold: ((GlobalShortcutAction, ModifierHoldEvent) -> Void)? = nil
     ) {
         actions = bindings
         var perModifier: [ModifierShortcut: () -> Void] = [:]
+        var holdPerModifier: [ModifierShortcut: (ModifierHoldEvent) -> Void] = [:]
         for (action, modifier) in bindings {
             perModifier[modifier] = { onTrigger(action) }
+            if action.isVoiceAction, let onHold {
+                holdPerModifier[modifier] = { onHold(action, $0) }
+            }
         }
-        monitor.start(bindings: perModifier)
+        monitor.start(bindings: perModifier, holdBindings: holdPerModifier)
     }
 
     func stop() {

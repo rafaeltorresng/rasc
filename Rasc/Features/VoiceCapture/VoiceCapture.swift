@@ -16,6 +16,88 @@ enum VoiceCaptureInterruptionReason: Equatable, Sendable {
     case hardwareInterrupted
 }
 
+/// Tap-versus-hold rules for a Voice shortcut, kept free of events and
+/// windows so they can be tested directly.
+///
+/// A press that starts a capture is remembered. Released before `threshold`,
+/// it was a tap and the capture keeps recording until the next press (the
+/// toggle behavior). Held past `threshold`, it is push-to-talk: release
+/// finishes the capture, or discards it if the microphone had not opened yet,
+/// so a short accidental hold never produces a capture of silence.
+struct VoiceShortcutHold: Equatable {
+    /// Matches the tap/hold split of push-to-talk dictation tools: long enough
+    /// for a deliberate tap, short enough that holding feels immediate.
+    static let threshold: Duration = .milliseconds(300)
+    /// A modifier hold interrupted by other input within this window was most
+    /// likely the modifier of another shortcut (for example ⌥-click), so its
+    /// capture is discarded. Later interruptions keep the recording instead.
+    static let accidentalWindow: Duration = .milliseconds(1500)
+
+    enum CaptureState: Equatable {
+        case preparing, recording, other
+    }
+
+    enum Outcome: Equatable {
+        case none, finish, discard
+    }
+
+    var threshold: Duration = Self.threshold
+    var accidentalWindow: Duration = Self.accidentalWindow
+    private(set) var owner: UUID?
+    private(set) var pressedAt: ContinuousClock.Instant?
+
+    var isPressed: Bool { owner != nil }
+
+    mutating func pressed(owner: UUID, at instant: ContinuousClock.Instant) {
+        self.owner = owner
+        pressedAt = instant
+    }
+
+    mutating func released(
+        owner current: UUID?,
+        state: CaptureState,
+        at now: ContinuousClock.Instant
+    ) -> Outcome {
+        guard let owner, let pressedAt, owner == current else {
+            reset()
+            return .none
+        }
+        reset()
+        guard pressedAt.duration(to: now) >= threshold else { return .none }
+        switch state {
+        case .recording: return .finish
+        case .preparing: return .discard
+        case .other: return .none
+        }
+    }
+
+    /// The held modifier became part of another shortcut or click.
+    mutating func interrupted(
+        owner current: UUID?,
+        state: CaptureState,
+        at now: ContinuousClock.Instant
+    ) -> Outcome {
+        guard let owner, let pressedAt, owner == current else {
+            reset()
+            return .none
+        }
+        reset()
+        switch state {
+        case .preparing:
+            return .discard
+        case .recording where pressedAt.duration(to: now) < accidentalWindow:
+            return .discard
+        case .recording, .other:
+            return .none
+        }
+    }
+
+    mutating func reset() {
+        owner = nil
+        pressedAt = nil
+    }
+}
+
 @MainActor
 final class VoiceCapture: ObservableObject {
     static let shared = VoiceCapture()
@@ -106,7 +188,9 @@ final class VoiceCapture: ObservableObject {
         var stop: @Sendable (UUID) async -> Void
 
         static func microphone() -> Self {
-            let device = VoiceMicrophone()
+            let device = VoiceMicrophone(preferredInputUID: {
+                UserDefaults.standard.string(forKey: VoiceInputDevices.uidPreferenceKey)
+            })
             return Self(
                 authorization: { AVCaptureDevice.authorizationStatus(for: .audio) },
                 requestAccess: { await AVCaptureDevice.requestAccess(for: .audio) },
@@ -132,6 +216,10 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var dictationDelivery: VoiceDictationDelivery
     @Published private(set) var dictationAlsoCopiesToClipboard: Bool
     @Published private(set) var standaloneKeepsHistory: Bool
+    /// The microphone chosen in Settings, by Core Audio UID; nil is the system default.
+    @Published private(set) var inputDeviceUID: String?
+    /// Display name saved with `inputDeviceUID` for when it is disconnected.
+    @Published private(set) var inputDeviceName: String?
     let inputLevel = VoiceInputLevel()
     @Published private(set) var canRetryAudio = false
     @Published private(set) var awaitingMicrophonePermission = false
@@ -201,6 +289,7 @@ final class VoiceCapture: ObservableObject {
     private var accessibilityWatchTask: Task<Void, Never>?
     private var microphoneWatchTask: Task<Void, Never>?
     private var lastActivation: ContinuousClock.Instant?
+    private var shortcutHold = VoiceShortcutHold()
     private var activatedAt: ContinuousClock.Instant?
     private var recordingStartedAt: ContinuousClock.Instant?
     private var confirmingCancelStartedAt: ContinuousClock.Instant?
@@ -318,6 +407,8 @@ final class VoiceCapture: ObservableObject {
         } else {
             standaloneKeepsHistory = true
         }
+        inputDeviceUID = preferences.string(forKey: VoiceInputDevices.uidPreferenceKey)
+        inputDeviceName = preferences.string(forKey: VoiceInputDevices.namePreferenceKey)
         if initialOutput != .scratchpad && preferences.string(forKey: Self.dictationDeliveryPreferenceKey) == nil {
             legacyDefaultIntent = .dictate
         }
@@ -387,12 +478,18 @@ final class VoiceCapture: ObservableObject {
         KeyboardShortcuts.onKeyDown(for: .voiceCapture) { [weak self] in
             Self.logger.debug("Global Voice to Scratchpad shortcut received")
             self?.noteExternalChordInput()
-            self?.activate(intent: .scratchpad, fromShortcut: true)
+            self?.shortcutPressed(intent: .scratchpad)
+        }
+        KeyboardShortcuts.onKeyUp(for: .voiceCapture) { [weak self] in
+            self?.shortcutReleased()
         }
         KeyboardShortcuts.onKeyDown(for: .voiceDictate) { [weak self] in
             Self.logger.debug("Global Dictate shortcut received")
             self?.noteExternalChordInput()
-            self?.activate(intent: .dictate, fromShortcut: true)
+            self?.shortcutPressed(intent: .dictate)
+        }
+        KeyboardShortcuts.onKeyUp(for: .voiceDictate) { [weak self] in
+            self?.shortcutReleased()
         }
         refreshShortcut()
         refreshModifierShortcut()
@@ -509,6 +606,20 @@ final class VoiceCapture: ObservableObject {
         guard value != dictationAlsoCopiesToClipboard else { return }
         dictationAlsoCopiesToClipboard = value
         preferences.set(value, forKey: Self.dictationAlsoClipboardPreferenceKey)
+    }
+
+    /// Chooses the microphone for the next recording; nil follows the system default.
+    func setInputDevice(_ device: VoiceInputDevice?) {
+        guard device?.uid != inputDeviceUID else { return }
+        inputDeviceUID = device?.uid
+        inputDeviceName = device?.name
+        if let device {
+            preferences.set(device.uid, forKey: VoiceInputDevices.uidPreferenceKey)
+            preferences.set(device.name, forKey: VoiceInputDevices.namePreferenceKey)
+        } else {
+            preferences.removeObject(forKey: VoiceInputDevices.uidPreferenceKey)
+            preferences.removeObject(forKey: VoiceInputDevices.namePreferenceKey)
+        }
     }
 
     /// Independent preference for saving an extra local copy in Rasc during Dictate.
@@ -646,7 +757,7 @@ final class VoiceCapture: ObservableObject {
            eventShortcut == scratch {
             if !event.isARepeat {
                 noteExternalChordInput()
-                activate(intent: .scratchpad, fromShortcut: true)
+                shortcutPressed(intent: .scratchpad)
             }
             return true
         }
@@ -655,7 +766,7 @@ final class VoiceCapture: ObservableObject {
            eventShortcut == dictate {
             if !event.isARepeat {
                 noteExternalChordInput()
-                activate(intent: .dictate, fromShortcut: true)
+                shortcutPressed(intent: .dictate)
             }
             return true
         }
@@ -952,6 +1063,64 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
+    // MARK: Push-to-talk
+
+    /// A Voice shortcut went down. Behaves exactly like a tap (start, or
+    /// finish when already recording) and remembers a press that started a
+    /// capture, so holding it past `VoiceShortcutHold.threshold` finishes on
+    /// release instead.
+    func shortcutPressed(intent: VoiceCaptureIntent, at instant: ContinuousClock.Instant = .now) {
+        let previous = (id, phase)
+        activate(intent: intent, fromShortcut: true)
+        if let id, id != previous.0, phase == .checking || phase == .starting {
+            shortcutHold.pressed(owner: id, at: instant)
+        } else if id != previous.0 || phase != previous.1 {
+            shortcutHold.reset()
+        }
+        // Otherwise the press was a debounced duplicate (Carbon and the panel
+        // can both see one chord); keep the hold it belongs to.
+    }
+
+    /// The Voice shortcut was released: finishes a held capture, discards one
+    /// whose microphone never opened, and leaves a tapped capture recording.
+    func shortcutReleased(at now: ContinuousClock.Instant = .now) {
+        guard shortcutHold.isPressed else { return }
+        switch shortcutHold.released(owner: id, state: holdCaptureState, at: now) {
+        case .finish: finish(interruption: .none, quietIfSilent: true)
+        case .discard: cancel()
+        case .none: break
+        }
+    }
+
+    /// Push-to-talk events from a modifier-only Voice trigger.
+    func handleModifierHold(_ event: ModifierHoldEvent, intent: VoiceCaptureIntent) {
+        switch event {
+        case let .began(pressedAt):
+            shortcutPressed(intent: intent, at: pressedAt)
+        case .ended:
+            shortcutReleased()
+        case .interrupted:
+            guard shortcutHold.isPressed else { return }
+            if shortcutHold.interrupted(owner: id, state: holdCaptureState, at: .now) == .discard {
+                cancel()
+            }
+        case .cancelled:
+            guard shortcutHold.isPressed else { return }
+            shortcutHold.reset()
+            requestCancel(fromEscape: true)
+        }
+    }
+
+    private var holdCaptureState: VoiceShortcutHold.CaptureState {
+        switch phase {
+        // Waiting on the first microphone prompt is not an accidental hold.
+        case .checking where awaitingMicrophonePermission: .other
+        case .checking, .starting: .preparing
+        case .listening: .recording
+        default: .other
+        }
+    }
+
     private func begin() {
         guard repository != nil, setup != .importing else { return }
         refreshAccessibilityStatus()
@@ -1113,7 +1282,7 @@ final class VoiceCapture: ObservableObject {
         finish(interruption: interrupted ? .hardwareInterrupted : .none)
     }
 
-    private func finish(interruption: VoiceCaptureInterruptionReason) {
+    private func finish(interruption: VoiceCaptureInterruptionReason, quietIfSilent: Bool = false) {
         let interrupted = interruption != .none
         guard phase == .listening || (interrupted && phase == .finishing),
               let token = id, let buffer else { return }
@@ -1139,7 +1308,12 @@ final class VoiceCapture: ObservableObject {
             recordedAudioDuration = max(recordedAudioDuration, .seconds(audio.activitySeconds))
             guard audio.activitySeconds >= 0.07 else {
                 clearCancelConfirmation()
-                transition(.issue(interrupted ? .microphone : .noSpeech))
+                if quietIfSilent && !interrupted {
+                    // A push-to-talk hold with nothing said is not worth an error.
+                    dismiss()
+                } else {
+                    transition(.issue(interrupted ? .microphone : .noSpeech))
+                }
                 return
             }
             interruptionReason = interruption

@@ -2153,6 +2153,188 @@ struct VoiceCaptureTests {
         #expect(!VoiceTextInsertion.inAppEditorUnchanged(captured, window: window))
     }
 
+    // MARK: push-to-talk
+
+    @Test func shortcutHoldDistinguishesTapsFromHolds() {
+        let owner = UUID()
+        let start = ContinuousClock.now
+        var hold = VoiceShortcutHold()
+
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: owner, state: .recording, at: start.advanced(by: .milliseconds(120))) == .none)
+        #expect(!hold.isPressed)
+
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: owner, state: .recording, at: start.advanced(by: .milliseconds(300))) == .finish)
+
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: owner, state: .preparing, at: start.advanced(by: .milliseconds(450))) == .discard)
+
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: owner, state: .other, at: start.advanced(by: .seconds(3))) == .none)
+
+        // A release for a capture that is no longer current does nothing.
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: UUID(), state: .recording, at: start.advanced(by: .seconds(1))) == .none)
+        #expect(hold.released(owner: owner, state: .recording, at: start.advanced(by: .seconds(1))) == .none)
+    }
+
+    @Test func interruptedShortcutHoldDiscardsOnlyAccidentalCaptures() {
+        let owner = UUID()
+        let start = ContinuousClock.now
+        var hold = VoiceShortcutHold()
+
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.interrupted(owner: owner, state: .preparing, at: start.advanced(by: .milliseconds(350))) == .discard)
+
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.interrupted(owner: owner, state: .recording, at: start.advanced(by: .milliseconds(900))) == .discard)
+
+        // Past the accidental window the recording is kept, never discarded.
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.interrupted(owner: owner, state: .recording, at: start.advanced(by: .seconds(4))) == .none)
+        #expect(!hold.isPressed)
+    }
+
+    @Test func tappedShortcutKeepsRecordingUntilNextPress() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(presentWindows: false, pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+
+        let pressed = ContinuousClock.now
+        capture.shortcutPressed(intent: .dictate, at: pressed)
+        try await wait { capture.phase == .listening }
+        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(120)))
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(capture.phase == .listening)
+
+        capture.shortcutPressed(intent: .dictate)
+        capture.shortcutReleased()
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+    }
+
+    @Test func heldShortcutFinishesOnRelease() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(presentWindows: false, pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+
+        let pressed = ContinuousClock.now
+        capture.shortcutPressed(intent: .dictate, at: pressed)
+        try await wait { capture.phase == .listening }
+        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(800)))
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+        #expect(await fixture.input.active == nil)
+    }
+
+    @Test func holdReleasedBeforeMicrophoneOpensDiscardsQuietly() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(presentWindows: false)
+        capture.setOutput(.clipboard)
+
+        let pressed = ContinuousClock.now
+        capture.shortcutPressed(intent: .dictate, at: pressed)
+        #expect(capture.phase == .checking)
+        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(400)))
+        try await wait { capture.phase == .idle }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(capture.phase == .idle)
+        #expect(await fixture.input.active == nil)
+    }
+
+    @Test func silentHoldDismissesWithoutNoSpeechIssue() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(audible: false, presentWindows: false)
+        capture.setOutput(.clipboard)
+
+        let pressed = ContinuousClock.now
+        capture.shortcutPressed(intent: .dictate, at: pressed)
+        try await wait { capture.phase == .listening }
+        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(600)))
+        try await wait { capture.phase == .idle }
+        #expect(await fixture.input.active == nil)
+    }
+
+    @Test func modifierHoldInterruptedEarlyIsDiscardedAndEscapeCancels() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(presentWindows: false)
+        capture.setOutput(.clipboard)
+
+        capture.handleModifierHold(.began(pressedAt: .now), intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.handleModifierHold(.interrupted, intent: .dictate)
+        try await wait { capture.phase == .idle }
+        // The release that follows an interruption is ignored.
+        capture.handleModifierHold(.ended, intent: .dictate)
+        #expect(capture.phase == .idle)
+
+        try await Task.sleep(for: .milliseconds(200)) // shortcut debounce
+        capture.handleModifierHold(.began(pressedAt: .now), intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.handleModifierHold(.cancelled, intent: .dictate)
+        try await wait { capture.phase == .idle }
+        #expect(await fixture.input.active == nil)
+    }
+
+    @Test func modifierHoldDuringRecordingFinishesLikeATap() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(presentWindows: false, pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+
+        capture.activate(intent: .dictate, fromShortcut: true)
+        try await wait { capture.phase == .listening }
+        try await Task.sleep(for: .milliseconds(200)) // shortcut debounce
+        capture.handleModifierHold(.began(pressedAt: .now), intent: .dictate)
+        try await wait { capture.phase == .copied }
+        capture.handleModifierHold(.ended, intent: .dictate)
+        #expect(capture.phase == .copied)
+    }
+
+    @Test func inputDeviceChoicePersistsByUID() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(enabled: false)
+        #expect(capture.inputDeviceUID == nil)
+
+        capture.setInputDevice(VoiceInputDevice(uid: "BuiltInMicrophoneDevice", name: "MacBook Pro Microphone", deviceID: 42))
+        #expect(fixture.defaults.string(forKey: VoiceInputDevices.uidPreferenceKey) == "BuiltInMicrophoneDevice")
+        let reloaded = fixture.capture(enabled: false)
+        #expect(reloaded.inputDeviceUID == "BuiltInMicrophoneDevice")
+        #expect(reloaded.inputDeviceName == "MacBook Pro Microphone")
+
+        capture.setInputDevice(nil)
+        #expect(capture.inputDeviceUID == nil)
+        #expect(fixture.defaults.string(forKey: VoiceInputDevices.uidPreferenceKey) == nil)
+        #expect(fixture.defaults.string(forKey: VoiceInputDevices.namePreferenceKey) == nil)
+    }
+
+    @Test func missingInputDeviceResolvesToSystemDefault() {
+        #expect(VoiceInputDevices.deviceID(forUID: nil) == nil)
+        #expect(VoiceInputDevices.deviceID(forUID: "") == nil)
+        #expect(VoiceInputDevices.deviceID(forUID: "rasc-test-missing-\(UUID().uuidString)") == nil)
+        // Every listed device can record and has a stable UID.
+        for device in VoiceInputDevices.available() {
+            #expect(!device.uid.isEmpty)
+            #expect(VoiceInputDevices.deviceID(forUID: device.uid) == device.deviceID)
+        }
+    }
+
     private func wait(until predicate: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(10))
         while !predicate(), ContinuousClock.now < deadline {

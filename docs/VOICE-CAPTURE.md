@@ -20,7 +20,8 @@ Regular users install the release DMG and enable Voice in Settings; the preview 
 2. In Settings → Voice, enable the feature and choose a free global
    shortcut. You can also start from the menu bar. Wait for **Listening**
    before speaking. The first recording is when macOS asks for microphone access.
-3. Press the shortcut again to finish. Scratchpad opens with the transcript
+3. Press the shortcut again to finish (or hold it while speaking and release
+   to finish). Scratchpad opens with the transcript
    and the caret at the end. Continue writing or use the usual Scratchpad
    commands for Refine, Keep, and Discard. Escape dismisses the Scratchpad
    and preserves the unfinished thought.
@@ -48,7 +49,28 @@ can import that same directory through **Choose Model Folder…**.
   (`Option`, `Command`, `Control`, or `Shift` via `ModifierShortcutMonitor`, checking
   Accessibility trust without keylogging unrelated events). When Scratchpad already has
   focus, its native key handler also consumes the assigned shortcut so it cannot type into
-  the note. The capsule is a non-activating `.screenSaver`-level HUD during capture
+  the note.
+- **Tap versus hold (push-to-talk).** `VoiceShortcutHold` (pure, in `VoiceCapture.swift`)
+  remembers a press that started a capture. Released before 300 ms it was a tap and the
+  capture keeps recording until the next press; held longer, release finishes it, a
+  release while still `checking`/`starting` discards it (no capture of silence), and a
+  held capture with no detected speech is dismissed without the No Speech issue. Chords
+  use the `KeyboardShortcuts` key-up event. Modifier-only triggers cannot start on press
+  (the modifier may belong to another shortcut), so `ModifierTapRecognizer` begins a hold
+  only after the modifier stays down 300 ms with no other key, modifier, click or scroll;
+  input during the hold interrupts it, discarding a capture younger than 1.5 s and
+  otherwise keeping it recording. Esc during a modifier hold cancels through the usual
+  confirmation rules. A press while recording still finishes, and all starts go through
+  the same `activate` path, so Secure Input refusal, Dictate target capture and per-start
+  permission checks are unchanged. Toggle Scratchpad/Home modifier taps have no hold.
+- **Microphone choice.** Settings → Voice → Microphone lists Core Audio devices with input
+  channels (refreshed on device changes only while the Voice tab is visible) and stores
+  the device UID (`voiceInputDeviceUID`). `VoiceMicrophone` resolves the UID once per
+  recording and points the engine's input unit at it with
+  `kAudioOutputUnitProperty_CurrentDevice`; a missing device, a refused selection, or a
+  device that still fails on the last startup retry falls back to the system default
+  without an error. Bluetooth handshake rebuilds reapply the same device.
+- The capsule is a non-activating `.screenSaver`-level HUD during capture
   and shows a countdown warning during the final 15 s of the **300 s (5-minute)** limit.
 - Audio capture allocates memory lazily in 5 s chunks up to the capture limit (`MicBuffer`), selects
   the active channel via `vDSP.maximumMagnitude` on multi-channel/USB interfaces, compacts

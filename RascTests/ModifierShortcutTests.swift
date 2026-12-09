@@ -130,6 +130,100 @@ struct ModifierShortcutTests {
         #expect(!fired)
     }
 
+    // MARK: push-to-talk hold
+
+    private func makeHoldRecognizer(_ shortcut: ModifierShortcut = .option) -> ModifierTapRecognizer {
+        ModifierTapRecognizer(shortcut: shortcut, holdThreshold: .milliseconds(300))
+    }
+
+    @Test func cleanHoldBeginsAtThresholdAndEndsOnRelease() {
+        var recognizer = makeHoldRecognizer()
+        #expect(recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0)) == .none)
+        #expect(recognizer.pendingHoldDeadline == at(300))
+        #expect(recognizer.process(.holdTimerElapsed, at: at(299)) == .none)
+        #expect(recognizer.process(.holdTimerElapsed, at: at(300)) == .holdBegan(pressedAt: at(0)))
+        #expect(recognizer.isHolding)
+        #expect(recognizer.pendingHoldDeadline == nil)
+        #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(2_000)) == .holdEnded)
+        #expect(!recognizer.isHolding)
+    }
+
+    @Test func quickReleaseWithHoldEnabledIsStillATap() {
+        var recognizer = makeHoldRecognizer()
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0))
+        #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(150)) == .tap)
+        // A late timer for the released candidate does nothing.
+        #expect(recognizer.process(.holdTimerElapsed, at: at(300)) == .none)
+    }
+
+    @Test func modifierUsedInAnotherShortcutNeverBeginsAHold() {
+        var recognizer = makeHoldRecognizer()
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0))
+        _ = recognizer.process(.otherKeyDown, at: at(120)) // e.g. Option + letter
+        #expect(recognizer.pendingHoldDeadline == nil)
+        #expect(recognizer.process(.holdTimerElapsed, at: at(400)) == .none)
+        #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(500)) == .none)
+    }
+
+    @Test func pressWhileAnotherModifierIsDownNeverBeginsAHold() {
+        var recognizer = makeHoldRecognizer()
+        _ = recognizer.process(.modifierPressed(.command, otherModifiersDown: false), at: at(0))
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: true), at: at(10))
+        #expect(recognizer.process(.holdTimerElapsed, at: at(400)) == .none)
+    }
+
+    @Test func otherInputDuringHoldInterruptsWithoutTap() {
+        let interferences: [ModifierTapRecognizer.Input] = [
+            .otherKeyDown,
+            .otherInput,
+            .modifierPressed(.shift, otherModifiersDown: true)
+        ]
+        for interference in interferences {
+            var recognizer = makeHoldRecognizer()
+            _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0))
+            _ = recognizer.process(.holdTimerElapsed, at: at(300))
+            #expect(recognizer.process(interference, at: at(500)) == .holdInterrupted)
+            #expect(!recognizer.isHolding)
+            #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(600)) == .none)
+        }
+    }
+
+    @Test func escapeDuringHoldCancels() {
+        var recognizer = makeHoldRecognizer()
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0))
+        _ = recognizer.process(.holdTimerElapsed, at: at(300))
+        #expect(recognizer.process(.escapeKeyDown, at: at(400)) == .holdCancelled)
+        #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(500)) == .none)
+    }
+
+    @Test func resyncKeepsAHoldOnlyWhileItsModifierIsDown() {
+        var recognizer = makeHoldRecognizer()
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0))
+        _ = recognizer.process(.holdTimerElapsed, at: at(300))
+        _ = recognizer.process(.resync(modifierDown: true), at: at(400))
+        #expect(recognizer.isHolding)
+        #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(800)) == .holdEnded)
+
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(1_000))
+        _ = recognizer.process(.holdTimerElapsed, at: at(1_300))
+        _ = recognizer.process(.resync(modifierDown: false), at: at(1_400))
+        #expect(!recognizer.isHolding)
+        #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(1_500)) == .none)
+
+        // A candidate that has not become a hold is cleared, as before.
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(2_000))
+        _ = recognizer.process(.resync(modifierDown: true), at: at(2_050))
+        #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(2_100)) == .none)
+    }
+
+    @Test func recognizerWithoutHoldThresholdNeverHolds() {
+        var recognizer = makeRecognizer()
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0))
+        #expect(recognizer.pendingHoldDeadline == nil)
+        #expect(recognizer.process(.holdTimerElapsed, at: at(5_000)) == .none)
+        #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(5_000)) == .none)
+    }
+
     // MARK: store
 
     @Test func storePersistsAndRoundTrips() throws {
@@ -294,6 +388,59 @@ struct ModifierShortcutTests {
         #expect(monitor.isMonitoringScroll)
         monitor.reset()
         #expect(!monitor.isMonitoringScroll)
+    }
+
+    @Test func monitorReportsHoldEventsAndKeepsTapsForQuickPresses() async throws {
+        let monitor = ModifierShortcutMonitor()
+        var taps = 0
+        var holds: [ModifierHoldEvent] = []
+        monitor.start(
+            bindings: [.option: { taps += 1 }],
+            holdBindings: [.option: { holds.append($0) }],
+            holdThreshold: .milliseconds(60)
+        )
+        defer { monitor.stop() }
+
+        func flags(_ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0,
+                windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
+                isARepeat: false, keyCode: 58
+            ))
+        }
+        let letter = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .option, timestamp: 0,
+            windowNumber: 0, context: nil, characters: "a", charactersIgnoringModifiers: "a",
+            isARepeat: false, keyCode: 0
+        ))
+
+        // Quick press: a tap, no hold.
+        monitor.benchmarkProcess(try flags(.option))
+        monitor.benchmarkProcess(try flags([]))
+        #expect(taps == 1)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(holds.isEmpty)
+
+        // Held past the threshold: began, then ended on release.
+        monitor.benchmarkProcess(try flags(.option))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while holds.isEmpty, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(holds.count == 1)
+        if case .began = holds.first {} else { Issue.record("Expected the hold to begin") }
+        monitor.benchmarkProcess(try flags([]))
+        #expect(holds.last == .ended)
+        #expect(taps == 1)
+
+        // Option + letter before the threshold never holds.
+        holds = []
+        monitor.benchmarkProcess(try flags(.option))
+        monitor.benchmarkProcess(letter)
+        try await Task.sleep(for: .milliseconds(150))
+        monitor.benchmarkProcess(try flags([]))
+        #expect(holds.isEmpty)
+        #expect(taps == 1)
     }
 
     @Test func monitorRecreatesMonitorsWhenAccessibilityTrustTransitionsToGranted() {
