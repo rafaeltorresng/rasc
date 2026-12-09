@@ -14,7 +14,7 @@ https://rasc.app
 ## Platform & signing
 
 - **Platform:** Apple silicon (`arm64`). macOS 14.0 or later for the core app; macOS 15.0 or later for Voice Capture/Dictate (opt-in `622.09 MiB` speech model); macOS 26 or later with Apple Intelligence for Refine.
-- **Signing & notarization:** Developer ID signed, Apple-notarized and stapled (app and DMG); the DMG container is also code-signed, so `spctl --assess --type install` accepts it, Hardened Runtime without App Sandbox in the main app; the speech-model downloader (`VoiceModelDownloader.xpc`) is sandboxed. Built with `Scripts/release/build-signed-release.sh`. Opens normally after the standard "downloaded from the internet" confirmation; see [INSTALL-UNSIGNED.md](INSTALL-UNSIGNED.md).
+- **Signing & notarization:** Developer ID signed, Apple-notarized and stapled (app and DMG). The DMG container is code-signed too, so Gatekeeper accepts the disk image itself. Hardened Runtime without App Sandbox in the main app; the speech-model downloader (`VoiceModelDownloader.xpc`) is sandboxed. Built with `Scripts/release/build-signed-release.sh`. Opens normally after the standard "downloaded from the internet" confirmation; see the [install guide](https://github.com/rafaeltorresng/rasc/blob/main/docs/INSTALL-UNSIGNED.md).
 - **Updates:** Sparkle checks `https://rasc.app/appcast.xml` passively in the background and installs only after you confirm.
 - **Artifacts & checksums (`v0.2.8`, build `40`):**
   - `Rasc.app`: `18,163,069 B (17.32 MiB)`
@@ -23,5 +23,5 @@ https://rasc.app
   - Binary deltas: `Rasc40-39.delta` (459,202 B), `Rasc40-38.delta` (4,438,522 B), `Rasc40-37.delta` (4,462,330 B)
 
   Verify with `shasum -a 256 -c Rasc-0.2.8.dmg.sha256`.
-- **Verification (this build):** `xcodebuild test` — 713 tests in 56 suites passed; `Scripts/test-domain.py` — 658 tests passed; notarization `Accepted` for the app and the DMG; `verify-release.sh` passed for both; `spctl` accepts the app (execute) and the DMG (install/open) as *Notarized Developer ID*; appcast Ed25519 signatures verified and tampered payload rejected.
+- **Verification (this build):** `xcodebuild test` — 713 tests in 56 suites passed; `Scripts/test-domain.py` — 659 tests passed; clean Release build; notarization `Accepted` for the app and the DMG; `verify-release.sh` passed for both; `spctl` accepts the app (execute) and the DMG (install/open) as *Notarized Developer ID*; appcast Ed25519 signatures verified and tampered payload rejected; each delta applied to the published 0.2.7, 0.2.6 and 0.2.5 apps reproduces this 0.2.8 bundle byte for byte; the main binary targets macOS 14.0 with `FoundationModels` weak-linked.
 <!-- MACOS15: replace with the result of the manual Voice/Dictate smoke test on a macOS 15 Mac before publishing. -->

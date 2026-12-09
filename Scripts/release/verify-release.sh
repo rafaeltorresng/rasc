@@ -187,6 +187,7 @@ if [[ "${ARTIFACT_PATH}" == *.dmg ]]; then
   echo "==> codesign + Gatekeeper assessment (DMG container)"
   codesign --verify --strict --verbose=2 "${ARTIFACT_PATH}"
   spctl --assess --type open --context context:primary-signature --verbose=4 "${ARTIFACT_PATH}"
+  spctl --assess --type install --verbose=4 "${ARTIFACT_PATH}"
 elif [[ "${ARTIFACT_PATH}" == *.app ]]; then
   verify_app "${ARTIFACT_PATH}"
 
