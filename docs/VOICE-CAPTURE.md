@@ -3,7 +3,8 @@
 Voice Capture and Dictate are opt-in features for Apple silicon Macs running macOS 15
 or later (the Fluid Speech Pro Core ML model requires macOS 15.0; before 0.2.8 the
 features were gated to macOS 26). Rasc itself targets macOS 15.0. Speech recognition uses Fluid Speech Pro
-in verbatim mode (plus `VoiceTranscriptSanitizer` whitespace/hallucination cleanup).
+in verbatim mode, plus `VoiceTranscriptSanitizer` cleanup of whitespace, recognizer
+artifacts and standalone hesitation fillers ("um", "uh", "éé", "hã", "euh", "ähm").
 Voice Capture opens the transcript in Scratchpad as an unfinished thought (`origin = .scratch`),
 while Dictate inserts into the focused external app via `AXSelectedText` or copies to the
 clipboard (and optionally keeps a local note with `origin = .dictation`). Refine remains a
@@ -141,10 +142,31 @@ can import that same directory through **Choose Model Folder…**.
   Captures are capped at **300 s (5 minutes)** with streaming `16 kHz` chunk compaction (`MicBuffer`).
   [Long-form follow-up](../Experiments/VoiceCapture/Round5/REPORT.md#reliability-follow-up-after-5c4e5ad),
   [300 s re-check](../Experiments/VoiceCapture/Round5/REPORT.md#300-s-re-check-after-the-leveled-whole-window-retry-2026-12-09)
+- A clip that fits one window and decodes to no words, although it holds
+  audio above the silence floor, is decoded twice more with 200 ms and 1 s of
+  leading silence. Rasc keeps the result only when both retries produce the
+  same words; otherwise the capture still ends as no speech. On 2,316 short
+  crops (0.5–2.5 s) of the Round 3 and VoiceArena fixtures, 327 first passes
+  were blank. The agreeing retries recovered 82 of them, with 83.9% of their
+  words found in the full-clip transcript, against 82.5% for ordinary
+  first-pass crops. Accepting the first non-empty retry instead recovered 204
+  at 70.2%, often as confident text in the wrong language, so it was not
+  adopted. Synthetic silence, noise, hum and click controls produced no text.
+  [Short-clip study](../Experiments/VoiceCapture/Round5/REPORT.md#short-clip-blank-recovery)
 - The pinned batch path uses no streaming decoder or vocabulary rescoring.
-  `VoiceTranscriptSanitizer.clean` normalizes spacing and strips
-  isolated ASR filler/hallucination artifacts; Scratchpad and Dictate remain
-  verbatim. Refine is invoked separately by the user. Recognition diagnostics
+  `VoiceTranscriptSanitizer.clean` normalizes spacing, strips recognizer
+  artifacts and removes standalone hesitation fillers, together with the pause
+  commas or ellipses attached to them, recapitalizing a sentence that started
+  with one. Sounds that are never words (EN "um"/"uh"/"uhm"/"erm"/"hmm",
+  PT "éé", DE "äh"/"ähm", FR "euh", IT "ehm", elongated "ehh") are removed
+  anywhere. "um", "hm", "eh", "hã", "ahn" and "hum" are also real words or
+  questions ("um carro", "um 5 Uhr", "I hum", "¿eh?", "hã?"), so they are
+  removed only when set off by punctuation, as in "Um, so…". Discourse and
+  uncertainty words ("like", "so", "tipo", "bueno", "maybe", "talvez",
+  "quizás"), hyphenated answers ("uh-huh", "mm-hmm"), quoted mentions and
+  identifiers stay. Removal applies to Voice to Scratchpad and Dictate alike,
+  with no setting. Every other word stays verbatim. Refine is invoked
+  separately by the user. Recognition diagnostics
   record timing only. For current metrics see:
   - Round 4 FLEURS (`5.354%` pooled WER, `69.90 ms` p50 warm): `Experiments/VoiceCapture/Round4/RESULTS.md`.
   - Historical engine comparisons, software timing endpoints and the final reliability follow-up have separate provenance. [Voice evidence](evidence/voice-competitive-web-data.json)
