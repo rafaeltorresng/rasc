@@ -1,0 +1,2441 @@
+[
+ {
+  "id": "en01-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en01-samantha.wav",
+  "reference": "Can you move the Supabase migration to Vercel before Friday?",
+  "seconds": 3.676
+ },
+ {
+  "id": "en01-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en01-daniel.wav",
+  "reference": "Can you move the Supabase migration to Vercel before Friday?",
+  "seconds": 3.764
+ },
+ {
+  "id": "en01-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en01-karen.wav",
+  "reference": "Can you move the Supabase migration to Vercel before Friday?",
+  "seconds": 3.673
+ },
+ {
+  "id": "en01-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en01-rishi.wav",
+  "reference": "Can you move the Supabase migration to Vercel before Friday?",
+  "seconds": 3.711
+ },
+ {
+  "id": "en01-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en01-moira.wav",
+  "reference": "Can you move the Supabase migration to Vercel before Friday?",
+  "seconds": 3.754
+ },
+ {
+  "id": "en02-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en02-samantha.wav",
+  "reference": "Siobhan said the Kubernetes cluster in Jakarta is still failing health checks.",
+  "seconds": 4.418
+ },
+ {
+  "id": "en02-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en02-daniel.wav",
+  "reference": "Siobhan said the Kubernetes cluster in Jakarta is still failing health checks.",
+  "seconds": 4.844
+ },
+ {
+  "id": "en02-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en02-karen.wav",
+  "reference": "Siobhan said the Kubernetes cluster in Jakarta is still failing health checks.",
+  "seconds": 4.595
+ },
+ {
+  "id": "en02-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en02-rishi.wav",
+  "reference": "Siobhan said the Kubernetes cluster in Jakarta is still failing health checks.",
+  "seconds": 4.891
+ },
+ {
+  "id": "en02-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en02-moira.wav",
+  "reference": "Siobhan said the Kubernetes cluster in Jakarta is still failing health checks.",
+  "seconds": 4.766
+ },
+ {
+  "id": "en03-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en03-samantha.wav",
+  "reference": "Ask Wojciech to add the Grafana dashboard for the Nginx error rate.",
+  "seconds": 3.899
+ },
+ {
+  "id": "en03-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en03-daniel.wav",
+  "reference": "Ask Wojciech to add the Grafana dashboard for the Nginx error rate.",
+  "seconds": 3.829
+ },
+ {
+  "id": "en03-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en03-karen.wav",
+  "reference": "Ask Wojciech to add the Grafana dashboard for the Nginx error rate.",
+  "seconds": 3.987
+ },
+ {
+  "id": "en03-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en03-rishi.wav",
+  "reference": "Ask Wojciech to add the Grafana dashboard for the Nginx error rate.",
+  "seconds": 4.328
+ },
+ {
+  "id": "en03-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en03-moira.wav",
+  "reference": "Ask Wojciech to add the Grafana dashboard for the Nginx error rate.",
+  "seconds": 4.244
+ },
+ {
+  "id": "en04-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en04-samantha.wav",
+  "reference": "We should rewrite the settings page in Svelte and validate the form with Zod.",
+  "seconds": 4.158
+ },
+ {
+  "id": "en04-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en04-daniel.wav",
+  "reference": "We should rewrite the settings page in Svelte and validate the form with Zod.",
+  "seconds": 4.17
+ },
+ {
+  "id": "en04-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en04-karen.wav",
+  "reference": "We should rewrite the settings page in Svelte and validate the form with Zod.",
+  "seconds": 4.117
+ },
+ {
+  "id": "en04-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en04-rishi.wav",
+  "reference": "We should rewrite the settings page in Svelte and validate the form with Zod.",
+  "seconds": 4.576
+ },
+ {
+  "id": "en04-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en04-moira.wav",
+  "reference": "We should rewrite the settings page in Svelte and validate the form with Zod.",
+  "seconds": 4.311
+ },
+ {
+  "id": "en05-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en05-samantha.wav",
+  "reference": "Maybe Ollama is fast enough to run locally, but I'm not sure yet.",
+  "seconds": 4.168
+ },
+ {
+  "id": "en05-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en05-daniel.wav",
+  "reference": "Maybe Ollama is fast enough to run locally, but I'm not sure yet.",
+  "seconds": 4.286
+ },
+ {
+  "id": "en05-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en05-karen.wav",
+  "reference": "Maybe Ollama is fast enough to run locally, but I'm not sure yet.",
+  "seconds": 4.28
+ },
+ {
+  "id": "en05-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en05-rishi.wav",
+  "reference": "Maybe Ollama is fast enough to run locally, but I'm not sure yet.",
+  "seconds": 4.561
+ },
+ {
+  "id": "en05-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en05-moira.wav",
+  "reference": "Maybe Ollama is fast enough to run locally, but I'm not sure yet.",
+  "seconds": 4.298
+ },
+ {
+  "id": "en06-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en06-samantha.wav",
+  "reference": "Priya thinks the Prisma schema drifted from the Postgres tables.",
+  "seconds": 3.691
+ },
+ {
+  "id": "en06-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en06-daniel.wav",
+  "reference": "Priya thinks the Prisma schema drifted from the Postgres tables.",
+  "seconds": 3.842
+ },
+ {
+  "id": "en06-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en06-karen.wav",
+  "reference": "Priya thinks the Prisma schema drifted from the Postgres tables.",
+  "seconds": 3.816
+ },
+ {
+  "id": "en06-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en06-rishi.wav",
+  "reference": "Priya thinks the Prisma schema drifted from the Postgres tables.",
+  "seconds": 3.991
+ },
+ {
+  "id": "en06-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en06-moira.wav",
+  "reference": "Priya thinks the Prisma schema drifted from the Postgres tables.",
+  "seconds": 3.851
+ },
+ {
+  "id": "en07-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en07-samantha.wav",
+  "reference": "Remind me to call Nguyen about the Tauri build on Thursday.",
+  "seconds": 3.306
+ },
+ {
+  "id": "en07-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en07-daniel.wav",
+  "reference": "Remind me to call Nguyen about the Tauri build on Thursday.",
+  "seconds": 3.543
+ },
+ {
+  "id": "en07-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en07-karen.wav",
+  "reference": "Remind me to call Nguyen about the Tauri build on Thursday.",
+  "seconds": 3.45
+ },
+ {
+  "id": "en07-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en07-rishi.wav",
+  "reference": "Remind me to call Nguyen about the Tauri build on Thursday.",
+  "seconds": 3.714
+ },
+ {
+  "id": "en07-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en07-moira.wav",
+  "reference": "Remind me to call Nguyen about the Tauri build on Thursday.",
+  "seconds": 3.671
+ },
+ {
+  "id": "en08-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en08-samantha.wav",
+  "reference": "The GraphQL gateway times out when Datadog tracing is enabled.",
+  "seconds": 4.106
+ },
+ {
+  "id": "en08-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en08-daniel.wav",
+  "reference": "The GraphQL gateway times out when Datadog tracing is enabled.",
+  "seconds": 4.278
+ },
+ {
+  "id": "en08-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en08-karen.wav",
+  "reference": "The GraphQL gateway times out when Datadog tracing is enabled.",
+  "seconds": 4.085
+ },
+ {
+  "id": "en08-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en08-rishi.wav",
+  "reference": "The GraphQL gateway times out when Datadog tracing is enabled.",
+  "seconds": 4.296
+ },
+ {
+  "id": "en08-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en08-moira.wav",
+  "reference": "The GraphQL gateway times out when Datadog tracing is enabled.",
+  "seconds": 4.298
+ },
+ {
+  "id": "en09-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en09-samantha.wav",
+  "reference": "Aoife wants Rasc to keep notes in SQLite, not in the cloud.",
+  "seconds": 3.975
+ },
+ {
+  "id": "en09-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en09-daniel.wav",
+  "reference": "Aoife wants Rasc to keep notes in SQLite, not in the cloud.",
+  "seconds": 4.145
+ },
+ {
+  "id": "en09-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en09-karen.wav",
+  "reference": "Aoife wants Rasc to keep notes in SQLite, not in the cloud.",
+  "seconds": 4.244
+ },
+ {
+  "id": "en09-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en09-rishi.wav",
+  "reference": "Aoife wants Rasc to keep notes in SQLite, not in the cloud.",
+  "seconds": 4.386
+ },
+ {
+  "id": "en09-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en09-moira.wav",
+  "reference": "Aoife wants Rasc to keep notes in SQLite, not in the cloud.",
+  "seconds": 4.245
+ },
+ {
+  "id": "en10-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en10-samantha.wav",
+  "reference": "Maya Chen is flying from Austin to Fortaleza next week.",
+  "seconds": 3.536
+ },
+ {
+  "id": "en10-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en10-daniel.wav",
+  "reference": "Maya Chen is flying from Austin to Fortaleza next week.",
+  "seconds": 3.787
+ },
+ {
+  "id": "en10-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en10-karen.wav",
+  "reference": "Maya Chen is flying from Austin to Fortaleza next week.",
+  "seconds": 3.671
+ },
+ {
+  "id": "en10-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en10-rishi.wav",
+  "reference": "Maya Chen is flying from Austin to Fortaleza next week.",
+  "seconds": 3.969
+ },
+ {
+  "id": "en10-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en10-moira.wav",
+  "reference": "Maya Chen is flying from Austin to Fortaleza next week.",
+  "seconds": 3.739
+ },
+ {
+  "id": "en11-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en11-samantha.wav",
+  "reference": "Check whether GRDB handles the migration before we ship.",
+  "seconds": 3.68
+ },
+ {
+  "id": "en11-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en11-daniel.wav",
+  "reference": "Check whether GRDB handles the migration before we ship.",
+  "seconds": 3.737
+ },
+ {
+  "id": "en11-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en11-karen.wav",
+  "reference": "Check whether GRDB handles the migration before we ship.",
+  "seconds": 3.757
+ },
+ {
+  "id": "en11-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en11-rishi.wav",
+  "reference": "Check whether GRDB handles the migration before we ship.",
+  "seconds": 3.728
+ },
+ {
+  "id": "en11-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en11-moira.wav",
+  "reference": "Check whether GRDB handles the migration before we ship.",
+  "seconds": 3.737
+ },
+ {
+  "id": "en12-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en12-samantha.wav",
+  "reference": "Joaquim asked if FluidAudio can run on the Neural Engine.",
+  "seconds": 3.535
+ },
+ {
+  "id": "en12-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en12-daniel.wav",
+  "reference": "Joaquim asked if FluidAudio can run on the Neural Engine.",
+  "seconds": 3.888
+ },
+ {
+  "id": "en12-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en12-karen.wav",
+  "reference": "Joaquim asked if FluidAudio can run on the Neural Engine.",
+  "seconds": 3.572
+ },
+ {
+  "id": "en12-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en12-rishi.wav",
+  "reference": "Joaquim asked if FluidAudio can run on the Neural Engine.",
+  "seconds": 3.893
+ },
+ {
+  "id": "en12-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en12-moira.wav",
+  "reference": "Joaquim asked if FluidAudio can run on the Neural Engine.",
+  "seconds": 3.684
+ },
+ {
+  "id": "en13-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en13-samantha.wav",
+  "reference": "Tell Marcus the FastAPI service needs a Pydantic upgrade.",
+  "seconds": 3.778
+ },
+ {
+  "id": "en13-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en13-daniel.wav",
+  "reference": "Tell Marcus the FastAPI service needs a Pydantic upgrade.",
+  "seconds": 3.968
+ },
+ {
+  "id": "en13-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en13-karen.wav",
+  "reference": "Tell Marcus the FastAPI service needs a Pydantic upgrade.",
+  "seconds": 3.906
+ },
+ {
+  "id": "en13-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en13-rishi.wav",
+  "reference": "Tell Marcus the FastAPI service needs a Pydantic upgrade.",
+  "seconds": 3.783
+ },
+ {
+  "id": "en13-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en13-moira.wav",
+  "reference": "Tell Marcus the FastAPI service needs a Pydantic upgrade.",
+  "seconds": 4.156
+ },
+ {
+  "id": "en14-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "$SCRATCH/fx/synthetic/en14-samantha.wav",
+  "reference": "I'm meeting Thiago and Okafor in Jakarta to talk about Supabase pricing.",
+  "seconds": 4.485
+ },
+ {
+  "id": "en14-daniel",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Daniel",
+  "audio": "$SCRATCH/fx/synthetic/en14-daniel.wav",
+  "reference": "I'm meeting Thiago and Okafor in Jakarta to talk about Supabase pricing.",
+  "seconds": 4.778
+ },
+ {
+  "id": "en14-karen",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Karen",
+  "audio": "$SCRATCH/fx/synthetic/en14-karen.wav",
+  "reference": "I'm meeting Thiago and Okafor in Jakarta to talk about Supabase pricing.",
+  "seconds": 4.621
+ },
+ {
+  "id": "en14-rishi",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Rishi",
+  "audio": "$SCRATCH/fx/synthetic/en14-rishi.wav",
+  "reference": "I'm meeting Thiago and Okafor in Jakarta to talk about Supabase pricing.",
+  "seconds": 5.027
+ },
+ {
+  "id": "en14-moira",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Moira",
+  "audio": "$SCRATCH/fx/synthetic/en14-moira.wav",
+  "reference": "I'm meeting Thiago and Okafor in Jakarta to talk about Supabase pricing.",
+  "seconds": 4.852
+ },
+ {
+  "id": "pt01-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "$SCRATCH/fx/synthetic/pt01-luciana.wav",
+  "reference": "Preciso subir a migração do Supabase na Vercel antes de sexta.",
+  "seconds": 4.639
+ },
+ {
+  "id": "pt01-flo-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt01-flo-pt.wav",
+  "reference": "Preciso subir a migração do Supabase na Vercel antes de sexta.",
+  "seconds": 4.368
+ },
+ {
+  "id": "pt01-reed-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt01-reed-pt.wav",
+  "reference": "Preciso subir a migração do Supabase na Vercel antes de sexta.",
+  "seconds": 4.37
+ },
+ {
+  "id": "pt02-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "$SCRATCH/fx/synthetic/pt02-luciana.wav",
+  "reference": "A Lívia vai encontrar o João Siqueira em Fortaleza na quinta.",
+  "seconds": 4.407
+ },
+ {
+  "id": "pt02-flo-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt02-flo-pt.wav",
+  "reference": "A Lívia vai encontrar o João Siqueira em Fortaleza na quinta.",
+  "seconds": 3.914
+ },
+ {
+  "id": "pt02-reed-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt02-reed-pt.wav",
+  "reference": "A Lívia vai encontrar o João Siqueira em Fortaleza na quinta.",
+  "seconds": 3.915
+ },
+ {
+  "id": "pt03-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "$SCRATCH/fx/synthetic/pt03-luciana.wav",
+  "reference": "O cluster de Kubernetes em Jakarta ainda está falhando, eu acho.",
+  "seconds": 4.967
+ },
+ {
+  "id": "pt03-flo-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt03-flo-pt.wav",
+  "reference": "O cluster de Kubernetes em Jakarta ainda está falhando, eu acho.",
+  "seconds": 4.375
+ },
+ {
+  "id": "pt03-reed-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt03-reed-pt.wav",
+  "reference": "O cluster de Kubernetes em Jakarta ainda está falhando, eu acho.",
+  "seconds": 4.383
+ },
+ {
+  "id": "pt04-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "$SCRATCH/fx/synthetic/pt04-luciana.wav",
+  "reference": "Pede pro Thiago olhar o dashboard do Grafana amanhã cedo.",
+  "seconds": 4.134
+ },
+ {
+  "id": "pt04-flo-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt04-flo-pt.wav",
+  "reference": "Pede pro Thiago olhar o dashboard do Grafana amanhã cedo.",
+  "seconds": 4.002
+ },
+ {
+  "id": "pt04-reed-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt04-reed-pt.wav",
+  "reference": "Pede pro Thiago olhar o dashboard do Grafana amanhã cedo.",
+  "seconds": 3.999
+ },
+ {
+  "id": "pt05-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "$SCRATCH/fx/synthetic/pt05-luciana.wav",
+  "reference": "Não sei se o Ollama roda rápido o bastante no meu Mac.",
+  "seconds": 4.074
+ },
+ {
+  "id": "pt05-flo-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt05-flo-pt.wav",
+  "reference": "Não sei se o Ollama roda rápido o bastante no meu Mac.",
+  "seconds": 3.645
+ },
+ {
+  "id": "pt05-reed-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt05-reed-pt.wav",
+  "reference": "Não sei se o Ollama roda rápido o bastante no meu Mac.",
+  "seconds": 3.644
+ },
+ {
+  "id": "pt06-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "$SCRATCH/fx/synthetic/pt06-luciana.wav",
+  "reference": "O Joaquim quer trocar o Postgres por SQLite no app.",
+  "seconds": 4.064
+ },
+ {
+  "id": "pt06-flo-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt06-flo-pt.wav",
+  "reference": "O Joaquim quer trocar o Postgres por SQLite no app.",
+  "seconds": 3.664
+ },
+ {
+  "id": "pt06-reed-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt06-reed-pt.wav",
+  "reference": "O Joaquim quer trocar o Postgres por SQLite no app.",
+  "seconds": 3.665
+ },
+ {
+  "id": "pt07-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "$SCRATCH/fx/synthetic/pt07-luciana.wav",
+  "reference": "Vou mandar o relatório do Datadog pro Wojciech hoje à noite.",
+  "seconds": 4.223
+ },
+ {
+  "id": "pt07-flo-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt07-flo-pt.wav",
+  "reference": "Vou mandar o relatório do Datadog pro Wojciech hoje à noite.",
+  "seconds": 3.953
+ },
+ {
+  "id": "pt07-reed-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt07-reed-pt.wav",
+  "reference": "Vou mandar o relatório do Datadog pro Wojciech hoje à noite.",
+  "seconds": 3.953
+ },
+ {
+  "id": "pt08-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "$SCRATCH/fx/synthetic/pt08-luciana.wav",
+  "reference": "A Priya disse que o Rasc salva tudo localmente.",
+  "seconds": 3.631
+ },
+ {
+  "id": "pt08-flo-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt08-flo-pt.wav",
+  "reference": "A Priya disse que o Rasc salva tudo localmente.",
+  "seconds": 3.505
+ },
+ {
+  "id": "pt08-reed-pt",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/pt08-reed-pt.wav",
+  "reference": "A Priya disse que o Rasc salva tudo localmente.",
+  "seconds": 3.507
+ },
+ {
+  "id": "mx01-luciana",
+  "set": "synthetic",
+  "group": "mix",
+  "voice": "Luciana",
+  "audio": "$SCRATCH/fx/synthetic/mx01-luciana.wav",
+  "reference": "A gente precisa do FastAPI com Pydantic, mas don't ship it yet.",
+  "seconds": 5.088
+ },
+ {
+  "id": "mx01-flo-pt",
+  "set": "synthetic",
+  "group": "mix",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/mx01-flo-pt.wav",
+  "reference": "A gente precisa do FastAPI com Pydantic, mas don't ship it yet.",
+  "seconds": 4.932
+ },
+ {
+  "id": "mx02-luciana",
+  "set": "synthetic",
+  "group": "mix",
+  "voice": "Luciana",
+  "audio": "$SCRATCH/fx/synthetic/mx02-luciana.wav",
+  "reference": "O Nguyen falou que o Tailwind quebrou o layout no Svelte.",
+  "seconds": 4.229
+ },
+ {
+  "id": "mx02-flo-pt",
+  "set": "synthetic",
+  "group": "mix",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/mx02-flo-pt.wav",
+  "reference": "O Nguyen falou que o Tailwind quebrou o layout no Svelte.",
+  "seconds": 3.766
+ },
+ {
+  "id": "mx03-luciana",
+  "set": "synthetic",
+  "group": "mix",
+  "voice": "Luciana",
+  "audio": "$SCRATCH/fx/synthetic/mx03-luciana.wav",
+  "reference": "Manda pro Okafor o link do Figma e do Supabase.",
+  "seconds": 3.449
+ },
+ {
+  "id": "mx03-flo-pt",
+  "set": "synthetic",
+  "group": "mix",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "$SCRATCH/fx/synthetic/mx03-flo-pt.wav",
+  "reference": "Manda pro Okafor o link do Figma e do Supabase.",
+  "seconds": 3.387
+ },
+ {
+  "id": "ctl-en-clip",
+  "set": "controls",
+  "group": "en",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/en-clip.wav",
+  "reference": "Don't deploy yet.",
+  "seconds": 1.3877
+ },
+ {
+  "id": "ctl-en-uncertain",
+  "set": "controls",
+  "group": "en",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/en-uncertain.wav",
+  "reference": "I was thinking that maybe we should simplify the onboarding, but I'm not entirely sure yet.",
+  "seconds": 5.2884
+ },
+ {
+  "id": "ctl-en-think",
+  "set": "controls",
+  "group": "en",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/en-think.wav",
+  "reference": "Um, the reason I keep coming back to this is, maybe the queue looks slow because we're measuring the wrong thing. I started by counting jobs, but the actual delay seems to be between retries. I need to think about what happens if the machine goes to sleep, and whether we can keep the same behavior after it wakes up.",
+  "seconds": 21.3296
+ },
+ {
+  "id": "ctl-en-correct",
+  "set": "controls",
+  "group": "en",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/en-correct.wav",
+  "reference": "Ask Maya Chen on Friday. Uh, no, I mean Monday the twenty-third, if she's back by then.",
+  "seconds": 6.8456
+ },
+ {
+  "id": "ctl-en-literal",
+  "set": "controls",
+  "group": "en",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/en-literal.wav",
+  "reference": "Version two point zero point seven, error four oh three, and a timeout of one hundred and eighty milliseconds.",
+  "seconds": 6.622
+ },
+ {
+  "id": "ctl-en-url",
+  "set": "controls",
+  "group": "en",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/en-url.wav",
+  "reference": "Look at docs dot example dot org slash queues question mark page equals two.",
+  "seconds": 4.8887
+ },
+ {
+  "id": "ctl-en-fragment",
+  "set": "controls",
+  "group": "en",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/en-fragment.wav",
+  "reference": "The duplicate row is probably from, um, when we…",
+  "seconds": 3.5224
+ },
+ {
+  "id": "ctl-pt-clip",
+  "set": "controls",
+  "group": "pt",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/pt-clip.wav",
+  "reference": "Não apaga isso.",
+  "seconds": 1.5568
+ },
+ {
+  "id": "ctl-pt-maybe",
+  "set": "controls",
+  "group": "pt",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/pt-maybe.wav",
+  "reference": "Acho que talvez seja a migração, mas não tenho certeza.",
+  "seconds": 4.3429
+ },
+ {
+  "id": "ctl-pt-names",
+  "set": "controls",
+  "group": "pt",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/pt-names.wav",
+  "reference": "A Lívia vai encontrar o João Siqueira em Fortaleza no dia vinte e três de novembro, às quinze e quarenta.",
+  "seconds": 7.1941
+ },
+ {
+  "id": "ctl-pt-correct",
+  "set": "controls",
+  "group": "pt",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/pt-correct.wav",
+  "reference": "Pedir três cafés, não, dois cafés e um chá, se a Marina vier.",
+  "seconds": 6.0557
+ },
+ {
+  "id": "ctl-pt-thinking",
+  "set": "controls",
+  "group": "pt",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/pt-thinking.wav",
+  "reference": "Então, eu fiquei pensando no que a Camila falou sobre o começo da história. Talvez a primeira cena dê detalhes demais antes de aparecer a personagem. Eu queria deixar a cena mais quieta, mas também não quero tirar a referência ao mercado, porque ela explica por que a mãe chegou tarde.",
+  "seconds": 22.2599
+ },
+ {
+  "id": "ctl-pt-fragment",
+  "set": "controls",
+  "group": "pt",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/pt-fragment.wav",
+  "reference": "Aquele outro jeito de guardar, ah, deixa eu lembrar…",
+  "seconds": 4.0184
+ },
+ {
+  "id": "ctl-mix-worker",
+  "set": "controls",
+  "group": "mix",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/mix-worker.wav",
+  "reference": "Precisamos revisar a race condition no worker antes de fazer o deploy, mas não sei se esse é realmente o problema.",
+  "seconds": 7.9893
+ },
+ {
+  "id": "ctl-mix-sql",
+  "set": "controls",
+  "group": "mix",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/mix-sql.wav",
+  "reference": "Talvez seja o cache do SQLite, porque o fallback mudou depois do rollback.",
+  "seconds": 5.7194
+ },
+ {
+  "id": "ctl-mix-switch",
+  "set": "controls",
+  "group": "mix",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/mix-switch.wav",
+  "reference": "Se o bug voltar amanhã, lembra do que a Maya disse: don't retry the job before the timeout. Mas eu ainda não sei se vale a pena.",
+  "seconds": 9.3362
+ },
+ {
+  "id": "ctl-en-noise",
+  "set": "controls",
+  "group": "en",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/en-noise.wav",
+  "reference": "I was thinking that maybe we should simplify the onboarding, but I'm not entirely sure yet.",
+  "seconds": 5.2884
+ },
+ {
+  "id": "ctl-pt-noise",
+  "set": "controls",
+  "group": "pt",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/pt-noise.wav",
+  "reference": "Acho que talvez seja a migração, mas não tenho certeza.",
+  "seconds": 4.3429
+ },
+ {
+  "id": "ctl-en-boundary",
+  "set": "controls",
+  "group": "en",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/en-boundary.wav",
+  "reference": "Don't deploy yet.",
+  "seconds": 1.0377
+ },
+ {
+  "id": "ctl-pt-boundary",
+  "set": "controls",
+  "group": "pt",
+  "voice": "Samantha/Luciana",
+  "audio": "$SCRATCH/fx/controls/pt-boundary.wav",
+  "reference": "Não apaga isso.",
+  "seconds": 1.2068
+ },
+ {
+  "id": "dict_0007",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "37861",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0007.wav",
+  "reference": "Write a docstring for this function that explains what it returns and what happens when the input list is empty. Keep it short and use Google style.",
+  "seconds": 11.093
+ },
+ {
+  "id": "dict_0008",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "74259",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0008.wav",
+  "reference": "Write a short out of office message saying I'm away until January sixth and to contact Priya Raman at priya dot raman at northwind dot io for anything urgent.",
+  "seconds": 11.377
+ },
+ {
+  "id": "dict_0014",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "40358",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0014.wav",
+  "reference": "I'm on the checkout v two feature branch, how do I undo my last git commit but keep the changes staged? Actually no, the last three commits, not just one.",
+  "seconds": 15.969
+ },
+ {
+  "id": "dict_0023",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "37861",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0023.wav",
+  "reference": "I need a quick variance explanation for the October budget report. Marketing spent sixty two thousand against a budget of fifty five thousand, so we're over by seven thousand, wait no, the budget was fifty eight, so we're over by four thousand. Most of it was the trade show in Austin. Write two or three sentences I can drop into the report for the CFO, and keep it neutral.",
+  "seconds": 26.656
+ },
+ {
+  "id": "dict_0024",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "33469",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0024.wav",
+  "reference": "Ok so in billing dot ts the calculate prorated amount function returns NaN whenever a subscription starts on the thirty first, and I'm pretty sure it's the date math on plan dot start date. Can you rewrite it with date fns and add a unit test that goes from January thirty first to February twenty eighth? Oh and we're on date fns version three so don't use the old imports.",
+  "seconds": 27.515
+ },
+ {
+  "id": "dict_0039",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "79217",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0039.wav",
+  "reference": "The unit tests for the invoice parser started failing after I merged Priya's branch. Can you figure out which of her changes broke them and explain why?",
+  "seconds": 10.12
+ },
+ {
+  "id": "dict_0041",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "61187",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0041.wav",
+  "reference": "Pull the hard coded feature flags out of the checkout page and read them from the config service like we do everywhere else.",
+  "seconds": 11.079
+ },
+ {
+  "id": "dict_0042",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "14580",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0042.wav",
+  "reference": "For the comment form, trim the whitespace, block empty submissions, disable the button while it's posting, and clear the field when it succeeds.",
+  "seconds": 11.239
+ },
+ {
+  "id": "dict_0048",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "33814",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0048.wav",
+  "reference": "Look at the flaky upload test, the one that times out on CI, figure out why and fix it, and then run it a bunch of times in a row so we know it's actually stable.",
+  "seconds": 14.506
+ },
+ {
+  "id": "dict_0053",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "74259",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0053.wav",
+  "reference": "Look at the Swift crash report I dropped in the chat. It's crashing in the feed view controller when the user scrolls really fast, and it looks like an index out of range. This started in build four point two, wait, no, four point three, when we added the prefetching. Can you find where we're reading from the array after it's been reloaded and make that safe? Don't rewrite the whole data source, just fix the race.",
+  "seconds": 23.446
+ },
+ {
+  "id": "dict_0060",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "66948",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0060.wav",
+  "reference": "Move the, move the budget section above the timeline.",
+  "seconds": 6.04
+ },
+ {
+  "id": "dict_0063",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "35092",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0063.wav",
+  "reference": "Closing line for the newsletter. As always, if you have a story idea or just want to say hi, reply to this email and it'll come straight to me.",
+  "seconds": 10.72
+ },
+ {
+  "id": "dict_0066",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "58567",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0066.wav",
+  "reference": "Agenda for the parent volunteer meeting. Introductions, review last year's fall festival, assign booth leads, and open floor for questions at the end.",
+  "seconds": 12.28
+ },
+ {
+  "id": "dict_0069",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "84105",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0069.wav",
+  "reference": "Recipe from Aunt Rosa for the flan. Three eggs, one can of condensed milk, one can of evaporated milk, a teaspoon of vanilla, and bake at three fifty for fifty minutes in a water bath.",
+  "seconds": 13.815
+ },
+ {
+  "id": "dict_0077",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "31500",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0077.wav",
+  "reference": "Q four budget review. Marketing's at sixty two percent of their annual spend and there's ten weeks left. The Austin trade show booth came in at fourteen thousand two hundred, which is about three grand over the estimate. Jordan Okafor wants to move eight thousand from events into paid search for December, and finance needs the revised forecast by Friday, November sixth. Tracking sheet's in the shared drive under budget slash twenty twenty six.",
+  "seconds": 26.859
+ },
+ {
+  "id": "dict_0083",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "52246",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0083.wav",
+  "reference": "Hey, just wanted to say great job on the presentation today. The client clearly loved it, and you handled their questions really well.",
+  "seconds": 7.517
+ },
+ {
+  "id": "dict_0087",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "66948",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0087.wav",
+  "reference": "Hi, for the plumber visit, I'll leave the spare key at the front desk, sorry, with my neighbor across the hall, the desk closes early on Sundays. Thanks.",
+  "seconds": 11.999
+ },
+ {
+  "id": "dict_0097",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "71862",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0097.wav",
+  "reference": "Hi everyone, couple reminders for the tournament this weekend. Get the players there well before their first game, and send them with a water bottle, sunscreen, and both jerseys. Parking at the complex fills up fast so carpool if you can. Oh and we're doing a team lunch between games, so pack something or bring cash for the food trucks. Thanks, and go Hornets!",
+  "seconds": 21.36
+ },
+ {
+  "id": "dict_0103",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "33814",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0103.wav",
+  "reference": "Hi Owen, so the export feature we promised for this month is going to slip a bit. We found a problem with how large files get, you know, get handled, and we'd rather fix that properly than ship something that breaks on your biggest accounts. I'm thinking it's more like, like a two week delay. I'll keep you posted as we get closer, and sorry for the change.",
+  "seconds": 25.64
+ },
+ {
+  "id": "dict_0108",
+  "set": "voicearena",
+  "group": "long_form",
+  "voice": "13660",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0108.wav",
+  "reference": "Hey everyone, I want to say something about the last couple of weeks before we go into planning tomorrow. I know a lot of you have been working late and picking up weekend stuff to get the launch out, and I see it, and I'm really grateful. But I also think we've, I think I've let it go on too long. When I look at the board, we're basically treating every request from sales like it's urgent, and that's on me for not pushing back. So here's what I want to try. Tomorrow I'm going to bring the full list of open asks and we're going to sort them together into what has to ship this month and what can wait. Anything that doesn't make the first bucket, I'll go have the conversation with sales myself, you don't have to. I also want people to actually take the comp days for the weekends you worked. Like, please don't just let them disappear. Put them on the calendar in the next two weeks and I'll make sure coverage is handled. If anyone wants to talk about workload one on one before tomorrow, my door's open, or just DM me. Thanks for everything, seriously.",
+  "seconds": 51.76
+ },
+ {
+  "id": "dict_0119",
+  "set": "voicearena",
+  "group": "long_form",
+  "voice": "76491",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0119.wav",
+  "reference": "Hi Mr. Castellano, I'm writing about the lease renewal notice you left for unit four B at twenty nine fifteen Linden Street. And first off, thank you for getting the heater fixed so fast last winter, I really appreciated that. I'd like to stay another year, but I wanted to talk about the new rent. The notice has it going from sixteen seventy five to nineteen hundred a month, which is about a thirteen percent jump. I looked at similar two bedrooms around here on Zillow and most of them are listed somewhere between seventeen hundred and seventeen fifty. I've paid on time every month for three years and never had a complaint, and honestly I think a reliable tenant probably saves you more than the difference. Would you consider seventeen fifty a month on a twelve month lease? And I'd be open to an eighteen month lease too if that makes it easier on your end. The notice says you need an answer by December first, so I wanted to get in touch early. I'm around most evenings after six if you'd rather just talk on the phone, my number's three one two, five five five, zero one six four. Thanks for considering it. Best, Alicia Moreno",
+  "seconds": 85.76
+ },
+ {
+  "id": "dict_0124",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "55821",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0124.wav",
+  "reference": "Did you, did you feed the dog yet?",
+  "seconds": 4.359
+ },
+ {
+  "id": "dict_0138",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "93152",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0138.wav",
+  "reference": "Did you, did you take the trash out already? It's like totally overflowing and pickup is tomorrow morning.",
+  "seconds": 10.646
+ },
+ {
+  "id": "dict_0152",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "50959",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0152.wav",
+  "reference": "Running like ten minutes late to standup.",
+  "seconds": 3.128
+ },
+ {
+  "id": "dict_0161",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "27138",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0161.wav",
+  "reference": "I'm going to be out the rest of the afternoon for a family thing. I'll check messages tonight if anything's urgent.",
+  "seconds": 7.248
+ },
+ {
+  "id": "dict_0168",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "86695",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0168.wav",
+  "reference": "Thanks for jumping on that customer call with me. I was a little nervous, but having you there to answer the technical questions really helped.",
+  "seconds": 9.346
+ },
+ {
+  "id": "dict_0170",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "73292",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0170.wav",
+  "reference": "The staging environment is back up. Turns out it was an expired certificate, so I renewed it and set a reminder for next time.",
+  "seconds": 9.752
+ },
+ {
+  "id": "dict_0173",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "63550",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0173.wav",
+  "reference": "Can you, like, send me the login for the Northwind portal? The username should be ops at northwind dot io.",
+  "seconds": 10.93
+ },
+ {
+  "id": "dict_0177",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "93152",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0177.wav",
+  "reference": "Our booth at the Austin trade show is number one one two four. Setup opens at seven AM on the twelfth, so plan to get there early.",
+  "seconds": 14.303
+ },
+ {
+  "id": "dict_0179",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "72565",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0179.wav",
+  "reference": "So I talked to the customer this morning, and honestly they're, they're not upset about the delay, they just want to know what's going on. I think if we send them a short update every couple of days, like even just a quick note saying where things are, that'll go a long way. Can you set a reminder on your end too so we don't drop it?",
+  "seconds": 23.919
+ },
+ {
+  "id": "dict_0182",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "70998",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0182.wav",
+  "reference": "How do I fix a squeaky door hinge?",
+  "seconds": 5.359
+ },
+ {
+  "id": "dict_0183",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "66948",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0183.wav",
+  "reference": "Explain what a race condition is with a simple example.",
+  "seconds": 6.279
+ },
+ {
+  "id": "dict_0185",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "16274",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0185.wav",
+  "reference": "Read this policy update and tell me in plain English what actually changes for hourly employees. Skip anything that stays the same.",
+  "seconds": 7.273
+ },
+ {
+  "id": "dict_0193",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "79546",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0193.wav",
+  "reference": "can you summarize the meeting notes below into three takeaways and then a short list of open questions, and keep it tight because my manager only ever reads the first few lines",
+  "seconds": 8.858
+ },
+ {
+  "id": "dict_0204",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "73356",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0204.wav",
+  "reference": "Give me three things to do with my kids on a rainy Saturday, one that's crafty, one that's active, and one that's educational.",
+  "seconds": 10.158
+ },
+ {
+  "id": "dict_0215",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "73506",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0215.wav",
+  "reference": "Can you explain what a closure is in JavaScript, like, in plain terms? I keep, I keep seeing it come up in interviews and I still don't really get why it matters.",
+  "seconds": 12.515
+ },
+ {
+  "id": "dict_0218",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "87525",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0218.wav",
+  "reference": "Set up a new Vite project with React and TypeScript, add Tailwind, and configure path aliases so at slash points to the src folder. Give me the exact commands and every config change.",
+  "seconds": 13.28
+ },
+ {
+  "id": "dict_0228",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "55091",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0228.wav",
+  "reference": "I have a hundred and fifty dollars to spend on a beginner telescope. Compare a refractor, a Dobsonian, and a decent pair of binoculars for looking at the moon and Saturn.",
+  "seconds": 15.685
+ },
+ {
+  "id": "dict_0229",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "24101",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0229.wav",
+  "reference": "I signed up for the Twin Cities Marathon on October fourth and right now I'm running like fifteen miles a week. Can you build me a sixteen week plan that gets me there without, you know, wrecking my knees? I can only run four days a week and Sundays have to be the long run.",
+  "seconds": 16.538
+ },
+ {
+  "id": "dict_0231",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "10663",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0231.wav",
+  "reference": "I signed up for the Twin Cities Marathon on October fourth and right now I'm running like fifteen miles a week. Can you build me a sixteen week plan that gets me there without, you know, wrecking my knees? I can only run four days a week and Sundays have to be the long run.",
+  "seconds": 17.107
+ },
+ {
+  "id": "dict_0232",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "93152",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0232.wav",
+  "reference": "My Docker container keeps exiting with code one thirty seven right after startup. The image is node twenty alpine and the memory limit is five twelve megs. What's going on?",
+  "seconds": 17.351
+ },
+ {
+  "id": "dict_0235",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "29111",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0235.wav",
+  "reference": "I coordinate volunteers for a food bank and I need a short guide for first time volunteers. It should tell them what to wear, where to check in, what a typical shift looks like, and who to ask if they're unsure about something. Write it in plain friendly language, something I can print on one page and hand out at the door.",
+  "seconds": 19.799
+ },
+ {
+  "id": "dict_0239",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "24101",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0239.wav",
+  "reference": "ok so I run a small taco place and someone left us a two star review saying the wait was way too long on a Friday night, and I need to write a reply. I want to apologize but not sound defensive, and mention we were short staffed that night, and then invite them back. Keep it under a hundred words and make it sound like an actual person wrote it, not some corporation.",
+  "seconds": 21.942
+ },
+ {
+  "id": "dict_0247",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "72565",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0247.wav",
+  "reference": "I'm a high school teacher and I'm trying to decide whether to take on the department chair role next year. It comes with a small stipend but a lot more meetings, and I'm worried it'll eat into my lesson planning time. Can you help me think through the pros and cons in a structured way, and ask me a few questions first so you understand my situation better?",
+  "seconds": 23.64
+ },
+ {
+  "id": "dict_0255",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "72565",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0255.wav",
+  "reference": "So I'm hosting a game night this weekend, eight adults, and I need to figure out food. I want one big main dish that can sit out for a few hours, two snacks that aren't messy since everyone's holding cards, something for my friend who's vegan, and then a dessert I can make the night before. Oh and a shopping list grouped by store section too.",
+  "seconds": 25.32
+ },
+ {
+  "id": "dict_0257",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "46797",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0257.wav",
+  "reference": "Write a short blurb for our parks department newsletter about the fall cleanup day. It's this Saturday, starting at nine, sorry, starting at ten, at the community garden. We'll provide gloves and bags, and there'll be coffee and donuts. Ask people to sign up online so we know how many to expect, and keep it upbeat but not over the top.",
+  "seconds": 25.599
+ },
+ {
+  "id": "dict_0258",
+  "set": "voicearena",
+  "group": "ai_prompt",
+  "voice": "91632",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0258.wav",
+  "reference": "I need to write my self review for this year and I always undersell myself. I'll paste a rough list of what I did below. Turn it into a few short paragraphs that sound confident and specific, focus on impact instead of just tasks, and please don't use words like synergy or leverage because my boss will literally roll her eyes.",
+  "seconds": 25.919
+ },
+ {
+  "id": "dict_0277",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "35092",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0277.wav",
+  "reference": "What does this lock file conflict mean?",
+  "seconds": 5.08
+ },
+ {
+  "id": "dict_0279",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "80778",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0279.wav",
+  "reference": "Jest is, like, hanging after the auth tests, find the open handle.",
+  "seconds": 5.16
+ },
+ {
+  "id": "dict_0285",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "52246",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0285.wav",
+  "reference": "Just, just make the button, like, full width on mobile.",
+  "seconds": 6.42
+ },
+ {
+  "id": "dict_0292",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "16274",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0292.wav",
+  "reference": "Migrate the network layer in the Android app from Volley to Retrofit, and set the connect timeout to fifteen seconds.",
+  "seconds": 7.476
+ },
+ {
+  "id": "dict_0294",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "71862",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0294.wav",
+  "reference": "Something in the signup flow is sending the welcome email twice. Find where it's getting triggered from and make sure it only goes out once.",
+  "seconds": 7.72
+ },
+ {
+  "id": "dict_0295",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "84546",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0295.wav",
+  "reference": "Also update the README with the new command.",
+  "seconds": 7.84
+ },
+ {
+  "id": "dict_0302",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "58567",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0302.wav",
+  "reference": "Add a confirm password field to the reset password form and only enable the submit button when both fields match.",
+  "seconds": 8.8
+ },
+ {
+  "id": "dict_0308",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "87525",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0308.wav",
+  "reference": "Bump the connection pool size in the Prisma config from ten to twenty, no, twenty five, and rerun the load test.",
+  "seconds": 9.319
+ },
+ {
+  "id": "dict_0310",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "77388",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0310.wav",
+  "reference": "Upgrade the project to Node twenty, sorry, Node twenty two, and update the Dockerfile and the CI config to match.",
+  "seconds": 9.639
+ },
+ {
+  "id": "dict_0312",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "63931",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0312.wav",
+  "reference": "Can you add a dark mode toggle to the header? Just store the choice in local storage for now, we'll sync it to the account later.",
+  "seconds": 9.759
+ },
+ {
+  "id": "dict_0320",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "96559",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0320.wav",
+  "reference": "Update the pricing cards to use Tailwind instead of the old CSS module, and keep the max width at twelve eighty pixels.",
+  "seconds": 11.04
+ },
+ {
+  "id": "dict_0327",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "40358",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0327.wav",
+  "reference": "Set the rate limit on the login route to ten requests a minute, make that five, per IP, and return a four twenty nine when they hit it.",
+  "seconds": 12.881
+ },
+ {
+  "id": "dict_0329",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "72565",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0329.wav",
+  "reference": "Add structured logging to the payments webhook handler using slog, and include the event ID and the Stripe account on every line.",
+  "seconds": 13.2
+ },
+ {
+  "id": "dict_0333",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "86695",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0333.wav",
+  "reference": "Ok so clean up my local branches, anything that's already merged into main just delete it, then rebase my current branch on main and push it, but don't force push anything that's shared.",
+  "seconds": 14.303
+ },
+ {
+  "id": "dict_0334",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "63550",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0334.wav",
+  "reference": "In the Django admin can you add search on the order number and a filter by status, and show the created date in the list view too, twenty five per page.",
+  "seconds": 14.303
+ },
+ {
+  "id": "dict_0335",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "60583",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0335.wav",
+  "reference": "The Go worker is panicking with a nil map error in the rate limiter, it started with release two point fourteen, wait, two point fifteen. Can you find which commit caused it?",
+  "seconds": 14.479
+ },
+ {
+  "id": "dict_0346",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "31500",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0346.wav",
+  "reference": "Ok so in the FastAPI service, the user search endpoint is doing a full table scan. Can you add a trigram index on the users table for the name and email columns with a new Alembic migration, and then switch the query to use ILIKE so it actually hits the index? Limit results to twenty five per page. Don't change the response schema because the mobile app depends on it, and run the integration tests after.",
+  "seconds": 23.04
+ },
+ {
+  "id": "dict_0350",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "10007",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0350.wav",
+  "reference": "Ok so write a Rails migration that adds a nullable archived timestamp to the projects table plus an index on it, and then update the project model so the default scope hides archived projects, actually no, don't use a default scope, add a named scope called active instead. We're on Rails seven point one so use the newer migration syntax, and add a model spec for the scope too.",
+  "seconds": 24.299
+ },
+ {
+  "id": "dict_0351",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "87525",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0351.wav",
+  "reference": "Ok so we're moving the FastAPI app's settings over to Pydantic version two. Can you swap the old config class for a settings model that reads from env vars, same names, and have it blow up on startup if the database URL or the Redis URL is missing? Pool size defaults to ten, request timeout thirty seconds. And then fix anywhere that imports the old config.",
+  "seconds": 25.72
+ },
+ {
+  "id": "dict_0356",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "11114",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0356.wav",
+  "reference": "Okay so a few things on the payments service. The Stripe webhook handler's timing out, so bump its timeout to fifteen seconds, actually make it twenty. Then add a retry with backoff when we call the ledger API, and write a test that sends the webhook twice so we know it's idempotent. Oh and don't upgrade the Stripe library while you're in there, we're staying on version twelve for now.",
+  "seconds": 28.239
+ },
+ {
+  "id": "dict_0364",
+  "set": "voicearena",
+  "group": "code",
+  "voice": "16270",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0364.wav",
+  "reference": "The notifications dropdown refetches every time you open it, which feels slow. Can you cache the list for the session and only refetch when a new notification comes in over the websocket? Also mark them as read when the dropdown closes, not when it opens, because people are complaining that they lose track of what was new. Keep the existing unread badge logic.",
+  "seconds": 36.84
+ },
+ {
+  "id": "dict_0371",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "21192",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0371.wav",
+  "reference": "Lent the tent to my cousin, actually it was the camping stove, not the tent. He said he'd bring it back after Thanksgiving.",
+  "seconds": 7.16
+ },
+ {
+  "id": "dict_0377",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "66948",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0377.wav",
+  "reference": "Watched the sunrise from the roof of the parking garage this morning because I couldn't sleep. Weirdly peaceful. Might make it a once a month thing.",
+  "seconds": 9.239
+ },
+ {
+  "id": "dict_0380",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "29111",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0380.wav",
+  "reference": "Caption for the exhibit. These portraits were taken over one summer on the same street corner, asking strangers to tell me about the best day of their lives.",
+  "seconds": 9.479
+ },
+ {
+  "id": "dict_0381",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "38844",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0381.wav",
+  "reference": "Goals for this week. Finish the first draft of the grant section, clean out the garage, call Grandma, and get to bed before midnight at least four nights.",
+  "seconds": 9.914
+ },
+ {
+  "id": "dict_0382",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "16274",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0382.wav",
+  "reference": "Idea for the backyard. String some lights along the fence and put the old bench under the maple so there's somewhere to sit and read when it's warm out.",
+  "seconds": 9.914
+ },
+ {
+  "id": "dict_0384",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "73292",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0384.wav",
+  "reference": "Parking lot item from today's meeting. Revisit whether we still need the approval step for small purchases, since it's slowing everyone down.",
+  "seconds": 10.318
+ },
+ {
+  "id": "dict_0388",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "68838",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0388.wav",
+  "reference": "Packing for the cabin. Wool socks, the headlamp, board games, coffee filters, the cast iron pan, and bug spray even though it's supposed to be cold.",
+  "seconds": 11.377
+ },
+ {
+  "id": "dict_0389",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "11114",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0389.wav",
+  "reference": "Gift ideas for Dad. A new reading lamp, those wool slippers he keeps looking at, a framed photo from the lake, and maybe a cooking class we could take together.",
+  "seconds": 11.479
+ },
+ {
+  "id": "dict_0391",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "71862",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0391.wav",
+  "reference": "Invoice from Clearwater Print is number four four zero two, no, four four two zero, for six hundred and fifteen dollars, due on the first.",
+  "seconds": 11.639
+ },
+ {
+  "id": "dict_0392",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "72305",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0392.wav",
+  "reference": "Study plan for the certification exam. Review networking basics, redo the practice test I bombed, make flashcards for the port numbers, and schedule the real exam.",
+  "seconds": 11.906
+ },
+ {
+  "id": "dict_0399",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "95028",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0399.wav",
+  "reference": "Car stuff. The oil change is, it's due at like forty two thousand miles, and the shop on Delancey quoted eighty nine bucks for synthetic.",
+  "seconds": 12.474
+ },
+ {
+  "id": "dict_0400",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "21072",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0400.wav",
+  "reference": "Agenda for the one on one. Check in on workload, talk through the promotion criteria, get feedback on how I ran the planning meeting, and ask about conference budget.",
+  "seconds": 12.596
+ },
+ {
+  "id": "dict_0407",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "58567",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0407.wav",
+  "reference": "Stock check for the shop. We're down to, down to eight bags of the house blend, like three tins of the Earl Grey, and maybe two cases of oat milk. Reorder from Ridgeline Coffee Supply.",
+  "seconds": 16.04
+ },
+ {
+  "id": "dict_0408",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "38494",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0408.wav",
+  "reference": "Realized today that I'm happiest on days when I start with something creative. Well, not happiest exactly, calmer. I should protect mornings for that.",
+  "seconds": 16.416
+ },
+ {
+  "id": "dict_0414",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "40358",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0414.wav",
+  "reference": "Passport renewal plan before the trip. Find the old passports first, I think they're in the fire safe. Then get new photos done at the pharmacy, fill out the renewal forms online and print them, and mail everything with a check, with tracking. And set a reminder to check the status in a few weeks so we're not cutting it close.",
+  "seconds": 20.723
+ },
+ {
+  "id": "dict_0428",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "76491",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0428.wav",
+  "reference": "Draft intro for the neighborhood newsletter. This fall we're trying something new at the community garden. Instead of everyone hauling yard waste to the curb, we're setting up shared compost bins by the back gate. Anyone on the block can drop off leaves, coffee grounds and vegetable scraps. We'll have a short how to session on a Saturday morning, and if it goes well we'll keep it running through the spring.",
+  "seconds": 25.88
+ },
+ {
+  "id": "dict_0430",
+  "set": "voicearena",
+  "group": "docs_notes",
+  "voice": "29111",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0430.wav",
+  "reference": "Launch sync. Fieldbook app version two point four goes to App Store review November second, sorry, November third, because Monday's a freeze day. Pricing stays four ninety nine a month and the annual plan is forty nine ninety nine. Press embargo lifts on the tenth at nine AM Pacific. Owen Park's doing the release notes, and the landing page is fieldbook dot app slash new.",
+  "seconds": 26.16
+ },
+ {
+  "id": "dict_0455",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "80435",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0455.wav",
+  "reference": "Hi Dave, I think one of your packages got left on our porch by mistake. I brought it inside so it wouldn't get rained on, just come by whenever.",
+  "seconds": 9.319
+ },
+ {
+  "id": "dict_0461",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "74259",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0461.wav",
+  "reference": "Hey, for Mom and Dad's anniversary, I was going to, what if we split a dinner, some flowers, and, like, a framed photo from the old house? Let me know what you think.",
+  "seconds": 10.687
+ },
+ {
+  "id": "dict_0467",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "49995",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0467.wav",
+  "reference": "Hi Mark, just following up on the kitchen faucet. It's still, it's still dripping pretty much nonstop, so could you, could someone come take a look this week? Thanks.",
+  "seconds": 12.8
+ },
+ {
+  "id": "dict_0469",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "74259",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0469.wav",
+  "reference": "Hi Mia, I submitted the expense report for the Denver trip. It's report number E R dash three three one two, totaling six hundred eighteen dollars and forty cents.",
+  "seconds": 13.003
+ },
+ {
+  "id": "dict_0471",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "60583",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0471.wav",
+  "reference": "Hi, I'm following up on order N W dash four four seven two nine, which was supposed to arrive Monday. Tracking hasn't updated since the twentieth. Can you check on it?",
+  "seconds": 14.12
+ },
+ {
+  "id": "dict_0474",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "68803",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0474.wav",
+  "reference": "Hi Carlos, we got invoice number eight eight four one, but it's, I think it's showing twenty four hundred dollars instead of the twenty one hundred we agreed on. Can you send a corrected one?",
+  "seconds": 14.547
+ },
+ {
+  "id": "dict_0475",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "64254",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0475.wav",
+  "reference": "Hi, I'm, I'm returning the modem, the router, and the power cords for account eight eight two oh one four. Can I just drop them at the Elm Street store?",
+  "seconds": 14.72
+ },
+ {
+  "id": "dict_0482",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "94104",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0482.wav",
+  "reference": "Hi, starting next month my husband's schedule is changing so he'll be picking up our daughter every day instead of her taking the bus home. Is there a form we need to fill out for that, or is an email enough? And does she need one of those car tags for the pickup line, or can he just give her name at the window? Thanks for your help.",
+  "seconds": 18.72
+ },
+ {
+  "id": "dict_0487",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "21072",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0487.wav",
+  "reference": "Hi Coach, following up on what we talked about after practice. My son's been kind of discouraged about his playing time, and I told him the best thing he can do is just ask you directly what to work on. So he might come find you this week, just giving you a heads up. Thanks for all the time you put into the team.",
+  "seconds": 19.667
+ },
+ {
+  "id": "dict_0495",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "57588",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0495.wav",
+  "reference": "Hi Tom, so I know we'd talked about starting the bathroom next week, but we've, we're actually going to be out of town for a few days, so is there any chance we could push the start back? Like, even just a week would be great. Let me know what your schedule looks like and we'll make it work. Thanks, and sorry for the shuffle.",
+  "seconds": 21.32
+ },
+ {
+  "id": "dict_0496",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "68681",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0496.wav",
+  "reference": "Hi, I'd like to sign my daughter up for the SAT prep course that starts January eighth. She'd be in the Tuesday and Thursday evening group, from six to seven thirty. I saw the cost is four hundred and fifty dollars for the full eight weeks. Is there a discount if her brother signs up for the spring session too? Her name is Zoe Ramirez, and my email is d dot ramirez at example dot com.",
+  "seconds": 21.72
+ },
+ {
+  "id": "dict_0497",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "72305",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0497.wav",
+  "reference": "Hey guys, so I've been thinking about doing a reunion this summer, since it's been, like, almost ten years since graduation. I was going to, I figured we could rent a cabin somewhere for a long weekend. If you're in, reply and let me know which months work best, and I'll start looking at places.",
+  "seconds": 21.739
+ },
+ {
+  "id": "dict_0498",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "72565",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0498.wav",
+  "reference": "Hi, so for the past couple weeks there's been loud music coming from the unit above us late at night, usually way past midnight. We've tried knocking and we left a friendly note but nothing's changed. Would you be able to reach out to them? We're really not trying to cause trouble, we just need to be able to sleep.",
+  "seconds": 21.759
+ },
+ {
+  "id": "dict_0501",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "35092",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0501.wav",
+  "reference": "Hi, I'm looking at the winter break camp and had some questions before I sign up my son. What time does drop off start in the morning, can kids bring their own lunch or is it provided, and is there a discount if he only comes three days instead of the whole week? Also, do they go outside if it's cold, so I know whether to pack snow gear? Thanks.",
+  "seconds": 22.759
+ },
+ {
+  "id": "dict_0504",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "10007",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0504.wav",
+  "reference": "Hi Jordan, okay so I've attached the revised proposal for the spring campaign. It comes to eighteen thousand five hundred dollars total, that covers the three videos plus the paid social setup. We'd need it signed by March sixth to hold the April production dates, and you can sign through the link or just reply here and I'll send a fresh one. Let me know if you have questions. Rachel.",
+  "seconds": 23.486
+ },
+ {
+  "id": "dict_0505",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "93465",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0505.wav",
+  "reference": "Hey, thanks for walking me through the new onboarding flow this morning. I think the changes make a lot of sense, especially cutting that second verification step. My one concern is the welcome email going out before the account's fully set up, because that's confused customers before. Can we talk through that sometime this week? I'm pretty open tomorrow afternoon if that works.",
+  "seconds": 23.599
+ },
+ {
+  "id": "dict_0506",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "14879",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0506.wav",
+  "reference": "Hi Priya, just confirming our walkthrough at the Fremont property Tuesday the twelfth at ten AM, sorry, ten thirty, the electrician can't get there before ten. Address is forty two eighteen Mowry Avenue and you can park in the side lot. If anything changes my cell is four one five, five five five, zero one four seven. See you then, Dana.",
+  "seconds": 23.933
+ },
+ {
+  "id": "dict_0525",
+  "set": "voicearena",
+  "group": "email",
+  "voice": "38494",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0525.wav",
+  "reference": "Hi, I'm a former student and I need an official copy of my transcript sent to Lakeshore University, it's for a grad school application. I graduated in June of two thousand eighteen and my student ID was four four zero eight one two. The deadline's December fifteenth, so if it could go out in the next two weeks that'd be great. And let me know if there's a fee. Thank you, Andre Williams.",
+  "seconds": 33.97
+ },
+ {
+  "id": "dict_0533",
+  "set": "voicearena",
+  "group": "long_form",
+  "voice": "68681",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0533.wav",
+  "reference": "Okay update on the regional sales summit, since we're about six weeks out now. Venue's locked in, we're at the Lakeshore Conference Center in Milwaukee, February nineteenth and twentieth. Room block at the Harbor View Hotel is a hundred and ten rooms at a hundred sixty nine a night, and the cutoff for that rate is January twenty third, sorry, January twenty ninth, I just double checked the contract. We've got ninety four people registered so far out of about a hundred and thirty invited. Budget's eighty five thousand total and we've committed about sixty one thousand so far, mostly venue, catering, and AV. Keynote's confirmed, Dana Whitlock from Clearpath Consulting is opening the first morning at nine a m. We still need someone to lead the breakout on the new pricing model, and I'd really like that to be someone from product, not sales. Registration link is summit dot northwind dot io slash register, so please nudge anyone on your team who hasn't signed up. Gabe's handling travel reimbursements, per diem is seventy five dollars a day. I'll send the full agenda draft next Tuesday for comments.",
+  "seconds": 62.719
+ },
+ {
+  "id": "dict_0534",
+  "set": "voicearena",
+  "group": "long_form",
+  "voice": "80778",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0534.wav",
+  "reference": "Hi Denise, so quick update on the kitchen at forty two Maple Ridge Drive. The cabinets from Hartwell Millwork came in yesterday and honestly they look great, but two of the upper doors showed up in the wrong finish, so we reordered those and they're saying about ten business days, and the crew's just going to keep going on everything else in the meantime. Marco Reyes, the electrician, he's coming out Tuesday the fourteenth, no wait, Wednesday the fifteenth, to finish up the under cabinet lighting and move that outlet by the window like you wanted. Countertop templating is still the twenty second at nine a m, so somebody needs to be home to let the fabricator in. Oh and on the budget, the pot filler change order came to six hundred and forty dollars, so that puts us at thirty one thousand eight hundred and twenty total so far, and I'll send you the updated invoice tonight. If you've got questions or you want to come by and see it just give me a call, four one five, five five five, zero one three eight. Otherwise I'll check in Friday with photos. Thanks, Greg",
+  "seconds": 63.024
+ },
+ {
+  "id": "dict_0536",
+  "set": "voicearena",
+  "group": "long_form",
+  "voice": "38844",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0536.wav",
+  "reference": "Hey Marcus, I've started this email probably five times, so I'm just going to say it. I'm sorry about how things went at Mom's birthday dinner. I said some things about your job that weren't fair, and I, you know, I think I was taking out a bad week on you, which isn't an excuse. You've always been the one who shows up for the family, and I made it sound like you didn't care, and that's just not true. I've been thinking about why I get so defensive around you, and I think part of it is that I always felt like the screwup brother, and when you give advice it sounds like judgment to me even when you don't mean it that way. That's my thing to work on, not yours. I miss talking to you. We used to text every day about basketball and dumb stuff and it's been almost two months now. I'd really like to get lunch or a beer sometime soon if you're up for it, just the two of us. No pressure if you need more time. Either way, I love you and I'm proud of you, and I should say that more often. Talk soon, I hope. Your brother",
+  "seconds": 63.715
+ },
+ {
+  "id": "dict_0539",
+  "set": "voicearena",
+  "group": "long_form",
+  "voice": "79546",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0539.wav",
+  "reference": "Hey team, quick status on the billing migration since a few people asked in standup. So as of this morning we've moved about eighty five percent of active accounts off the old Paybridge setup and onto Stripe, that's roughly fourteen thousand two hundred customers. What's left is mostly annual plans with custom invoicing and Priya's working through those by hand. We did hit one real issue Monday, about three hundred accounts got double charged because the webhook retry fired before the idempotency key got saved. That's BILL dash four four one seven, refunds went out yesterday afternoon, eleven thousand six hundred and fifty dollars total, and support has a macro ready if anyone writes in. Fix is merged and deployed, and we added a Datadog alert so if it ever happens again we'll catch it within five minutes. Next milestone is shutting off the old Paybridge cron jobs on November third, and after that Jordan's team can start ripping out the legacy tables. So if you own anything that still reads from the payments legacy schema, please let me know by end of next week so we don't break you. Full write up's in the migration doc pinned in the channel.",
+  "seconds": 65.097
+ },
+ {
+  "id": "dict_0544",
+  "set": "voicearena",
+  "group": "long_form",
+  "voice": "50959",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0544.wav",
+  "reference": "Okay meeting recap for the fall food drive planning call. On the call were Lorraine Whitfield, Tomas Herrera, Kiara Bell, and me. So we confirmed the drive runs November eighth through November twenty second, and the main drop off is the Eastside Community Center at seventeen ten Harmon Avenue. Last year we got about four thousand two hundred pounds, sorry, no, three thousand nine hundred pounds, and this year we're aiming for five thousand. Tomas got Greenleaf Market to commit to a fifty dollar gift card donation for every hundred pounds we collect, capped at fifteen hundred dollars. Kiara's handling volunteer signups and she's already got twenty eight people for the two weekend shifts, but we still need drivers for the pickup route on the sixteenth. Lorraine's going to reach out to the three elementary schools about doing the classroom competitions again, since that was almost a third of last year's total. Printed flyers were two hundred and forty dollars, that comes out of the general fund. Next check in call is Thursday at six thirty p m, and if anything changes before then email me at fooddrive at eastsidehelps dot org.",
+  "seconds": 67.9
+ },
+ {
+  "id": "dict_0551",
+  "set": "voicearena",
+  "group": "long_form",
+  "voice": "55821",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0551.wav",
+  "reference": "Recap from tonight's PTA meeting, so the people who couldn't make it are in the loop. We talked about a bunch of things, so I'll go through them one at a time. The fall fundraiser did better than we expected, and the board voted to put most of it toward new library books and, you know, the rest toward the playground shade structure. The teachers asked us for more volunteers at lunch duty, especially on Fridays, because they're stretched really thin. There's a sign up sheet going around and they'd love even one shift a month. The carpool line is still a mess in the mornings. The principal is going to try a staggered drop off by grade starting after the holidays, so watch for an email about that. We also, we decided to bring back the family movie night in the gym, probably once a month in the winter, and we need someone to take the lead on organizing snacks. Last thing, a few parents raised concerns about how much homework the fourth graders are getting, and the principal agreed to bring it up at the next staff meeting and report back to us. Next meeting is in four weeks, same time, in the cafeteria.",
+  "seconds": 71.879
+ },
+ {
+  "id": "dict_0559",
+  "set": "voicearena",
+  "group": "long_form",
+  "voice": "49995",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0559.wav",
+  "reference": "Dear Mrs. Okafor, so I'm not sure you'll remember me, but I was in your eleventh grade English class a long time ago, I was the kid in the back who never turned in the reading journal on time. I've been meaning to write this for years and I'm finally just doing it. You were the first teacher who ever told me my writing was worth reading. There was this essay I threw together the night before, and you wrote a note at the bottom that said something like, this is the most honest thing you've written, keep going. And I kept that paper in a shoebox all through college and through two moves across the country. I ended up becoming a reporter, and now I edit a little paper in the town where I live, and every time some young writer comes into my office all nervous and apologizing for their draft, I think about that note and I try to do for them what you did for me. I don't think teachers hear enough about how things turn out, so I just wanted you to know. Thank you for paying attention to a kid who really wasn't making it easy. I hope you're doing well and enjoying retirement. With real gratitude, Daniel",
+  "seconds": 78.32
+ },
+ {
+  "id": "dict_0565",
+  "set": "voicearena",
+  "group": "long_form",
+  "voice": "60535",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0565.wav",
+  "reference": "Notes from the Q three budget review with finance, Thursday October twenty third. In the room were Hannah Kowalski from finance, Raj Mehta, and me. So the headline is we came in about forty one thousand under budget for the quarter, mostly because the two contractor roles didn't start until September. Hannah wants to know if we're rolling that into Q four or giving it back, and we need to tell her by November seventh. Software spend was over, we were at eighteen thousand six hundred against a plan of fifteen thousand, sorry, sixteen thousand, and that's almost all the new design tool seats we added in August. Raj thinks we can cut about a dozen seats that nobody's logged into since summer. Travel was right on target. For next year, finance wants every team to submit a draft budget in the new template by December fifth, and Hannah said they're going to be a lot stricter about justifying any headcount adds. Action items, Raj pulls the seat usage report by next Friday, I write up the rollover request, and we meet again with Hannah on November twelfth at two p m to finalize. Everybody agreed the new template is better, so at least there's that.",
+  "seconds": 90.253
+ },
+ {
+  "id": "dict_0572",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "49995",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0572.wav",
+  "reference": "Running a little late, go ahead and eat without me.",
+  "seconds": 3.4
+ },
+ {
+  "id": "dict_0578",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "25801",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0578.wav",
+  "reference": "I'm so, I'm so proud of you, babe.",
+  "seconds": 3.88
+ },
+ {
+  "id": "dict_0579",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "96559",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0579.wav",
+  "reference": "Be there at six, no, six thirty.",
+  "seconds": 3.999
+ },
+ {
+  "id": "dict_0583",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "53485",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0583.wav",
+  "reference": "Happy birthday to the best little brother ever!",
+  "seconds": 4.51
+ },
+ {
+  "id": "dict_0593",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "23161",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0593.wav",
+  "reference": "Our anniversary reservation is at Lucia's, seven fifteen.",
+  "seconds": 5.439
+ },
+ {
+  "id": "dict_0595",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "55577",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0595.wav",
+  "reference": "Garage code is four eight one nine, love you.",
+  "seconds": 5.729
+ },
+ {
+  "id": "dict_0598",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "33469",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0598.wav",
+  "reference": "Want to grab brunch Sunday, no wait, Saturday? Anywhere near you works, I'm free all morning.",
+  "seconds": 6.008
+ },
+ {
+  "id": "dict_0606",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "72565",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0606.wav",
+  "reference": "Mom's flight number is United twelve oh eight.",
+  "seconds": 7.04
+ },
+ {
+  "id": "dict_0614",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "60535",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0614.wav",
+  "reference": "Finally tried that taco place you told me about and you were so right. The al pastor was unreal. Thanks for the tip!",
+  "seconds": 8.359
+ },
+ {
+  "id": "dict_0616",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "68681",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0616.wav",
+  "reference": "Got the tickets! Section one oh four, row J. Doors open at seven, so let's meet at the bar across the street around six fifteen.",
+  "seconds": 8.44
+ },
+ {
+  "id": "dict_0618",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "20289",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0618.wav",
+  "reference": "Hi Linda, I think a package of yours got delivered to my door by mistake. It's addressed to two fourteen Maple Court. I'll leave it on your porch around six.",
+  "seconds": 8.72
+ },
+ {
+  "id": "dict_0619",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "38844",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0619.wav",
+  "reference": "It was really nice running into you at the gym this morning. We should actually get that coffee we keep talking about, just let me know what week works for you.",
+  "seconds": 8.98
+ },
+ {
+  "id": "dict_0620",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "63931",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0620.wav",
+  "reference": "Booked the vet for Pepper on Thursday at three fifteen. It's the new place on Elm Street, Doctor Okafor. Can you take her?",
+  "seconds": 8.999
+ },
+ {
+  "id": "dict_0621",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "86695",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0621.wav",
+  "reference": "Thanks for watering the plants while we're gone. Key's under the blue pot, sorry, the green one by the back steps.",
+  "seconds": 9.061
+ },
+ {
+  "id": "dict_0624",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "58567",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0624.wav",
+  "reference": "The baby finally fell asleep, please don't ring the doorbell when you get home. Just text me and I'll come open the door.",
+  "seconds": 9.44
+ },
+ {
+  "id": "dict_0629",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "77388",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0629.wav",
+  "reference": "Hi Greg, just sent the deposit, two thousand five hundred, through Zelle. The reference number is A B seven seven three nine.",
+  "seconds": 9.88
+ },
+ {
+  "id": "dict_0635",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "95028",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0635.wav",
+  "reference": "Hey, just letting you know I'll drop the rent check in the box tonight, I mean tomorrow morning, since the bank closed early. Sorry it's a day late.",
+  "seconds": 10.605
+ },
+ {
+  "id": "dict_0641",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "72565",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0641.wav",
+  "reference": "Hey, it's Megan from book club. I kind of, I wanted to ask if you're still selling that bike? My nephew's been asking for one.",
+  "seconds": 11.6
+ },
+ {
+  "id": "dict_0644",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "70998",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0644.wav",
+  "reference": "Okay for the pool, don't forget sunscreen, his goggles, a snack, and the, the blue towel, not the white one.",
+  "seconds": 12.52
+ },
+ {
+  "id": "dict_0650",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "40358",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0650.wav",
+  "reference": "Thanks again for watching the cat this week. So food's in the pantry, she gets one scoop in the morning and one at night, the litter box needs scooping every other day, and please don't let her out on the balcony because she will try. Oh and the plants by the window only need water once while we're gone. Text me if anything comes up.",
+  "seconds": 19.992
+ },
+ {
+  "id": "dict_0651",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "63550",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0651.wav",
+  "reference": "Hi! So our tomato plants went completely crazy this year and we have way more than we can eat, so I left a bag on your front step this morning with some zucchini too. If you want more just knock anytime, we're usually around in the evenings. Oh and no need to return the bag, we have a million of them.",
+  "seconds": 20.439
+ },
+ {
+  "id": "dict_0653",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "73292",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0653.wav",
+  "reference": "So I've been thinking a lot about us moving in together and I think I'm ready. I know we said we'd wait till spring but honestly I'm at your place every night anyway, and it feels kinda silly paying two rents. We can talk about it this weekend, no rush on deciding, I just wanted you to know where my head's at.",
+  "seconds": 20.68
+ },
+ {
+  "id": "dict_0663",
+  "set": "voicearena",
+  "group": "personal_messaging",
+  "voice": "38844",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0663.wav",
+  "reference": "Okay so for when your sister gets in Friday, her flight lands at four forty at O'Hare, like, terminal three. Can you, actually I'll pick her up, you just get the guest room ready. Couple things, the air mattress is in the hall closet, we need extra towels, and she's vegetarian now so maybe grab stuff for that veggie lasagna. Oh and her number changed, it's three one two, five five five, zero one four seven.",
+  "seconds": 30.923
+ },
+ {
+  "id": "dict_0676",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "57324",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0676.wav",
+  "reference": "Can someone review my doc today?",
+  "seconds": 4.239
+ },
+ {
+  "id": "dict_0677",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "72305",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0677.wav",
+  "reference": "Yes, let's, no, let's wait on that.",
+  "seconds": 4.591
+ },
+ {
+  "id": "dict_0680",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "55091",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0680.wav",
+  "reference": "Pushing the fix now, should be live in ten.",
+  "seconds": 5.201
+ },
+ {
+  "id": "dict_0683",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "73506",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0683.wav",
+  "reference": "Staging is down, restarting the API pod now.",
+  "seconds": 5.892
+ },
+ {
+  "id": "dict_0687",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "38844",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0687.wav",
+  "reference": "Can we push our one on one to later this week? I've got back to back calls today and I don't want to rush it.",
+  "seconds": 6.786
+ },
+ {
+  "id": "dict_0689",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "88839",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0689.wav",
+  "reference": "I'm going to be out the rest of the afternoon for a family thing. I'll check messages tonight if anything's urgent.",
+  "seconds": 6.907
+ },
+ {
+  "id": "dict_0693",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "13660",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0693.wav",
+  "reference": "Before you head out today, can you restock the receipt paper at both registers, check the walk-in temp, and lock the side door? Thanks.",
+  "seconds": 7.439
+ },
+ {
+  "id": "dict_0696",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "76491",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0696.wav",
+  "reference": "Before you head out today, can you restock the receipt paper at both registers, check the walk-in temp, and lock the side door? Thanks.",
+  "seconds": 7.88
+ },
+ {
+  "id": "dict_0711",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "10007",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0711.wav",
+  "reference": "Quick heads up, the Halverson account renewal is due October thirty first and they're asking for a ten percent discount. Can you loop in Marcus before we reply?",
+  "seconds": 9.224
+ },
+ {
+  "id": "dict_0721",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "25801",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0721.wav",
+  "reference": "The Hillcrest clinic's fax number changed. New one is six one nine, five five five, zero one six four, starting Monday.",
+  "seconds": 10.479
+ },
+ {
+  "id": "dict_0725",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "93465",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0725.wav",
+  "reference": "Quick heads up, the Halverson account renewal is due October thirty first and they're asking for a ten percent discount. Can you loop in Marcus before we reply?",
+  "seconds": 10.839
+ },
+ {
+  "id": "dict_0726",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "49815",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0726.wav",
+  "reference": "We should probably, let's set up a quick retro after the release. Nothing formal, just want to talk about what slowed us down.",
+  "seconds": 10.839
+ },
+ {
+  "id": "dict_0728",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "11114",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0728.wav",
+  "reference": "PR four eight two one is ready for review. It bumps react query to version five and fixes the flaky login test.",
+  "seconds": 10.999
+ },
+ {
+  "id": "dict_0729",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "58567",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0729.wav",
+  "reference": "Reminder that open enrollment closes November fourteenth. If you haven't picked a plan yet, the portal is benefits dot acme dot co.",
+  "seconds": 11.079
+ },
+ {
+  "id": "dict_0737",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "49995",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0737.wav",
+  "reference": "Room two oh four's projector is out again. I put in a ticket with IT, it's number eight eight three two, and Mr. Okafor said he'd swing by after fourth period.",
+  "seconds": 12.759
+ },
+ {
+  "id": "dict_0743",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "61187",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0743.wav",
+  "reference": "Ok so the inspection for twelve forty Birchwood Lane is Friday at ten, sorry, ten thirty, and it's Carlos Medina from Summit Home Inspections doing it, so let the sellers know.",
+  "seconds": 14.8
+ },
+ {
+  "id": "dict_0749",
+  "set": "voicearena",
+  "group": "work_chat",
+  "voice": "52246",
+  "audio": "/tmp/rasc-round5-corpora/voicearena/audio/dict_0749.wav",
+  "reference": "Hey, quick update on the new hire orientation. We're doing it in the big conference room this time, no, sorry, the training room on the first floor, because the conference room is booked for the board meeting. Everything else stays the same. Please remind your new folks to bring their ID for the badge photos, and let me know if anyone needs a parking pass.",
+  "seconds": 21.699
+ }
+]
