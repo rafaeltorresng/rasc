@@ -53,14 +53,14 @@ struct CommandPaletteView: View {
         }
         .onChange(of: session.selectedCommandIndex) { _, _ in
             if let command = session.selectedCommand() {
-                RascAccessibility.announce(command.title)
+                RascAccessibility.announce(title(for: command))
             }
         }
         .onChange(of: session.commandPaletteQuery) { _, _ in
             if session.filteredCommands.isEmpty {
                 RascAccessibility.announce("No matching commands")
             } else if let command = session.selectedCommand() {
-                RascAccessibility.announce(command.title)
+                RascAccessibility.announce(title(for: command))
             }
         }
         .onChange(of: session.destructiveConfirmationRequested) { _, requested in
@@ -120,7 +120,7 @@ struct CommandPaletteView: View {
                     }
                     .buttonStyle(.plain)
                     .id(command.id)
-                    .accessibilityLabel(command.title)
+                    .accessibilityLabel(title(for: command))
                     .accessibilityHint(
                         command == .discardNote && session.destructiveConfirmationRequested
                             ? "Press Return again to discard this note"
@@ -155,7 +155,9 @@ struct CommandPaletteView: View {
                 .frame(width: 18)
                 .accessibilityHidden(true)
 
-            Text(RascSearchMatch.highlighted(command.title, query: session.commandPaletteQuery, mark: matchMark, tokenStartOnly: false, underline: palette.preset == .custom))
+            Text(RascSearchMatch.highlighted(title(for: command), query: session.commandPaletteQuery, mark: matchMark, tokenStartOnly: false, underline: palette.preset == .custom))
+                .lineLimit(1)
+                .truncationMode(.tail)
                 .font(.system(size: noteTextSize.points(RascSurfaceMetrics.searchTitleFontSize), weight: .medium))
                 .foregroundStyle(
                     command == .discardNote
@@ -183,9 +185,21 @@ struct CommandPaletteView: View {
         )
     }
 
+    private func title(for command: PaletteCommand) -> String {
+        guard command == .refine, let instruction = session.paletteRefineInstruction else { return command.title }
+        return PaletteCommand.refineTitle(for: instruction)
+    }
+
     private func execute(_ command: PaletteCommand) {
-        session.closeCommandPalette()
+        guard command == .refine else {
+            session.closeCommandPalette()
+            onExecute(command)
+            return
+        }
+        // Refine reads any typed instruction from the palette query, then
+        // closes the palette itself.
         onExecute(command)
+        session.closeCommandPalette()
     }
 
     private func handlePaletteCommand(_ command: RascTransientFieldCommand) {

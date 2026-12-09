@@ -129,6 +129,21 @@ Selection previews show the whole note with only the selected passage replaced.
 Use original/Esc leaves the original intact. Accept suggestion persists
 only after revision/snapshot validation and supports Undo.
 
+For a one-off change, type `refine` and a short instruction in the Command Palette
+(for example `refine shorter`, `refine more formal`, `refine in English` or
+`refine as a bullet list`) and press Return. The instruction applies to that request
+only and is never remembered; there are no named modes or presets. The suggestion is
+previewed and accepted exactly like plain Refine, with the instruction shown in the
+preview heading. Names, numbers, dates and identifiers are still preserved; an
+instruction that names English, Portuguese or Spanish translates the note while
+keeping names and identifiers. If the instruction cannot be applied safely, Rasc
+says so and leaves the note unchanged.
+
+Every suggestion passes deterministic checks before preview. Rasc sets aside a
+suggestion that drops a hedge such as "maybe" or "talvez", strips accents
+("água" → "agua"), or completes a note that ends with an ellipsis, and treats it as
+no change. A transient on-device model error is retried once.
+
 Neutral confirmations can disappear; errors and instructions remain until dismissed
 or the user changes the thought. Save failures take precedence over onboarding hints.
 

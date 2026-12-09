@@ -6,12 +6,14 @@ import Testing
 struct FoundationModelsProviderContractTests {
     @Test
     func refineInstructionsAreVersionedAndConservative() {
-        #expect(RefinementPrompt.version == "refine-v2-preserve-intent-guard")
+        #expect(RefinementPrompt.version == "refine-v3-integrity-guards")
         #expect(RefinementPrompt.instructions == """
             You are Rasc's Refine engine. Transform only the note content supplied by the user.
             Apply the smallest useful transformation.
-            Preserve factual meaning and preserve every expression of uncertainty.
+            Preserve factual meaning and preserve every expression of uncertainty; keep hedges such as maybe, talvez, acho que, or quizás.
             Preserve names, dates, numbers, URLs, identifiers, code, and technical literals exactly unless formatting alone requires moving them.
+            Keep every accent and diacritic, such as á, ã, ç, é, õ, or ñ. Never remove one.
+            If the note ends with an ellipsis, it is unfinished on purpose: keep the ellipsis and never complete the thought.
             Preserve the input language. When the note is a message, preserve the user's voice and tone.
             Do not change text merely because it is informal, slang, conversational, abbreviated, or stylistically non-standard; preserve intentional voice.
             For clear intentional casual messages, return noChange; for clearly unfinished, telegraphic, fragmented, or poorly structured content, make the smallest cleanup or structural refinement supported by its existing meaning.
@@ -109,7 +111,7 @@ struct FoundationModelsProviderContractTests {
         #expect(provider.metadata == RefinementMetadata(
             provider: "foundation-models",
             modelIdentifier: "system-language-model.default",
-            promptVersion: "refine-v2-preserve-intent-guard"
+            promptVersion: "refine-v3-integrity-guards"
         ))
     }
 }

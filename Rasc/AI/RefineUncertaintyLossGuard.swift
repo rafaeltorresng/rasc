@@ -7,16 +7,16 @@ enum UncertaintyMatch: Equatable {
 }
 
 /// Finalize guard that blocks an explicit possibility being turned into a fact,
-/// instruction or decision. Whole notes under `matchNote` only.
+/// instruction or decision, for whole notes and selections.
 ///
-/// Scope is deliberately narrow: no language detection, no bare `or`/`ou` handling,
-/// no list-truncation rule, no prompt/provider/guard changes elsewhere.
+/// Under `matchNote` hedges are bound to the claim they qualify. When the output
+/// language may differ (a fixed locale or a translation instruction) lexical
+/// binding is impossible, so the guard only requires that a hedged input keeps
+/// at least one hedge in any supported language.
+/// No language detection, no bare `or`/`ou` handling, no list-truncation rule.
 enum RefineUncertaintyLossGuard {
     static func finalize(_ result: RefinementResult, for request: RefinementRequest) -> RefinementResult {
-        guard result.decision == .changed,
-              request.scope == .wholeNote,
-              request.languagePolicy == .matchNote,
-              evaluate(claim: request.inputText, suggestion: result.text) != .allowed
+        guard result.decision == .changed, losesUncertainty(request: request, suggestion: result.text)
         else { return result }
 
         return RefinementResult(
@@ -28,6 +28,13 @@ enum RefineUncertaintyLossGuard {
         )
     }
 
+    static func losesUncertainty(request: RefinementRequest, suggestion: String) -> Bool {
+        if request.isTranslation {
+            return !hedges(in: request.inputText).isEmpty && hedges(in: suggestion).isEmpty
+        }
+        return evaluate(claim: request.inputText, suggestion: suggestion) != .allowed
+    }
+
     // MARK: - Rule
 
     /// Explicit possibility markers. A hedge reworded within the same clause
@@ -37,6 +44,9 @@ enum RefineUncertaintyLossGuard {
         "i guess", "not sure", "seems",
         "talvez", "acho que", "pode ser", "é possível", "possivelmente", "quem sabe",
         "não sei se", "será que", "acredito que", "suponho que", "hipótese",
+        "probably", "likely", "provavelmente",
+        "quizás", "quizá", "tal vez", "a lo mejor", "creo que", "puede que",
+        "no sé si", "probablemente",
     ]
 
     /// Function words excluded from claim-content matching.

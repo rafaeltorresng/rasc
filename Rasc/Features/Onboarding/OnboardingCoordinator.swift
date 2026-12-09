@@ -650,7 +650,8 @@ final class OnboardingCoordinator {
             scratchpadGuidance.showRefineHint = false
             scratchpadGuidance.unavailablePresentation = OnboardingRefineUnavailablePresentation(reason)
             panelController?.scratchpadGuidance = scratchpadGuidance
-        case .couldNotRefine, .couldNotSafelyRefineSelection, .couldNotSaveRefinement, .contextTooLarge, .unsupportedLanguage:
+        case .couldNotRefine, .couldNotSafelyRefineSelection, .couldNotSaveRefinement, .contextTooLarge, .unsupportedLanguage,
+             .instructionNotApplied:
             practiceRefineAttemptedOrSkipped = true
             if !isReplaying { store.refineAttempted = true }
             scratchpadGuidance.showRefineHint = false
