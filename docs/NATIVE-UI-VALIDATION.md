@@ -11,7 +11,7 @@ Use synthetic thoughts and a temporary test account/profile when exercising fail
 - [ ] Invoke receives editor focus immediately; typing goes into Rasc.
 - [ ] Esc hides and restores the same unfinished thought; Keep starts fresh.
 - [ ] Home, Search, palette and Settings restore the correct focus when closed.
-- [ ] Check default/minimum Scratchpad (600×350 / 480×260) and Home (1000×680 / 760×520).
+- [ ] Check default/minimum Scratchpad (620×370 / 480×260) and Home (1000×680 / 760×520).
 - [ ] Verify fullscreen, Spaces, Stage Manager, multiple monitors and return to the original work app.
 - [ ] Verify macOS 14/15 fallback and macOS 26 materials; modal/security windows remain usable.
 
@@ -81,8 +81,8 @@ Domain tests (`631` tests / `49` suites + `AppReliabilityScaleTests`), `HomeSnap
 `Scripts/test-native.sh`), and `38` historical Light/Dark offscreen UI snapshot checks
 (`docs/evidence/screenshots/`, captured on `30c5c14`), plus successful Release/RC builds, do not mark these
 physical desktop interaction checks as passed. Record the actual signing and
-notarization status of each candidate (published `v0.2.0`/`v0.2.1` and earlier `0.1.16` RCs are ad-hoc signed with LLC
-and unnotarized). Ad-hoc builds use the documented **Open Anyway** path in
+notarization status of each candidate (releases since `v0.2.5` are Developer ID signed and notarized; `v0.2.4` and earlier,
+including `v0.2.0`/`v0.2.1` and the `0.1.16` RCs, are ad-hoc signed with LLC and unnotarized). Ad-hoc builds use the documented **Open Anyway** path in
 [INSTALL-UNSIGNED.md](INSTALL-UNSIGNED.md); notarization is not required for them.
 
 ## Independent reliability candidate pass

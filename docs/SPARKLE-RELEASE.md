@@ -1,6 +1,6 @@
 # Production runbook: Sparkle updates via Library Load Constraint (ad-hoc signed)
 
-Status: **v0.2.2/build 34 is the latest published release (2026-12-05), superseding v0.2.1/build 33, v0.2.0/build 32 and v0.1.16/build 22; v0.1.7/build 13 was the first updater release.** Earlier feed entries (`v0.1.7`–`v0.2.1`) are retained unchanged for delta and full upgrades. The default Release build weak-links Sparkle and cannot update itself. This document is the canonical procedure for the updater-enabled build. Please read fully before publishing.
+Status: **Historical.** This ad-hoc Library Load Constraint updater path was used through v0.2.4; releases since v0.2.5 are Developer ID signed and notarized and follow [RELEASE.md](RELEASE.md). Kept for reference: v0.2.2/build 34 was published with this procedure, and v0.1.7/build 13 was the first updater release. Earlier feed entries (`v0.1.7`–`v0.2.1`) are retained unchanged for delta and full upgrades. The default Release build weak-links Sparkle and cannot update itself. Do not use this document for new releases.
 
 Audience: the maintainer preparing the next public release.
 

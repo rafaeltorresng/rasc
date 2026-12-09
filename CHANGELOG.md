@@ -61,6 +61,16 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## Earlier releases
 
-- [v0.1.16](docs/RELEASE-NOTES-v0.1.15.md) (build 22, 2026-11-25) — see [GitHub Releases](https://github.com/rafaeltorresng/rasc/releases)
+- [v0.1.16](https://github.com/rafaeltorresng/rasc/releases/tag/v0.1.16) (build 22, 2026-11-25) — see [GitHub Releases](https://github.com/rafaeltorresng/rasc/releases)
 - [v0.1.15](docs/RELEASE-NOTES-v0.1.15.md) (build 21, 2026-11-24)
 - [v0.1.14](docs/RELEASE-NOTES-v0.1.14.md) · [v0.1.13](docs/RELEASE-NOTES-v0.1.13.md) · [v0.1.12](docs/RELEASE-NOTES-v0.1.12.md) · [v0.1.11](docs/RELEASE-NOTES-v0.1.11.md) · [v0.1.10](docs/RELEASE-NOTES-v0.1.10.md) · [v0.1.9](docs/RELEASE-NOTES-v0.1.9.md) · [v0.1.8](docs/RELEASE-NOTES-v0.1.8.md) · [v0.1.7](docs/RELEASE-NOTES-v0.1.7.md) · [v0.1.6](docs/RELEASE-NOTES-v0.1.6.md) · [v0.1.5](docs/RELEASE-NOTES-v0.1.5.md) · [v0.1.4](docs/RELEASE-NOTES-v0.1.4.md) · [v0.1.3](docs/RELEASE-NOTES-v0.1.3.md) · [v0.1.2](docs/RELEASE-NOTES-v0.1.2.md) · [v0.1.1](docs/RELEASE-NOTES-v0.1.1.md) · [v0.1](docs/RELEASE-NOTES-v0.1.md)
+
+[0.2.8]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.8
+[0.2.7]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.7
+[0.2.6]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.6
+[0.2.5]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.5
+[0.2.4]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.4
+[0.2.3]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.3
+[0.2.2]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.2
+[0.2.1]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.1
+[0.2.0]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.0

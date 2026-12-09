@@ -131,8 +131,8 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 ## Validation boundaries
 
 Automated domain tests cannot validate VoiceOver, Full Keyboard Access, active-window
-focus or Spaces (`649` domain tests in `49` suites + `AppReliabilityScaleTests`, and
-`703` tests in `56` suites in the full `xcodebuild test` run pass on `main`; synthetic
+focus or Spaces (`658` domain tests + `AppReliabilityScaleTests`, and `713` tests in `56`
+suites in the full `xcodebuild test` run pass for 0.2.8; synthetic
 Light/Dark UI captures in [docs/evidence/screenshots/](evidence/screenshots/manifest.json)
 are historical layout evidence from `30c5c14`). Physical desktop interaction items
 remain tracked in the [manual checklist](NATIVE-UI-VALIDATION.md).

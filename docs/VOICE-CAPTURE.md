@@ -9,7 +9,9 @@ while Dictate inserts into the focused external app via `AXSelectedText` or copi
 clipboard (and optionally keeps a local note with `origin = .dictation`). Refine remains a
 separate explicit Scratchpad action.
 
-## Try the local build
+## Try the local build (contributors only)
+
+Regular users install the release DMG and enable Voice in Settings; the preview below is for development.
 
 1. Open **Rasc Voice Preview.app**. This build has its own bundle identity
    (`com.rafaeltorres.rasc.voicepreview`), preferences, and microphone permission,
@@ -135,7 +137,7 @@ can import that same directory through **Choose Model Folder…**.
 
 ## Release gates
 
-- **Microphone consent across Sparkle updates.** Two strict-verified
+- **Microphone consent across Sparkle updates** *(historical, ad-hoc era; since 0.2.5 releases share a stable Developer ID designated requirement)*. Two strict-verified
   integrated app builds shared the same bundle identifier, but their ad-hoc
   designated requirements failed cross-verification. The prior genuine local
   Sparkle trial also reproduced a microphone grant reverting to undetermined.
@@ -144,7 +146,7 @@ can import that same directory through **Choose Model Folder…**.
   Sparkle test between two builds signed with a stable publisher identity.
   This Mac had no valid Developer ID Application identity. Signing policy and
   production update configuration are unchanged. [Apple TN3127](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)
-- **Model delivery and release packaging.** Choose between an included model
+- **Model delivery and release packaging** *(resolved: releases ship without the model; the sandboxed `VoiceModelDownloader.xpc` downloads a verified pack on opt-in)*. The original gate was to choose between an included model
   and a separately distributed verified pack, then verify the signed release
   artifact and Sparkle upgrade size. The local preview includes the pack and
   has no model setup download. Imported assets have a stable path across app

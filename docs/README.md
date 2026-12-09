@@ -17,12 +17,7 @@ behavior.
 | [Install release](INSTALL-UNSIGNED.md) | Notarized DMG install, optional checksum, updates, storage transition, and historical unnotarized builds |
 | [Changelog](../CHANGELOG.md) | Release index from v0.1 through v0.2.8 |
 | [Release notes (v0.2.8)](RELEASE-NOTES-v0.2.8.md) | Latest release notes and GitHub Release body |
-| [Release notes (v0.2.2)](RELEASE-NOTES-v0.2.2.md) | Published v0.2.2 changes, provenance, and updates |
-| [Previous release notes (v0.2.1)](RELEASE-NOTES-v0.2.1.md) | Archived v0.2.1 changes and provenance |
-| [Previous release notes (v0.2.0)](RELEASE-NOTES-v0.2.0.md) | Archived v0.2.0 changes and provenance |
-| [Previous release notes (v0.1.15)](RELEASE-NOTES-v0.1.15.md) | Archived v0.1.15 changes and provenance |
-| [Release](RELEASE.md) | Versioning, packaging, Developer ID signing and notarization |
-| [Sparkle release](SPARKLE-RELEASE.md) | Ad-hoc updater build and publication runbook |
+| [Release](RELEASE.md) | Versioning, packaging, Developer ID signing, notarization and publishing |
 | [Data and privacy](DATA-AND-PRIVACY.md) | Storage, export, retention and safe manual backups |
 | [Evidence handoff](evidence/HANDOFF.md) | Factual product and evidence handoff for `rasc-web` |
 | [Local assistant feasibility](LOCAL-MCP-FEASIBILITY.md) | Results of the isolated Swift stdio and local IPC spike |
@@ -45,8 +40,10 @@ BETA-1-RELEASE-NOTES and RC-MANUAL-TEST describe earlier distribution work; do n
 reuse their acceptance records for a new artifact.
 
 [PUBLISH-0.1.md](PUBLISH-0.1.md) documents the original v0.1.0 first-publication
-checklist; current publication follows [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md) and
-[RELEASE.md](RELEASE.md). Release notes before v0.1.11, [SPARKLE-UPDATES.md](SPARKLE-UPDATES.md)
+checklist; current publication follows [RELEASE.md](RELEASE.md)
+(`build-signed-release.sh`). [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md) is the historical
+ad-hoc updater runbook (0.2.4 and earlier). Earlier release notes (v0.2.2, v0.2.1,
+v0.2.0, v0.1.15 and before) are kept in `docs/RELEASE-NOTES-*.md`. Release notes before v0.1.11, [SPARKLE-UPDATES.md](SPARKLE-UPDATES.md)
 and [SPARKLE-LLC.md](SPARKLE-LLC.md) record past milestones, proofs and acceptance.
 
 [Evals](../Evals/README.md) and Scripts include historical research and engineering
