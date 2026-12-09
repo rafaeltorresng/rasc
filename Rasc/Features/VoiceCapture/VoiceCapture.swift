@@ -27,9 +27,10 @@ final class VoiceCapture: ObservableObject {
     static let dictationSaveCopyPreferenceKey = "voiceDictationSaveCopy"
     nonisolated static let isSupported: Bool = {
         #if arch(arm64)
-        if #available(macOS 15.0, *) { return true }
-        #endif
+        return true
+        #else
         return false
+        #endif
     }()
 
     enum Phase: Equatable {

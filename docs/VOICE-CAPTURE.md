@@ -2,7 +2,7 @@
 
 Voice Capture and Dictate are opt-in features for Apple silicon Macs running macOS 15
 or later (the Fluid Speech Pro Core ML model requires macOS 15.0; before 0.2.8 the
-features were gated to macOS 26). Rasc itself still targets macOS 14. Speech recognition uses Fluid Speech Pro
+features were gated to macOS 26). Rasc itself targets macOS 15.0. Speech recognition uses Fluid Speech Pro
 in verbatim mode (plus `VoiceTranscriptSanitizer` whitespace/hallucination cleanup).
 Voice Capture opens the transcript in Scratchpad as an unfinished thought (`origin = .scratch`),
 while Dictate inserts into the focused external app via `AXSelectedText` or copies to the

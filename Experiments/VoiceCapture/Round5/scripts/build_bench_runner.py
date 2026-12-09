@@ -47,7 +47,7 @@ import PackageDescription
 
 let package = Package(
     name: "RascBench",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v15)],
     dependencies: [
 {dep_lines}
     ],

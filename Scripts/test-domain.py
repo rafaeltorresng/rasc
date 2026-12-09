@@ -44,7 +44,7 @@ paths.append(ROOT / "Vendor/ThinkingOrbsKit")
 dependencies = ",\n".join(f".package(path: {json.dumps(str(path))})" for path in paths)
 (work / "Package.swift").write_text(f'''// swift-tools-version:6.2
 import PackageDescription
-let package = Package(name: "RascDomainVerification", platforms: [.macOS(.v14)], dependencies: [
+let package = Package(name: "RascDomainVerification", platforms: [.macOS(.v15)], dependencies: [
 {dependencies}
 ], targets: [
 .target(name: "Rasc", dependencies: [.product(name: "GRDB", package: "GRDB.swift"), .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts"), .product(name: "ThinkingOrbsKit", package: "ThinkingOrbsKit"), .product(name: "FluidAudio", package: "FluidAudio")]),
