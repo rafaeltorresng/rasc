@@ -64,15 +64,8 @@ struct CaptureRoot: View {
     }
 
     private func discardCurrent() {
-        Task {
-            guard let receipt = try? await session.discard() else { return }
-            undoManager?.setActionName("Discard")
-            undoManager?.registerUndo(withTarget: session) { target in
-                Task { @MainActor in
-                    await target.undoDiscard(receipt)
-                }
-            }
-        }
+        let manager = undoManager
+        Task { await session.discardForUndo(using: manager) }
     }
 
     private func exportCurrent() {

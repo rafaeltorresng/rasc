@@ -25,20 +25,34 @@ final class CaptureSession {
     private var lastDiscard: NoteDiscardReceipt?
     private var debounce: Task<Void, Never>?
     private var chain: Task<Void, Never>?
+    private var searchGeneration = 0
 
     init(repository: NoteRepository) {
         self.repository = repository
     }
 
-    /// Opens the on-device store. On iOS this is the app sandbox, not the Mac library.
-    static func openLocal() throws -> CaptureSession {
+    /// Opens the on-device store off the main thread. The file lives in the app
+    /// sandbox, not the Mac library. Protection is set before the database file exists.
+    nonisolated static func openRepository() throws -> NoteRepository {
+        let databaseURL = try NoteRepository.defaultDatabaseURL
+        let directory = databaseURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let protection: [FileAttributeKey: Any] = [
+            .protectionKey: FileProtectionType.completeUntilFirstUserAuthentication
+        ]
+        try? FileManager.default.setAttributes(protection, ofItemAtPath: directory.path)
         let repository = try NoteRepository.openDefault()
-        let directory = try NoteRepository.defaultDatabaseURL.deletingLastPathComponent()
-        try? FileManager.default.setAttributes(
-            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-            ofItemAtPath: directory.path
-        )
-        return CaptureSession(repository: repository)
+        try? FileManager.default.setAttributes(protection, ofItemAtPath: databaseURL.path)
+        return repository
+    }
+
+    var statusText: String? {
+        switch feedback {
+        case "Kept", "Restored", "Restored. Available in Thoughts.":
+            feedback
+        default:
+            nil
+        }
     }
 
     func launch() {
@@ -150,9 +164,21 @@ final class CaptureSession {
         return receipt
     }
 
-    func undoDiscard(_ receipt: NoteDiscardReceipt? = nil) async {
+    func discardForUndo(using undoManager: UndoManager?) async {
+        guard let receipt = try? await discard() else { return }
+        undoManager?.setActionName("Discard")
+        undoManager?.registerUndo(withTarget: self) { target in
+            Task { @MainActor in
+                await target.undoDiscard(receipt)
+            }
+        }
+    }
+
+    /// Restores one discard. The banner Undo removes the matching system Undo so it cannot fire again.
+    @discardableResult
+    func undoDiscard(_ receipt: NoteDiscardReceipt? = nil) async -> Bool {
         let receipt = receipt ?? lastDiscard
-        guard let receipt else { return }
+        guard let receipt else { return false }
         do {
             let restored = try await repository.restoreDiscard(receipt)
             if lastDiscard == receipt {
@@ -172,14 +198,25 @@ final class CaptureSession {
             }
             actionError = nil
             await reloadThoughts()
+            return true
         } catch {
             actionError = "Couldn't restore this thought."
+            return false
         }
     }
 
-    func open(id: UUID) async throws {
+    func undoFromBanner(using undoManager: UndoManager?) async {
+        guard await undoDiscard() else { return }
+        undoManager?.removeAllActions(withTarget: self)
+    }
+
+    @discardableResult
+    func open(id: UUID) async throws -> Bool {
         try await flush()
-        guard let editable = try await repository.fetchEditable(id: id) else { return }
+        guard let editable = try await repository.fetchEditable(id: id) else {
+            actionError = "Couldn't open this thought."
+            return false
+        }
         epoch += 1
         noteID = editable.note.id
         text = editable.document?.text ?? editable.note.content
@@ -188,26 +225,43 @@ final class CaptureSession {
         feedback = nil
         actionError = nil
         saveError = nil
+        return true
     }
 
     @discardableResult
     func search(_ query: String) async throws -> [Note] {
+        let generation = nextSearchGeneration()
         do {
+            try await flush()
             let results = try await repository.search(query, limit: Self.searchLimit, scope: .thoughts)
+            guard generation == searchGeneration else { return results }
             searchResults = results
+            actionError = nil
             return results
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
+            guard generation == searchGeneration else { throw error }
             actionError = "Couldn't search."
             throw error
         }
     }
 
     func reloadThoughts() async {
+        let generation = nextSearchGeneration()
         do {
-            searchResults = try await repository.search("", limit: Self.searchLimit, scope: .thoughts)
+            let results = try await repository.search("", limit: Self.searchLimit, scope: .thoughts)
+            guard generation == searchGeneration else { return }
+            searchResults = results
         } catch {
+            guard generation == searchGeneration else { return }
             actionError = "Couldn't load Thoughts."
         }
+    }
+
+    private func nextSearchGeneration() -> Int {
+        searchGeneration += 1
+        return searchGeneration
     }
 
     func markdownTextForCurrentThought() async throws -> String {

@@ -12,7 +12,7 @@ Private-beta access requests, checkout and licensing are not current priorities.
 
 ## iPhone
 
-RascMobile is the first iPhone capture loop. It opens a blank scratch with the keyboard up, autosaves on the phone, and offers Keep, Discard with Undo, a Thoughts list, search, and Markdown export of one thought. Notes stay in a local SQLite file on the device. Sync and voice are not in this build.
+RascMobile is the first iPhone capture loop. It opens a blank scratch with the keyboard up, autosaves on the phone, and offers Keep, Discard with Undo, a Thoughts list, search, and Markdown export of one thought. Notes stay in a local SQLite file on the device. Leaving the app finishes a pending save before the phone can suspend it. Sync and voice are not in this build.
 
 ## Lifecycle
 

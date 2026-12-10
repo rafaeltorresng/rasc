@@ -148,6 +148,18 @@ struct CaptureSessionTests {
         #expect(recent.map(\.content).sorted() == ["copper kettle on the stove", "unrelated rain"])
     }
 
+    @Test func searchIncludesTextTypedInsideTheAutosaveWindow() async throws {
+        let store = try TemporaryNotes()
+        defer { store.cleanup() }
+        let session = store.session()
+        session.replaceText("fresh kettle")
+
+        let found = try await session.search("kettle")
+
+        #expect(found.map(\.content) == ["fresh kettle"])
+        #expect(session.noteID != nil)
+    }
+
     @Test func markdownExportSavesOneThought() async throws {
         let store = try TemporaryNotes()
         defer { store.cleanup() }

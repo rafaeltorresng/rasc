@@ -32,7 +32,8 @@ struct ScratchEditor: View {
             ToolbarItemGroup(placement: .keyboard) {
                 if session.canUndoDiscard {
                     Button("Undo") {
-                        Task { await session.undoDiscard() }
+                        let manager = undoManager
+                        Task { await session.undoFromBanner(using: manager) }
                     }
                     .fontWeight(.semibold)
                 }
@@ -50,25 +51,27 @@ struct ScratchEditor: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
+                if let status = session.statusText {
+                    Text(status)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(status == "Kept" ? MobilePalette.keepAccent(scheme) : .secondary)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                }
                 if session.canUndoDiscard {
                     HStack {
                         Text("Discarded")
                             .foregroundStyle(.secondary)
                         Spacer()
                         Button("Undo") {
-                            Task { await session.undoDiscard() }
+                            let manager = undoManager
+                            Task { await session.undoFromBanner(using: manager) }
                         }
                         .fontWeight(.semibold)
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .background(.bar)
-                } else if session.feedback == "Kept" {
-                    Text("Kept")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(MobilePalette.keepAccent(scheme))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
                 }
                 if let message = session.saveError ?? session.actionError {
                     Text(message)
@@ -86,14 +89,7 @@ struct ScratchEditor: View {
     }
 
     private func discard() {
-        Task {
-            guard let receipt = try? await session.discard() else { return }
-            undoManager?.setActionName("Discard")
-            undoManager?.registerUndo(withTarget: session) { target in
-                Task { @MainActor in
-                    await target.undoDiscard(receipt)
-                }
-            }
-        }
+        let manager = undoManager
+        Task { await session.discardForUndo(using: manager) }
     }
 }

@@ -10,15 +10,19 @@ struct ThoughtsList: View {
         Group {
             if session.searchResults.isEmpty {
                 ContentUnavailableView(
-                    query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "No thoughts yet" : "No matches",
-                    systemImage: "text.magnifyingglass"
+                    emptyTitle,
+                    systemImage: session.actionError == nil ? "text.magnifyingglass" : "exclamationmark.triangle"
                 )
             } else {
                 List(session.searchResults, id: \.id) { note in
                     Button {
                         Task {
-                            try? await session.open(id: note.id)
-                            dismiss()
+                            do {
+                                guard try await session.open(id: note.id) else { return }
+                                dismiss()
+                            } catch {
+                                return
+                            }
                         }
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
@@ -58,11 +62,34 @@ struct ThoughtsList: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Search")
         .background(MobilePalette.paper(scheme))
-        .task {
-            try? await session.search(query)
+        .safeAreaInset(edge: .bottom) {
+            if let message = session.actionError ?? session.saveError {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+            }
         }
-        .onChange(of: query) { _, newValue in
-            Task { try? await session.search(newValue) }
+        .task(id: query) {
+            do {
+                _ = try await session.search(query)
+            } catch is CancellationError {
+                return
+            } catch {
+                return
+            }
+        }
+    }
+
+    private var emptyTitle: String {
+        if session.actionError != nil {
+            "Couldn't search"
+        } else if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            "No thoughts yet"
+        } else {
+            "No matches"
         }
     }
 }
