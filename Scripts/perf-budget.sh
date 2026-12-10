@@ -11,9 +11,10 @@
 # application-support directory follows CFFIXED_USER_HOME. This script points
 # that at an empty temporary directory and launches the Debug app, which stores
 # notes under Development/, not Direct/. The measured process is also seatbelted
-# so it cannot write ~/Library/Application Support/Rasc (including Direct/ and
-# Development/) or ~/Library/Preferences. cfprefsd is blocked, so preferences
-# stay in memory and are not written into the real user domain. A clean
+# so it cannot read or write ~/Library/Application Support/Rasc (including
+# Direct/ and Development/), cannot read this app's preferences plist (including
+# ByHost), and cannot write the rest of ~/Library/Preferences. cfprefsd is
+# blocked. A clean
 # container has no saved onboarding flag, so the first-run window may be up.
 # That is the launch this budget measures.
 #
@@ -24,6 +25,7 @@
 #
 # Usage: Scripts/perf-budget.sh <derived-data-path>
 set -euo pipefail
+export LC_ALL=C
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LAUNCH_LIMIT_S="3"
@@ -73,7 +75,7 @@ fi
 
 stamp_of() {
   if [[ -e "$1" ]]; then
-    stat -f '%m %z' "$1"
+    stat -f '%Fm %z' "$1"
   else
     echo missing
   fi
@@ -94,9 +96,17 @@ refuse_if_rasc_is_running() {
 }
 
 measured_pid=""
+binary=""
 container=""
 profile=""
 before_stamps=()
+
+process_is_measured_rasc() {
+  local pid="$1"
+  local command
+  command="$(ps -p "$pid" -o command= 2>/dev/null || true)"
+  [[ -n "$binary" && "$command" == "$binary"* ]]
+}
 
 cleanup() {
   local pid="$measured_pid"
@@ -105,7 +115,7 @@ cleanup() {
   measured_pid=""
   container=""
   profile=""
-  if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+  if [[ -n "$pid" ]] && process_is_measured_rasc "$pid"; then
     local child
     for child in $(pgrep -P "$pid" || true); do
       kill "$child" 2>/dev/null || true
@@ -113,10 +123,10 @@ cleanup() {
     kill "$pid" 2>/dev/null || true
     local _i
     for _i in 1 2 3 4 5 6 7 8 9 10; do
-      kill -0 "$pid" 2>/dev/null || break
+      process_is_measured_rasc "$pid" || break
       sleep 0.2
     done
-    if kill -0 "$pid" 2>/dev/null; then
+    if process_is_measured_rasc "$pid"; then
       kill -9 "$pid" 2>/dev/null || true
     fi
   fi
@@ -234,6 +244,16 @@ fi
     echo "    (subpath \"$home/Library/HTTPStorages/com.rafaeltorres.rasc\")"
   done
   echo ')'
+  # Reads of the personal store and this app's preferences stay closed.
+  # The rest of Preferences stays readable so launch can see the global domain.
+  echo '(deny file-read*'
+  for home in "${homes[@]}"; do
+    home_re="$(printf '%s' "$home" | sed -e 's/[.[\*^$()+?{|]/\\&/g')"
+    echo "    (subpath \"$home/Library/Application Support/Rasc\")"
+    echo "    (literal \"$home/Library/Preferences/com.rafaeltorres.rasc.plist\")"
+    echo "    (regex #\"^${home_re}/Library/Preferences/ByHost/com\\.rafaeltorres\\.rasc\\.\")"
+  done
+  echo ')'
 } >"$profile"
 
 db="$container/Library/Application Support/Rasc/Development/Rasc.sqlite"
@@ -252,6 +272,11 @@ launch_s=""
 saw_database=0
 while true; do
   elapsed="$(perl -MTime::HiRes=time -e 'printf "%.3f\n", time - '"$start")"
+  if [[ -f "$db" ]]; then
+    launch_s="$elapsed"
+    saw_database=1
+    break
+  fi
   if ! kill -0 "$measured_pid" 2>/dev/null; then
     launch_s="$elapsed"
     break
@@ -262,11 +287,6 @@ while true; do
     echo "memory_mb=unavailable"
     echo "result=fail"
     exit 1
-  fi
-  if [[ -f "$db" ]]; then
-    launch_s="$elapsed"
-    saw_database=1
-    break
   fi
   if awk -v elapsed="$elapsed" -v limit="$GIVE_UP_S" 'BEGIN { exit !(elapsed >= limit) }'; then
     launch_s="$elapsed"
