@@ -471,6 +471,10 @@ final class HomeSession {
         }
     }
 
+    func noteForSend(id: UUID) async throws -> Note? {
+        try await repository.fetch(id: id)
+    }
+
     func documentForCopy(id: UUID) async throws -> NoteDocument {
         guard let document = try await repository.fetchDocument(id: id) else {
             throw NoteRepository.PersistenceError.staleContent

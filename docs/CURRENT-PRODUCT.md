@@ -16,6 +16,7 @@ Private-beta access requests, checkout and licensing are not current priorities.
 - Autosave persists locally. Esc hides the panel and preserves the current scratch.
 - Keep persists a kept timestamp, clears the active scratch and returns to work.
 - Unkeep returns the thought to unfinished status. Copy and Share are explicit handoffs.
+- **Send to**, next to Share, hands one Kept thought to Obsidian, Things, or Apple Notes after that destination is chosen. Unkept thoughts do not offer it.
 - Export Thought saves a portable Markdown copy with any images. Export Thoughts
   offers Kept, All, and an explicit searchable selection. All includes unfinished
   thoughts. Export preserves the source thought and its lifecycle state.

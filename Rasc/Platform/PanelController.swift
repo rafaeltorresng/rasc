@@ -73,6 +73,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private nonisolated(unsafe) var defaultObservers: [NSObjectProtocol] = []
     private nonisolated(unsafe) var workspaceObservers: [NSObjectProtocol] = []
     private nonisolated(unsafe) var keyMonitor: Any?
+    private let keptDestinationPicker = KeptThoughtDestinationPicker()
     private var homeIsVisible = false
     private var menuIsTracking = false
     private nonisolated(unsafe) var occlusionTimer: Timer?
@@ -378,6 +379,31 @@ final class PanelController: NSObject, NSWindowDelegate {
                 guard let document = try await session.documentForHandoff(), let contentView = panel.contentView else { return }
                 try await NoteHandoff.presentSharePicker(for: document, relativeTo: contentView)
             } catch { session.reportCompletionFailure(.share) }
+        }
+    }
+
+    /// Presents Obsidian, Things, and Apple Notes. Nothing is sent until one is chosen.
+    func presentKeptDestinationMenu() {
+        guard session.isActiveNoteKept, let contentView = panel.contentView else { return }
+        keptDestinationPicker.popUp(in: contentView) { [weak self] destination in
+            self?.sendActiveKeptThought(to: destination)
+        }
+    }
+
+    func sendActiveKeptThought(to destination: KeptThoughtDestination) {
+        Task { @MainActor in
+            do {
+                guard let note = try await session.noteForKeptSend() else { return }
+                let thought = try KeptThoughtHandoff.prepare(note)
+                guard KeptThoughtHandoff.openDestination(thought, destination: destination) else {
+                    session.reportCompletionFailure(.send(destination))
+                    return
+                }
+            } catch is KeptThoughtHandoffError {
+                return
+            } catch {
+                session.reportCompletionFailure(.send(destination))
+            }
         }
     }
 
@@ -1000,6 +1026,8 @@ final class PanelController: NSObject, NSWindowDelegate {
             Task { await copyActiveNote() }
         case .shareNote:
             shareActiveNote()
+        case .sendKeptThought:
+            presentKeptDestinationMenu()
         case .exportThought:
             Task { await exportActiveThought() }
         case .exportThoughts:

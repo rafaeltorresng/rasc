@@ -52,6 +52,7 @@ final class ScratchpadSession {
 
     enum CompletionFailure: Equatable {
         case keep, unkeep, discard, copy, share
+        case send(KeptThoughtDestination)
         var text: String {
             switch self {
             case .keep: "Couldn't keep this thought. Your text is still here."
@@ -59,6 +60,7 @@ final class ScratchpadSession {
             case .discard: "Couldn't discard this thought. It is still available."
             case .copy: "Couldn't prepare this thought for copying. Try again."
             case .share: "Couldn't prepare this thought for sharing. Try again."
+            case .send(let destination): KeptThoughtHandoff.failureMessage(for: destination)
             }
         }
         var command: PaletteCommand {
@@ -68,6 +70,7 @@ final class ScratchpadSession {
             case .discard: .discardNote
             case .copy: .copyNote
             case .share: .shareNote
+            case .send: .sendKeptThought
             }
         }
     }
@@ -175,7 +178,12 @@ final class ScratchpadSession {
     private(set) var discardRestoreErrorMessage: String?
     private(set) var completionFailure: CompletionFailure?
     private(set) var searchErrorMessage: String?
-    private(set) var activeNoteKeptAt: Date?
+    private(set) var activeNoteKeptAt: Date? {
+        didSet {
+            guard activeNoteKeptAt != oldValue else { return }
+            KeptThoughtMenuState.shared.setCanSend(activeNoteKeptAt != nil)
+        }
+    }
     private(set) var transientFeedback: String?
     private(set) var activeRefinementRequest: RefinementRequest?
     private(set) var refinementPreview: RefinementPreview?
@@ -238,6 +246,7 @@ final class ScratchpadSession {
         activeNoteStore = ActiveNoteStore(userDefaults: userDefaults)
         self.languageSettings = languageSettings ?? RefineLanguageSettingsStore(userDefaults: userDefaults)
         self.includesVoiceCapture = includesVoiceCapture
+        KeptThoughtMenuState.shared.setCanSend(false)
     }
 
     func requestEditorFocus() {
@@ -390,6 +399,14 @@ final class ScratchpadSession {
         try await prepareForThoughtCompletionAction()
         guard hasPersistableContent else { return nil }
         return document ?? NoteDocument(parts: [.text(text)])
+    }
+
+    /// The persisted Kept thought, after a flush. Nil when the active thought is unkept.
+    func noteForKeptSend() async throws -> Note? {
+        guard canPerformThoughtCompletion, isActiveNoteKept, let noteID else { return nil }
+        try await prepareForThoughtCompletionAction()
+        guard isActiveNoteKept, self.noteID == noteID else { return nil }
+        return try await repository.fetch(id: noteID)
     }
 
     func activeThoughtForExport() async throws -> UUID? {
