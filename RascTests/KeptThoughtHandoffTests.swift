@@ -115,6 +115,109 @@ struct KeptThoughtHandoffTests {
         #expect(!KeptThoughtMenuPolicy.shouldShow(panelIsKey: true, thoughtCanSend: false))
     }
 
+    @Test
+    @MainActor
+    func missingDestinationsAreHidden() {
+        let none = KeptThoughtDestinationChecks(
+            applicationURL: { _ in nil },
+            appleNotesCanPerform: { false }
+        )
+        #expect(KeptThoughtHandoff.availableDestinations(checks: none).isEmpty)
+
+        let obsidianOnly = KeptThoughtDestinationChecks(
+            applicationURL: { url in
+                url.scheme == "obsidian" ? URL(fileURLWithPath: "/Applications/Obsidian.app") : nil
+            },
+            appleNotesCanPerform: { false }
+        )
+        #expect(KeptThoughtHandoff.availableDestinations(checks: obsidianOnly) == [.obsidian])
+
+        let thingsOnly = KeptThoughtDestinationChecks(
+            applicationURL: { url in
+                url.scheme == "things" ? URL(fileURLWithPath: "/Applications/Things3.app") : nil
+            },
+            appleNotesCanPerform: { false }
+        )
+        #expect(KeptThoughtHandoff.availableDestinations(checks: thingsOnly) == [.things])
+
+        let notesOnly = KeptThoughtDestinationChecks(
+            applicationURL: { _ in nil },
+            appleNotesCanPerform: { true }
+        )
+        #expect(KeptThoughtHandoff.availableDestinations(checks: notesOnly) == [.appleNotes])
+    }
+
+    @Test
+    @MainActor
+    func installationCheckUsesSchemeURLs() {
+        var seen: [String] = []
+        let checks = KeptThoughtDestinationChecks(
+            applicationURL: { url in
+                seen.append(url.absoluteString)
+                return URL(fileURLWithPath: "/Applications/Example.app")
+            },
+            appleNotesCanPerform: { true }
+        )
+        #expect(KeptThoughtHandoff.availableDestinations(checks: checks) == KeptThoughtDestination.allCases)
+        #expect(seen == ["obsidian://", "things://"])
+        #expect(KeptThoughtHandoff.installationURL(for: .obsidian)?.absoluteString == "obsidian://")
+        #expect(KeptThoughtHandoff.installationURL(for: .things)?.absoluteString == "things://")
+        #expect(KeptThoughtHandoff.installationURL(for: .appleNotes) == nil)
+    }
+
+    @Test
+    func encodedURLLongerThan8000CharactersIsRefused() {
+        #expect(KeptThoughtHandoff.maximumEncodedURLLength == 8000)
+        let limit = KeptThoughtHandoff.maximumEncodedURLLength
+
+        let obsidianFixed = "obsidian://new?name=&content=".count
+        let obsidianRoom = limit - obsidianFixed
+        let obsidianAccepted = KeptThoughtHandoff.obsidianURL(
+            title: String(repeating: "a", count: obsidianRoom),
+            content: ""
+        )
+        #expect(obsidianAccepted?.absoluteString.count == limit)
+        #expect(
+            KeptThoughtHandoff.obsidianURL(
+                title: String(repeating: "a", count: obsidianRoom + 1),
+                content: ""
+            ) == nil
+        )
+
+        let thingsFixed = "things:///add?title=&notes=".count
+        let thingsRoom = limit - thingsFixed
+        let thingsAccepted = KeptThoughtHandoff.thingsURL(
+            title: String(repeating: "b", count: thingsRoom),
+            notes: ""
+        )
+        #expect(thingsAccepted?.absoluteString.count == limit)
+        #expect(
+            KeptThoughtHandoff.thingsURL(
+                title: String(repeating: "b", count: thingsRoom + 1),
+                notes: ""
+            ) == nil
+        )
+    }
+
+    @Test
+    func unparseableDestinationURLIsRefused() {
+        #expect(KeptThoughtHandoff.destinationURL("obsidian://%") == nil)
+        let over = String(repeating: "a", count: KeptThoughtHandoff.maximumEncodedURLLength + 1)
+        #expect(KeptThoughtHandoff.destinationURL(over) == nil)
+    }
+
+    @Test
+    func aLongNoteIsStillPreparedForAppleNotes() throws {
+        let text = String(repeating: "n", count: 9_000)
+        let prepared = try KeptThoughtHandoff.prepare(makeNote(content: text, keptAt: Date()))
+        #expect(prepared.plainText == text)
+        #expect(KeptThoughtHandoff.obsidianURL(title: prepared.title, content: prepared.body) == nil)
+        #expect(KeptThoughtHandoff.thingsURL(title: prepared.title, notes: prepared.body) == nil)
+        #expect(KeptThoughtHandoff.failureMessage(for: .obsidian) == "Couldn't send this thought to Obsidian.")
+        #expect(KeptThoughtHandoff.failureMessage(for: .things) == "Couldn't send this thought to Things.")
+        #expect(KeptThoughtHandoff.failureMessage(for: .appleNotes) == "Couldn't send this thought to Apple Notes.")
+    }
+
     private func makeNote(content: String, keptAt: Date?, hasImages: Bool = false) -> Note {
         let now = Date()
         return Note(

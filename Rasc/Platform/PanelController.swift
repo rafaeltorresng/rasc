@@ -385,7 +385,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Presents Obsidian, Things, and Apple Notes. Nothing is sent until one is chosen.
+    /// Presents installed Send to destinations. Nothing is sent until one is chosen.
     func presentKeptDestinationMenu() {
         guard session.canSendKeptThought, panel.isVisible, panel.isKeyWindow, let contentView = panel.contentView else { return }
         keptDestinationPicker.popUp(in: contentView) { [weak self] destination in

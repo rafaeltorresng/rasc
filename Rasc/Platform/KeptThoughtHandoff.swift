@@ -22,6 +22,23 @@ enum KeptThoughtHandoffError: Error, Equatable {
     case empty
 }
 
+/// Installed-app checks for the Send to menus. Tests pass their own closures
+/// so the suite does not depend on which apps this Mac has.
+struct KeptThoughtDestinationChecks {
+    /// `NSWorkspace.urlForApplication(toOpen:)` for an `obsidian://` or `things://` URL.
+    var applicationURL: @MainActor (URL) -> URL?
+    /// False when the Notes sharing service is missing or `canPerform(withItems:)` is false.
+    var appleNotesCanPerform: @MainActor () -> Bool
+
+    @MainActor
+    static var system: KeptThoughtDestinationChecks {
+        KeptThoughtDestinationChecks(
+            applicationURL: { NSWorkspace.shared.urlForApplication(toOpen: $0) },
+            appleNotesCanPerform: { KeptThoughtHandoff.appleNotesSharingServiceCanPerform() }
+        )
+    }
+}
+
 struct KeptThoughtText: Equatable, Sendable {
     var title: String
     var body: String
@@ -55,6 +72,10 @@ enum KeptThoughtHandoff {
     /// Notes share extension. Identified by name so the handoff is Notes, not the Share picker.
     static let appleNotesServiceName = NSSharingService.Name("com.apple.Notes.SharingExtension")
 
+    /// Encoded Obsidian and Things links longer than this are not opened.
+    /// Apple Notes is not a URL and is not subject to this limit.
+    static let maximumEncodedURLLength = 8000
+
     /// Refuses an unkept note, a note with images, and a note with no text.
     /// URL destinations and the Notes text handoff cannot carry images, so
     /// those thoughts stay on Share and Export.
@@ -70,6 +91,46 @@ enum KeptThoughtHandoff {
 
     static func canOffer(_ note: Note) -> Bool {
         (try? prepare(note)) != nil
+    }
+
+    /// Destinations whose app is installed. Obsidian and Things use
+    /// `NSWorkspace.urlForApplication(toOpen:)` on `obsidian://` and `things://`.
+    /// Apple Notes is hidden when its sharing service is missing or cannot perform.
+    @MainActor
+    static func availableDestinations(
+        checks: KeptThoughtDestinationChecks = .system
+    ) -> [KeptThoughtDestination] {
+        KeptThoughtDestination.allCases.filter { isInstalled($0, checks: checks) }
+    }
+
+    @MainActor
+    static func isInstalled(
+        _ destination: KeptThoughtDestination,
+        checks: KeptThoughtDestinationChecks = .system
+    ) -> Bool {
+        switch destination {
+        case .obsidian, .things:
+            guard let url = installationURL(for: destination) else { return false }
+            return checks.applicationURL(url) != nil
+        case .appleNotes:
+            return checks.appleNotesCanPerform()
+        }
+    }
+
+    /// Scheme URL passed to `urlForApplication(toOpen:)`. Not the note link.
+    static func installationURL(for destination: KeptThoughtDestination) -> URL? {
+        switch destination {
+        case .obsidian: URL(string: "obsidian://")
+        case .things: URL(string: "things://")
+        case .appleNotes: nil
+        }
+    }
+
+    /// Asks whether Notes can share plain text. The send itself still checks the thought.
+    @MainActor
+    static func appleNotesSharingServiceCanPerform() -> Bool {
+        guard let service = NSSharingService(named: appleNotesServiceName) else { return false }
+        return service.canPerform(withItems: ["a"])
     }
 
     /// First non-empty line is the title. Everything after that line is the body.
@@ -91,14 +152,14 @@ enum KeptThoughtHandoff {
     /// No `vault`, `file`, or `path`: the user did not choose one, and `name`
     /// uses Obsidian's default location for new notes.
     static func obsidianURL(title: String, content: String) -> URL? {
-        url("obsidian://new?name=\(percentEncode(title))&content=\(percentEncode(content))")
+        destinationURL("obsidian://new?name=\(percentEncode(title))&content=\(percentEncode(content))")
     }
 
     /// `things:///add?title=&notes=` from the Things URL scheme
     /// (https://culturedcode.com/things/support/articles/2803573/).
     /// Title and notes only, so Things adds the to-do to the inbox.
     static func thingsURL(title: String, notes: String) -> URL? {
-        url("things:///add?title=\(percentEncode(title))&notes=\(percentEncode(notes))")
+        destinationURL("things:///add?title=\(percentEncode(title))&notes=\(percentEncode(notes))")
     }
 
     /// RFC 3986 unreserved characters stay literal. Everything else, including
@@ -127,8 +188,11 @@ enum KeptThoughtHandoff {
         return "Couldn't send this thought to \(destination.menuTitle)."
     }
 
-    /// Opens the destination app or the Notes sharing service. The URL and the
-    /// thought stay out of logs and UserDefaults.
+    /// Opens the destination app or the Notes sharing service. Returns false,
+    /// without opening anything, when an Obsidian or Things link is longer than
+    /// `maximumEncodedURLLength` or `URL(string:)` cannot parse it. Callers then
+    /// show `failureMessage`. Apple Notes is not a URL and skips that limit.
+    /// The URL and the thought stay out of logs and UserDefaults.
     @MainActor
     static func openDestination(_ thought: KeptThoughtText, destination: KeptThoughtDestination) -> Bool {
         switch destination {
@@ -147,22 +211,28 @@ enum KeptThoughtHandoff {
         }
     }
 
-    private static func url(_ string: String) -> URL? {
-        URL(string: string)
+    /// Nil when `string` is longer than `maximumEncodedURLLength` characters
+    /// or `URL(string:)` cannot parse it. A nil result must not be opened.
+    static func destinationURL(_ string: String) -> URL? {
+        guard string.count <= maximumEncodedURLLength else { return nil }
+        return URL(string: string)
     }
 }
 
 /// Destination menu for the command palette, which has no submenu.
 /// Selecting the palette row does not send; choosing an item does.
+/// A destination that is not installed is omitted.
 @MainActor
 final class KeptThoughtDestinationPicker: NSObject {
     private var onSelect: ((KeptThoughtDestination) -> Void)?
 
     func popUp(in view: NSView, onSelect: @escaping (KeptThoughtDestination) -> Void) {
+        let destinations = KeptThoughtHandoff.availableDestinations()
+        guard !destinations.isEmpty else { return }
         self.onSelect = onSelect
         let menu = NSMenu()
         menu.autoenablesItems = false
-        for destination in KeptThoughtDestination.allCases {
+        for destination in destinations {
             let item = NSMenuItem(title: destination.menuTitle, action: #selector(choose(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = destination.rawValue
