@@ -324,6 +324,8 @@ actor VoiceModel {
         var cleanupMs: Double = 0
         var totalMs: Double = 0
         var audioSeconds: Double = 0
+        /// Windows decoded while recording and reused on Stop; 0 for a plain batch decode.
+        var liveWindows: Int = 0
         /// inferenceMs / audioSeconds; lower is faster. Not clamped.
         var realTimeFactor: Double? { audioSeconds > 0 ? inferenceMs / (audioSeconds * 1000) : nil }
     }
@@ -337,6 +339,17 @@ actor VoiceModel {
     private var expiry: Task<Void, Never>?
     private var expiryID: UUID?
     private var releaseAfterPrediction = false
+
+    /// Live partial text for the recording in progress. `windows` makes exactly the
+    /// calls the batch path would make, in the same order; previews use their own
+    /// manager so they never touch that sequence.
+    private struct LiveSession {
+        let id: UUID
+        let windows: AsrManager
+        let previews: AsrManager
+        var engine = VoiceIncrementalTranscription()
+    }
+    private var live: LiveSession?
 
     init(retention: Duration? = nil) {
         self.retention = retention
@@ -450,40 +463,66 @@ actor VoiceModel {
         let id = UUID()
         let taskStart = ContinuousClock.now
         let task = Task {
-            let models = try await preparedModel()
-            let loadedAt = ContinuousClock.now
-            try Task.checkCancellation()
-            await modelReady()
-            let readyAt = ContinuousClock.now
-            var samples = try audio.mono16k()
-            if samples.count < 16_000 {
-                samples.append(contentsOf: repeatElement(0, count: 16_000 - samples.count))
-            }
-            try Task.checkCancellation()
-            let manager = AsrManager()
-            let start = ContinuousClock.now
             do {
-                try await manager.initialize(models: models)
-                let initialized = ContinuousClock.now
-                let text = try await VoiceRecordingTranscription.transcribe(samples, using: manager)
-                let inferred = ContinuousClock.now
+                let models = try await preparedModel()
+                let loadedAt = ContinuousClock.now
                 try Task.checkCancellation()
-                await manager.cleanup()
-                let cleaned = ContinuousClock.now
-                Self.logger.debug("Local transcription: \(Self.milliseconds(since: start), privacy: .public) ms")
-                lastTiming = TranscriptionTiming(
-                    modelLoadMs: Self.ms(taskStart.duration(to: loadedAt)),
-                    modelReadyMs: Self.ms(taskStart.duration(to: readyAt)),
-                    audioPrepareMs: Self.ms(readyAt.duration(to: start)),
-                    initializeMs: Self.ms(start.duration(to: initialized)),
-                    inferenceMs: Self.ms(initialized.duration(to: inferred)),
-                    cleanupMs: Self.ms(inferred.duration(to: cleaned)),
-                    totalMs: Self.ms(taskStart.duration(to: cleaned)),
-                    audioSeconds: audio.seconds
-                )
-                return text
+                await modelReady()
+                let readyAt = ContinuousClock.now
+                var samples = try audio.mono16k()
+                if samples.count < 16_000 {
+                    samples.append(contentsOf: repeatElement(0, count: 16_000 - samples.count))
+                }
+                try Task.checkCancellation()
+                let session = takeLive()
+                await session?.previews.cleanup()
+                var manager = session?.windows ?? AsrManager()
+                let start = ContinuousClock.now
+                do {
+                    if session == nil { try await manager.initialize(models: models) }
+                    let initialized = ContinuousClock.now
+                    var liveText: String?
+                    var liveWindows = 0
+                    if var engine = session?.engine {
+                        liveWindows = engine.frozen.count
+                        liveText = try await engine.finish(samples, decode: VoiceRecordingTranscription.decoder(manager))
+                        if liveText == nil {
+                            // The audio seen while recording is not this recording's prefix:
+                            // decode all of it on a fresh manager, exactly as without previews.
+                            liveWindows = 0
+                            await manager.cleanup()
+                            manager = AsrManager()
+                            try await manager.initialize(models: models)
+                        }
+                    }
+                    let text: String = if let liveText {
+                        liveText
+                    } else {
+                        try await VoiceRecordingTranscription.transcribe(samples, using: manager)
+                    }
+                    let inferred = ContinuousClock.now
+                    try Task.checkCancellation()
+                    await manager.cleanup()
+                    let cleaned = ContinuousClock.now
+                    Self.logger.debug("Local transcription: \(Self.milliseconds(since: start), privacy: .public) ms")
+                    lastTiming = TranscriptionTiming(
+                        modelLoadMs: Self.ms(taskStart.duration(to: loadedAt)),
+                        modelReadyMs: Self.ms(taskStart.duration(to: readyAt)),
+                        audioPrepareMs: Self.ms(readyAt.duration(to: start)),
+                        initializeMs: Self.ms(start.duration(to: initialized)),
+                        inferenceMs: Self.ms(initialized.duration(to: inferred)),
+                        cleanupMs: Self.ms(inferred.duration(to: cleaned)),
+                        totalMs: Self.ms(taskStart.duration(to: cleaned)),
+                        audioSeconds: audio.seconds,
+                        liveWindows: liveWindows
+                    )
+                    return text
+                } catch {
+                    await manager.cleanup()
+                    throw error
+                }
             } catch {
-                await manager.cleanup()
+                await cleanupLiveSession()
                 throw error
             }
         }
@@ -496,6 +535,86 @@ actor VoiceModel {
         } onCancel: {
             task.cancel()
         }
+    }
+
+    /// Loads the model and opens a live session for one recording.
+    func startLive(id: UUID) async -> Bool {
+        await endLiveAfterPrediction()
+        guard let models = try? await preparedModel() else { return false }
+        let windows = AsrManager()
+        let previews = AsrManager()
+        do {
+            try await windows.initialize(models: models)
+            try await previews.initialize(models: models)
+        } catch {
+            await windows.cleanup()
+            await previews.cleanup()
+            return false
+        }
+        guard live == nil, !Task.isCancelled else {
+            await windows.cleanup()
+            await previews.cleanup()
+            return false
+        }
+        live = LiveSession(id: id, windows: windows, previews: previews)
+        return true
+    }
+
+    /// Feeds the audio recorded since the last call, freezes windows whose cut is final
+    /// and returns the raw preview text. Nil means previews should stop; Stop then
+    /// still commits the batch text.
+    func previewLive(id: UUID, from buffer: MicBuffer) async -> String? {
+        while let previous = prediction {
+            _ = await previous.task.result
+            finishPrediction(previous.id)
+        }
+        guard let session = live, session.id == id,
+              let chunk = buffer.liveSamples(from: session.engine.samples.count)
+        else { return nil }
+        let predictionID = UUID()
+        let task = Task<String, Error> {
+            var engine = session.engine
+            do {
+                try await engine.append(chunk, decode: VoiceRecordingTranscription.decoder(session.windows))
+            } catch {
+                // A failed window may leave its manager mid-sequence; fall back to batch.
+                if live?.id == id { await cleanupLiveSession() }
+                throw error
+            }
+            guard live?.id == id else { throw CancellationError() }
+            live?.engine = engine
+            return try await engine.preview(decode: VoiceRecordingTranscription.decoder(session.previews))
+        }
+        prediction = (predictionID, task)
+        defer { finishPrediction(predictionID) }
+        return try? await task.value
+    }
+
+    /// Ends a live session without committing anything (cancel, memory pressure).
+    func endLive(id: UUID) async {
+        guard live?.id == id else { return }
+        await endLiveAfterPrediction()
+    }
+
+    private func endLiveAfterPrediction() async {
+        guard let session = takeLive() else { return }
+        while let previous = prediction {
+            _ = await previous.task.result
+            finishPrediction(previous.id)
+        }
+        await session.windows.cleanup()
+        await session.previews.cleanup()
+    }
+
+    private func cleanupLiveSession() async {
+        guard let session = takeLive() else { return }
+        await session.windows.cleanup()
+        await session.previews.cleanup()
+    }
+
+    private func takeLive() -> LiveSession? {
+        defer { live = nil }
+        return live
     }
 
     private func finishPrediction(_ id: UUID) {
@@ -530,6 +649,12 @@ actor VoiceModel {
     }
 
     func release() {
+        if let session = takeLive() {
+            Task {
+                await session.windows.cleanup()
+                await session.previews.cleanup()
+            }
+        }
         loading?.task.cancel()
         let hadModels = models != nil
         models = nil
@@ -566,36 +691,86 @@ enum VoiceRecordingTranscription {
     // level those quiet blocks alongside neighboring -60 dBFS speech once contrast triggers.
     private static let quietSpeechFloor: Float = 0.00000009
 
+    /// One stateless model call on 16 kHz samples. Tests substitute a fake decoder.
+    typealias Decode = @Sendable ([Float]) async throws -> ASRResult
+
     static func transcribe(_ samples: [Float], using manager: AsrManager) async throws -> String {
+        try await transcribe(samples, decode: decoder(manager))
+    }
+
+    static func decoder(_ manager: AsrManager) -> Decode {
+        { try await manager.transcribe($0, source: .microphone) }
+    }
+
+    static func transcribe(_ samples: [Float], decode: Decode) async throws -> String {
         if samples.count <= maximum {
-            return try await manager.transcribe(samples, source: .microphone).text
+            let text = try await decode(samples).text
+            return try await recoveringBlank(text, in: samples, decode: decode)
         }
 
         // Decode contiguous single-model windows. The library's overlapping path
         // can discard or interleave independently decoded subword tokens at joins.
         var components: [String] = []
         for range in windows(in: samples) {
-            try Task.checkCancellation()
-            let result = try await manager.transcribe(Array(samples[range]), source: .microphone)
-            let text = try await recoveringGap(in: samples, range: range, result: result, using: manager)
+            let text = try await window(range, in: samples, decode: decode)
             if !text.isEmpty { components.append(text) }
         }
         return components.joined(separator: " ")
+    }
+
+    /// One window of the multi-window path, with its gap-recovery retry.
+    static func window(_ range: Range<Int>, in samples: [Float], decode: Decode) async throws -> String {
+        try Task.checkCancellation()
+        let result = try await decode(Array(samples[range]))
+        return try await recoveringGap(in: samples, range: range, result: result, decode: decode)
+    }
+
+    /// A short clip that holds speech can decode to nothing: the model predicts
+    /// blank on every frame. Leading silence changes its acoustic context, but a
+    /// single retry also invents confident wrong-language text, so a recovery is
+    /// kept only when two different contexts agree on the same words.
+    private static func recoveringBlank(
+        _ text: String, in samples: [Float], decode: Decode
+    ) async throws -> String {
+        guard !text.contains(where: { $0.isLetter || $0.isNumber }),
+              samples.count + sampleRate <= maximum,
+              signalFrames(in: samples) >= 3
+        else { return text }
+        var agreed: (text: String, words: [Substring])?
+        for padding in [sampleRate / 5, sampleRate] {
+            try Task.checkCancellation()
+            let retry = try await decode([Float](repeating: 0, count: padding) + samples).text
+            let words = retry.lowercased().split { !$0.isLetter && !$0.isNumber }
+            guard !words.isEmpty, agreed == nil || agreed?.words == words else { return text }
+            agreed = agreed ?? (retry, words)
+        }
+        return agreed?.text ?? text
+    }
+
+    static func signalFrames(in samples: [Float]) -> Int {
+        let signalEnergy = Float(frame) * minimumSignalPower
+        return stride(from: 0, to: samples.count - frame + 1, by: frame).count { start in
+            sliceEnergy(samples[start..<(start + frame)]) > signalEnergy
+        }
     }
 
     static func windows(in samples: [Float]) -> [Range<Int>] {
         var windows: [Range<Int>] = []
         var start = 0
         while samples.count - start > maximum {
-            // Leave enough audio for the decoder's minimum window, including just
-            // above the single-window threshold. Look for a pause near the limit.
-            let latest = min(start + maximum - frame, samples.count - sampleRate) / frame * frame
-            let cut = quietCut(in: samples, from: latest - 50 * frame, through: latest)
+            let cut = nextCut(in: samples, from: start)
             windows.append(start..<cut)
             start = cut
         }
         windows.append(start..<samples.count)
         return windows
+    }
+
+    /// Leave enough audio for the decoder's minimum window, including just
+    /// above the single-window threshold. Look for a pause near the limit.
+    static func nextCut(in samples: [Float], from start: Int) -> Int {
+        let latest = min(start + maximum - frame, samples.count - sampleRate) / frame * frame
+        return quietCut(in: samples, from: latest - 50 * frame, through: latest)
     }
 
     private static func sliceEnergy(_ slice: ArraySlice<Float>) -> Float {
@@ -606,7 +781,10 @@ enum VoiceRecordingTranscription {
         }
     }
 
-    private static func quietCut(in samples: [Float], from earliest: Int, through latest: Int) -> Int {
+    /// The encoder-frame boundary in `earliest...latest` with the least energy
+    /// in the two frames around it. Ties keep the latest boundary, so speech
+    /// without a pause keeps the longest window.
+    static func quietCut(in samples: [Float], from earliest: Int, through latest: Int) -> Int {
         var cut = latest
         var bestEnergy = Float.infinity
         for candidate in stride(from: latest, through: earliest, by: -frame) {
@@ -620,7 +798,7 @@ enum VoiceRecordingTranscription {
     }
 
     private static func recoveringGap(
-        in samples: [Float], range: Range<Int>, result: ASRResult, using manager: AsrManager
+        in samples: [Float], range: Range<Int>, result: ASRResult, decode: Decode
     ) async throws -> String {
         guard range.count >= 4 * sampleRate else { return result.text }
         var bestText = result.text
@@ -629,13 +807,13 @@ enum VoiceRecordingTranscription {
         guard bestUncovered >= 10 else { return bestText }
 
         func adoptIfBetter(candidateText: String, candidateTokens: [TokenTiming], starts: [Double]) -> Bool {
-            let candidateIDs = Set(candidateTokens.map(\.tokenId))
-            let retained = bestTokens.count(where: { candidateIDs.contains($0.tokenId) })
             let candidateUncovered = uncoveredFrames(in: samples[range], tokenStarts: starts)
-            guard starts.count >= bestTokens.count,
-                  retained * 4 >= bestTokens.count * 3,
-                  candidateUncovered <= bestUncovered - 10
-            else { return false }
+            guard retryIsBetter(
+                candidateTokenIDs: candidateTokens.map(\.tokenId),
+                candidateUncovered: candidateUncovered,
+                currentTokenIDs: bestTokens.map(\.tokenId),
+                currentUncovered: bestUncovered
+            ) else { return false }
             bestText = candidateText
             bestTokens = candidateTokens
             bestUncovered = candidateUncovered
@@ -647,7 +825,7 @@ enum VoiceRecordingTranscription {
         let (retryAudio, leveled) = levelQuietBlocks(samples[range])
         if leveled {
             try Task.checkCancellation()
-            let whole = try await manager.transcribe(retryAudio, source: .microphone)
+            let whole = try await decode(retryAudio)
             let wholeTokens = whole.tokenTimings ?? []
             if adoptIfBetter(
                 candidateText: whole.text,
@@ -664,9 +842,9 @@ enum VoiceRecordingTranscription {
         let cut = quietCut(in: samples, from: middle - 12 * frame, through: middle + 12 * frame)
         try Task.checkCancellation()
         let localCut = cut - range.lowerBound
-        let left = try await manager.transcribe(Array(retryAudio[..<localCut]), source: .microphone)
+        let left = try await decode(Array(retryAudio[..<localCut]))
         try Task.checkCancellation()
-        let right = try await manager.transcribe(Array(retryAudio[localCut...]), source: .microphone)
+        let right = try await decode(Array(retryAudio[localCut...]))
         let offset = Double(localCut) / Double(sampleRate)
         let leftTokens = left.tokenTimings ?? []
         let rightTokens = right.tokenTimings ?? []
@@ -674,6 +852,21 @@ enum VoiceRecordingTranscription {
         let retryText = [left.text, right.text].filter { !$0.isEmpty }.joined(separator: " ")
         _ = adoptIfBetter(candidateText: retryText, candidateTokens: leftTokens + rightTokens, starts: retryStarts)
         return bestText
+    }
+
+    /// A retry replaces the current decode only when it emits at least as many
+    /// tokens, keeps at least 75% of the current token IDs, and accounts for at
+    /// least 10 more energetic encoder frames. A retry can recover a dropped
+    /// clause but never trade existing text for a different reading.
+    static func retryIsBetter(
+        candidateTokenIDs: [Int], candidateUncovered: Int,
+        currentTokenIDs: [Int], currentUncovered: Int
+    ) -> Bool {
+        let candidateIDs = Set(candidateTokenIDs)
+        let retained = currentTokenIDs.count(where: { candidateIDs.contains($0) })
+        return candidateTokenIDs.count >= currentTokenIDs.count
+            && retained * 4 >= currentTokenIDs.count * 3
+            && candidateUncovered <= currentUncovered - 10
     }
 
     static func uncoveredFrames(in samples: ArraySlice<Float>, tokenStarts: [Double]) -> Int {
@@ -729,6 +922,74 @@ enum VoiceRecordingTranscription {
     }
 }
 
+/// Live partial text built from the batch windowing, so the committed text is the
+/// batch text without re-decoding the whole recording on Stop.
+///
+/// `VoiceRecordingTranscription.nextCut` picks a quiet frame inside
+/// `[latest - 50 frames, latest]`, where `latest = min(start + max - frame, count - 1 s)`.
+/// Once `count >= start + max - frame + 1 s`, that cut no longer depends on how much
+/// more audio arrives, so the window and its gap-recovery retry are decoded and frozen
+/// while recording. On Stop only the rest is decoded, with the identical loop.
+/// Previews are display-only and never reach the committed text.
+struct VoiceIncrementalTranscription {
+    typealias Decode = VoiceRecordingTranscription.Decode
+    private static let sampleRate = 16_000
+    private static let maximum = ASRConstants.maxModelSamples
+    private static let frame = ASRConstants.samplesPerEncoderFrame
+
+    private(set) var samples: [Float] = []
+    private(set) var start = 0
+    private(set) var frozen: [String] = []
+
+    /// Appends 16 kHz audio and freezes every window whose cut can no longer move.
+    mutating func append(_ chunk: [Float], decode: Decode) async throws {
+        samples.append(contentsOf: chunk)
+        while samples.count >= start + Self.maximum - Self.frame + Self.sampleRate {
+            let cut = VoiceRecordingTranscription.nextCut(in: samples, from: start)
+            frozen.append(try await VoiceRecordingTranscription.window(start..<cut, in: samples, decode: decode))
+            start = cut
+        }
+    }
+
+    /// Frozen windows plus a plain decode of the current tail; no retries for previews.
+    func preview(decode: Decode) async throws -> String {
+        let end = min(samples.count, start + Self.maximum)
+        var parts = frozen
+        if end - start >= Self.sampleRate {
+            parts.append(try await decode(Array(samples[start..<end])).text)
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// The text `VoiceRecordingTranscription.transcribe(final)` returns, or nil when the
+    /// audio seen while recording is not an exact prefix of `final`.
+    mutating func finish(_ final: [Float], decode: Decode) async throws -> String? {
+        guard Self.isPrefix(samples, of: final) else { return nil }
+        samples = final
+        // Nothing frozen: the batch path itself, with its short-clip blank retry.
+        guard !frozen.isEmpty else { return try await VoiceRecordingTranscription.transcribe(samples, decode: decode) }
+        var components = frozen.filter { !$0.isEmpty }
+        while samples.count - start > Self.maximum {
+            let cut = VoiceRecordingTranscription.nextCut(in: samples, from: start)
+            let text = try await VoiceRecordingTranscription.window(start..<cut, in: samples, decode: decode)
+            if !text.isEmpty { components.append(text) }
+            start = cut
+        }
+        let text = try await VoiceRecordingTranscription.window(start..<samples.count, in: samples, decode: decode)
+        if !text.isEmpty { components.append(text) }
+        return components.joined(separator: " ")
+    }
+
+    static func isPrefix(_ prefix: [Float], of whole: [Float]) -> Bool {
+        guard prefix.count <= whole.count else { return false }
+        return prefix.withUnsafeBytes { head in
+            whole.withUnsafeBytes { body in
+                head.isEmpty || memcmp(head.baseAddress!, body.baseAddress!, head.count) == 0
+            }
+        }
+    }
+}
+
 enum VoiceTranscriptSanitizer {
     private static let artifactPatterns: [String] = [
         #"<\s*unk\s*>"#,
@@ -754,7 +1015,7 @@ enum VoiceTranscriptSanitizer {
             .replacingOccurrences(of: "\r", with: "\n")
 
         let lines = normalizedNewlines.split(separator: "\n", omittingEmptySubsequences: false).map { line in
-            String(line)
+            removingHesitations(from: String(line))
                 .replacingOccurrences(of: #"[ \t]{2,}"#, with: " ", options: .regularExpression)
                 .trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
         }
@@ -769,5 +1030,90 @@ enum VoiceTranscriptSanitizer {
         }
 
         return collapsed.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Hesitation sounds that are not words in a supported language: "uh", "uhm",
+    /// "umm", "erm", "hmm", "ehm", "äh(m)", "öhm", "euh", "éé", "ehh".
+    private static let hesitationPattern =
+        #"^(?:u+h+m*|u+m{2,}|e+r+m+|h+m{2,}|e+h+m+|ä+h+m*|ö+h+m+|e+u+h+|é{2,}|e{2,}h+|e+h{2,})$"#
+    /// Also real words or questions ("um carro", "um zu", "I hum", "eh?", "hã?").
+    /// Removed only when set off as an interjection: after a sentence start or
+    /// punctuation, and followed by a comma or an ellipsis.
+    private static let interjections: Set<String> = ["um", "hm", "eh", "hã", "ahn", "hum"]
+    private static let quotes = "\"'“”‘’«»`"
+
+    /// Removes standalone hesitation fillers with the pause marks the recognizer
+    /// attached to them, keeping every other word and the surrounding punctuation.
+    static func removingHesitations(from line: String) -> String {
+        var words: [String] = []
+        var separators = [""]
+        var inWord = false
+        let characters = Array(line)
+        for (offset, character) in characters.enumerated() {
+            // Joiners inside a word keep "uh-huh", "uh-oh", "uh.json" and "UH_RETRY" whole.
+            let joinsWord = inWord && "-'’./@:".contains(character) && offset + 1 < characters.count
+                && (characters[offset + 1].isLetter || characters[offset + 1].isNumber)
+            if character.isLetter || character.isNumber || character == "_" || joinsWord {
+                if !inWord { words.append("") }
+                inWord = true
+                words[words.count - 1].append(character)
+            } else {
+                if inWord { separators.append("") }
+                inWord = false
+                separators[separators.count - 1].append(character)
+            }
+        }
+        if inWord { separators.append("") }
+        guard !words.isEmpty else { return line }
+
+        var index = 0
+        while index < words.count {
+            let word = words[index]
+            let key = word.lowercased().precomposedStringWithCanonicalMapping
+            let before = separators[index]
+            let after = separators[index + 1]
+            var left = index == 0 ? Substring(before) : Substring(before.reversed().drop(while: \.isWhitespace).reversed())
+            var right = after.drop(while: \.isWhitespace)
+            let followedByPause = right.hasPrefix(",") || right.hasPrefix("…") || right.hasPrefix("...")
+            while let mark = [",", "…", "..."].first(where: { right.hasPrefix($0) }) {
+                right = right.dropFirst(mark.count).drop(while: \.isWhitespace)
+            }
+            let sentenceStart = index == 0 || left.last.map { ".!?".contains($0) } == true
+            let setOff = (index == 0 || left.last.map { ",;:.!?…".contains($0) } == true) && followedByPause
+            let nextWord = index + 1 < words.count ? words[index + 1].lowercased() : ""
+            let quoted = before.last.map { quotes.contains($0) } == true || after.first.map { quotes.contains($0) } == true
+            let isHesitation = key.range(of: hesitationPattern, options: .regularExpression) != nil
+                || (interjections.contains(key) && setOff && !(key == "um" && ["dois", "duas"].contains(nextWord)))
+            guard isHesitation, !quoted else {
+                index += 1
+                continue
+            }
+
+            if let mark = right.first, ".!?".contains(mark) {
+                if sentenceStart {
+                    // A sentence that was only a hesitation ("Uh. Then…") goes entirely.
+                    right = right.dropFirst().drop(while: \.isWhitespace)
+                } else if left.last == "," {
+                    left = left.dropLast()
+                }
+            }
+            var joined = String(left + right)
+            if index > 0, index + 1 < words.count, joined.last?.isWhitespace != true {
+                joined += " "
+            }
+            if sentenceStart, word.first?.isUppercase == true, index + 1 < words.count,
+               words[index + 1] == nextWord, let first = nextWord.first {
+                words[index + 1] = first.uppercased() + nextWord.dropFirst()
+            }
+            words.remove(at: index)
+            separators[index] = joined
+            separators.remove(at: index + 1)
+        }
+
+        var result = separators[0]
+        for (word, separator) in zip(words, separators.dropFirst()) {
+            result += word + separator
+        }
+        return result
     }
 }

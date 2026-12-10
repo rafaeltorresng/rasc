@@ -407,9 +407,11 @@ struct ScratchpadView: View {
     }
 
     private var refinementPreviewHeading: String {
-        session.refinementPreview?.request.scope == .selection
+        let heading = session.refinementPreview?.request.scope == .selection
             ? "Refine selection preview"
             : "Refine preview"
+        guard let instruction = session.refinementPreview?.request.instruction else { return heading }
+        return "\(heading): \(instruction.text)"
     }
 
     private var refinementComparisonPicker: some View {

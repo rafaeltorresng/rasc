@@ -16,6 +16,89 @@ enum VoiceCaptureInterruptionReason: Equatable, Sendable {
     case hardwareInterrupted
 }
 
+/// Tap-versus-hold rules for a Voice shortcut, kept free of events and
+/// windows so they can be tested directly.
+///
+/// A press that starts a capture is remembered. Released before `threshold`,
+/// it was a tap and the capture keeps recording until the next press (the
+/// toggle behavior). Held past `threshold` while the microphone is listening,
+/// it is push-to-talk and release finishes the capture. A release before the
+/// microphone opened is treated as a tap, so a slow keypress on a cold start
+/// never cancels the capture it started.
+struct VoiceShortcutHold: Equatable {
+    /// Equal to the modifier tap limit, so every release that counts as a
+    /// modifier tap is also a tap here; still short enough that holding feels
+    /// immediate.
+    static let threshold: Duration = ModifierTapRecognizer.defaultMaximumTapDuration
+    /// A modifier hold interrupted by other input within this window was most
+    /// likely the modifier of another shortcut (for example ⌥-click), so its
+    /// capture is discarded. Later interruptions finish the recording, quietly
+    /// discarding it if nothing was said.
+    static let accidentalWindow: Duration = .milliseconds(1500)
+
+    enum CaptureState: Equatable {
+        case preparing, recording, other
+    }
+
+    enum Outcome: Equatable {
+        case none, finish, discard
+    }
+
+    var threshold: Duration = Self.threshold
+    var accidentalWindow: Duration = Self.accidentalWindow
+    private(set) var owner: UUID?
+    private(set) var pressedAt: ContinuousClock.Instant?
+
+    var isPressed: Bool { owner != nil }
+
+    mutating func pressed(owner: UUID, at instant: ContinuousClock.Instant) {
+        self.owner = owner
+        pressedAt = instant
+    }
+
+    mutating func released(
+        owner current: UUID?,
+        state: CaptureState,
+        at now: ContinuousClock.Instant
+    ) -> Outcome {
+        guard let owner, let pressedAt, owner == current else {
+            reset()
+            return .none
+        }
+        reset()
+        guard pressedAt.duration(to: now) >= threshold, state == .recording else { return .none }
+        return .finish
+    }
+
+    /// The held modifier became part of another shortcut or click.
+    mutating func interrupted(
+        owner current: UUID?,
+        state: CaptureState,
+        at now: ContinuousClock.Instant
+    ) -> Outcome {
+        guard let owner, let pressedAt, owner == current else {
+            reset()
+            return .none
+        }
+        reset()
+        switch state {
+        case .preparing:
+            return .discard
+        case .recording where pressedAt.duration(to: now) < accidentalWindow:
+            return .discard
+        case .recording:
+            return .finish
+        case .other:
+            return .none
+        }
+    }
+
+    mutating func reset() {
+        owner = nil
+        pressedAt = nil
+    }
+}
+
 @MainActor
 final class VoiceCapture: ObservableObject {
     static let shared = VoiceCapture()
@@ -27,9 +110,10 @@ final class VoiceCapture: ObservableObject {
     static let dictationSaveCopyPreferenceKey = "voiceDictationSaveCopy"
     nonisolated static let isSupported: Bool = {
         #if arch(arm64)
-        if #available(macOS 15.0, *) { return true }
-        #endif
+        return true
+        #else
         return false
+        #endif
     }()
 
     enum Phase: Equatable {
@@ -82,6 +166,10 @@ final class VoiceCapture: ObservableObject {
         var warmIfNeeded: @Sendable () async -> Void = {}
         var transcribe: @Sendable (VoiceAudio, @escaping Ready) async throws -> String
         var release: @Sendable () async -> Void
+        /// Live partial text while recording; display-only. `transcribe` still commits the batch text.
+        var startLive: @Sendable (UUID) async -> Bool = { _ in false }
+        var previewLive: @Sendable (UUID, MicBuffer) async -> String? = { _, _ in nil }
+        var endLive: @Sendable (UUID) async -> Void = { _ in }
 
         static func local() -> Self {
             // Keep Core ML ASR models unloaded at rest and release them 60s after
@@ -95,7 +183,10 @@ final class VoiceCapture: ObservableObject {
                         prepare: { try await model.prepare() },
                         warmIfNeeded: { await model.warmIfNeeded() },
                         transcribe: { try await model.transcribe($0, modelReady: $1) },
-                        release: { await model.releaseForMemoryPressure() })
+                        release: { await model.releaseForMemoryPressure() },
+                        startLive: { await model.startLive(id: $0) },
+                        previewLive: { await model.previewLive(id: $0, from: $1) },
+                        endLive: { await model.endLive(id: $0) })
         }
     }
 
@@ -106,7 +197,9 @@ final class VoiceCapture: ObservableObject {
         var stop: @Sendable (UUID) async -> Void
 
         static func microphone() -> Self {
-            let device = VoiceMicrophone()
+            let device = VoiceMicrophone(preferredInputUID: {
+                UserDefaults.standard.string(forKey: VoiceInputDevices.uidPreferenceKey)
+            })
             return Self(
                 authorization: { AVCaptureDevice.authorizationStatus(for: .audio) },
                 requestAccess: { await AVCaptureDevice.requestAccess(for: .audio) },
@@ -132,6 +225,10 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var dictationDelivery: VoiceDictationDelivery
     @Published private(set) var dictationAlsoCopiesToClipboard: Bool
     @Published private(set) var standaloneKeepsHistory: Bool
+    /// The microphone chosen in Settings, by Core Audio UID; nil is the system default.
+    @Published private(set) var inputDeviceUID: String?
+    /// Display name saved with `inputDeviceUID` for when it is disconnected.
+    @Published private(set) var inputDeviceName: String?
     let inputLevel = VoiceInputLevel()
     @Published private(set) var canRetryAudio = false
     @Published private(set) var awaitingMicrophonePermission = false
@@ -144,6 +241,13 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var timeLimitWarningSeconds: Int?
     @Published private(set) var lastFallbackReason: VoiceTextInsertion.Reason?
     @Published private(set) var fallbackNeedsCopy = false
+    /// Custom Words, loaded from the notes database. Empty means transcripts are not changed.
+    @Published private(set) var customWords: [VoiceCustomWord] = []
+    /// Trailing partial transcript while listening. Display-only: never inserted,
+    /// copied or saved; Stop commits the batch text.
+    @Published private(set) var livePartial = ""
+    /// `livePartial` for VoiceOver, refreshed at most every few seconds.
+    @Published private(set) var livePartialAccessibilityValue = ""
 
     private let preferences: UserDefaults
     private let support: Bool
@@ -168,6 +272,7 @@ final class VoiceCapture: ObservableObject {
     private let systemFocusedApplicationProvider: @MainActor @Sendable (NSRunningApplication?) -> NSRunningApplication?
     private lazy var modifierMonitor = ModifierShortcutMonitor()
     private var repository: NoteRepository?
+    private var glossary: VoiceGlossary?
     private lazy var windows = VoiceCaptureWindows(capture: self)
     private var handlesShortcut = false
     private var setupTask: Task<Void, Never>?
@@ -182,6 +287,8 @@ final class VoiceCapture: ObservableObject {
     private var slowPreparation: Task<Void, Never>?
     private var releaseAfterCapture = false
     private var meter: Task<Void, Never>?
+    private var livePreview: (token: UUID, task: Task<Void, Never>)?
+    private var liveSessionToken: UUID?
     private var audioExpiry: Task<Void, Never>?
     private var cancelConfirmationTimeoutTask: Task<Void, Never>?
     private var id: UUID?
@@ -201,6 +308,7 @@ final class VoiceCapture: ObservableObject {
     private var accessibilityWatchTask: Task<Void, Never>?
     private var microphoneWatchTask: Task<Void, Never>?
     private var lastActivation: ContinuousClock.Instant?
+    private var shortcutHold = VoiceShortcutHold()
     private var activatedAt: ContinuousClock.Instant?
     private var recordingStartedAt: ContinuousClock.Instant?
     private var confirmingCancelStartedAt: ContinuousClock.Instant?
@@ -318,6 +426,8 @@ final class VoiceCapture: ObservableObject {
         } else {
             standaloneKeepsHistory = true
         }
+        inputDeviceUID = preferences.string(forKey: VoiceInputDevices.uidPreferenceKey)
+        inputDeviceName = preferences.string(forKey: VoiceInputDevices.namePreferenceKey)
         if initialOutput != .scratchpad && preferences.string(forKey: Self.dictationDeliveryPreferenceKey) == nil {
             legacyDefaultIntent = .dictate
         }
@@ -347,6 +457,7 @@ final class VoiceCapture: ObservableObject {
             operation?.cancel()
             transition(.transcribing)
             meter?.cancel()
+            stopLivePreview(endingSession: true)
             inputLevel.update(0)
             operation = Task {
                 await input.stop(token)
@@ -373,6 +484,7 @@ final class VoiceCapture: ObservableObject {
 
     func connect(repository: NoteRepository) {
         self.repository = repository
+        Task { await reloadCustomWords() }
         if presentWindows && preferences === UserDefaults.standard {
             GlobalShortcutStore.shared.migrateLegacyPreferencesIfNeeded()
             reloadDictationPreferences()
@@ -387,12 +499,18 @@ final class VoiceCapture: ObservableObject {
         KeyboardShortcuts.onKeyDown(for: .voiceCapture) { [weak self] in
             Self.logger.debug("Global Voice to Scratchpad shortcut received")
             self?.noteExternalChordInput()
-            self?.activate(intent: .scratchpad, fromShortcut: true)
+            self?.shortcutPressed(intent: .scratchpad)
+        }
+        KeyboardShortcuts.onKeyUp(for: .voiceCapture) { [weak self] in
+            self?.shortcutReleased()
         }
         KeyboardShortcuts.onKeyDown(for: .voiceDictate) { [weak self] in
             Self.logger.debug("Global Dictate shortcut received")
             self?.noteExternalChordInput()
-            self?.activate(intent: .dictate, fromShortcut: true)
+            self?.shortcutPressed(intent: .dictate)
+        }
+        KeyboardShortcuts.onKeyUp(for: .voiceDictate) { [weak self] in
+            self?.shortcutReleased()
         }
         refreshShortcut()
         refreshModifierShortcut()
@@ -511,12 +629,65 @@ final class VoiceCapture: ObservableObject {
         preferences.set(value, forKey: Self.dictationAlsoClipboardPreferenceKey)
     }
 
+    /// Chooses the microphone for the next recording; nil follows the system default.
+    func setInputDevice(_ device: VoiceInputDevice?) {
+        guard device?.uid != inputDeviceUID else { return }
+        inputDeviceUID = device?.uid
+        inputDeviceName = device?.name
+        if let device {
+            preferences.set(device.uid, forKey: VoiceInputDevices.uidPreferenceKey)
+            preferences.set(device.name, forKey: VoiceInputDevices.namePreferenceKey)
+        } else {
+            preferences.removeObject(forKey: VoiceInputDevices.uidPreferenceKey)
+            preferences.removeObject(forKey: VoiceInputDevices.namePreferenceKey)
+        }
+    }
+
     /// Independent preference for saving an extra local copy in Rasc during Dictate.
     func setStandaloneKeepsHistory(_ value: Bool) {
         guard value != standaloneKeepsHistory else { return }
         standaloneKeepsHistory = value
         preferences.set(value, forKey: Self.dictationSaveCopyPreferenceKey)
         preferences.set(value, forKey: Self.standaloneHistoryPreferenceKey)
+    }
+
+    // MARK: - Custom Words
+
+    func reloadCustomWords() async {
+        guard let repository, let words = try? await repository.voiceCustomWords() else { return }
+        applyCustomWords(words)
+    }
+
+    /// Saves a Custom Word. Returns a plain-language problem, or nil once it is saved.
+    func addCustomWord(term: String, alias: String) async -> String? {
+        guard let repository else { return "Custom Words are available once your notes finish loading." }
+        do {
+            let word = try VoiceCustomWord.make(term: term, alias: alias, existing: customWords)
+            try await repository.addVoiceCustomWord(word)
+            applyCustomWords(customWords + [word])
+            return nil
+        } catch let problem as VoiceCustomWord.Problem {
+            return problem.message
+        } catch {
+            return "Couldn’t save this word. Your list was not changed."
+        }
+    }
+
+    /// Removes a Custom Word. Returns a plain-language problem, or nil once it is removed.
+    func removeCustomWord(id: UUID) async -> String? {
+        guard let repository else { return "Custom Words are available once your notes finish loading." }
+        do {
+            try await repository.removeVoiceCustomWord(id: id)
+            applyCustomWords(customWords.filter { $0.id != id })
+            return nil
+        } catch {
+            return "Couldn’t remove this word. Your list was not changed."
+        }
+    }
+
+    private func applyCustomWords(_ words: [VoiceCustomWord]) {
+        customWords = words
+        glossary = words.isEmpty ? nil : VoiceGlossary(words: words)
     }
 
     /// True when Accessibility is required for legacy `.output` insertion mode.
@@ -646,7 +817,7 @@ final class VoiceCapture: ObservableObject {
            eventShortcut == scratch {
             if !event.isARepeat {
                 noteExternalChordInput()
-                activate(intent: .scratchpad, fromShortcut: true)
+                shortcutPressed(intent: .scratchpad)
             }
             return true
         }
@@ -655,7 +826,7 @@ final class VoiceCapture: ObservableObject {
            eventShortcut == dictate {
             if !event.isARepeat {
                 noteExternalChordInput()
-                activate(intent: .dictate, fromShortcut: true)
+                shortcutPressed(intent: .dictate)
             }
             return true
         }
@@ -882,6 +1053,7 @@ final class VoiceCapture: ObservableObject {
     }
 
     func handleResourceConstraint() {
+        stopLivePreview(endingSession: true)
         reprepareTask?.cancel()
         reprepareTask = nil
         releasedForResourceConstraint = true
@@ -949,6 +1121,67 @@ final class VoiceCapture: ObservableObject {
             begin()
         default:
             break
+        }
+    }
+
+    // MARK: Push-to-talk
+
+    /// A Voice shortcut went down. Behaves exactly like a tap (start, or
+    /// finish when already recording) and remembers a press that started a
+    /// capture, so holding it past `VoiceShortcutHold.threshold` finishes on
+    /// release instead.
+    func shortcutPressed(intent: VoiceCaptureIntent, at instant: ContinuousClock.Instant = .now) {
+        let previous = (id, phase)
+        activate(intent: intent, fromShortcut: true)
+        if let id, id != previous.0, phase == .checking || phase == .starting {
+            shortcutHold.pressed(owner: id, at: instant)
+        } else if id != previous.0 || phase != previous.1 {
+            shortcutHold.reset()
+        }
+        // Otherwise the press was a debounced duplicate (Carbon and the panel
+        // can both see one chord); keep the hold it belongs to.
+    }
+
+    /// The Voice shortcut was released: finishes a capture held while
+    /// listening, and leaves a tapped capture, or one whose microphone had not
+    /// opened yet, recording until the next press.
+    func shortcutReleased(at now: ContinuousClock.Instant = .now) {
+        guard shortcutHold.isPressed else { return }
+        switch shortcutHold.released(owner: id, state: holdCaptureState, at: now) {
+        case .finish: finish(interruption: .none, quietIfSilent: true)
+        case .discard: cancel()
+        case .none: break
+        }
+    }
+
+    /// Push-to-talk events from a modifier-only Voice trigger.
+    func handleModifierHold(_ event: ModifierHoldEvent, intent: VoiceCaptureIntent) {
+        switch event {
+        case let .began(pressedAt):
+            shortcutPressed(intent: intent, at: pressedAt)
+        case .ended:
+            shortcutReleased()
+        case .interrupted:
+            guard shortcutHold.isPressed else { return }
+            switch shortcutHold.interrupted(owner: id, state: holdCaptureState, at: .now) {
+            case .finish: finish(interruption: .none, quietIfSilent: true)
+            case .discard: cancel()
+            case .none: break
+            }
+        case .cancelled:
+            guard shortcutHold.isPressed else { return }
+            shortcutHold.reset()
+            requestCancel(fromEscape: true)
+        }
+    }
+
+    private var holdCaptureState: VoiceShortcutHold.CaptureState {
+        switch phase {
+        // Waiting on the first microphone prompt is not an accidental hold.
+        case .checking where awaitingMicrophonePermission: .other
+        case .checking, .starting: .preparing
+        case .listening: .recording
+        default: .other
         }
     }
 
@@ -1055,6 +1288,7 @@ final class VoiceCapture: ObservableObject {
                     recordingElapsedSeconds = 0
                     transition(.listening)
                     prepareModel()
+                    startLivePreview(audio, owner: token)
                 }
                 if phase == .starting, started.duration(to: .now) > .seconds(5.5) {
                     interruptInput()
@@ -1094,6 +1328,68 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
+    /// Previews run at most every 500 ms; a slow decode only delays the next one.
+    /// If a preview fails or falls far behind, previews stop silently and Stop still
+    /// commits the batch text.
+    private func startLivePreview(_ audio: MicBuffer, owner token: UUID) {
+        stopLivePreview(endingSession: true)
+        liveSessionToken = token
+        let speech = self.speech
+        let task = Task { [weak self] in
+            guard await speech.startLive(token) else { return }
+            guard let self, self.owns(token) else {
+                await speech.endLive(token)
+                return
+            }
+            var spokenAt: ContinuousClock.Instant?
+            while self.owns(token), self.phase == .listening {
+                let tick = ContinuousClock.now
+                guard let raw = await speech.previewLive(token, audio),
+                      tick.duration(to: .now) < .seconds(2)
+                else { break }
+                guard self.owns(token), self.phase == .listening else { return }
+                // Nothing is shown while a secure text field is active.
+                let text = self.isSecureFieldOrInputActive() ? "" : Self.partialTail(raw)
+                if text != self.livePartial { self.livePartial = text }
+                if text.isEmpty || spokenAt.map({ $0.duration(to: .now) >= .seconds(5) }) ?? true {
+                    spokenAt = text.isEmpty ? nil : .now
+                    if text != self.livePartialAccessibilityValue { self.livePartialAccessibilityValue = text }
+                }
+                do { try await Task.sleep(until: tick.advanced(by: .milliseconds(500))) } catch { return }
+            }
+            if self.livePreview?.token == token { self.clearLivePartial() }
+        }
+        livePreview = (token, task)
+    }
+
+    private func stopLivePreview(endingSession: Bool) {
+        if let preview = livePreview {
+            livePreview = nil
+            preview.task.cancel()
+        }
+        clearLivePartial()
+        if endingSession, let sessionToken = liveSessionToken {
+            liveSessionToken = nil
+            let speech = self.speech
+            Task { await speech.endLive(sessionToken) }
+        }
+    }
+
+    private func clearLivePartial() {
+        if !livePartial.isEmpty { livePartial = "" }
+        if !livePartialAccessibilityValue.isEmpty { livePartialAccessibilityValue = "" }
+    }
+
+    /// The last words of a raw preview, cleaned like the committed text. Only the
+    /// tail is shown, so only the tail is cleaned.
+    nonisolated static func partialTail(_ raw: String, limit: Int = 90) -> String {
+        guard raw.count > limit else { return VoiceTranscriptSanitizer.clean(raw) }
+        var tail = raw.suffix(limit)
+        if let space = tail.firstIndex(where: \.isWhitespace) { tail = tail[space...] }
+        let cleaned = VoiceTranscriptSanitizer.clean(String(tail))
+        return cleaned.isEmpty ? "" : "…" + cleaned
+    }
+
     private func interruptInput() {
         if phase == .listening || phase == .finishing {
             finish(interruption: .hardwareInterrupted)
@@ -1113,7 +1409,7 @@ final class VoiceCapture: ObservableObject {
         finish(interruption: interrupted ? .hardwareInterrupted : .none)
     }
 
-    private func finish(interruption: VoiceCaptureInterruptionReason) {
+    private func finish(interruption: VoiceCaptureInterruptionReason, quietIfSilent: Bool = false) {
         let interrupted = interruption != .none
         guard phase == .listening || (interrupted && phase == .finishing),
               let token = id, let buffer else { return }
@@ -1127,6 +1423,7 @@ final class VoiceCapture: ObservableObject {
         operation?.cancel()
         transition(.finishing)
         meter?.cancel()
+        stopLivePreview(endingSession: false)
         inputLevel.update(0)
         operation = Task {
             if !interrupted {
@@ -1138,8 +1435,14 @@ final class VoiceCapture: ObservableObject {
             self.buffer = nil
             recordedAudioDuration = max(recordedAudioDuration, .seconds(audio.activitySeconds))
             guard audio.activitySeconds >= 0.07 else {
+                stopLivePreview(endingSession: true)
                 clearCancelConfirmation()
-                transition(.issue(interrupted ? .microphone : .noSpeech))
+                if quietIfSilent && !interrupted {
+                    // A push-to-talk hold with nothing said is not worth an error.
+                    dismiss()
+                } else {
+                    transition(.issue(interrupted ? .microphone : .noSpeech))
+                }
                 return
             }
             interruptionReason = interruption
@@ -1152,6 +1455,8 @@ final class VoiceCapture: ObservableObject {
     }
 
     private func transcribe(_ audio: VoiceAudio, owner token: UUID) {
+        // `speech.transcribe` takes ownership of the live session for this recording.
+        if liveSessionToken == token { liveSessionToken = nil }
         let attempt = UUID()
         decodeID = attempt
         audioExpiry?.cancel()
@@ -1175,7 +1480,16 @@ final class VoiceCapture: ObservableObject {
                 guard owns(token), decodeID == attempt else { return }
                 clearDecodeTimers()
                 releaseAudio()
-                let text = VoiceTranscriptSanitizer.clean(rawText)
+                var text = VoiceTranscriptSanitizer.clean(rawText)
+                if let glossary {
+                    let isDictionaryWord = VoiceGlossary.dictionaryLookup(for: text)
+                    let cleaned = text
+                    text = await Task.detached(priority: .userInitiated) {
+                        glossary.correct(cleaned, isDictionaryWord: isDictionaryWord)
+                    }.value
+                    // Decode timers are already cleared; a cancel during correction drops the token.
+                    guard owns(token) else { return }
+                }
                 guard text.contains(where: { $0.isLetter || $0.isNumber }) else {
                     clearCancelConfirmation()
                     transition(.issue(.noSpeech))
@@ -1682,6 +1996,7 @@ final class VoiceCapture: ObservableObject {
     private func resetInput() {
         meter?.cancel()
         meter = nil
+        stopLivePreview(endingSession: true)
         buffer = nil
         inputLevel.update(0)
         clearDecodeTimers()

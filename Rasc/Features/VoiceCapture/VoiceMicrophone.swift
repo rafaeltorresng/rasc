@@ -1,5 +1,6 @@
 import AVFoundation
 import Accelerate
+import CoreAudio
 import Foundation
 
 enum VoiceAudioIssue: LocalizedError {
@@ -249,6 +250,14 @@ private final class StreamingResampler16k: @unchecked Sendable {
         }
     }
 
+    /// Output produced so far after `offset`; nil after a failure or once finalized.
+    func output(from offset: Int) -> [Float]? {
+        queue.sync {
+            guard !failed, offset <= output.count else { return nil }
+            return Array(output[offset...])
+        }
+    }
+
     private func recycle(_ holder: ReusableChunk) {
         holder.samples.removeAll(keepingCapacity: true)
         poolLock.withLock {
@@ -292,7 +301,9 @@ private final class StreamingResampler16k: @unchecked Sendable {
 }
 
 final class MicBuffer: @unchecked Sendable {
-    // Verified through 300 s across gain-stress, multilingual, and 48 kHz mono/stereo captures.
+    // Re-checked through 300 s on the Round 5 fixtures (gain stress, loudness-matched, dense,
+    // multilingual, 48 kHz mono/stereo). The earlier six-word loss at 300 s is recovered by
+    // the leveled whole-window retry; see Experiments/VoiceCapture/Round5/REPORT.md.
     static let defaultMaxDurationSeconds: Double = 300
 
     struct Status {
@@ -525,6 +536,52 @@ final class MicBuffer: @unchecked Sendable {
         )
     }
 
+    /// The 16 kHz samples `audio().mono16k()` will hold after `offset`, so far; nil
+    /// once sealed or when they cannot be read. A partly filled chunk goes to the
+    /// streaming resampler first: its output does not depend on block size, so the
+    /// final recording is unchanged.
+    func liveSamples(from offset: Int) -> [Float]? {
+        let source: (resampler: StreamingResampler16k?, samples: [Float]?) = lock.withLock {
+            guard !sealed else { return (nil, nil) }
+            guard shouldLiveResample else {
+                return (nil, rate == 16_000 ? directSamples(from: offset) : nil)
+            }
+            if streamingResampler == nil, chunks.last?.isEmpty == false {
+                streamingResampler = try? StreamingResampler16k(
+                    inputRate: rate,
+                    maxBlockFrames: chunkCapacity,
+                    maxOutputFrames: Int(ceil(maxDurationSeconds * 16_000)) + 1_024
+                )
+                if streamingResampler == nil { return (nil, nil) }
+            }
+            if let streamingResampler, !chunks.isEmpty {
+                var pending = chunks
+                chunks.removeAll()
+                for index in pending.indices where !pending[index].isEmpty {
+                    streamingResampler.enqueue(&pending[index])
+                }
+            }
+            return (streamingResampler, streamingResampler == nil ? [] : nil)
+        }
+        if let resampler = source.resampler { return resampler.output(from: offset) }
+        return source.samples
+    }
+
+    /// Captured 16 kHz samples after `offset`, with non-finite values zeroed as `mono16k()` does.
+    private func directSamples(from offset: Int) -> [Float]? {
+        var result: [Float] = []
+        var skip = offset
+        for chunk in chunks {
+            if skip >= chunk.count {
+                skip -= chunk.count
+                continue
+            }
+            result.append(contentsOf: chunk[skip...].lazy.map { $0.isFinite ? $0 : 0 })
+            skip = 0
+        }
+        return skip == 0 ? result : nil
+    }
+
     var hasReceivedFrames: Bool {
         lock.withLock { first != nil }
     }
@@ -542,6 +599,119 @@ final class MicBuffer: @unchecked Sendable {
     }
 }
 
+/// A Core Audio input device offered in Settings → Voice. Persisted by `uid`,
+/// which stays stable across reconnects and restarts; `id` does not.
+struct VoiceInputDevice: Identifiable, Equatable, Sendable {
+    let uid: String
+    let name: String
+    let deviceID: AudioDeviceID
+
+    var id: String { uid }
+}
+
+enum VoiceInputDevices {
+    static let uidPreferenceKey = "voiceInputDeviceUID"
+    static let namePreferenceKey = "voiceInputDeviceName"
+
+    /// Connected devices that can record, in Core Audio order.
+    static func available() -> [VoiceInputDevice] {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDevices,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr, size > 0 else { return [] }
+        var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &ids) == noErr else { return [] }
+        return ids.compactMap { id in
+            guard hasInput(id), let uid = string(kAudioDevicePropertyDeviceUID, of: id) else { return nil }
+            let name = string(kAudioObjectPropertyName, of: id) ?? uid
+            return VoiceInputDevice(uid: uid, name: name, deviceID: id)
+        }
+    }
+
+    /// The connected input device for a saved UID, or nil to use the system default.
+    static func deviceID(forUID uid: String?) -> AudioDeviceID? {
+        guard let uid, !uid.isEmpty else { return nil }
+        return available().first { $0.uid == uid }?.deviceID
+    }
+
+    private static func hasInput(_ id: AudioDeviceID) -> Bool {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyStreamConfiguration,
+            mScope: kAudioDevicePropertyScopeInput,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size) == noErr, size > 0 else { return false }
+        let raw = UnsafeMutableRawPointer.allocate(
+            byteCount: Int(size),
+            alignment: MemoryLayout<AudioBufferList>.alignment
+        )
+        defer { raw.deallocate() }
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, raw) == noErr else { return false }
+        let buffers = UnsafeMutableAudioBufferListPointer(raw.assumingMemoryBound(to: AudioBufferList.self))
+        return buffers.contains { $0.mNumberChannels > 0 }
+    }
+
+    private static func string(_ selector: AudioObjectPropertySelector, of id: AudioObjectID) -> String? {
+        var address = AudioObjectPropertyAddress(
+            mSelector: selector,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var value: Unmanaged<CFString>?
+        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &value) == noErr,
+              let value else { return nil }
+        return value.takeRetainedValue() as String
+    }
+}
+
+/// Publishes connected input devices while Settings → Voice is visible, so
+/// Rasc does not listen to Core Audio at rest.
+@MainActor
+final class VoiceInputDeviceList: ObservableObject {
+    @Published private(set) var devices: [VoiceInputDevice] = []
+
+    private nonisolated(unsafe) var listener: AudioObjectPropertyListenerBlock?
+    private nonisolated(unsafe) var address = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwarePropertyDevices,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain
+    )
+
+    deinit {
+        if let listener {
+            AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, listener)
+        }
+    }
+
+    func start() {
+        refresh()
+        guard listener == nil else { return }
+        let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
+        if AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, block) == noErr {
+            listener = block
+        }
+    }
+
+    func stop() {
+        guard let listener else { return }
+        AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, listener)
+        self.listener = nil
+    }
+
+    private func refresh() {
+        let next = VoiceInputDevices.available()
+        if next != devices { devices = next }
+    }
+}
+
 actor VoiceMicrophone {
     private static let startupBackoffMs: [Int] = [0, 140, 220, 300, 380]
     private static let maxHandshakeReconfigures = 4
@@ -554,6 +724,14 @@ actor VoiceMicrophone {
     private var activeRouteChange: (@Sendable () -> Void)?
     private var handshakeReconfigureCount = 0
     private var reconfigureGeneration = 0
+    private let preferredInputUID: @Sendable () -> String?
+    private var preferredDevice: AudioDeviceID?
+
+    /// `preferredInputUID` names the microphone chosen in Settings; nil, or a
+    /// device that is not connected, records from the system default input.
+    init(preferredInputUID: @escaping @Sendable () -> String? = { nil }) {
+        self.preferredInputUID = preferredInputUID
+    }
 
     func start(id: UUID, onRouteChange: @escaping @Sendable () -> Void) async throws -> MicBuffer {
         try Task.checkCancellation()
@@ -565,14 +743,22 @@ actor VoiceMicrophone {
 
         let buffer = MicBuffer(rate: 16_000, compactTo16kDuringCapture: true)
         activeBuffer = buffer
+        // Resolved once per recording; a missing device quietly means the
+        // system default.
+        preferredDevice = VoiceInputDevices.deviceID(forUID: preferredInputUID())
 
-        for delayMs in Self.startupBackoffMs {
+        for (attempt, delayMs) in Self.startupBackoffMs.enumerated() {
             if delayMs > 0 {
                 try await Task.sleep(for: .milliseconds(delayMs))
             }
             try Task.checkCancellation()
             guard owner == id else { throw VoiceAudioIssue.noInput }
 
+            // If the chosen microphone keeps refusing to start, make the last
+            // attempt with the system default rather than failing the capture.
+            if attempt == Self.startupBackoffMs.count - 1 {
+                preferredDevice = nil
+            }
             if tryStartEngine(id: id, buffer: buffer, onRouteChange: onRouteChange) {
                 return buffer
             }
@@ -589,6 +775,7 @@ actor VoiceMicrophone {
         activeBuffer = nil
         activeRouteChange = nil
         handshakeReconfigureCount = 0
+        preferredDevice = nil
         owner = nil
     }
 
@@ -601,6 +788,9 @@ actor VoiceMicrophone {
 
         let engine = AVAudioEngine()
         let input = engine.inputNode
+        if let preferredDevice, !select(preferredDevice, on: input) {
+            self.preferredDevice = nil
+        }
         let format = input.outputFormat(forBus: 0)
         guard isSupportedInputFormat(format) else {
             return false
@@ -668,6 +858,21 @@ actor VoiceMicrophone {
         if owner == id, reconfigureGeneration == generation {
             onRouteChange()
         }
+    }
+
+    /// Points the input node at a specific device before the graph is
+    /// prepared. Returns false when Core Audio refuses, leaving the default.
+    private func select(_ device: AudioDeviceID, on input: AVAudioInputNode) -> Bool {
+        guard let unit = input.audioUnit else { return false }
+        var device = device
+        return AudioUnitSetProperty(
+            unit,
+            kAudioOutputUnitProperty_CurrentDevice,
+            kAudioUnitScope_Global,
+            0,
+            &device,
+            UInt32(MemoryLayout<AudioDeviceID>.size)
+        ) == noErr
     }
 
     private func tearDownEngine() {

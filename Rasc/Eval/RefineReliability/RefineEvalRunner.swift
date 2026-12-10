@@ -217,10 +217,7 @@ enum RefineEvalRunner {
 
         do {
             let providerResult = try await provider.refine(request)
-            let exactLiteralResult = RefineProtectedLiteralValidator.finalize(providerResult, for: request)
-            let moneyResult = RefineMoneyLiteralValidator.finalize(exactLiteralResult, for: request)
-            let percentageResult = RefinePercentageLiteralValidator.finalize(moneyResult, for: request)
-            let result = RefineTimeLiteralValidator.finalize(percentageResult, for: request)
+            let result = RefinementFinalizer.finalize(providerResult, for: request)
             let latency = elapsedMs(since: started)
             var rejection: String?
 

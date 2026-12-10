@@ -13,9 +13,11 @@
 		F40000000000000000000004 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		F10000000000000000000005 /* VoiceModelManifest.json in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* VoiceModelManifest.json */; };
 		F30000000000000000000005 /* VoiceCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000005 /* VoiceCaptureTests.swift */; };
+		F30000000000000000000017 /* VoiceGlossaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000017 /* VoiceGlossaryTests.swift */; };
 		F30000000000000000000004 /* VoiceCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000004 /* VoiceCaptureView.swift */; };
 		F30000000000000000000003 /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000003 /* VoiceCapture.swift */; };
 		F30000000000000000000002 /* VoiceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002 /* VoiceModel.swift */; };
+		F30000000000000000000016 /* VoiceGlossary.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000016 /* VoiceGlossary.swift */; };
 		F30000000000000000000001 /* VoiceMicrophone.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000001 /* VoiceMicrophone.swift */; };
 		F10000000000000000000001 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000002 /* FluidAudio */; };
 		010000000000000000000001 /* RascApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000001 /* RascApp.swift */; };
@@ -45,6 +47,8 @@
 		010000000000000000000143 /* RefineUncertaintyLossGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000243 /* RefineUncertaintyLossGuard.swift */; };
 		010000000000000000000144 /* RefineUncertaintyLossGuardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000244 /* RefineUncertaintyLossGuardTests.swift */; };
 		010000000000000000000145 /* RefineUncertaintyLossGuardLiveSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000245 /* RefineUncertaintyLossGuardLiveSmokeTests.swift */; };
+		010000000000000000000146 /* RefineOutputGuards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000246 /* RefineOutputGuards.swift */; };
+		010000000000000000000147 /* RefineOutputGuardsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000247 /* RefineOutputGuardsTests.swift */; };
 		01000000000000000000001A /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000019 /* MenuBarController.swift */; };
 		01000000000000000000001B /* LoginItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000001A /* LoginItemController.swift */; };
 		01000000000000000000001C /* WindowFrameStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000001B /* WindowFrameStore.swift */; };
@@ -125,6 +129,8 @@
 		01000000000000000000007C /* AppReliabilityScaleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000079 /* AppReliabilityScaleTests.swift */; };
 		01000000000000000000007D /* HomeLifecycleGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000007D /* HomeLifecycleGrouping.swift */; };
 		01000000000000000000007E /* NoteHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000007E /* NoteHandoff.swift */; };
+		B70000000000000000000001 /* ExternalCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70000000000000000000011 /* ExternalCommands.swift */; };
+		B70000000000000000000002 /* RascAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70000000000000000000012 /* RascAppIntents.swift */; };
 		01000000000000000000007F /* ThoughtCompletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000007F /* ThoughtCompletionTests.swift */; };
 		010000000000000000000083 /* QualitySprintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000083 /* QualitySprintTests.swift */; };
 		010000000000000000000058 /* RefineReliabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000058 /* RefineReliabilityTests.swift */; };
@@ -162,6 +168,7 @@
 		EE0000000000000000000002 /* NoteExportFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0000000000000000000002 /* NoteExportFiles.swift */; };
 		EE0000000000000000000003 /* NoteExportController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0000000000000000000003 /* NoteExportController.swift */; };
 		EE0000000000000000000004 /* NoteExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0000000000000000000004 /* NoteExportTests.swift */; };
+		B70000000000000000000003 /* ExternalCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70000000000000000000013 /* ExternalCommandTests.swift */; };
 		0B00000000000000000000A2 /* ModifierShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000A1 /* ModifierShortcut.swift */; };
 		0B00000000000000000000A4 /* ModifierShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000A3 /* ModifierShortcutTests.swift */; };
 		0B00000000000000000000B2 /* VoiceTextInsertion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000B1 /* VoiceTextInsertion.swift */; };
@@ -208,9 +215,11 @@
 		F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */ = {isa = PBXFileReference; explicitFileType = wrapper.xpc-service; includeInIndex = 0; path = com.rafaeltorres.rasc.VoiceModelDownloader.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 		F10000000000000000000004 /* VoiceModelManifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Rasc/Resources/VoiceModelManifest.json; sourceTree = SOURCE_ROOT; };
 		F20000000000000000000005 /* VoiceCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCaptureTests.swift; sourceTree = "<group>"; };
+		F20000000000000000000017 /* VoiceGlossaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceGlossaryTests.swift; sourceTree = "<group>"; };
 		F20000000000000000000004 /* VoiceCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceCaptureView.swift; sourceTree = SOURCE_ROOT; };
 		F20000000000000000000003 /* VoiceCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceCapture.swift; sourceTree = SOURCE_ROOT; };
 		F20000000000000000000002 /* VoiceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceModel.swift; sourceTree = SOURCE_ROOT; };
+		F20000000000000000000016 /* VoiceGlossary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceGlossary.swift; sourceTree = SOURCE_ROOT; };
 		F20000000000000000000001 /* VoiceMicrophone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceMicrophone.swift; sourceTree = SOURCE_ROOT; };
 		020000000000000000000001 /* RascApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/App/RascApp.swift; sourceTree = SOURCE_ROOT; };
 		020000000000000000000002 /* PanelControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelControllerTests.swift; sourceTree = "<group>"; };
@@ -238,6 +247,8 @@
 		020000000000000000000243 /* RefineUncertaintyLossGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineUncertaintyLossGuard.swift; sourceTree = SOURCE_ROOT; };
 		020000000000000000000244 /* RefineUncertaintyLossGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefineUncertaintyLossGuardTests.swift; sourceTree = "<group>"; };
 		020000000000000000000245 /* RefineUncertaintyLossGuardLiveSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefineUncertaintyLossGuardLiveSmokeTests.swift; sourceTree = "<group>"; };
+		020000000000000000000246 /* RefineOutputGuards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineOutputGuards.swift; sourceTree = SOURCE_ROOT; };
+		020000000000000000000247 /* RefineOutputGuardsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefineOutputGuardsTests.swift; sourceTree = "<group>"; };
 		020000000000000000000019 /* MenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/MenuBarController.swift; sourceTree = SOURCE_ROOT; };
 		02000000000000000000001A /* LoginItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/LoginItemController.swift; sourceTree = SOURCE_ROOT; };
 		02000000000000000000001B /* WindowFrameStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/WindowFrameStore.swift; sourceTree = SOURCE_ROOT; };
@@ -320,6 +331,8 @@
 		020000000000000000000079 /* AppReliabilityScaleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReliabilityScaleTests.swift; sourceTree = "<group>"; };
 		02000000000000000000007D /* HomeLifecycleGrouping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Home/HomeLifecycleGrouping.swift; sourceTree = SOURCE_ROOT; };
 		02000000000000000000007E /* NoteHandoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/NoteHandoff.swift; sourceTree = SOURCE_ROOT; };
+		B70000000000000000000011 /* ExternalCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/ExternalCommands.swift; sourceTree = SOURCE_ROOT; };
+		B70000000000000000000012 /* RascAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/App/RascAppIntents.swift; sourceTree = SOURCE_ROOT; };
 		02000000000000000000007F /* ThoughtCompletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThoughtCompletionTests.swift; sourceTree = "<group>"; };
 		020000000000000000000083 /* QualitySprintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QualitySprintTests.swift; sourceTree = "<group>"; };
 		020000000000000000000058 /* RefineReliabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefineReliabilityTests.swift; sourceTree = "<group>"; };
@@ -357,6 +370,7 @@
 		EF0000000000000000000002 /* NoteExportFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/NoteExportFiles.swift; sourceTree = SOURCE_ROOT; };
 		EF0000000000000000000003 /* NoteExportController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/NoteExportController.swift; sourceTree = SOURCE_ROOT; };
 		EF0000000000000000000004 /* NoteExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteExportTests.swift; sourceTree = "<group>"; };
+		B70000000000000000000013 /* ExternalCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalCommandTests.swift; sourceTree = "<group>"; };
 		0B00000000000000000000A1 /* ModifierShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/ModifierShortcut.swift; sourceTree = SOURCE_ROOT; };
 		0B00000000000000000000A3 /* ModifierShortcutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModifierShortcutTests.swift; sourceTree = "<group>"; };
 		0B00000000000000000000B1 /* VoiceTextInsertion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/VoiceTextInsertion.swift; sourceTree = SOURCE_ROOT; };
@@ -415,6 +429,7 @@
 				F20000000000000000000004 /* VoiceCaptureView.swift */,
 				F20000000000000000000003 /* VoiceCapture.swift */,
 				F20000000000000000000002 /* VoiceModel.swift */,
+				F20000000000000000000016 /* VoiceGlossary.swift */,
 				F40000000000000000000010 /* VoiceModelDownloadProtocol.swift */,
 				F20000000000000000000001 /* VoiceMicrophone.swift */,
 				020000000000000000000006 /* PanelController.swift */,
@@ -465,6 +480,7 @@
 				020000000000000000000076 /* RefineSupportedLocales.swift */,
 				020000000000000000000018 /* FoundationModelsRefinementProvider.swift */,
 				020000000000000000000243 /* RefineUncertaintyLossGuard.swift */,
+				020000000000000000000246 /* RefineOutputGuards.swift */,
 				020000000000000000000069 /* RefineProtectedLiteralValidator.swift */,
 				02000000000000000000002B /* OnboardingStep.swift */,
 				02000000000000000000002C /* OnboardingStore.swift */,
@@ -494,6 +510,8 @@
 				02000000000000000000004A /* SettingsWindowPresentation.swift */,
 				02000000000000000000004C /* BetaFeedback.swift */,
 				02000000000000000000007E /* NoteHandoff.swift */,
+				B70000000000000000000011 /* ExternalCommands.swift */,
+				B70000000000000000000012 /* RascAppIntents.swift */,
 				EF0000000000000000000003 /* NoteExportController.swift */,
 				EF0000000000000000000002 /* NoteExportFiles.swift */,
 				02000000000000000000004E /* RefineEvalModels.swift */,
@@ -530,12 +548,14 @@
 				020000000000000000000002 /* PanelControllerTests.swift */,
 				020000000000000000000009 /* NoteRepositoryTests.swift */,
 				F20000000000000000000005 /* VoiceCaptureTests.swift */,
+				F20000000000000000000017 /* VoiceGlossaryTests.swift */,
 				02000000000000000000000D /* ScratchpadSessionTests.swift */,
 				020000000000000000000012 /* RefinementContractTests.swift */,
 				020000000000000000000013 /* RefinementEvals.v1.json */,
 				020000000000000000000015 /* RefinementSessionTests.swift */,
 				020000000000000000000244 /* RefineUncertaintyLossGuardTests.swift */,
 				020000000000000000000245 /* RefineUncertaintyLossGuardLiveSmokeTests.swift */,
+				020000000000000000000247 /* RefineOutputGuardsTests.swift */,
 				020000000000000000000016 /* FoundationModelsProviderContractTests.swift */,
 				020000000000000000000020 /* OverlayStateTests.swift */,
 				020000000000000000000021 /* LoginItemControllerTests.swift */,
@@ -566,6 +586,7 @@
 				020000000000000000000079 /* AppReliabilityScaleTests.swift */,
 				02000000000000000000007F /* ThoughtCompletionTests.swift */,
 				EF0000000000000000000004 /* NoteExportTests.swift */,
+				B70000000000000000000013 /* ExternalCommandTests.swift */,
 				020000000000000000000083 /* QualitySprintTests.swift */,
 				020000000000000000000084 /* SparkleUpdaterConfigurationTests.swift */,
 				020000000000000000000067 /* RefineAdjudicationTests.swift */,
@@ -734,6 +755,7 @@
 				F30000000000000000000004 /* VoiceCaptureView.swift in Sources */,
 				F30000000000000000000003 /* VoiceCapture.swift in Sources */,
 				F30000000000000000000002 /* VoiceModel.swift in Sources */,
+				F30000000000000000000016 /* VoiceGlossary.swift in Sources */,
 				F40000000000000000000001 /* VoiceModelDownloadProtocol.swift in Sources */,
 				F30000000000000000000001 /* VoiceMicrophone.swift in Sources */,
 				010000000000000000000005 /* PanelController.swift in Sources */,
@@ -775,6 +797,7 @@
 				010000000000000000000018 /* RefinementPrompt.swift in Sources */,
 				010000000000000000000019 /* FoundationModelsRefinementProvider.swift in Sources */,
 				010000000000000000000143 /* RefineUncertaintyLossGuard.swift in Sources */,
+				010000000000000000000146 /* RefineOutputGuards.swift in Sources */,
 				010000000000000000000069 /* RefineProtectedLiteralValidator.swift in Sources */,
 				01000000000000000000002B /* OnboardingStep.swift in Sources */,
 				01000000000000000000002C /* OnboardingStore.swift in Sources */,
@@ -801,6 +824,8 @@
 				01000000000000000000004A /* SettingsWindowPresentation.swift in Sources */,
 				01000000000000000000004C /* BetaFeedback.swift in Sources */,
 				01000000000000000000007E /* NoteHandoff.swift in Sources */,
+				B70000000000000000000001 /* ExternalCommands.swift in Sources */,
+				B70000000000000000000002 /* RascAppIntents.swift in Sources */,
 				EE0000000000000000000003 /* NoteExportController.swift in Sources */,
 				EE0000000000000000000002 /* NoteExportFiles.swift in Sources */,
 				01000000000000000000004E /* RefineEvalModels.swift in Sources */,
@@ -846,11 +871,13 @@
 				010000000000000000000002 /* PanelControllerTests.swift in Sources */,
 				010000000000000000000008 /* NoteRepositoryTests.swift in Sources */,
 				F30000000000000000000005 /* VoiceCaptureTests.swift in Sources */,
+				F30000000000000000000017 /* VoiceGlossaryTests.swift in Sources */,
 				01000000000000000000000E /* ScratchpadSessionTests.swift in Sources */,
 				010000000000000000000013 /* RefinementContractTests.swift in Sources */,
 				010000000000000000000016 /* RefinementSessionTests.swift in Sources */,
 				010000000000000000000144 /* RefineUncertaintyLossGuardTests.swift in Sources */,
 				010000000000000000000145 /* RefineUncertaintyLossGuardLiveSmokeTests.swift in Sources */,
+				010000000000000000000147 /* RefineOutputGuardsTests.swift in Sources */,
 				010000000000000000000017 /* FoundationModelsProviderContractTests.swift in Sources */,
 				010000000000000000000021 /* OverlayStateTests.swift in Sources */,
 				010000000000000000000022 /* LoginItemControllerTests.swift in Sources */,
@@ -881,6 +908,7 @@
 				01000000000000000000007C /* AppReliabilityScaleTests.swift in Sources */,
 				01000000000000000000007F /* ThoughtCompletionTests.swift in Sources */,
 				EE0000000000000000000004 /* NoteExportTests.swift in Sources */,
+				B70000000000000000000003 /* ExternalCommandTests.swift in Sources */,
 				010000000000000000000083 /* QualitySprintTests.swift in Sources */,
 				010000000000000000000084 /* SparkleUpdaterConfigurationTests.swift in Sources */,
 				010000000000000000000067 /* RefineAdjudicationTests.swift in Sources */,
@@ -961,7 +989,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -1016,7 +1044,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
@@ -1098,7 +1126,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rafaeltorres.rasc.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -1114,7 +1142,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rafaeltorres.rasc.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -1133,7 +1161,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = VoiceModelDownloader/Info.plist;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.2.8;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rafaeltorres.rasc.VoiceModelDownloader;
 				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
@@ -1154,7 +1182,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = VoiceModelDownloader/Info.plist;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.2.8;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rafaeltorres.rasc.VoiceModelDownloader;
 				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";

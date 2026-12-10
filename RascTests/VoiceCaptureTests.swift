@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import Combine
 import Foundation
+import FluidAudio
 import GRDB
 import KeyboardShortcuts
 import SwiftUI
@@ -51,6 +52,44 @@ struct VoiceCaptureTests {
         #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
         #expect(!openedScratch)
         #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
+    }
+
+    @Test func customWordsCorrectTranscriptsAfterFillerRemovalOnlyOnceSaved() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(pasteboard: pasteboard, decode: { _ in "Uh, we validate it with Pyndanic models." })
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+
+        func dictate() async throws -> String? {
+            capture.activate()
+            try await wait { capture.phase == .listening }
+            capture.finish()
+            try await wait { capture.phase == .copied }
+            let text = pasteboard.string(forType: .string)
+            capture.cancel()
+            try await wait { capture.phase == .idle }
+            return text
+        }
+
+        // No custom words: the transcript is unchanged apart from filler removal.
+        #expect(try await dictate() == "We validate it with Pyndanic models.")
+
+        #expect(await capture.addCustomWord(term: "Pydantic", alias: "") == nil)
+        #expect(await capture.addCustomWord(term: "pydantic", alias: "") == "“Pydantic” is already in your list.")
+        #expect(try await dictate() == "We validate it with Pydantic models.")
+        #expect(try await fixture.repository.voiceCustomWords().map(\.term) == ["Pydantic"])
+
+        // A fresh capture loads the saved list from the database.
+        let reloaded = fixture.capture(pasteboard: pasteboard)
+        try await wait { reloaded.customWords.map(\.term) == ["Pydantic"] }
+
+        let id = try #require(capture.customWords.first?.id)
+        #expect(await capture.removeCustomWord(id: id) == nil)
+        #expect(capture.customWords.isEmpty)
+        #expect(try await dictate() == "We validate it with Pyndanic models.")
     }
 
     @Test func clipboardModeSavesStandaloneHistoryOnlyWhenEnabled() async throws {
@@ -274,15 +313,6 @@ struct VoiceCaptureTests {
         #expect(VoiceTextInsertion.isElectronBundle(at: firefox))
         #expect(!VoiceTextInsertion.isElectronBundle(at: native))
         #expect(!VoiceTextInsertion.isElectronBundle(at: root.appendingPathComponent("Missing.app")))
-    }
-
-    @Test func unicodeEventTextRejectsLineBreaksAndTabs() {
-        #expect(VoiceTextInsertion.unicodeEventText("hello", precedingCharacter: "a") == " hello")
-        #expect(VoiceTextInsertion.unicodeEventText("hello", precedingCharacter: "(") == "hello")
-        #expect(VoiceTextInsertion.unicodeEventText("Olá 👋", precedingCharacter: nil) == "Olá 👋")
-        #expect(VoiceTextInsertion.unicodeEventText("first\nsecond", precedingCharacter: nil) == nil)
-        #expect(VoiceTextInsertion.unicodeEventText("first\rsecond", precedingCharacter: nil) == nil)
-        #expect(VoiceTextInsertion.unicodeEventText("first\tsecond", precedingCharacter: nil) == nil)
     }
 
     @Test func expectedValueHandlesSelectionsEmojiAndElectronPlaceholder() {
@@ -1412,6 +1442,36 @@ struct VoiceCaptureTests {
         #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
     }
 
+    @Test func dictateAndScratchpadDeliverTranscriptWithoutHesitations() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(
+            presentWindows: false,
+            pasteboard: pasteboard,
+            insertResult: .inserted,
+            decode: { _ in "Um, talvez não fazer o deploy uh ainda." }
+        )
+        capture.onOpenScratch = { _, _ in true }
+        capture.setDictationDelivery(.insertAtCursor)
+        capture.setDictationAlsoCopiesToClipboard(true)
+        capture.setStandaloneKeepsHistory(false)
+
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .insertedAndCopied }
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+
+        capture.activate(intent: .scratchpad)
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .idle }
+        let notes = try await fixture.repository.fetchAllNonDeleted()
+        #expect(notes.map(\.content) == ["Talvez não fazer o deploy ainda."])
+    }
+
     @Test func micBufferEnforcesFiveMinuteCapAndPicksActiveUsbChannel() throws {
         let buffer = MicBuffer(rate: 100)
         #expect(buffer.maxDurationSeconds == 300)
@@ -1633,11 +1693,6 @@ struct VoiceCaptureTests {
             reachedLimit: false
         ) == "Accessibility needed — copied")
         #expect(VoiceFallbackPresentation.fallbackTitle(
-            reason: .focusChanged,
-            hasAccessibilityAccess: true,
-            reachedLimit: false
-        ) == "Focus changed — copied")
-        #expect(VoiceFallbackPresentation.fallbackTitle(
             reason: .noFocusedTextField,
             hasAccessibilityAccess: true,
             reachedLimit: false
@@ -1652,11 +1707,6 @@ struct VoiceCaptureTests {
             hasAccessibilityAccess: true,
             reachedLimit: false
         ) == "No target app — copied")
-        #expect(VoiceFallbackPresentation.fallbackTitle(
-            reason: .unsupportedText,
-            hasAccessibilityAccess: true,
-            reachedLimit: false
-        ) == "Multiline text — copied")
         #expect(VoiceFallbackPresentation.fallbackTitle(
             reason: nil,
             hasAccessibilityAccess: true,
@@ -2153,6 +2203,340 @@ struct VoiceCaptureTests {
         #expect(!VoiceTextInsertion.inAppEditorUnchanged(captured, window: window))
     }
 
+    // MARK: push-to-talk
+
+    @Test func shortcutHoldDistinguishesTapsFromHolds() {
+        let owner = UUID()
+        let start = ContinuousClock.now
+        var hold = VoiceShortcutHold()
+
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: owner, state: .recording, at: start.advanced(by: .milliseconds(120))) == .none)
+        #expect(!hold.isPressed)
+
+        // A slow tap (350 ms) is still a tap.
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: owner, state: .recording, at: start.advanced(by: .milliseconds(350))) == .none)
+
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: owner, state: .recording, at: start.advanced(by: .milliseconds(400))) == .finish)
+
+        // Released before the microphone opened: a tap, never a cancel.
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: owner, state: .preparing, at: start.advanced(by: .milliseconds(320))) == .none)
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: owner, state: .preparing, at: start.advanced(by: .seconds(2))) == .none)
+
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: owner, state: .other, at: start.advanced(by: .seconds(3))) == .none)
+
+        // A release for a capture that is no longer current does nothing.
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: UUID(), state: .recording, at: start.advanced(by: .seconds(1))) == .none)
+        #expect(hold.released(owner: owner, state: .recording, at: start.advanced(by: .seconds(1))) == .none)
+    }
+
+    @Test func interruptedShortcutHoldDiscardsOnlyAccidentalCaptures() {
+        let owner = UUID()
+        let start = ContinuousClock.now
+        var hold = VoiceShortcutHold()
+
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.interrupted(owner: owner, state: .preparing, at: start.advanced(by: .milliseconds(350))) == .discard)
+
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.interrupted(owner: owner, state: .recording, at: start.advanced(by: .milliseconds(900))) == .discard)
+
+        // Past the accidental window the recording finishes; it never turns
+        // into an open-ended toggle recording.
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.interrupted(owner: owner, state: .recording, at: start.advanced(by: .seconds(4))) == .finish)
+        #expect(!hold.isPressed)
+    }
+
+    @Test func tappedShortcutKeepsRecordingUntilNextPress() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(presentWindows: false, pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+
+        let pressed = ContinuousClock.now
+        capture.shortcutPressed(intent: .dictate, at: pressed)
+        try await wait { capture.phase == .listening }
+        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(120)))
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(capture.phase == .listening)
+
+        capture.shortcutPressed(intent: .dictate)
+        capture.shortcutReleased()
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+    }
+
+    @Test func heldShortcutFinishesOnRelease() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(presentWindows: false, pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+
+        let pressed = ContinuousClock.now
+        capture.shortcutPressed(intent: .dictate, at: pressed)
+        try await wait { capture.phase == .listening }
+        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(800)))
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+        #expect(await fixture.input.active == nil)
+    }
+
+    @Test func slowKeypressBeforeMicrophoneOpensKeepsRecordingAsToggle() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(presentWindows: false, pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+
+        // A cold start: the key comes up after the threshold but while the
+        // capture is still preparing. It must not cancel.
+        let pressed = ContinuousClock.now
+        capture.shortcutPressed(intent: .dictate, at: pressed)
+        #expect(capture.phase == .checking)
+        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(450)))
+        try await wait { capture.phase == .listening }
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(capture.phase == .listening)
+
+        try await Task.sleep(for: .milliseconds(200)) // shortcut debounce
+        capture.shortcutPressed(intent: .dictate)
+        capture.shortcutReleased()
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+    }
+
+    @Test func slowTapWhileListeningKeepsRecording() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(presentWindows: false)
+        capture.setOutput(.clipboard)
+
+        let pressed = ContinuousClock.now
+        capture.shortcutPressed(intent: .dictate, at: pressed)
+        try await wait { capture.phase == .listening }
+        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(350)))
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(capture.phase == .listening)
+        capture.cancel()
+        try await wait { capture.phase == .idle }
+    }
+
+    @Test func modifierHoldInterruptedLateFinishesInsteadOfToggling() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(presentWindows: false, pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+
+        // Held for longer than the accidental window, then e.g. a Command-click.
+        capture.handleModifierHold(.began(pressedAt: .now.advanced(by: .seconds(-2))), intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.handleModifierHold(.interrupted, intent: .dictate)
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+        #expect(await fixture.input.active == nil)
+    }
+
+    @Test func silentHoldDismissesWithoutNoSpeechIssue() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(audible: false, presentWindows: false)
+        capture.setOutput(.clipboard)
+
+        let pressed = ContinuousClock.now
+        capture.shortcutPressed(intent: .dictate, at: pressed)
+        try await wait { capture.phase == .listening }
+        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(600)))
+        try await wait { capture.phase == .idle }
+        #expect(await fixture.input.active == nil)
+    }
+
+    @Test func modifierHoldInterruptedEarlyIsDiscardedAndEscapeCancels() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(presentWindows: false)
+        capture.setOutput(.clipboard)
+
+        capture.handleModifierHold(.began(pressedAt: .now), intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.handleModifierHold(.interrupted, intent: .dictate)
+        try await wait { capture.phase == .idle }
+        // The release that follows an interruption is ignored.
+        capture.handleModifierHold(.ended, intent: .dictate)
+        #expect(capture.phase == .idle)
+
+        try await Task.sleep(for: .milliseconds(200)) // shortcut debounce
+        capture.handleModifierHold(.began(pressedAt: .now), intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.handleModifierHold(.cancelled, intent: .dictate)
+        try await wait { capture.phase == .idle }
+        #expect(await fixture.input.active == nil)
+    }
+
+    @Test func modifierHoldDuringRecordingFinishesLikeATap() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(presentWindows: false, pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+
+        capture.activate(intent: .dictate, fromShortcut: true)
+        try await wait { capture.phase == .listening }
+        try await Task.sleep(for: .milliseconds(200)) // shortcut debounce
+        capture.handleModifierHold(.began(pressedAt: .now), intent: .dictate)
+        try await wait { capture.phase == .copied }
+        capture.handleModifierHold(.ended, intent: .dictate)
+        #expect(capture.phase == .copied)
+    }
+
+    @Test func inputDeviceChoicePersistsByUID() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(enabled: false)
+        #expect(capture.inputDeviceUID == nil)
+
+        capture.setInputDevice(VoiceInputDevice(uid: "BuiltInMicrophoneDevice", name: "MacBook Pro Microphone", deviceID: 42))
+        #expect(fixture.defaults.string(forKey: VoiceInputDevices.uidPreferenceKey) == "BuiltInMicrophoneDevice")
+        let reloaded = fixture.capture(enabled: false)
+        #expect(reloaded.inputDeviceUID == "BuiltInMicrophoneDevice")
+        #expect(reloaded.inputDeviceName == "MacBook Pro Microphone")
+
+        capture.setInputDevice(nil)
+        #expect(capture.inputDeviceUID == nil)
+        #expect(fixture.defaults.string(forKey: VoiceInputDevices.uidPreferenceKey) == nil)
+        #expect(fixture.defaults.string(forKey: VoiceInputDevices.namePreferenceKey) == nil)
+    }
+
+    @Test func missingInputDeviceResolvesToSystemDefault() {
+        #expect(VoiceInputDevices.deviceID(forUID: nil) == nil)
+        #expect(VoiceInputDevices.deviceID(forUID: "") == nil)
+        #expect(VoiceInputDevices.deviceID(forUID: "rasc-test-missing-\(UUID().uuidString)") == nil)
+        // Every listed device can record and has a stable UID.
+        for device in VoiceInputDevices.available() {
+            #expect(!device.uid.isEmpty)
+            #expect(VoiceInputDevices.deviceID(forUID: device.uid) == device.deviceID)
+        }
+    }
+
+    @Test func livePartialIsDisplayOnlyAndStopCommitsTheBatchText() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let probe = LivePreviewProbe()
+        let capture = fixture.capture(
+            presentWindows: false,
+            speech: .init(
+                assetsAvailable: { true }, prepare: {},
+                transcribe: { _, ready in await ready(); return "The committed batch text." },
+                release: {},
+                startLive: { probe.start($0) },
+                previewLive: { _, _ in probe.preview() },
+                endLive: { probe.end($0) }
+            ),
+            pasteboard: pasteboard
+        )
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { capture.livePartial == "A partial guess" }
+        #expect(capture.livePartialAccessibilityValue == "A partial guess")
+        capture.finish()
+        #expect(capture.livePartial.isEmpty)
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "The committed batch text.")
+        // Stop keeps the session for the commit; only cancel or reset ends it.
+        #expect(probe.ended.isEmpty)
+
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { !capture.livePartial.isEmpty }
+        let second = try #require(probe.started.last)
+        capture.cancel()
+        try await wait { capture.phase == .idle }
+        #expect(capture.livePartial.isEmpty)
+        try await wait { probe.ended.contains(second) }
+    }
+
+    @Test func silentFinishAndFinishingCancelEndLiveSession() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let probe = LivePreviewProbe()
+        let capture = fixture.capture(
+            audible: false,
+            presentWindows: false,
+            speech: .init(
+                assetsAvailable: { true }, prepare: {},
+                transcribe: { _, ready in await ready(); return "unexpected" },
+                release: {},
+                startLive: { probe.start($0) },
+                previewLive: { _, _ in probe.preview() },
+                endLive: { probe.end($0) }
+            )
+        )
+
+        // Silent tap finish transitions to .issue(.noSpeech) and ends the live session.
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { !probe.started.isEmpty }
+        let first = try #require(probe.started.last)
+        capture.finish()
+        try await wait { capture.phase == .issue(.noSpeech) }
+        try await wait { probe.ended.contains(first) }
+        capture.cancel()
+        try await wait { capture.phase == .idle }
+
+        // Silent push-to-talk release dismisses quietly and still ends the live session.
+        let start = ContinuousClock.now
+        capture.shortcutPressed(intent: .scratchpad, at: start)
+        try await wait { capture.phase == .listening }
+        try await wait { probe.started.count == 2 }
+        let second = try #require(probe.started.last)
+        capture.shortcutReleased(at: start.advanced(by: .milliseconds(500)))
+        try await wait { capture.phase == .idle }
+        try await wait { probe.ended.contains(second) }
+
+        // Cancelling during the 120 ms finishing end-buffer ends the live session.
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { probe.started.count == 3 }
+        let third = try #require(probe.started.last)
+        capture.finish()
+        #expect(capture.phase == .finishing)
+        capture.cancel()
+        try await wait { capture.phase == .idle }
+        try await wait { probe.ended.contains(third) }
+    }
+
+    @Test func livePartialTailKeepsTheNewestWordsCleaned() {
+        #expect(VoiceCapture.partialTail("uh, hello there") == "hello there")
+        let long = (1...40).map { "word\($0)" }.joined(separator: " ")
+        let tail = VoiceCapture.partialTail(long)
+        #expect(tail.hasPrefix("…word"))
+        #expect(tail.hasSuffix("word40"))
+        #expect(tail.count <= 91)
+    }
+
     private func wait(until predicate: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(10))
         while !predicate(), ContinuousClock.now < deadline {
@@ -2437,6 +2821,75 @@ struct VoiceAudioPipelineTests {
         #expect(VoiceRecordingTranscription.uncoveredFrames(in: samples[..<16_000], tokenStarts: []) == 0)
     }
 
+    @Test
+    func quietCutPicksQuietestBoundaryInRangeAndKeepsLatestOnTies() {
+        let frame = 1_280
+        var samples = [Float](repeating: 0.04, count: 100 * frame)
+        #expect(VoiceRecordingTranscription.quietCut(in: samples, from: 20 * frame, through: 60 * frame) == 60 * frame)
+
+        // A pause outside the search range is ignored.
+        samples.replaceSubrange((9 * frame)..<(11 * frame), with: repeatElement(0, count: 2 * frame))
+        #expect(VoiceRecordingTranscription.quietCut(in: samples, from: 20 * frame, through: 60 * frame) == 60 * frame)
+
+        // The boundary centred on a pause inside the range wins.
+        samples.replaceSubrange((29 * frame)..<(31 * frame), with: repeatElement(0, count: 2 * frame))
+        #expect(VoiceRecordingTranscription.quietCut(in: samples, from: 20 * frame, through: 60 * frame) == 30 * frame)
+    }
+
+    @Test
+    func retryAdoptionNeedsCoverageGainAndKeepsExistingTokens() {
+        let current = [1, 2, 3, 4]
+        func adopts(_ candidate: [Int], uncovered: Int) -> Bool {
+            VoiceRecordingTranscription.retryIsBetter(
+                candidateTokenIDs: candidate, candidateUncovered: uncovered,
+                currentTokenIDs: current, currentUncovered: 20
+            )
+        }
+        #expect(adopts([1, 2, 3, 4, 5, 6], uncovered: 0))
+        #expect(adopts([1, 2, 3, 4, 5], uncovered: 10))
+        // Accounting for fewer than 10 more frames is not enough.
+        #expect(!adopts([1, 2, 3, 4, 5], uncovered: 11))
+        // A retry may not drop tokens.
+        #expect(!adopts([1, 2, 3], uncovered: 0))
+        // At least 75% of the current token IDs must survive.
+        #expect(adopts([1, 2, 3, 9], uncovered: 0))
+        #expect(!adopts([1, 2, 7, 8, 9], uncovered: 0))
+    }
+
+    @Test
+    func quietClauseAtWindowStartTriggersLeveledRetry() {
+        // Round 5 lost a low-gain clause at the start of a window next to louder
+        // speech; the decoder emitted tokens only for the loud part. That gap must
+        // trigger a retry, and leveling must lift the quiet clause.
+        let rate = 16_000
+        let quietSamples = 3 * rate
+        let samples: [Float] = (0..<(14 * rate)).map { index in
+            let amplitude: Float = index < quietSamples ? 0.0028 : 0.1
+            return amplitude * Float(sin(2 * Double.pi * 220 * Double(index) / Double(rate)))
+        }
+        let loudTokenStarts = stride(from: 3.2, through: 13.5, by: 0.5).map { $0 }
+        #expect(VoiceRecordingTranscription.uncoveredFrames(in: samples[...], tokenStarts: loudTokenStarts) >= 10)
+        let allTokenStarts = stride(from: 0.2, through: 13.5, by: 0.5).map { $0 }
+        #expect(VoiceRecordingTranscription.uncoveredFrames(in: samples[...], tokenStarts: allTokenStarts) == 0)
+
+        let (leveled, didLevel) = VoiceRecordingTranscription.levelQuietBlocks(samples[...])
+        #expect(didLevel)
+        let quietPeak = samples[..<quietSamples].map(abs).max() ?? 0
+        let leveledPeak = leveled[..<(2 * rate)].map(abs).max() ?? 0
+        #expect(leveledPeak > quietPeak * 10)
+        #expect(Array(leveled[(4 * rate)...]) == Array(samples[(4 * rate)...]))
+    }
+
+    @Test
+    func blankRetryGateCountsOnlyFramesWithSignal() {
+        #expect(VoiceRecordingTranscription.signalFrames(in: [Float](repeating: 0, count: 16_000)) == 0)
+        // -70 dBFS hiss stays below the floor; quiet speech level (-46 dBFS) counts.
+        #expect(VoiceRecordingTranscription.signalFrames(in: [Float](repeating: 0.0003, count: 16_000)) == 0)
+        var samples = [Float](repeating: 0, count: 16_000)
+        samples.replaceSubrange(2_560..<6_400, with: repeatElement(0.005, count: 3_840))
+        #expect(VoiceRecordingTranscription.signalFrames(in: samples) == 3)
+    }
+
     @Test func mono16kFastPathSanitizesNonFiniteAndPreservesLength() throws {
         var samples: [Float] = [0.25, .nan, -0.25, .infinity, 0.5]
         samples.append(contentsOf: repeatElement(Float(0.1), count: 15_995))
@@ -2649,5 +3102,236 @@ struct VoiceAudioPipelineTests {
         #expect(VoiceTextInsertion.captureInAppEditor(window: window, responder: secureField) == nil)
         #expect(!VoiceTextInsertion.insertIntoWindowEditor("secret", window: window, responder: secureField))
         #expect(secureField.stringValue.isEmpty)
+    }
+}
+
+struct VoiceTranscriptHesitationTests {
+    @Test(arguments: [
+        // English, with the recognizer's pause commas and sentence case.
+        ("Um, so we ship.", "So we ship."),
+        ("Uh, we ship.", "We ship."),
+        ("I think uh we should ship.", "I think we should ship."),
+        ("I think, uh, we should ship.", "I think, we should ship."),
+        ("apples, uh, oranges", "apples, oranges"),
+        ("We ship, uh.", "We ship."),
+        ("We ship uh.", "We ship."),
+        ("We ship. Uh. Then we test.", "We ship. Then we test."),
+        ("We ship. Um, then we test.", "We ship. Then we test."),
+        ("So, um... we ship.", "So, we ship."),
+        ("So, umm… we ship.", "So, we ship."),
+        ("Uhm, hmm, okay.", "Okay."),
+        ("Uh, um, so.", "So."),
+        ("Erm, the v2.1 release", "The v2.1 release"),
+        ("Ehh, not sure", "Not sure"),
+        ("UH, THE PLAN", "THE PLAN"),
+        ("Um, iPhone sales are up.", "iPhone sales are up."),
+        ("- Um, buy milk", "- Buy milk"),
+        // Portuguese.
+        ("Éé, então a gente vai.", "Então a gente vai."),
+        ("Eu acho que, um, a gente pode.", "Eu acho que, a gente pode."),
+        ("Hã, não sei.", "Não sei."),
+        ("Ahn, talvez amanhã.", "Talvez amanhã."),
+        ("Hum, talvez.", "Talvez."),
+        // Spanish, German, French, Italian.
+        ("Eh, quizás mañana.", "Quizás mañana."),
+        ("Ähm, wir treffen uns.", "Wir treffen uns."),
+        ("Euh, je pense que oui.", "Je pense que oui."),
+        ("Ehm, non lo so.", "Non lo so."),
+        // Each line keeps its own sentence start.
+        ("Uh, first line\nUm, second line", "First line\nSecond line"),
+    ])
+    func removesStandaloneHesitations(input: String, expected: String) {
+        #expect(VoiceTranscriptSanitizer.clean(input) == expected)
+    }
+
+    @Test(arguments: [
+        // Real words that sound or look like fillers.
+        "Eu tenho um carro.",
+        "Um carro passou.",
+        "Um.",
+        "Um, dois, três, testando.",
+        "Tem um, tipo, problema.",
+        "É isso, é verdade.",
+        "Ele é bom.",
+        "Wir treffen uns um 5 Uhr, um zu reden.",
+        "Er ist da.",
+        "I hum along.",
+        "The umbrella and the hummus.",
+        "Humberto e Umberto chegaram.",
+        // Questions and answers that carry meaning.
+        "Hã? O quê?",
+        "Está bien, ¿eh?",
+        "Uh-huh, that works.",
+        "Uh-oh.",
+        "Mm-hmm.",
+        // Discourse words and uncertainty are kept.
+        "Bueno, este, pues, tipo, like, so.",
+        "Maybe, talvez, quizás, peut-être.",
+        "Well, I guess, you know, probably.",
+        // Quoted mentions and identifiers.
+        "He said \"um\" a lot.",
+        "Set UH_RETRY to 3.",
+        "Open uh.json and hmm/notes.md.",
+        "Mail uh@example.com now.",
+    ])
+    func keepsRealWordsAndMeaning(input: String) {
+        #expect(VoiceTranscriptSanitizer.clean(input) == input)
+    }
+
+    @Test func hesitationOnlyTranscriptBecomesEmpty() {
+        #expect(VoiceTranscriptSanitizer.clean("Uh.").isEmpty)
+        #expect(VoiceTranscriptSanitizer.clean("Hmm, uhm...").isEmpty)
+        #expect(VoiceTranscriptSanitizer.clean(" <unk> Uh. ").isEmpty)
+    }
+}
+
+private final class LivePreviewProbe: @unchecked Sendable {
+    private let lock = NSLock()
+    private var startedIDs: [UUID] = []
+    private var endedIDs: [UUID] = []
+    var started: [UUID] { lock.withLock { startedIDs } }
+    var ended: [UUID] { lock.withLock { endedIDs } }
+    func start(_ id: UUID) -> Bool { lock.withLock { startedIDs.append(id) }; return true }
+    func preview() -> String? { "Uh, a partial guess" }
+    func end(_ id: UUID) { lock.withLock { endedIDs.append(id) } }
+}
+
+/// Records every model call so the live and batch paths can be compared call by call.
+private actor DecodeLog {
+    var calls: [String] = []
+    func add(_ call: String) { calls.append(call) }
+}
+
+/// Live partials must commit exactly the batch text. A deterministic fake model makes
+/// that checkable without the speech model: text and token timings depend only on the
+/// exact samples it receives, and quiet-but-energetic stretches get no tokens, so the
+/// gap-recovery retries run; short clips that start with signal decode blank, so the
+/// short-clip retry runs.
+@Suite
+struct VoiceIncrementalTranscriptionTests {
+    private static func fakeModel(_ log: DecodeLog?) -> VoiceRecordingTranscription.Decode {
+        { samples in
+            var checksum: UInt64 = 1469598103934665603
+            for sample in samples { checksum = (checksum ^ UInt64(sample.bitPattern)) &* 1099511628211 }
+            await log?.add("\(samples.count):\(checksum)")
+            if samples.count < 5 * 16_000, samples.prefix(3_200).contains(where: { $0 != 0 }) {
+                return ASRResult(text: "", confidence: 1, duration: 0, processingTime: 0, tokenTimings: [])
+            }
+            var words: [String] = []
+            var tokens: [TokenTiming] = []
+            for block in stride(from: 0, to: samples.count, by: 16_000) {
+                let slice = samples[block..<min(block + 16_000, samples.count)]
+                let power = slice.reduce(Float(0)) { $0 + $1 * $1 } / Float(slice.count)
+                guard power > 0.0001 else { continue }
+                var hash: UInt32 = 2166136261
+                for sample in slice { hash = (hash ^ sample.bitPattern) &* 16777619 }
+                let id = Int(hash % 500)
+                words.append("w\(id)")
+                let time = Double(block) / 16_000
+                tokens.append(TokenTiming(token: "w\(id)", tokenId: id, startTime: time, endTime: time + 0.5, confidence: 1))
+            }
+            return ASRResult(
+                text: words.joined(separator: " "), confidence: 1, duration: 0, processingTime: 0, tokenTimings: tokens
+            )
+        }
+    }
+
+    /// Speech-like bursts, short pauses and long quiet-speech stretches, seeded.
+    private static func recording(seconds: Double, seed: UInt64) -> [Float] {
+        var state = seed
+        func random() -> Float {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            return Float(state >> 40) / Float(1 << 24)
+        }
+        let count = Int(seconds * 16_000)
+        var samples: [Float] = []
+        samples.reserveCapacity(count)
+        while samples.count < count {
+            let kind = random()
+            let length = Int((0.2 + random() * (kind < 0.15 ? 4 : 1.8)) * 16_000)
+            let amplitude: Float = kind < 0.15 ? 0.005 : kind < 0.45 ? 0.0005 : 0.1
+            let pitch = 0.02 + random() * 0.05
+            for i in 0..<min(length, count - samples.count) {
+                samples.append(amplitude * (sin(Float(i) * pitch) + random() - 0.5))
+            }
+        }
+        return samples
+    }
+
+    @Test(arguments: [0.4, 8, 15.08, 16.3, 31, 75, 181])
+    func liveEngineCommitsExactlyTheBatchText(seconds: Double) async throws {
+        var recording = Self.recording(seconds: seconds, seed: UInt64(seconds * 1000))
+        // VoiceModel pads short recordings to 1 s before either path.
+        if recording.count < 16_000 { recording += [Float](repeating: 0, count: 16_000 - recording.count) }
+        let batchLog = DecodeLog()
+        let batch = try await VoiceRecordingTranscription.transcribe(recording, decode: Self.fakeModel(batchLog))
+
+        // Recording: irregular chunks with a preview after each; Stop arrives before
+        // the last 0.3 s were seen live.
+        let liveLog = DecodeLog()
+        let windows = Self.fakeModel(liveLog)
+        let previews = Self.fakeModel(nil)
+        var engine = VoiceIncrementalTranscription()
+        var fed = 0
+        var chunk = 3_000
+        while fed < recording.count - 4_800 {
+            let next = min(recording.count - 4_800, fed + chunk)
+            try await engine.append(Array(recording[fed..<next]), decode: windows)
+            _ = try await engine.preview(decode: previews)
+            fed = next
+            chunk = chunk % 13_000 + 2_700
+        }
+        if seconds > 30 { #expect(engine.frozen.count >= Int(seconds / 15) - 1) }
+        let live = try await engine.finish(recording, decode: windows)
+        #expect(live == batch)
+        let liveCalls = await liveLog.calls
+        let batchCalls = await batchLog.calls
+        #expect(liveCalls == batchCalls)
+        if seconds > 30 { #expect(batchCalls.count > Int(seconds / 15)) }
+    }
+
+    @Test func liveEngineRefusesAudioThatIsNotTheRecordingPrefix() async throws {
+        let recording = Self.recording(seconds: 40, seed: 7)
+        var engine = VoiceIncrementalTranscription()
+        try await engine.append(Array(recording[..<(35 * 16_000)]), decode: Self.fakeModel(nil))
+        #expect(!engine.frozen.isEmpty)
+        var changed = recording
+        changed[1_000] += 0.001
+        var first = engine
+        #expect(try await first.finish(changed, decode: Self.fakeModel(nil)) == nil)
+        #expect(try await engine.finish(Array(recording[..<(20 * 16_000)]), decode: Self.fakeModel(nil)) == nil)
+    }
+
+    @Test(arguments: [48_000.0, 44_100.0, 16_000.0])
+    func micBufferLiveSamplesArePrefixesOfTheFinalRecording(rate: Double) throws {
+        let input = Self.recording(seconds: 12.3 * rate / 16_000, seed: 3)
+        let plain = MicBuffer(rate: rate, maxDurationSeconds: 20, compactTo16kDuringCapture: true)
+        let live = MicBuffer(rate: rate, maxDurationSeconds: 20, compactTo16kDuringCapture: true)
+        var seen: [Float] = []
+        var offset = 0
+        var block = 512
+        var reads = 0
+        while offset < input.count {
+            let length = min(block, input.count - offset)
+            input.withUnsafeBufferPointer { base in
+                let slice = UnsafeBufferPointer(rebasing: base[offset..<(offset + length)])
+                plain.append(slice)
+                live.append(slice)
+            }
+            offset += length
+            block = block % 4_000 + 480
+            if offset / Int(rate / 2) > reads {
+                reads += 1
+                seen += try #require(live.liveSamples(from: seen.count))
+            }
+        }
+        #expect(reads > 20)
+        #expect(seen.count > 10 * 16_000)
+        let expected = try plain.audio().mono16k()
+        let final = try live.audio().mono16k()
+        #expect(final.count == expected.count)
+        #expect(VoiceIncrementalTranscription.isPrefix(expected, of: final))
+        #expect(VoiceIncrementalTranscription.isPrefix(seen, of: final))
+        #expect(live.liveSamples(from: 0) == nil)
     }
 }

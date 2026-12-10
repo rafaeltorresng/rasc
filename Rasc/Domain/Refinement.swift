@@ -201,17 +201,39 @@ struct RefinementRequest: Equatable, Sendable {
     let scope: RefinementScope
     let inputText: String
     let languagePolicy: RefineLanguagePolicy
+    /// A one-off instruction for this request only. Never stored or reused.
+    let instruction: RefineInstruction?
 
     init(
         requestID: UUID = UUID(),
         snapshot: NoteSnapshot,
-        languagePolicy: RefineLanguagePolicy = .productionDefault
+        languagePolicy: RefineLanguagePolicy = .productionDefault,
+        instruction: RefineInstruction? = nil
     ) {
         self.requestID = requestID
         self.snapshot = snapshot
-        self.languagePolicy = languagePolicy
+        self.instruction = instruction
+        // A translation instruction is an explicit, one-request output language,
+        // unless it names the language the note is already written in.
+        self.languagePolicy = instruction?.targetLocale
+            .flatMap { Self.translationTarget($0, note: snapshot.text) }
+            .map(RefineLanguagePolicy.fixed) ?? languagePolicy
         scope = snapshot.selection == nil ? .wholeNote : .selection
         inputText = snapshot.selectedText ?? snapshot.text
+    }
+
+    private static func translationTarget(_ target: Locale, note: String) -> Locale? {
+        let noteLanguage = RefineLanguageResolver.resolve(policy: .matchNote, inputText: note, surroundingText: nil)
+        guard noteLanguage.enforcesPostValidation,
+              noteLanguage.label == RefineLanguageResolver.label(for: target)
+        else { return target }
+        return nil
+    }
+
+    /// True when the output language may differ from the note's language.
+    var isTranslation: Bool {
+        if case .fixed = languagePolicy { return true }
+        return false
     }
 
     var selectionContext: SelectionRefinementContext? {
@@ -283,6 +305,60 @@ struct RefinementRequest: Equatable, Sendable {
         snapshot.noteID == noteID
             && snapshot.revision == revision
             && self.requestID == requestID
+    }
+}
+
+/// A short instruction the user typed for a single Refine request, such as
+/// "shorter", "more formal", "in English" or "as a bullet list". It is not a
+/// named mode and is never remembered across requests.
+struct RefineInstruction: Equatable, Sendable {
+    static let maximumLength = 160
+
+    let text: String
+    /// Set when the instruction explicitly asks for one supported output
+    /// language ("translate…", "in English", "para inglês", "al español").
+    /// Merely naming a language ("fix the English grammar") is not a target.
+    let targetLocale: Locale?
+
+    init?(_ raw: String) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        text = String(trimmed.prefix(Self.maximumLength))
+        targetLocale = Self.targetLocale(in: text)
+    }
+
+    var isTranslation: Bool { targetLocale != nil }
+
+    private static let languageNames: [(names: Set<String>, locale: String)] = [
+        (["english", "ingles"], "en-US"),
+        (["portuguese", "portugues"], "pt-BR"),
+        (["spanish", "espanhol", "espanol"], "es-ES"),
+    ]
+
+    /// Words that introduce an output language: "in/to/into English",
+    /// "em/para português", "en/al español".
+    private static let targetPrepositions: Set<String> = ["in", "to", "into", "em", "para", "en", "al"]
+
+    private static func targetLocale(in text: String) -> Locale? {
+        let words = text
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .split { !$0.isLetter }
+            .map(String.init)
+        func languages(_ candidates: some Sequence<String>) -> [String] {
+            let set = Set(candidates)
+            return languageNames.filter { !set.isDisjoint(with: $0.names) }.map(\.locale)
+        }
+        // A language right after a target preposition is the explicit target.
+        let introduced = languages(zip(words, words.dropFirst())
+            .filter { targetPrepositions.contains($0.0) }
+            .map(\.1))
+        if introduced.count == 1 { return Locale(identifier: introduced[0]) }
+        guard introduced.isEmpty,
+              words.contains(where: { $0.hasPrefix("translat") || $0.hasPrefix("tradu") })
+        else { return nil }
+        // "translate…" with exactly one language named; more is too ambiguous.
+        let named = languages(words)
+        return named.count == 1 ? Locale(identifier: named[0]) : nil
     }
 }
 
@@ -381,6 +457,7 @@ enum RefinementMessage: Equatable, Sendable {
     case couldNotRefine
     case couldNotSafelyRefineSelection
     case couldNotSaveRefinement
+    case instructionNotApplied
     case nothingToRefine
     case multipleSelection
     case containsImages
@@ -409,6 +486,8 @@ enum RefinementMessage: Equatable, Sendable {
             "Couldn't safely refine this selection."
         case .couldNotSaveRefinement:
             "Couldn't save this refinement."
+        case .instructionNotApplied:
+            "Couldn't apply that instruction safely. Your note is unchanged."
         case .nothingToRefine:
             "Nothing to refine."
         case .multipleSelection:

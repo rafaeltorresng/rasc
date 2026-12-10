@@ -59,23 +59,62 @@ enum ModifierShortcut: String, CaseIterable, Codable, Sendable, Identifiable {
 
 /// The pure part of modifier tap detection. Kept free of AppKit so the
 /// isolated-tap versus chord rules can be tested without event monitors.
+///
+/// With a `holdThreshold`, the recognizer also reports push-to-talk holds: a
+/// clean press of the configured modifier that stays down past the threshold
+/// with no other input begins a hold, and its release ends it. Releasing before
+/// the threshold is still a tap. Any other key, modifier or pointer input
+/// interrupts a hold, because the modifier is then part of another shortcut.
+/// A hold never begins before `maximumTapDuration`, so every release that
+/// qualifies as a tap stays a tap.
 struct ModifierTapRecognizer: Equatable {
+    static let defaultMaximumTapDuration: Duration = .milliseconds(400)
+
     enum Input: Equatable {
         case modifierPressed(ModifierShortcut, otherModifiersDown: Bool)
         case modifierReleased(ModifierShortcut, otherModifiersDown: Bool)
         case otherKeyDown
         case otherInput
+        case escapeKeyDown
+        case holdTimerElapsed
+        /// Clears state after focus, sleep or session changes. A hold survives
+        /// only while its modifier is still physically down; otherwise its
+        /// release was missed and the hold ends.
+        case resync(modifierDown: Bool)
         case reset
     }
 
+    enum Output: Equatable {
+        case none
+        case tap
+        case holdBegan(pressedAt: ContinuousClock.Instant)
+        case holdEnded
+        case holdInterrupted
+        case holdCancelled
+    }
+
     var shortcut: ModifierShortcut?
-    var maximumTapDuration: Duration = .milliseconds(400)
+    var maximumTapDuration: Duration = Self.defaultMaximumTapDuration
+    var holdThreshold: Duration?
     private(set) var candidateStartedAt: ContinuousClock.Instant?
     private(set) var interfered = false
+    private(set) var isHolding = false
 
-    init(shortcut: ModifierShortcut? = nil, maximumTapDuration: Duration = .milliseconds(400)) {
+    init(
+        shortcut: ModifierShortcut? = nil,
+        maximumTapDuration: Duration = Self.defaultMaximumTapDuration,
+        holdThreshold: Duration? = nil
+    ) {
         self.shortcut = shortcut
         self.maximumTapDuration = maximumTapDuration
+        self.holdThreshold = holdThreshold.map { max($0, maximumTapDuration) }
+    }
+
+    /// When the configured modifier is down cleanly and a hold could still
+    /// begin, the instant at which it should.
+    var pendingHoldDeadline: ContinuousClock.Instant? {
+        guard let holdThreshold, let candidateStartedAt, !interfered, !isHolding else { return nil }
+        return candidateStartedAt.advanced(by: holdThreshold)
     }
 
     /// Returns true only for a clean press and release of the configured
@@ -83,44 +122,84 @@ struct ModifierTapRecognizer: Equatable {
     /// within the tap threshold.
     @discardableResult
     mutating func handle(_ input: Input, at now: ContinuousClock.Instant = .now) -> Bool {
+        process(input, at: now) == .tap
+    }
+
+    mutating func process(_ input: Input, at now: ContinuousClock.Instant = .now) -> Output {
         switch input {
         case let .modifierPressed(modifier, otherModifiersDown):
             guard modifier == shortcut else {
-                if candidateStartedAt != nil { interfered = true }
-                return false
+                return interfere()
             }
             if candidateStartedAt != nil {
                 // Keep prior interference sticky until a release or explicit reset.
-                interfered = true
-                return false
+                return interfere()
             }
             candidateStartedAt = now
             interfered = otherModifiersDown
-            return false
+            return .none
 
         case let .modifierReleased(modifier, otherModifiersDown):
-            guard modifier == shortcut, let started = candidateStartedAt else { return false }
+            guard modifier == shortcut, let started = candidateStartedAt else { return .none }
+            if isHolding {
+                clear()
+                return .holdEnded
+            }
+            // A release before the hold began is a tap, even if a busy main
+            // thread delayed the hold timer slightly past the threshold.
             let elapsed = started.duration(to: now)
             let isCleanTap = !interfered
                 && !otherModifiersDown
                 && elapsed >= .zero
                 && elapsed <= maximumTapDuration
-            reset()
-            return isCleanTap
+            clear()
+            return isCleanTap ? .tap : .none
 
         case .otherKeyDown, .otherInput:
-            if candidateStartedAt != nil { interfered = true }
-            return false
+            return interfere()
+
+        case .escapeKeyDown:
+            if isHolding {
+                isHolding = false
+                interfered = true
+                return .holdCancelled
+            }
+            clear()
+            return .none
+
+        case .holdTimerElapsed:
+            guard let deadline = pendingHoldDeadline, now >= deadline, let started = candidateStartedAt else {
+                return .none
+            }
+            isHolding = true
+            return .holdBegan(pressedAt: started)
+
+        case let .resync(modifierDown):
+            if isHolding && modifierDown { return .none }
+            let wasHolding = isHolding
+            clear()
+            return wasHolding ? .holdEnded : .none
 
         case .reset:
-            reset()
-            return false
+            clear()
+            return .none
         }
     }
 
-    private mutating func reset() {
+    private mutating func interfere() -> Output {
+        guard candidateStartedAt != nil else { return .none }
+        interfered = true
+        if isHolding {
+            isHolding = false
+            return .holdInterrupted
+        }
+        return .none
+    }
+
+    private mutating func clear() {
         candidateStartedAt = nil
         interfered = false
+        isHolding = false
     }
 }
 
@@ -167,6 +246,14 @@ final class ModifierShortcutStore: ObservableObject {
     }
 }
 
+/// Push-to-talk events for a modifier-only trigger held past its threshold.
+enum ModifierHoldEvent: Equatable {
+    case began(pressedAt: ContinuousClock.Instant)
+    case ended
+    case interrupted
+    case cancelled
+}
+
 /// Installs global and local `flagsChanged` monitoring for the configured
 /// modifier. Global events require Accessibility trust; local events work
 /// whenever Rasc is the active application.
@@ -180,6 +267,9 @@ final class ModifierShortcutMonitor {
     private nonisolated(unsafe) var appObservers: [any NSObjectProtocol] = []
     private var recognizers: [ModifierShortcut: ModifierTapRecognizer] = [:]
     private var handlers: [ModifierShortcut: () -> Void] = [:]
+    private var holdHandlers: [ModifierShortcut: (ModifierHoldEvent) -> Void] = [:]
+    private var holdTimers: [ModifierShortcut: Task<Void, Never>] = [:]
+    private var holdPoll: Task<Void, Never>?
     private var lastFlags: NSEvent.ModifierFlags = []
     private let trustProvider: () -> Bool
     private var startedWithTrust = false
@@ -204,6 +294,8 @@ final class ModifierShortcutMonitor {
     private(set) var monitorGeneration = 0
 
     deinit {
+        for timer in holdTimers.values { timer.cancel() }
+        holdPoll?.cancel()
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         if let globalScrollMonitor { NSEvent.removeMonitor(globalScrollMonitor) }
@@ -216,23 +308,40 @@ final class ModifierShortcutMonitor {
         start(bindings: [shortcut: onTap])
     }
 
-    func start(bindings: [ModifierShortcut: () -> Void]) {
+    /// `holdBindings` opt a modifier into push-to-talk: held past
+    /// `holdThreshold` it reports `.began`, then `.ended` on release. A quick
+    /// tap still calls the tap binding.
+    func start(
+        bindings: [ModifierShortcut: () -> Void],
+        holdBindings: [ModifierShortcut: (ModifierHoldEvent) -> Void] = [:],
+        holdThreshold: Duration = VoiceShortcutHold.threshold
+    ) {
         guard !bindings.isEmpty else {
             stop()
             return
         }
+        let holdBindings = holdBindings.filter { bindings[$0.key] != nil }
         let currentlyTrusted = trustProvider()
         // Recreate the global monitor whenever Accessibility trust flips so
         // pre-grant dead global monitors begin receiving external events live.
-        if isRunning, Set(bindings.keys) == Set(recognizers.keys), currentlyTrusted == startedWithTrust {
+        if isRunning, Set(bindings.keys) == Set(recognizers.keys),
+           Set(holdBindings.keys) == Set(holdHandlers.keys),
+           currentlyTrusted == startedWithTrust {
             handlers = bindings
+            holdHandlers = holdBindings
             return
         }
         stop()
         startedWithTrust = currentlyTrusted
         monitorGeneration &+= 1
-        recognizers = Dictionary(uniqueKeysWithValues: bindings.keys.map { ($0, ModifierTapRecognizer(shortcut: $0)) })
+        recognizers = Dictionary(uniqueKeysWithValues: bindings.keys.map { key in
+            (key, ModifierTapRecognizer(
+                shortcut: key,
+                holdThreshold: holdBindings[key] == nil ? nil : holdThreshold
+            ))
+        })
         handlers = bindings
+        holdHandlers = holdBindings
         lastFlags = currentFlags()
 
         let mask: NSEvent.EventTypeMask = [
@@ -280,6 +389,10 @@ final class ModifierShortcutMonitor {
     }
 
     func stop() {
+        for timer in holdTimers.values { timer.cancel() }
+        holdTimers = [:]
+        holdPoll?.cancel()
+        holdPoll = nil
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         if let globalScrollMonitor { NSEvent.removeMonitor(globalScrollMonitor) }
@@ -294,22 +407,33 @@ final class ModifierShortcutMonitor {
         appObservers = []
         recognizers = [:]
         handlers = [:]
+        holdHandlers = [:]
         lastFlags = []
         startedWithTrust = false
     }
 
+    /// Clears tap candidates after focus, sleep or capture changes. An
+    /// established hold survives while its modifier is still down, so a
+    /// capture that started mid-hold still finishes on release. A hold whose
+    /// modifier is already up ends; that event is delivered on the next turn
+    /// because `reset()` is also called from inside capture transitions.
     func reset() {
-        resetRecognizers()
+        let flags = currentFlags()
+        for key in Array(recognizers.keys) {
+            guard recognizers[key]?.process(.resync(modifierDown: flags.contains(key.flag))) == .holdEnded,
+                  let handler = holdHandlers[key] else { continue }
+            Task { @MainActor in handler(.ended) }
+        }
+        syncHoldTimers()
         syncScrollMonitors()
-        lastFlags = currentFlags()
+        lastFlags = flags
     }
 
     /// Marks non-modifier key input when an external handler (such as Carbon
     /// hotkeys) consumes a chord before the global `keyDown` monitor receives it.
     func noteOtherKeyDown() {
-        for key in recognizers.keys {
-            _ = recognizers[key]?.handle(.otherKeyDown)
-        }
+        deliver(.otherKeyDown)
+        syncHoldTimers()
         syncScrollMonitors()
     }
 
@@ -317,6 +441,91 @@ final class ModifierShortcutMonitor {
         for key in recognizers.keys {
             _ = recognizers[key]?.handle(.reset)
         }
+        syncHoldTimers()
+    }
+
+    /// Feeds one input to every recognizer and dispatches taps and hold events.
+    private func deliver(_ input: ModifierTapRecognizer.Input, at now: ContinuousClock.Instant = .now) {
+        for key in Array(recognizers.keys) {
+            guard let output = recognizers[key]?.process(input, at: now) else { continue }
+            dispatch(output, for: key)
+        }
+    }
+
+    private func dispatch(_ output: ModifierTapRecognizer.Output, for key: ModifierShortcut) {
+        switch output {
+        case .none:
+            break
+        case .tap:
+            handlers[key]?()
+        case let .holdBegan(pressedAt):
+            holdHandlers[key]?(.began(pressedAt: pressedAt))
+        case .holdEnded:
+            holdHandlers[key]?(.ended)
+        case .holdInterrupted:
+            holdHandlers[key]?(.interrupted)
+        case .holdCancelled:
+            holdHandlers[key]?(.cancelled)
+        }
+    }
+
+    /// Arms a one-shot timer for each clean candidate that could become a
+    /// hold; cancels timers whose candidate was released or interfered with.
+    private func syncHoldTimers() {
+        for key in Array(holdTimers.keys) where recognizers[key]?.pendingHoldDeadline == nil {
+            holdTimers.removeValue(forKey: key)?.cancel()
+        }
+        syncHoldPoll()
+        guard !isSuspended else { return }
+        for (key, recognizer) in recognizers where holdTimers[key] == nil {
+            guard let deadline = recognizer.pendingHoldDeadline else { continue }
+            holdTimers[key] = Task { [weak self] in
+                do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+                self?.holdTimerFired(for: key)
+            }
+        }
+    }
+
+    private func holdTimerFired(for key: ModifierShortcut) {
+        holdTimers[key] = nil
+        guard !isSuspended, let output = recognizers[key]?.process(.holdTimerElapsed) else { return }
+        dispatch(output, for: key)
+        syncHoldTimers() // re-arms if the timer woke before the deadline
+        syncScrollMonitors()
+    }
+
+    /// While a hold is active, checks the physical modifier state so a
+    /// release the event monitors never saw (Secure Input, another event tap)
+    /// cannot leave the hold, and its microphone, stuck.
+    private func syncHoldPoll() {
+        let holding = !isSuspended && recognizers.values.contains { $0.isHolding }
+        guard holding != (holdPoll != nil) else { return }
+        if holding {
+            holdPoll = Task { [weak self] in
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: Self.holdPollInterval) } catch { return }
+                    self?.pollHeldModifiers()
+                }
+            }
+        } else {
+            holdPoll?.cancel()
+            holdPoll = nil
+        }
+    }
+
+    static let holdPollInterval: Duration = .milliseconds(250)
+
+    private func pollHeldModifiers() {
+        let flags = currentFlags()
+        for key in Array(recognizers.keys) where recognizers[key]?.isHolding == true && !flags.contains(key.flag) {
+            guard let output = recognizers[key]?.process(.resync(modifierDown: false)) else { continue }
+            // The missed release also left `lastFlags` stale; without this the
+            // next press of the modifier would not register as a press.
+            lastFlags.remove(key.flag)
+            dispatch(output, for: key)
+        }
+        syncHoldTimers()
+        syncScrollMonitors()
     }
 
     private var hasActiveCandidate: Bool {
@@ -363,36 +572,27 @@ final class ModifierShortcutMonitor {
             let pressed = next.subtracting(lastFlags)
             let released = lastFlags.subtracting(next)
             lastFlags = next
-            let activeKeys = Array(recognizers.keys)
             for modifier in ModifierShortcut.allCases {
                 if pressed.contains(modifier.flag) {
                     let others = !next.subtracting(modifier.flag).isEmpty
-                    for key in activeKeys {
-                        _ = recognizers[key]?.handle(.modifierPressed(modifier, otherModifiersDown: others))
-                    }
+                    deliver(.modifierPressed(modifier, otherModifiersDown: others))
                 }
                 if released.contains(modifier.flag) {
-                    let others = !next.isEmpty
-                    for key in activeKeys {
-                        if recognizers[key]?.handle(.modifierReleased(modifier, otherModifiersDown: others)) == true {
-                            handlers[key]?()
-                        }
-                    }
+                    deliver(.modifierReleased(modifier, otherModifiersDown: !next.isEmpty))
                 }
             }
         case .keyDown:
             if event.keyCode == 53 {
-                resetRecognizers()
+                deliver(.escapeKeyDown)
             } else {
-                noteOtherKeyDown()
+                deliver(.otherKeyDown)
             }
         case .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel:
-            for key in recognizers.keys {
-                _ = recognizers[key]?.handle(.otherInput)
-            }
+            deliver(.otherInput)
         default:
             break
         }
+        syncHoldTimers()
         syncScrollMonitors()
     }
 

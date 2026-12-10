@@ -267,12 +267,12 @@ final class PanelController: NSObject, NSWindowDelegate {
         presentPanel()
     }
 
-    func openSearch() async {
+    func openSearch(query: String = "") async {
         do {
             if !panel.isVisible {
                 try await session.restore()
             }
-            try await session.openSearch()
+            try await session.openSearch(query: query)
         } catch {
             if !panel.isVisible {
                 session.markLoadFailed()

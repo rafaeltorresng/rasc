@@ -2,8 +2,10 @@
 
 Voice Capture and Dictate are opt-in features for Apple silicon Macs running macOS 15
 or later (the Fluid Speech Pro Core ML model requires macOS 15.0; before 0.2.8 the
-features were gated to macOS 26). Rasc itself still targets macOS 14. Speech recognition uses Fluid Speech Pro
-in verbatim mode (plus `VoiceTranscriptSanitizer` whitespace/hallucination cleanup).
+features were gated to macOS 26). Rasc itself targets macOS 15.0. Speech recognition uses Fluid Speech Pro
+in verbatim mode, plus `VoiceTranscriptSanitizer` cleanup of whitespace, recognizer
+artifacts and standalone hesitation fillers ("um", "uh", "éé", "hã", "euh", "ähm"),
+then the user's optional **Custom Words**.
 Voice Capture opens the transcript in Scratchpad as an unfinished thought (`origin = .scratch`),
 while Dictate inserts into the focused external app via `AXSelectedText` or copies to the
 clipboard (and optionally keeps a local note with `origin = .dictation`). Refine remains a
@@ -20,7 +22,8 @@ Regular users install the release DMG and enable Voice in Settings; the preview 
 2. In Settings → Voice, enable the feature and choose a free global
    shortcut. You can also start from the menu bar. Wait for **Listening**
    before speaking. The first recording is when macOS asks for microphone access.
-3. Press the shortcut again to finish. Scratchpad opens with the transcript
+3. Press the shortcut again to finish (or hold it while speaking and release
+   to finish). Scratchpad opens with the transcript
    and the caret at the end. Continue writing or use the usual Scratchpad
    commands for Refine, Keep, and Discard. Escape dismisses the Scratchpad
    and preserves the unfinished thought.
@@ -48,8 +51,62 @@ can import that same directory through **Choose Model Folder…**.
   (`Option`, `Command`, `Control`, or `Shift` via `ModifierShortcutMonitor`, checking
   Accessibility trust without keylogging unrelated events). When Scratchpad already has
   focus, its native key handler also consumes the assigned shortcut so it cannot type into
-  the note. The capsule is a non-activating `.screenSaver`-level HUD during capture
+  the note.
+- **Tap versus hold (push-to-talk).** `VoiceShortcutHold` (pure, in `VoiceCapture.swift`)
+  remembers a press that started a capture. Released before 400 ms (the modifier tap
+  limit) it was a tap and the capture keeps recording until the next press; held longer
+  while `listening`, release finishes it. A release while still `checking`/`starting` is
+  treated as a tap, so a slow keypress on a cold start never cancels. A held capture with
+  no detected speech is dismissed without the No Speech issue. Chords
+  use the `KeyboardShortcuts` key-up event. Modifier-only triggers cannot start on press
+  (the modifier may belong to another shortcut), so `ModifierTapRecognizer` begins a hold
+  only after the modifier stays down 400 ms with no other key, modifier, click or scroll
+  (never before the tap limit, so every tap stays a tap); input during the hold interrupts
+  it, discarding a capture younger than 1.5 s and otherwise finishing it (quietly if
+  silent). While a hold is active the monitor polls `NSEvent.modifierFlags` every 250 ms
+  and ends the hold if the release was missed. Esc during a modifier hold cancels through the usual
+  confirmation rules. A press while recording still finishes, and all starts go through
+  the same `activate` path, so Secure Input refusal and per-start
+  permission checks are unchanged. Toggle Scratchpad/Home modifier taps have no hold.
+- **Microphone choice.** Settings → Voice → Microphone lists Core Audio devices with input
+  channels (refreshed on device changes only while the Voice tab is visible) and stores
+  the device UID (`voiceInputDeviceUID`). `VoiceMicrophone` resolves the UID once per
+  recording and points the engine's input unit at it with
+  `kAudioOutputUnitProperty_CurrentDevice`; a missing device, a refused selection, or a
+  device that still fails on the last startup retry falls back to the system default
+  without an error. Bluetooth handshake rebuilds reapply the same device.
+- The capsule is a non-activating `.screenSaver`-level HUD during capture
   and shows a countdown warning during the final 15 s of the **300 s (5-minute)** limit.
+- **Live text (Round 6 go, `Experiments/VoiceCapture/Round6/REPORT.md` §B).** When
+  Listening starts, `VoiceModel.startLive` opens a session with two `AsrManager`s on the
+  loaded model: `windows` makes exactly the calls the batch path would make, in order;
+  `previews` decodes only display text. Every ≤500 ms `VoiceCapture` calls `previewLive`,
+  which reads the new 16 kHz samples from `MicBuffer.liveSamples(from:)` (a partly filled
+  capture chunk is handed to the streaming resampler early; `AVAudioConverter` output is
+  bit-identical for any block size, so the recording is unchanged) and feeds
+  `VoiceIncrementalTranscription`. A window is frozen (decoded with its gap-recovery
+  retry) once its cut is final, `count ≥ start + 15 s − 1 frame + 1 s`; the preview is the
+  frozen windows plus a plain decode of the current tail. Ticks never overlap, so a slow
+  decode coalesces into the next one. On Stop, `transcribe` checks that the audio seen
+  live is a byte-exact prefix of the recording and decodes only the rest with the batch
+  loop (with nothing frozen, it is the batch call itself, short-clip retry included);
+  otherwise it decodes the whole recording on a fresh manager. `VoiceTranscriptSanitizer`
+  then runs on the result exactly as before. Previews stop silently if a tick fails or
+  takes over 2 s; memory pressure, cancel and model release end the session. The HUD
+  shows the cleaned trailing ~90 characters (two lines, head-truncated, `secondaryText`),
+  nothing while Secure Input is active, and VoiceOver gets it as the HUD value at most
+  every 5 s. Push-to-talk, the cap and the countdown are unchanged.
+  Validation (2026-12-10, M3 Pro, shipped pack cloned with `cp -c`, engine and batch code
+  copied verbatim from `VoiceModel.swift`): committed text identical to the batch path on
+  **168/168** Round 5 long-form and VoiceArena clips (70 over 15 s, 68 with frozen windows;
+  98 short clips take the batch call directly). Stop→text on the long-form clips:
+  60 s 433–442 → 95–96 ms, 180 s 1,069–1,485 → 43–53 ms, 300 s 793–2,775 → 38–186 ms
+  (accelerated feed). Real-time 180 s mixed EN/PT: Stop→text **1,578 → 62 ms**; CPU while
+  recording **0.24 cores** (batch: ~0); preview lag p50/p95/max 114/138/338 ms; peak
+  process footprint 73.5 vs 56.5 MiB (bench process, not the app). `RascTests`
+  `VoiceIncrementalTranscriptionTests` checks the same equivalence call by call with a
+  deterministic fake model (gap and short-clip retries exercised). Needs manual check:
+  real microphone, HUD layout, VoiceOver, Instruments energy, macOS 15.
 - Audio capture allocates memory lazily in 5 s chunks up to the capture limit (`MicBuffer`), selects
   the active channel via `vDSP.maximumMagnitude` on multi-channel/USB interfaces, compacts
   short captures off the CoreAudio callback, resamples non-16 kHz streams through a reusable
@@ -64,16 +121,30 @@ can import that same directory through **Choose Model Folder…**.
   that do not implement `AXSelectedText`. Electron/CEF bundles and
   Chromium/Firefox-family browsers are detected from their bundled framework or XUL
   executable rather than a bundle-ID allowlist; because those editors acknowledge AX
-  writes without reliably applying or undoing them, they receive one Unicode keyboard
-  event whose result is verified against the field. Multiline text is
-  never replayed as keystrokes (Return could submit a chat composer) and stays on the
-  clipboard. Focused elements are resolved from the app, the system-wide AX element
-  and the app's main window; in-app delivery uses the captured SwiftUI field editor rather
-  than only a bare first responder. Dictate never activates another app and
-  preserves the focused app, window, first responder and caret across the cycle. Delivery is
-  restricted to the target captured at start; a changed app or editor window produces an
-  honest clipboard fallback instead of inserting elsewhere. The HUD distinguishes missing
-  Accessibility, no focused field, incompatible target, failed insertion, and focus changes.
+  writes without reliably applying or undoing them, they skip AX and, like Chrome and
+  Safari web apps, Spotlight, and native fields where AX writes are unavailable, receive
+  a synthesized `⌘V` (`atomicPaste`). Multiline transcripts take the same paths as single
+  lines: AX writes insert them directly, and paste inserts them in one `⌘V`; Return and
+  Tab are never synthesized. Before pasting, Rasc waits up to 1 s (50 × 20 ms) for
+  `⌥⌘⌃⇧` to be released and confirms the target is still frontmost (otherwise it falls
+  back to the clipboard). Clipboard handling: when **Also copy to clipboard** is on and
+  the clipboard is unchanged since recording began, the transcript is placed there and
+  left there. Otherwise Rasc snapshots every pasteboard item and type, writes the
+  transcript as one item marked `org.nspasteboard.TransientType` and
+  `org.nspasteboard.AutoGeneratedType` (so clipboard managers skip it), posts `⌘V`,
+  waits 300 ms, and restores the snapshot only if the pasteboard `changeCount` still
+  matches the staged write, so anything copied in the meantime is never overwritten;
+  the snapshot is also restored if `⌘V` cannot be posted. A paste is reported as
+  inserted without readback. An AX write that changes the field unexpectedly is not
+  followed by a paste (avoiding duplicates) and falls back to the clipboard. Fallbacks
+  copy the transcript only if the clipboard is unchanged since recording began;
+  otherwise the HUD holds it behind **Copy**. Focused elements are resolved from the
+  app, the system-wide AX element and the app's main window; in-app delivery uses the
+  focused SwiftUI field editor rather than only a bare first responder. Dictate never
+  activates another app. The target is the app and field focused when the transcript
+  is ready, not a target captured when recording began. The HUD distinguishes missing
+  Accessibility, no focused field, no target app, unconfirmed delivery, and failed
+  insertion.
   Accessibility trust is re-read when Rasc becomes active, before capture, and before delivery,
   so the **Allow…** action appears only while this running app lacks permission. **Allow…**
   prompts for macOS Accessibility access and, if trust has not changed, opens Accessibility
@@ -125,14 +196,55 @@ can import that same directory through **Choose Model Folder…**.
   that contains audio energy. The retry adjusts gain only for wide level differences
   and is accepted only when it accounts for more audio and retains most earlier token IDs.
   Captures are capped at **300 s (5 minutes)** with streaming `16 kHz` chunk compaction (`MicBuffer`).
-  [Long-form follow-up](../Experiments/VoiceCapture/Round5/REPORT.md#reliability-follow-up-after-5c4e5ad)
-- The pinned batch path uses no streaming decoder or vocabulary rescoring.
-  `VoiceTranscriptSanitizer.clean` normalizes spacing and strips
-  isolated ASR filler/hallucination artifacts; Scratchpad and Dictate remain
-  verbatim. Refine is invoked separately by the user. Recognition diagnostics
+  [Long-form follow-up](../Experiments/VoiceCapture/Round5/REPORT.md#reliability-follow-up-after-5c4e5ad),
+  [300 s re-check](../Experiments/VoiceCapture/Round5/REPORT.md#300-s-re-check-after-the-leveled-whole-window-retry-2026-12-09)
+- A clip that fits one window and decodes to no words, although it holds
+  audio above the silence floor, is decoded twice more with 200 ms and 1 s of
+  leading silence. Rasc keeps the result only when both retries produce the
+  same words; otherwise the capture still ends as no speech. On 2,316 short
+  crops (0.5–2.5 s) of the Round 3 and VoiceArena fixtures, 327 first passes
+  were blank. The agreeing retries recovered 82 of them, with 83.9% of their
+  words found in the full-clip transcript, against 82.5% for ordinary
+  first-pass crops. Accepting the first non-empty retry instead recovered 204
+  at 70.2%, often as confident text in the wrong language, so it was not
+  adopted. Synthetic silence, noise, hum and click controls produced no text.
+  [Short-clip study](../Experiments/VoiceCapture/Round5/REPORT.md#short-clip-blank-recovery)
+- The pinned batch path uses no streaming decoder or acoustic vocabulary rescoring.
+  `VoiceTranscriptSanitizer.clean` normalizes spacing, strips recognizer
+  artifacts and removes standalone hesitation fillers, together with the pause
+  commas or ellipses attached to them, recapitalizing a sentence that started
+  with one. Sounds that are never words (EN "um"/"uh"/"uhm"/"erm"/"hmm",
+  PT "éé", DE "äh"/"ähm", FR "euh", IT "ehm", elongated "ehh") are removed
+  anywhere. "um", "hm", "eh", "hã", "ahn" and "hum" are also real words or
+  questions ("um carro", "um 5 Uhr", "I hum", "¿eh?", "hã?"), so they are
+  removed only when set off by punctuation, as in "Um, so…". Discourse and
+  uncertainty words ("like", "so", "tipo", "bueno", "maybe", "talvez",
+  "quizás"), hyphenated answers ("uh-huh", "mm-hmm"), quoted mentions and
+  identifiers stay. Removal applies to Voice to Scratchpad and Dictate alike,
+  with no setting. Every other word stays verbatim. Refine is invoked
+  separately by the user. Recognition diagnostics
   record timing only. For current metrics see:
   - Round 4 FLEURS (`5.354%` pooled WER, `69.90 ms` p50 warm): `Experiments/VoiceCapture/Round4/RESULTS.md`.
   - Historical engine comparisons, software timing endpoints and the final reliability follow-up have separate provenance. [Voice evidence](evidence/voice-competitive-web-data.json)
+- **Custom Words** (`VoiceGlossary`, Settings → Voice) run right after
+  `VoiceTranscriptSanitizer.clean`, for Voice to Scratchpad and Dictate, only when
+  the list is not empty. The pass is text-only and deterministic: no model,
+  audio or network. A span of one to a few words becomes a saved term (or its
+  optional "sounds like" spelling) when its letters match closely (≥ 0.75
+  similarity), or a coarse phonetic key matches. Guards keep it conservative:
+  ordinary dictionary words (English, Brazilian Portuguese and the user's
+  spelling languages, via `NSSpellChecker`) need ≥ 0.9 letter similarity, never
+  become a term of four letters or fewer, and a lowercase dictionary word is
+  never recased; spans never cross punctuation or start or end on a stopword
+  ("I like" stays, not ILIKE). Casing of the saved term, surrounding
+  punctuation and possessives are kept. On the Round 6 set (271 clips, 43
+  terms plus 64 distractors) exact term recall rose from 41.2% to 69.3% (real
+  speech 40% → 83%), WER 10.01% → 9.03%, with one false insertion ("I like",
+  since guarded) in 144 term-free clips; about 10 ms per transcript.
+  [Round 6](../Experiments/VoiceCapture/Round6/REPORT.md) Spellings far from the
+  term (Voicek/Wojciech) need a "sounds like" entry. The list lives in the
+  `voice_custom_words` table of the local notes database (migration
+  `v12_voice_custom_words`), never in preferences or logs.
 
 ## Release gates
 

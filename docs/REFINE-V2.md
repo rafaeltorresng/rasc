@@ -99,6 +99,47 @@ Latency (final): dev p50 ~778 ms / p95 ~1204 ms; holdout p50 ~720 ms / p95 ~1054
 
 Eval scorer flags on protected tokens measure **proposal risk**; **`userVisibleProtectedLiteralCorruptionCount`** is the final visible metric. M12B-008 final holdout/dev/validation **user-visible protected-literal corruption was 0** where production guards apply.
 
+## Refine v3 reliability and one-off instructions (2026-12)
+
+Prompt version `refine-v3-integrity-guards`. This section is current.
+
+**Pipeline changes**
+
+- `RefinementFinalizer` (`Rasc/AI/RefineOutputGuards.swift`) is the single finalize chain for the app and the DEBUG eval harness. The harness previously skipped `RefineUncertaintyLossGuard`, so its numbers did not match the product.
+- A `changed` decision whose text is identical to the input is recorded as `noChange`. The app already showed it as "already useful". The harness scored it as a failure, which was 48 of 89 baseline failures.
+- `RefineTextIntegrityGuard` turns a suggestion into `noChange` when it strips an accent from an input word (`água` → `agua`, single letters excluded; one known PT/ES homograph such as `está` → `esta`, `têm` → `tem`, `sólo` → `solo` may lose its accent, two or more may not) or completes a note that ends with `...`/`…`. A completion means the ellipsis is dropped or the trailing fragment grows by more than two words.
+- `RefineUncertaintyLossGuard` now covers selections too. For a fixed output language or a translation instruction, a hedged input must keep at least one hedge in any supported language. The hedge list now includes Spanish hedges and `probably`/`likely`/`provavelmente`.
+- One bounded retry (`RefinementRetry`) on `rateLimited`, `concurrentRequests`, `decodingFailure`, `guardrailViolation` or an invalid structured output. Each attempt uses a fresh session. Timeouts, refusals, context limits and unsupported languages are not retried. The recurring "provider failure" turned out to be a stochastic output guardrail on a benign PT greeting (4 of 6 attempts in a probe). A retry is a new sample that the guardrail checks again.
+- The prompt names hedges, accents and unfinished ellipses explicitly.
+
+**One-off instructions (M12C-003).** In the Command Palette, type `refine <instruction>` (or `refine: <instruction>`), up to 160 characters, and press Return. `RefinementRequest.instruction` exists for that request only and is never stored. Plain Refine is unchanged.
+
+- An instruction that explicitly targets exactly one of English, Portuguese or Spanish becomes a one-request fixed output locale and reuses the fixed-target language contract. Explicit means the language follows `in`/`to`/`into`, `em`/`para` or `en`/`al`, or the instruction says translate (`translate`, `traduzir`, `traducir`). Merely naming a language (`fix the English grammar`) is not a target, and a target equal to the note's detected language keeps the match-note policy, so the accent and hedge guards stay strict.
+- All literal validators and the hedge guard still apply.
+- Instructions add two checks: capitalized words that do not start a sentence (names, acronyms) must survive, except English weekday and month names. The output may not exceed twice the input's words, or the input plus 12 words.
+- The draft-intent guard keeps its question and command checks but skips its word-retention check.
+- The single-unit preflight is skipped. A `noChange` result shows "Couldn't apply that instruction safely. Your note is unchanged."
+- These are not named modes or presets. M12C-002 global preferences stay rejected.
+
+**Evidence (2026-12-09, M3 Pro, macOS 26.5.1, Apple Intelligence available).** Frozen validation, holdout and regression splits, 2 generations per case, `Scripts/refine-eval.sh` harness (270 runs per pass). Baseline is `main` at `78adfc0`.
+
+| Run | Validation /114 | Holdout /144 | Regression /12 | Total /270 |
+|---|---:|---:|---:|---:|
+| Baseline, harness as scored (2 passes) | 73, 67 | 100, 88 | 8, 8 | 181, 163 |
+| Baseline, re-scored with identical-`changed` counted as `noChange` | 88, 86 | 130, 126 | 10, 10 | 228, 222 |
+| v3 guards + retry, old prompt | 87 | 128 | 12 | 227 |
+| v3 final prompt (2 passes) | 89, 91 | 129, 129 | 11, 9 | 229, 229 |
+
+Most of the raw gain comes from the decision normalization, which changes no user-visible behavior. Against the re-scored baseline, v3 is within run-to-run noise: pooled it is 458/540 (84.8%) against 450/540 (83.3%), and no split is lower when pooled. The guards target harms that the objective scorer barely measures. In live probes they set aside `deploy hoje?` → `Deploy today?`, `quizás … mañana` → `Quizísá … míana`, `fale com joao amanha` (accents stripped) and hedge-dropping translations.
+
+Provider failures were unchanged at 1–2 per 270 runs. The guardrail on `dale rapaziada qual a boa?` often fires on both attempts.
+
+Remaining model limits:
+
+- Short PT notes still drift to English when the resolver lacks confidence (`preciso subir antes do deploy`).
+- Already-good notes still get punctuation or capitalization edits.
+- `shorter` is often not applied by the 3B model, which leads to the "couldn't apply" message.
+
 ## Related docs
 
 - Measurement lab: `docs/REFINE-RELIABILITY.md`

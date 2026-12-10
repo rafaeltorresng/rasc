@@ -213,6 +213,24 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         return commands
     }
 
+    /// Parses "refine <instruction>" (or "refine: <instruction>") typed in the
+    /// palette into a one-off instruction for a single Refine request.
+    static func refineInstruction(in query: String) -> RefineInstruction? {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        let prefix = "refine"
+        guard trimmed.count > prefix.count,
+              trimmed.prefix(prefix.count).lowercased() == prefix
+        else { return nil }
+        let remainder = trimmed.dropFirst(prefix.count)
+        guard let separator = remainder.first, separator == ":" || separator.isWhitespace else { return nil }
+        return RefineInstruction(String(remainder.dropFirst()))
+    }
+
+    /// Row title for Refine when the palette query carries an instruction.
+    static func refineTitle(for instruction: RefineInstruction) -> String {
+        "Refine: \(instruction.text)"
+    }
+
     @MainActor
     static func filtered(
         by query: String,

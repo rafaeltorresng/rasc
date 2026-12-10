@@ -12,7 +12,7 @@ Published releases use the Developer ID + notarized Sparkle path, `Scripts/relea
 | Bundle identifier | `com.rafaeltorres.rasc` |
 | Marketing version | `0.2.8` |
 | Build number | `CURRENT_PROJECT_VERSION = 40` |
-| Deployment target | macOS 14.0 |
+| Deployment target | macOS 15.0 (since 0.2.9; 0.2.8 was the last build that launched on macOS 14) |
 | First public artifact | Apple silicon (`arm64`); `archive.sh` fixes the architecture |
 | Hardened Runtime | Enabled for Debug and Release |
 | App Sandbox | Disabled for direct-distribution and Debug builds |
@@ -488,6 +488,12 @@ and verified the notarized DMG, the deltas and `build/updater-rc/feed/appcast.xm
    `src/content/facts.ts` and `infra/download-tracker/wrangler.toml`; after it is merged,
    run `scripts/deploy-site.sh` there to publish `dist/` to `gh-pages` and deploy the
    download Worker.
+
+**0.2.9 minimum system version.** 0.2.9 is the first release built with
+`MACOSX_DEPLOYMENT_TARGET = 15.0`. Before publishing, confirm its appcast item carries
+`<sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>` (`generate_appcast`
+derives it from the app's `LSMinimumSystemVersion`), so Sparkle never offers it to Macs on
+macOS 14, which stay on 0.2.8. Do not edit the existing 0.2.8 and earlier entries.
 
 ## CI note
 

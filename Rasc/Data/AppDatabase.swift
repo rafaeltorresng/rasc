@@ -190,6 +190,15 @@ enum AppDatabase {
             }
         }
 
+        migrator.registerMigration("v12_voice_custom_words") { database in
+            try database.create(table: VoiceCustomWord.databaseTableName) { table in
+                table.column("id", .text).primaryKey()
+                table.column("term", .text).notNull()
+                table.column("alias", .text)
+                table.column("created_at", .datetime).notNull()
+            }
+        }
+
         return migrator
     }
 }

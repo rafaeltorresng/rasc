@@ -176,3 +176,73 @@ The rerun kept all 312 outputs at or below 15 s byte-identical. Across entire sh
 4. Use [score_reliability.py](scripts/score_reliability.py) with the corpus manifest and run JSONL. The local runs and diagnostics are in `build/reliability-final`. Only aggregate restricted-corpus metrics are in the web package. [Machine-readable evidence](../../../docs/evidence/voice-competitive-web-data.json)
 
 The capture matrix uses repeated, stitched, lab-recorded sources and fixture audio. A physical microphone pass, target app AX insertion, Bluetooth behavior and exact hotkey/focus/rendering latency remain separate.
+
+## 300 s re-check after the leveled whole-window retry (2026-12-09)
+
+The six-word residual and the temporary 120 s recommendation above predate `ff4967e`
+(2026-12-02), which made the first retry a leveled decode of the whole window and kept
+the mid-window split as the second retry.
+
+**Root cause.** In `long_en_us_300s_16k`, the window at 273.68–287.36 s opens with a
+low-gain FLEURS clause ("For the Springboks, it ended a five match losing streak") followed
+by louder speech. The first decode emits 32 tokens, all for the loud part, and leaves 17
+energetic encoder frames uncovered. The Round 5 `quiet_retry` build did not recover it.
+The current leveled whole-window retry returns 54 tokens with no uncovered frames, keeps
+the earlier tokens, and recovers the clause.
+
+**Re-run.** Release `RascBench voice-reliability --strategies adaptive` on the current
+sources, M3 Pro, macOS 26.5.1, pinned model `3b9d38a`. The fixtures came from
+`stage_longform_norm.py`, `stage_corpora.py` and `stage_reliability.py`, plus raw-gain
+EN, PT and mixed timelines extended to 300 s. Longest contiguous deletion is measured by
+word alignment against the reference; number formatting ("four one five" → "415") is
+not counted.
+
+| Suite | Clips | Longest deletion |
+|---|---:|---:|
+| Raw-gain long stress, 30–300 s | 16 | 2 (`long_en_us_300s_16k`; the six-word clause is present) |
+| Loudness-matched, 30–300 s | 11 | 2 |
+| Raw-gain timelines, 30–300 s | 8 | 1 |
+| Dense 35 ms-gap matrix, 30–300 s (EN, PT, mixed) | 12 | 3 (`dense_en_300s`) |
+| Speech ending at the 300 s / 120 s cap, silence, noise, 15 s window edges | 8 | 0, no text on silence or noise |
+| VoiceArena clips over 15 s | 54 | 2 |
+
+`boundary_300s_tail_en` still drops "into a ball", but that fixture truncates its source
+clip to 6 s, so those words are not in the audio. Extracting the retry rule into
+`retryIsBetter` left all 110 re-run transcripts byte-identical.
+
+**Remaining residual.** `dense_en_300s` loses "disease to Haiti" at the 141.2 s window
+boundary. With 35 ms gaps there is no pause near the window limit, so the cut lands
+inside a clause and the next window's decode drops its opening words. The split retry and
+0.25–0.5 s of leading silence do not recover them. Starting the decode 1 s earlier does,
+but that overlaps the previous window and needs a de-duplicating merge, which is not
+implemented. This is a per-seam risk on unnaturally continuous speech. It does not
+depend on recording length (it happened at 141 s), so a shorter cap would not remove it.
+The 300 s cap stays. A physical-microphone long-form pass is still outstanding.
+
+## Short-clip blank recovery
+
+**Cause.** A joint-decision trace of the pinned TDT v3 decoder on the five Round 3 blanks shows the model predicting blank on every frame it visits, mostly with probability above 0.9, while TDT duration jumps of up to four frames skip the rest. No token is dropped at the end of the clip, and the decoder's last-chunk flush (`transcribeStreamingChunk(isLastChunk: true)`) also returns nothing. The 1 s minimum padding, frame alignment and zero padding to 15 s match the library's own single-window route. The blank comes from the model's frame decisions on clipped conversational audio, not from Rasc padding or the quiet gate. Rasc and the dependency were not changed to obtain the trace. A disposable copy of the pinned checkout printed each joint decision.
+
+**What a retry does.** Leading digital silence changes the acoustic context. One retry recovers some clips, and others become confident text in the wrong language. `pt-r3-00809` ("Ele ia muito para Horto Florestal?") becomes "Il y a With Broad for the stuff." with 200 ms of padding. `pt-r3-03408` ("Mas existe") becomes "But this is your problem." at a quarter gain. Gain normalization makes stationary noise decode as "Uh", so it was dropped. To measure this beyond five clips, [ShortClipProbe.swift](scripts/ShortClipProbe.swift) cut 0.5–2.5 s crops from every Round 3 and VoiceArena fixture that fits in one window, at gain 1 and 0.25. Crops have no human reference. [score_short_clips.py](scripts/score_short_clips.py) counts a word as supported when the full-clip decode contains it.
+
+| 2,316 crops, 327 blank first passes with ≥3 signal frames | Recovered | Supported words | Mostly unsupported outputs |
+|---|---:|---:|---:|
+| First non-empty of 200 ms, then 1 s leading silence | 204 | 70.2% | 85 |
+| 200 ms only | 180 | 69.4% | 79 |
+| 1 s only | 173 | 77.4% | 53 |
+| **200 ms and 1 s agree on the same words (adopted)** | **82** | **83.9%** | **19** |
+| Any 2 of 200 ms, 500 ms, 1 s agree | 124 | 80.9% | 35 |
+| Reference: ordinary non-blank first passes (1,950) | — | 82.5% | 375 (19.2%) |
+
+Accepting the agreeing pair leaves recovered text about as reliable as an ordinary first pass. Accepting any non-empty retry does not. Sixty synthetic controls (Gaussian, brown, bursty noise and 120 Hz hum at 0.0005–0.03 amplitude, 0.6–4 s, plus silence and a click) gave no text on the first pass. Single retries produced "Uh" twice and never agreed. Rasc's filler cleanup would also remove "Uh".
+
+**Production path.** `VoiceRecordingTranscription` now retries only a single-window decode with no letters or digits, at least three 80 ms frames above the existing signal floor, and room for 1 s of padding. `RascBench voice-reliability --strategies pinned,adaptive` exercised the real code on the same M3 Pro:
+
+| Corpus | Single-window clips identical | Changed |
+|---|---:|---|
+| Round 3 Held (162 of 168 single-window) | 161 | `pt-r3-00800`: "" → "Mas é uma." (reference "Mas é uma") |
+| VoiceArena (97 of 151 single-window) | 97 | none |
+
+The other four Round 3 blanks stay empty because their retries disagree, so they still end as no speech. `en-r3-00625` (0.75 s, reference "WHO", decoded "Hmm.") is now empty because of filler removal. The retry costs two extra short decodes, about 50 ms each on this machine, and only after a blank result.
+
+**FluidAudio #830.** The order-preserving clamp changes `ChunkProcessor`'s merge of overlapping chunks. That path runs only when `AsrManager.transcribe` receives more than `maxModelSamples` (15 s). Since the contiguous-window decoder above, Rasc never passes more than one window to the library. It decodes each window separately and joins the window texts in recording order, and a single TDT decode emits tokens in frame order. The 9.605% → 9.384% gain was measured on the library's long-audio route (`pinned`), which Rasc no longer uses. Adopting #830 needs no app-side change and would not change Rasc output. It would matter only if Rasc returned to the library's chunked path, which would need a FluidAudio fork or an upstream release containing #830.

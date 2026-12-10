@@ -1,0 +1,32 @@
+{
+  "note": "core = terms that occur in the Round 6 references (synthetic + VoiceArena). distractors = plausible user glossary entries that never occur in any reference; they exist only to measure false insertions as the glossary grows. common_word marks entries that are also ordinary English words.",
+  "core": [
+    {"text": "Supabase"}, {"text": "Vercel"}, {"text": "Kubernetes"}, {"text": "Grafana"}, {"text": "Nginx", "aliases": ["engine x"]},
+    {"text": "Svelte"}, {"text": "Zod"}, {"text": "Ollama"}, {"text": "Prisma"}, {"text": "Postgres"},
+    {"text": "Tauri"}, {"text": "GraphQL"}, {"text": "Datadog"}, {"text": "Rasc"}, {"text": "SQLite"},
+    {"text": "GRDB"}, {"text": "FluidAudio"}, {"text": "FastAPI"}, {"text": "Pydantic"}, {"text": "Figma"},
+    {"text": "Tailwind"}, {"text": "Dockerfile"}, {"text": "Django"}, {"text": "Alembic"}, {"text": "ILIKE"},
+    {"text": "Zelle"},
+    {"text": "Jakarta"}, {"text": "Fortaleza"}, {"text": "Austin"},
+    {"text": "Siobhan"}, {"text": "Wojciech"}, {"text": "Priya"}, {"text": "Nguyen"}, {"text": "Aoife"},
+    {"text": "Maya Chen"}, {"text": "Joaquim"}, {"text": "Marcus"}, {"text": "Thiago"}, {"text": "Okafor"},
+    {"text": "Lívia"}, {"text": "João Siqueira"}, {"text": "Mowry"}, {"text": "Tomas"}
+  ],
+  "distractors": [
+    {"text": "Kafka"}, {"text": "Redis"}, {"text": "Terraform"}, {"text": "Ansible"}, {"text": "Jenkins"},
+    {"text": "Mixpanel"}, {"text": "Twilio"}, {"text": "Cloudflare"}, {"text": "Netlify"}, {"text": "Heroku"},
+    {"text": "Deno"}, {"text": "Vite"}, {"text": "Webpack"}, {"text": "Flutter"}, {"text": "Kotlin"},
+    {"text": "Gradle"}, {"text": "Xcode"}, {"text": "SwiftUI"}, {"text": "Keychain"}, {"text": "Cupertino"},
+    {"text": "Lisbon"}, {"text": "Recife"}, {"text": "Curitiba"}, {"text": "Bogotá"}, {"text": "Nairobi"},
+    {"text": "Hanoi"}, {"text": "Kyoto"}, {"text": "Akosua"}, {"text": "Chidi"}, {"text": "Dagny"},
+    {"text": "Eamon"}, {"text": "Fionnuala"}, {"text": "Hrafn"}, {"text": "Ingrid"}, {"text": "Kwame"},
+    {"text": "Ludmila"}, {"text": "Mateus"}, {"text": "Niamh"}, {"text": "Oluwaseun"}, {"text": "Padraig"},
+    {"text": "Rafaela"}, {"text": "Saoirse"}, {"text": "Tadhg"}, {"text": "Xiomara"}, {"text": "Yusuf"},
+    {"text": "Zbigniew"}, {"text": "Anaya"}, {"text": "Bruna"}, {"text": "Caio"}, {"text": "Davi"},
+    {"text": "Linear", "common_word": true}, {"text": "Notion", "common_word": true}, {"text": "Stripe", "common_word": true},
+    {"text": "Render", "common_word": true}, {"text": "Railway", "common_word": true}, {"text": "Segment", "common_word": true},
+    {"text": "Expo", "common_word": true}, {"text": "Sentry", "common_word": true}, {"text": "Sequoia", "common_word": true},
+    {"text": "Raycast"}, {"text": "Obsidian", "common_word": true}, {"text": "Bear", "common_word": true},
+    {"text": "Things", "common_word": true}, {"text": "Arc", "common_word": true}
+  ]
+}

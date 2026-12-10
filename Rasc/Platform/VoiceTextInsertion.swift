@@ -71,9 +71,12 @@ enum VoiceCaptureOutput: String, CaseIterable, Codable, Sendable, Identifiable {
 }
 
 /// Delivers dictated text into the currently focused external editor without
-/// stealing focus. Native controls prefer `AXSelectedText` with readback
-/// confirmation and fall back to non-destructive atomic paste when needed;
-/// Electron, Chromium, WebKit, and multiline transcripts use atomic paste.
+/// stealing focus. Native controls prefer `AXSelectedText` (then an `AXValue`
+/// range replacement) with readback confirmation and fall back to a
+/// non-destructive Command-V paste when AX writes are unavailable. Apps that
+/// bundle Electron, CEF, Chromium or Gecko, Chrome and Safari web apps, and
+/// Spotlight always use the paste path. Multiline text takes the same path as
+/// single-line text.
 enum VoiceTextInsertion {
     enum Result: Equatable, Sendable {
         /// Text was placed into the focused editor (original clipboard preserved if atomic paste was used).
@@ -92,12 +95,7 @@ enum VoiceTextInsertion {
         case noFocusedTextField
         case insertionFailed
         case deliveryUnconfirmed
-        case focusChanged
         case emptyText
-        /// The target only accepts synthetic text events, and the transcript
-        /// contains control characters (for example a line break) that cannot
-        /// be replayed as text without risking a Return key press.
-        case unsupportedText
     }
 
     // AX attribute keys as strings; the AppKit constants are shared mutable state
@@ -161,78 +159,6 @@ enum VoiceTextInsertion {
         "(", "[", "{", "\"", "'", "“", "‘", "«", "¿", "¡",
         "/", "-", "—", "–", "$", "€", "£", "¥", "@", "#", "\n", "\t"
     ]
-
-    struct FocusedTarget {
-        fileprivate let element: AXUIElement
-        fileprivate let window: AXUIElement
-        fileprivate let snapshot: AXTextSnapshot
-        fileprivate let watch: FocusWatch?
-        let isSecure: Bool
-    }
-
-    fileprivate final class FocusWatch: @unchecked Sendable {
-        private let lock = NSLock()
-        private var focusInvalidated = false
-        private var contentInvalidated = false
-        private var observer: AXObserver?
-        private var workspaceObserver: NSObjectProtocol?
-
-        private func markFocusChanged() { lock.withLock { focusInvalidated = true } }
-        private func markContentChanged() { lock.withLock { contentInvalidated = true } }
-
-        var changed: Bool { lock.withLock { focusInvalidated || contentInvalidated } }
-        /// Structural focus or window change only; safe to check while posting key chunks.
-        var focusChanged: Bool { lock.withLock { focusInvalidated } }
-
-        @MainActor
-        static func start(app: NSRunningApplication, root: AXUIElement, element: AXUIElement) -> FocusWatch? {
-            let watch = FocusWatch()
-            var observer: AXObserver?
-            guard AXObserverCreate(app.processIdentifier, { _, _, notification, context in
-                guard let context else { return }
-                let watch = Unmanaged<FocusWatch>.fromOpaque(context).takeUnretainedValue()
-                let name = notification as String
-                if name == kAXValueChangedNotification || name == kAXSelectedTextChangedNotification {
-                    watch.markContentChanged()
-                } else {
-                    watch.markFocusChanged()
-                }
-            }, &observer) == .success, let observer else { return nil }
-            let context = Unmanaged.passUnretained(watch).toOpaque()
-            var attachedRequired = false
-            for (object, notification) in [
-                (root, kAXFocusedUIElementChangedNotification),
-                (root, kAXFocusedWindowChangedNotification)
-            ] {
-                if AXObserverAddNotification(observer, object, notification as CFString, context) == .success {
-                    attachedRequired = true
-                }
-            }
-            guard attachedRequired else { return nil }
-            for (object, notification) in [
-                (element, kAXSelectedTextChangedNotification),
-                (element, kAXValueChangedNotification)
-            ] {
-                _ = AXObserverAddNotification(observer, object, notification as CFString, context)
-            }
-            watch.observer = observer
-            CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
-            let pid = app.processIdentifier
-            watch.workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
-                forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-            ) { [weak watch] notification in
-                guard let activated = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                      activated.processIdentifier != pid else { return }
-                watch?.markFocusChanged()
-            }
-            return watch
-        }
-
-        deinit {
-            if let observer { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes) }
-            if let workspaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(workspaceObserver) }
-        }
-    }
 
     struct InAppSnapshot {
         fileprivate let editor: NSTextView
@@ -385,38 +311,11 @@ enum VoiceTextInsertion {
             ?? uiElementAttribute(root, mainWindowAttribute)
     }
 
-    @MainActor
-    static func captureTarget(_ app: NSRunningApplication) -> FocusedTarget? {
-        guard AXIsProcessTrusted(), !app.isTerminated, app != .current else { return nil }
-        let pid = app.processIdentifier
-        let root = AXUIElementCreateApplication(pid)
-        guard let element = resolvedFocusedElement(for: root, pid: pid, wakeIfNeeded: true),
-              let window = resolvedWindow(for: element, root: root) else { return nil }
-        let secure = IsSecureEventInputEnabled() || isFocusedElementSecure(element)
-        let snapshot = secure ? AXTextSnapshot(value: nil, rangeLocation: nil, rangeLength: nil) : textSnapshot(of: element)
-        guard secure || snapshot.isReadable else { return nil }
-        let watch = secure ? nil : FocusWatch.start(app: app, root: root, element: element)
-        guard secure || watch != nil else { return nil }
-        return FocusedTarget(element: element, window: window, snapshot: snapshot, watch: watch, isSecure: secure)
-    }
-
-    @MainActor
-    static func targetUnchanged(_ captured: FocusedTarget, app: NSRunningApplication) -> Bool {
-        let pid = app.processIdentifier
-        let root = AXUIElementCreateApplication(pid)
-        guard !captured.isSecure, let watch = captured.watch, !watch.changed, !IsSecureEventInputEnabled(),
-              NSWorkspace.shared.frontmostApplication == app,
-              let focused = resolvedFocusedElement(for: root, pid: pid, wakeIfNeeded: false),
-              let window = resolvedWindow(for: focused, root: root),
-              CFEqual(window, captured.window),
-              CFEqual(focused, captured.element), !isFocusedElementSecure(focused) else { return false }
-        return captured.snapshot == textSnapshot(of: focused)
-    }
-
-    /// Electron, CEF, Chromium browsers and Firefox/Zen do not expose
-    /// undoable AX text writes. They receive one verified Unicode keyboard
-    /// event instead. Detection is by bundled framework or the XUL
-    /// executable, never by a bundle-identifier allowlist.
+    /// Electron, CEF, Chromium browsers and Firefox/Zen acknowledge AX text
+    /// writes without reliably applying or undoing them, so Dictate skips AX
+    /// and delivers with a synthesized Command-V paste instead. Detection is by
+    /// bundled framework or the XUL executable, never by a bundle-identifier
+    /// allowlist.
     static func prefersKeyboardEventInsertion(at url: URL, fileManager: FileManager = .default) -> Bool {
         let frameworks = url.appendingPathComponent("Contents/Frameworks", isDirectory: true)
         let frameworkNames = [
@@ -435,24 +334,6 @@ enum VoiceTextInsertion {
 
     static func isElectronBundle(at url: URL, fileManager: FileManager = .default) -> Bool {
         prefersKeyboardEventInsertion(at: url, fileManager: fileManager)
-    }
-
-    @MainActor
-    static func prefersUnicodeEventInsertion(for app: NSRunningApplication) -> Bool {
-        guard let url = app.bundleURL else { return false }
-        return prefersKeyboardEventInsertion(at: url)
-    }
-
-    /// Returns the text to post as one Unicode keyboard event, or `nil` when
-    /// the transcript contains control characters. Line breaks and tabs must
-    /// not be replayed as keystrokes because Return or Tab can submit or move
-    /// focus in a chat composer.
-    static func unicodeEventText(_ text: String, precedingCharacter: Character?) -> String? {
-        let prepared = textWithSmartLeadingSpace(text, precedingCharacter: precedingCharacter)
-        guard !prepared.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
-            return nil
-        }
-        return prepared
     }
 
     @MainActor
@@ -791,89 +672,6 @@ enum VoiceTextInsertion {
     }
 
     @MainActor
-    static func insertUnicode(_ text: String, app: NSRunningApplication, target: FocusedTarget,
-                              pasteboard: NSPasteboard) async -> Result? {
-        for _ in 0..<50 {
-            if CGEventSource.flagsState(.hidSystemState)
-                .intersection([.maskAlternate, .maskCommand, .maskControl, .maskShift]).isEmpty { break }
-            do { try await Task.sleep(for: .milliseconds(20)) } catch { return nil }
-        }
-        guard !Task.isCancelled else { return nil }
-        guard !secureInputActive, !target.isSecure else { return .blockedBySecureInput }
-        guard CGEventSource.flagsState(.hidSystemState)
-                .intersection([.maskAlternate, .maskCommand, .maskControl, .maskShift]).isEmpty,
-              targetUnchanged(target, app: app) else {
-            copy(text, to: pasteboard)
-            return .copiedToClipboard(.focusChanged)
-        }
-        guard let prepared = unicodeEventText(text, precedingCharacter: precedingCharacter(in: target.snapshot)) else {
-            copy(text, to: pasteboard)
-            return .copiedToClipboard(.unsupportedText)
-        }
-        let units = Array(prepared.utf16)
-        let chunkSize = 20
-        var offset = 0
-        while offset < units.count {
-            guard !Task.isCancelled else { return nil }
-            guard target.watch?.focusChanged != true else {
-                copy(text, to: pasteboard)
-                return .copiedToClipboard(.focusChanged)
-            }
-            var end = min(offset + chunkSize, units.count)
-            if end < units.count,
-               UTF16.isLeadSurrogate(units[end - 1]),
-               UTF16.isTrailSurrogate(units[end]) {
-                end -= 1
-            }
-            guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true),
-                  let up = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false) else {
-                copy(text, to: pasteboard)
-                return .copiedToClipboard(.unsupportedText)
-            }
-            Array(units[offset..<end]).withUnsafeBufferPointer {
-                down.keyboardSetUnicodeString(stringLength: $0.count, unicodeString: $0.baseAddress)
-            }
-            down.postToPid(app.processIdentifier)
-            up.postToPid(app.processIdentifier)
-            offset = end
-        }
-        guard let expected = expectedValue(
-            afterInserting: prepared,
-            in: target.snapshot,
-            treatsLoneNewlineAsPlaceholder: true
-        ) else {
-            copy(text, to: pasteboard)
-            return .copiedToClipboard(.deliveryUnconfirmed)
-        }
-        let pid = app.processIdentifier
-        let root = AXUIElementCreateApplication(pid)
-        let beforeValue = target.snapshot.value ?? ""
-        let selectionLocation = target.snapshot.rangeLocation ?? 0
-        let selectionLength = target.snapshot.rangeLength ?? 0
-        let maxAttempts = units.count > 200 ? 20 : 12
-        for attempt in 0..<maxAttempts {
-            do { try await Task.sleep(for: .milliseconds(attempt == 0 ? 220 : 90)) } catch { return nil }
-            guard !Task.isCancelled else { return nil }
-            if let focused = resolvedFocusedElement(for: root, pid: pid, wakeIfNeeded: false),
-               CFEqual(focused, target.element),
-               let observed = textSnapshot(of: focused).value,
-               matchesExpectedValue(
-                   observed,
-                   expected: expected,
-                   beforeValue: beforeValue,
-                   selectionLocation: selectionLocation,
-                   selectionLength: selectionLength,
-                   allowsDOMNormalization: true,
-                   allowsTrailingNewlinePlaceholder: true
-               ) {
-                return .inserted
-            }
-        }
-        copy(text, to: pasteboard)
-        return .copiedToClipboard(.deliveryUnconfirmed)
-    }
-
-    @MainActor
     static func insert(
         _ text: String,
         target: NSRunningApplication?,
@@ -1125,11 +923,7 @@ enum VoiceTextInsertion {
         return false
     }
 
-    private static func expectedValue(
-        afterInserting text: String,
-        in snapshot: AXTextSnapshot,
-        treatsLoneNewlineAsPlaceholder: Bool = false
-    ) -> String? {
+    private static func expectedValue(afterInserting text: String, in snapshot: AXTextSnapshot) -> String? {
         guard let value = snapshot.value,
               let location = snapshot.rangeLocation,
               let length = snapshot.rangeLength else { return nil }
@@ -1137,8 +931,7 @@ enum VoiceTextInsertion {
             afterInserting: text,
             in: value,
             selectionLocation: location,
-            selectionLength: length,
-            treatsLoneNewlineAsPlaceholder: treatsLoneNewlineAsPlaceholder
+            selectionLength: length
         )
     }
 

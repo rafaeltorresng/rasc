@@ -104,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     private let bootstrap = AppBootstrap()
     private let onboardingCoordinator = OnboardingCoordinator()
     private var menuBarController: MenuBarController?
+    private let servicesProvider = RascServicesProvider()
     private nonisolated(unsafe) var globalShortcutObserver: (any NSObjectProtocol)?
     private nonisolated(unsafe) var appActiveObserver: (any NSObjectProtocol)?
 #if RASC_SPARKLE
@@ -120,6 +121,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         TestHostIsolation.installIfNeeded()
         #endif
         super.init()
+        ExternalCommandRouter.shared.handler = { [weak self] command throws(ExternalCommandError) in
+            guard let self else { throw .notReady }
+            try await self.performExternalCommand(command)
+        }
+    }
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if TestHostIsolation.isAppTestHost { return }
+        #endif
+        // Registered before launch completes so a `rasc://` URL that launches Rasc is handled.
+        NSAppleEventManager.shared().setEventHandler(
+            self,
+            andSelector: #selector(handleGetURLEvent(_:withReplyEvent:)),
+            forEventClass: AEEventClass(kInternetEventClass),
+            andEventID: AEEventID(kAEGetURL)
+        )
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -145,6 +163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             await self?.bootstrap.prepareForSettingsPresentation()
         }
         menuBarController = MenuBarController(delegate: self)
+        NSApp.servicesProvider = servicesProvider
         #if RASC_SPARKLE
         if SparkleUpdaterConfiguration.current() != nil,
            NSClassFromString("SPUStandardUpdaterController") != nil {
@@ -288,7 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 return VoiceCapture.shared.enabled
             }
         }
-        GlobalModifierDispatcher.shared.sync(bindings: bindings) { [weak self] action in
+        GlobalModifierDispatcher.shared.sync(bindings: bindings, onTrigger: { [weak self] action in
             switch action {
             case .toggleScratchpad:
                 self?.triggerScratchpadShortcut()
@@ -298,6 +317,82 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 VoiceCapture.shared.activate(intent: .scratchpad, fromShortcut: true)
             case .voiceDictate:
                 VoiceCapture.shared.activate(intent: .dictate, fromShortcut: true)
+            }
+        }, onHold: { action, event in
+            VoiceCapture.shared.handleModifierHold(event, intent: action == .voiceDictate ? .dictate : .scratchpad)
+        })
+    }
+
+    @objc private func handleGetURLEvent(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
+        // Only the three documented actions are accepted; anything else is ignored.
+        guard let string = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
+              let command = RascURL.command(from: string)
+        else { return }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                try await self.performExternalCommand(command)
+            } catch {
+                ExternalCommandAlert.present(error)
+                return
+            }
+            if case .newThought(text: .some) = command {
+                self.returnFocusAfterBackgroundCapture()
+            }
+        }
+    }
+
+    /// Opening a URL can bring Rasc forward even though saving text shows no window.
+    /// Give focus back so the app the user was working in stays in front.
+    private func returnFocusAfterBackgroundCapture() {
+        guard NSApp.isActive, NSApp.keyWindow == nil, NSApp.modalWindow == nil,
+              bootstrap.panelIfReady()?.panel.isVisible != true,
+              !bootstrap.homeIsVisible
+        else { return }
+        NSApp.deactivate()
+    }
+
+    /// Entry point for App Intents, `rasc://` URLs and the Services menu. Each case uses
+    /// the same path as the equivalent menu bar or shortcut action.
+    func performExternalCommand(_ command: ExternalCommand) async throws(ExternalCommandError) {
+        #if DEBUG
+        if TestHostIsolation.isAppTestHost { throw .notReady }
+        #endif
+        switch command {
+        case .newThought(text: nil):
+            guard let panel = await bootstrap.awaitPanel() else { throw .storageUnavailable }
+            await panel.startNewScratch()
+        case .newThought(text: let text?):
+            guard let panel = await bootstrap.awaitPanel() else { throw .storageUnavailable }
+            _ = try await ExternalThoughtCapture.createThought(from: text, in: panel.repository)
+            bootstrap.reloadHomeIfVisible()
+            panel.refreshSearchAfterVoiceCapture()
+        case .openScratchpad:
+            if onboardingCoordinator.shouldInterceptPanelToggle(),
+               await onboardingCoordinator.handleGlobalShortcut() {
+                return
+            }
+            guard let panel = await bootstrap.awaitPanel() else { throw .storageUnavailable }
+            await panel.show()
+        case .search(let query):
+            guard let panel = await bootstrap.awaitPanel() else { throw .storageUnavailable }
+            await panel.openSearch(query: query)
+        case .startVoiceToScratchpad:
+            guard VoiceCapture.isSupported else { throw .voiceUnsupported }
+            guard await bootstrap.awaitPanel() != nil else { throw .storageUnavailable }
+            let voice = VoiceCapture.shared
+            guard voice.enabled else { throw .voiceOff }
+            switch voice.setup {
+            case .installed, .preparing, .unchecked:
+                break
+            default:
+                throw .voiceModelNotReady
+            }
+            switch voice.phase {
+            case .idle, .copied, .inserted, .insertedAndCopied, .copiedFallback:
+                voice.activate(intent: .scratchpad)
+            default:
+                throw .voiceBusy
             }
         }
     }

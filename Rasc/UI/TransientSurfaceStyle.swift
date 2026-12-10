@@ -461,18 +461,9 @@ private struct RascWindowSurfaceModifier: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if #available(macOS 15.0, *) {
-            content
-                .containerBackground(palette.canvas(for: colorScheme), for: .window)
-                .tint(palette.focus(for: colorScheme))
-        } else {
-            content
-                .background {
-                    palette.canvas(for: colorScheme)
-                        .ignoresSafeArea()
-                }
-                .tint(palette.focus(for: colorScheme))
-        }
+        content
+            .containerBackground(palette.canvas(for: colorScheme), for: .window)
+            .tint(palette.focus(for: colorScheme))
     }
 }
 

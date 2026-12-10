@@ -85,8 +85,8 @@ struct RefineUncertaintyLossGuardTests {
         #expect(outcome == .hedgeLoss)
     }
 
-    @Test func outOfScopeInputsAreUnchanged() throws {
-        // In-scope (whole note + matchNote) but no hedge in the claim: untouched.
+    @Test func scopeCoversSelectionsAndFixedLanguages() throws {
+        // No hedge in the claim: untouched.
         let wholeNote = try wholeNoteRequest(text: "revisar o doc")
         let changed = RefinementResult(decision: .changed, kind: .messyText, text: "Revisar o doc")
         #expect(RefineUncertaintyLossGuard.finalize(changed, for: wholeNote).text == "Revisar o doc")
@@ -98,13 +98,17 @@ struct RefineUncertaintyLossGuardTests {
                                    selection: selectionRange),
             languagePolicy: .matchNote
         )
-        #expect(RefineUncertaintyLossGuard.finalize(changed, for: selection).decision == .changed)
+        // Selections are guarded too: the selected hedge cannot disappear.
+        #expect(RefineUncertaintyLossGuard.finalize(changed, for: selection).decision == .noChange)
 
         let fixed = RefinementRequest(
             snapshot: NoteSnapshot(noteID: UUID(), revision: 1, text: "talvez revisar o doc"),
             languagePolicy: .fixed(Locale(identifier: "pt_BR"))
         )
-        #expect(RefineUncertaintyLossGuard.finalize(changed, for: fixed).decision == .changed)
+        // A fixed output language cannot bind hedges lexically; it must keep at least one.
+        #expect(RefineUncertaintyLossGuard.finalize(changed, for: fixed).decision == .noChange)
+        let translated = RefinementResult(decision: .changed, kind: .messyText, text: "Maybe review the doc")
+        #expect(RefineUncertaintyLossGuard.finalize(translated, for: fixed).decision == .changed)
 
         let noChange = RefinementResult(decision: .noChange, kind: .alreadyGood, text: "talvez revisar o doc")
         #expect(RefineUncertaintyLossGuard.finalize(noChange, for: wholeNote).decision == .noChange)

@@ -1,0 +1,22 @@
+{
+ "stream_fast_long": {
+  "batch": 4.26,
+  "inc": 13.3,
+  "last": 13.3
+ },
+ "stream_rt_long": {
+  "batch": 5.3,
+  "inc": 21.55,
+  "last": 21.55
+ },
+ "rasc_fast_long": {
+  "batch": 4.26,
+  "inc": 4.26,
+  "last": 4.26
+ },
+ "rasc_rt_long": {
+  "batch": 5.3,
+  "inc": 5.3,
+  "last": 5.3
+ }
+}
