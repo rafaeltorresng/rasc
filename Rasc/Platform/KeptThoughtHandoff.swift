@@ -18,6 +18,8 @@ enum KeptThoughtDestination: String, CaseIterable, Sendable {
 
 enum KeptThoughtHandoffError: Error, Equatable {
     case notKept
+    case hasImages
+    case empty
 }
 
 struct KeptThoughtText: Equatable, Sendable {
@@ -27,7 +29,8 @@ struct KeptThoughtText: Equatable, Sendable {
     var plainText: String
 }
 
-/// Menu visibility for the active scratch. Unkept thoughts do not offer Send to.
+/// Menu-bar visibility. The scratchpad panel is the only writer, so another
+/// `ScratchpadSession` cannot clear it.
 @MainActor
 @Observable
 final class KeptThoughtMenuState {
@@ -40,15 +43,33 @@ final class KeptThoughtMenuState {
     }
 }
 
+enum KeptThoughtMenuPolicy {
+    /// The menu bar item is shown only while the scratchpad is the key window
+    /// and the open thought can actually be sent.
+    static func shouldShow(panelIsKey: Bool, thoughtCanSend: Bool) -> Bool {
+        panelIsKey && thoughtCanSend
+    }
+}
+
 enum KeptThoughtHandoff {
     /// Notes share extension. Identified by name so the handoff is Notes, not the Share picker.
     static let appleNotesServiceName = NSSharingService.Name("com.apple.Notes.SharingExtension")
 
-    /// Refuses an unkept note. Nothing is assembled for it.
+    /// Refuses an unkept note, a note with images, and a note with no text.
+    /// URL destinations and the Notes text handoff cannot carry images, so
+    /// those thoughts stay on Share and Export.
     static func prepare(_ note: Note) throws -> KeptThoughtText {
         guard note.isKept else { throw KeptThoughtHandoffError.notKept }
+        guard !note.hasImages else { throw KeptThoughtHandoffError.hasImages }
+        guard !note.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw KeptThoughtHandoffError.empty
+        }
         let (title, body) = split(note.content)
         return KeptThoughtText(title: title, body: body, plainText: note.content)
+    }
+
+    static func canOffer(_ note: Note) -> Bool {
+        (try? prepare(note)) != nil
     }
 
     /// First non-empty line is the title. Everything after that line is the body.
@@ -96,8 +117,14 @@ enum KeptThoughtHandoff {
         return encoded
     }
 
-    static func failureMessage(for destination: KeptThoughtDestination) -> String {
-        "Couldn't send this thought to \(destination.menuTitle)."
+    static func failureMessage(
+        for destination: KeptThoughtDestination,
+        error: KeptThoughtHandoffError? = nil
+    ) -> String {
+        if error == .hasImages {
+            return "This thought has images. Use Share or Export."
+        }
+        return "Couldn't send this thought to \(destination.menuTitle)."
     }
 
     /// Opens the destination app or the Notes sharing service. The URL and the

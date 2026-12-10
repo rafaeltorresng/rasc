@@ -728,8 +728,9 @@ struct HomeView: View {
                 }
                 session.actionErrorMessage = nil
                 retryAction = nil
-            } catch is KeptThoughtHandoffError {
-                return
+            } catch let error as KeptThoughtHandoffError {
+                session.actionErrorMessage = KeptThoughtHandoff.failureMessage(for: destination, error: error)
+                retryAction = { sendKeptNote(noteID, to: destination) }
             } catch {
                 session.actionErrorMessage = KeptThoughtHandoff.failureMessage(for: destination)
                 retryAction = { sendKeptNote(noteID, to: destination) }
@@ -1140,7 +1141,7 @@ private struct HomeNoteRowView: View {
             Button("Keep", action: onKeep)
         }
         Button("Copy content", action: onCopy)
-        if note.isKept {
+        if KeptThoughtHandoff.canOffer(note) {
             KeptThoughtSendMenu(onSend: onSend)
         }
         Button("Export Thought…", action: onExport)
@@ -1697,7 +1698,7 @@ private struct HomeNoteCardView: View {
             Button("Keep", action: onKeep)
         }
         Button("Copy content", action: onCopy)
-        if note.isKept {
+        if KeptThoughtHandoff.canOffer(note) {
             KeptThoughtSendMenu(onSend: onSend)
         }
         Button("Export Thought…", action: onExport)

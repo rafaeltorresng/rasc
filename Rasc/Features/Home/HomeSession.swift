@@ -472,7 +472,8 @@ final class HomeSession {
     }
 
     func noteForSend(id: UUID) async throws -> Note? {
-        try await repository.fetch(id: id)
+        try await prepareForDuplicate(id)
+        return try await repository.fetch(id: id)
     }
 
     func documentForCopy(id: UUID) async throws -> NoteDocument {

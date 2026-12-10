@@ -46,26 +46,69 @@ struct KeptThoughtHandoffTests {
     }
 
     @Test
-    func sendToSitsNextToShareOnlyForAKeptThought() {
+    func sendToSitsNextToShareOnlyForAKeptTextThought() {
         let unkept = PaletteCommand.availableCommands(
             isKept: false,
             hasPersistableContent: true,
-            canPerformCompletion: true
+            canPerformCompletion: true,
+            canSendKeptThought: true
         )
         let kept = PaletteCommand.availableCommands(
             isKept: true,
             hasPersistableContent: true,
-            canPerformCompletion: true
+            canPerformCompletion: true,
+            canSendKeptThought: true
+        )
+        let images = PaletteCommand.availableCommands(
+            isKept: true,
+            hasPersistableContent: true,
+            canPerformCompletion: true,
+            canSendKeptThought: false
         )
 
         #expect(!unkept.contains(.sendKeptThought))
+        #expect(!images.contains(.sendKeptThought))
         let share = kept.firstIndex(of: .shareNote)
         let send = kept.firstIndex(of: .sendKeptThought)
         #expect(share != nil)
         #expect(send == share.map { $0 + 1 })
     }
 
-    private func makeNote(content: String, keptAt: Date?) -> Note {
+    @Test
+    func imageAndEmptyKeptNotesAreRefused() {
+        let image = makeNote(content: "caption", keptAt: Date(), hasImages: true)
+        let imageOnly = makeNote(content: "", keptAt: Date(), hasImages: true)
+        let blank = makeNote(content: " \n\t", keptAt: Date())
+
+        #expect(throws: KeptThoughtHandoffError.hasImages) {
+            try KeptThoughtHandoff.prepare(image)
+        }
+        #expect(throws: KeptThoughtHandoffError.hasImages) {
+            try KeptThoughtHandoff.prepare(imageOnly)
+        }
+        #expect(throws: KeptThoughtHandoffError.empty) {
+            try KeptThoughtHandoff.prepare(blank)
+        }
+        #expect(!KeptThoughtHandoff.canOffer(image))
+        #expect(!KeptThoughtHandoff.canOffer(blank))
+        #expect(KeptThoughtHandoff.canOffer(makeNote(content: "caption", keptAt: Date())))
+    }
+
+    @Test
+    func splitKeepsLeadingBlankLinesOutOfTheTitle() {
+        #expect(KeptThoughtHandoff.split("\n\nTitle\r\nbody") == ("Title", "body"))
+        #expect(KeptThoughtHandoff.split("Only line") == ("Only line", ""))
+        #expect(KeptThoughtHandoff.split(" \n ") == ("", ""))
+    }
+
+    @Test
+    func menuBarSendToRequiresTheKeyScratchpad() {
+        #expect(KeptThoughtMenuPolicy.shouldShow(panelIsKey: true, thoughtCanSend: true))
+        #expect(!KeptThoughtMenuPolicy.shouldShow(panelIsKey: false, thoughtCanSend: true))
+        #expect(!KeptThoughtMenuPolicy.shouldShow(panelIsKey: true, thoughtCanSend: false))
+    }
+
+    private func makeNote(content: String, keptAt: Date?, hasImages: Bool = false) -> Note {
         let now = Date()
         return Note(
             id: UUID(),
@@ -73,7 +116,8 @@ struct KeptThoughtHandoffTests {
             createdAt: now,
             updatedAt: now,
             deletedAt: nil,
-            keptAt: keptAt
+            keptAt: keptAt,
+            hasImages: hasImages
         )
     }
 }
