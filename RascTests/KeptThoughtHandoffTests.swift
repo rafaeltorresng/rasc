@@ -109,6 +109,40 @@ struct KeptThoughtHandoffTests {
     }
 
     @Test
+    @MainActor
+    func paletteOmitsSendToWhenNoDestinationIsInstalled() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "RascSendPalette-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let repository = try NoteRepository(databaseURL: directory.appending(path: "notes.sqlite"))
+        defer { try? repository.closeForTesting() }
+        let defaults = try #require(UserDefaults(suiteName: "RascSendPalette.\(UUID().uuidString)"))
+        let hidden = ScratchpadSession(
+            repository: repository,
+            userDefaults: defaults,
+            sendDestinationAvailable: { false }
+        )
+        hidden.text = "kept thought"
+        try await hidden.flush()
+        _ = try await hidden.keepActiveNote()
+        let keptID = try #require(try await repository.fetchAllNonDeleted().first?.id)
+        _ = try await hidden.openNote(id: keptID)
+        hidden.openCommandPalette()
+        #expect(hidden.isActiveNoteKept)
+        #expect(!hidden.filteredCommands.contains(.sendKeptThought))
+
+        let offered = ScratchpadSession(
+            repository: repository,
+            userDefaults: defaults,
+            sendDestinationAvailable: { true }
+        )
+        _ = try await offered.openNote(id: keptID)
+        offered.openCommandPalette()
+        #expect(offered.filteredCommands.contains(.sendKeptThought))
+    }
+
+    @Test
     func menuBarSendToRequiresTheKeyScratchpad() {
         #expect(KeptThoughtMenuPolicy.shouldShow(panelIsKey: true, thoughtCanSend: true))
         #expect(!KeptThoughtMenuPolicy.shouldShow(panelIsKey: false, thoughtCanSend: true))
