@@ -1,15 +1,16 @@
 # Rasc on iPhone: feasibility and design study
 
-Status: proposal for a maintainer decision (2026-12-09). Nothing here is built or
-verified on an iPhone. The findings come from code reading, FluidAudio's docs and Apple's
+Status: direction approved by the maintainer (2026-12-10): build the iPhone app **with
+sync**, using the approach in "Sync decision" below. Nothing here is built or verified on
+an iPhone yet. The findings come from code reading, FluidAudio's docs and Apple's
 docs and forums.
 
 ## Answer
 
 **Yes, with caveats.** About a third of the Mac code moves over with little or no change.
-The windowing and insertion layer does not. Ship a **standalone capture app** first. The
-phone becomes far more valuable with **opt-in iCloud sync through the CloudKit private
-database**, which changes product invariants and is the maintainer's decision.
+The windowing and insertion layer does not. The first iPhone release ships **with iCloud
+sync through the CloudKit private database** on both iPhone and Mac, chosen explicitly by
+the user (see "Sync decision").
 
 ## What carries over
 
@@ -55,10 +56,30 @@ database**, which changes product invariants and is the maintainer's decision.
 | (c) Peer / local network | Syncs only when both devices are nearby and awake. | Stays on device; needs a local-network permission and pairing UX. | High and fragile |
 | (d) Export / import | One-off transfers. | Keeps every invariant. | Low; users won't keep doing it |
 
-**Recommendation:** ship **(a)+(d)** first, with Markdown export through the share sheet
-using `NoteExport`. Then add **(b) as opt-in, off by default, on both apps at the same
-time**. Choose it over (c) because there is no server or account and Apple maintains it.
-Local SQLite stays the source of truth and sync only mirrors it.
+**Decision (2026-12-10): (b), shipped with the iPhone MVP on both apps at the same time.**
+The maintainer decided the phone must sync, so sync moves out of a later phase and into the
+first iPhone release (the Mac gets it in the same release). Why (b):
+
+- No Rasc server, account, or backend to run, secure or pay for; data lives in the user's
+  own private iCloud database, which Rasc cannot read.
+- `CKSyncEngine` handles scheduling, push, retries, account changes and batching, so Rasc
+  owns only the record mapping and conflict policy.
+- Note content goes in `encryptedValues` (end-to-end with Advanced Data Protection;
+  otherwise encrypted at rest with Apple-held keys). (c) is fragile; (d) is not sync.
+
+Product rules for sync:
+
+- **Explicit choice, never silent.** First launch of the iPhone app and the first Mac launch
+  after the update ask once: "Sync thoughts with iCloud?" with a one-line privacy
+  explanation; Settings has an on/off switch. No account screens; it uses the device's iCloud.
+- **Local-first stays true.** SQLite remains the source of truth; capture, Keep, search
+  and Refine never wait for the network; offline edits sync later. Turning sync off stops
+  syncing and never deletes local notes.
+- **Never lose text.** Keep-both conflicts, tombstones, no merges, and sync never resets
+  the local database.
+- What syncs: notes (content, document, images, dates, Kept state, origin). What stays
+  local: FTS index, refinement history, voice review data, speech model, Custom Words,
+  settings.
 
 **GRDB to CloudKit mapping**
 
@@ -121,8 +142,8 @@ the core loop is solid, or Settings beyond the model (and later the sync toggle)
 | 0 Spikes | Voice packs on iPhones; Control → recording with a Live Activity; GRDB in an App Group | 1–2 wk |
 | 1 Core split | `RascCore`, domain tests on an iOS simulator | 1 wk |
 | 2 MVP | Editor, Keep, list/search, voice, entry points, export | 5–7 wk |
-| 3 Ship | TestFlight, review, privacy label, docs and website facts | 2–3 wk |
-| 4 Sync | Opt-in `CKSyncEngine` on both apps, multi-device tests | 4–6 wk |
+| 3 Sync | `CKSyncEngine` on iPhone and Mac, explicit choice, multi-device tests | 4–6 wk |
+| 4 Ship | TestFlight, review, privacy label, Mac release with sync, docs and website facts | 2–3 wk |
 | 5 Optional | Refine on iOS 26, iPad keyboard polish | 2–3 wk |
 
 ## Risks
@@ -136,12 +157,15 @@ the core loop is solid, or Settings beyond the model (and later the sync toggle)
 - **Two UI shells and an App Store release cadence** add maintenance. The shared core
   limits how much logic is duplicated.
 
-## Decisions requested
+## Decisions
 
-1. **Build the iPhone app** (new floor: iOS 18; Refine on iOS 26).
-2. **Approve opt-in iCloud sync**, which changes three invariants: "no sync" (AGENTS.md,
-   `CURRENT-PRODUCT.md`), "network only for Sparkle and the model download", and "never
-   send note content off-device". With sync on, content goes to the user's own iCloud
-   with encrypted fields, end-to-end only under ADP.
+1. **Build the iPhone app** — approved (2026-12-10). Floor: iOS 18; Refine on iOS 26.
+2. **iCloud sync** — approved (2026-12-10) as described in "Sync decision". When it ships,
+   update the invariants in AGENTS.md and `CURRENT-PRODUCT.md` ("no sync", "network only
+   for Sparkle and the model download", "never send note content off-device") to: sync
+   only to the user's private iCloud after an explicit choice, with encrypted note fields.
+   Until then the current invariants describe the shipped app.
 3. **Accept App Store distribution** for iOS, and set pricing across the two channels.
-4. **Approve the `RascCore` refactor**, only if the answer to 1 is yes.
+4. **`RascCore` refactor** — follows from 1.
+5. **Verify before building:** CloudKit entitlement and provisioning for the Developer ID
+   Mac build (direct distribution), and App Review handling of the speech-model download.
