@@ -82,6 +82,22 @@ struct DictatePolishTests {
             spoken: "abre o arquivo ... nova linha"
         ) == "abre o arquivo\n")
         #expect(DictateSpokenCommands.apply(
+            "check Pydantic nova linha",
+            spoken: "check Pyndanic ... nova linha"
+        ) == "check Pydantic\n")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog nova linha",
+            spoken: "use data dog ... nova linha"
+        ) == "use Datadog\n")
+        #expect(DictateSpokenCommands.apply(
+            "check Pydantic nova linha",
+            spoken: "check ... Pyndanic nova linha"
+        ) == "check Pydantic nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog nova linha",
+            spoken: "use data ... dog nova linha"
+        ) == "use Datadog nova linha")
+        #expect(DictateSpokenCommands.apply(
             "open the file new line",
             spoken: "open the file … new line"
         ) == "open the file\n")

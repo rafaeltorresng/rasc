@@ -270,7 +270,20 @@ public enum DictateSpokenCommands {
         return mergingPauses(from: tokenize(spoken), into: cleaned)
     }
 
+    /// How far a rewritten Custom Word, a joined phrase, or a removed filler may
+    /// shift the spoken words before a later command must keep its own pause.
+    private static let pauseAlignmentWindow = 8
+
+    /// Standalone fillers `VoiceTranscriptSanitizer` drops. A pause before one of
+    /// these still bounds the next word that remains ("... uh nova linha").
+    private static let removedFillerPattern =
+        #"^(?:u+h+m*|u+m{2,}|e+r+m+|h+m{2,}|e+h+m+|a+h+m*|o+h+m*|e+u+h+|e{2,}h*|e+h{2,})$"#
+    private static let removedFillerWords: Set<String> = ["um", "hm", "eh", "ha", "ahn", "hum"]
+
     /// Pause marks in `spoken` become boundaries beside the same words in the cleaned transcript.
+    /// Cleanup may drop a filler ("uh") or rewrite a word ("Pyndanic" → "Pydantic",
+    /// "data dog" → "Datadog"). A rewritten word takes only the pause in front of
+    /// the spoken word it replaced, so a later pause still bounds the next command.
     private static func mergingPauses(from spoken: [Token], into cleaned: [Token]) -> [Token] {
         var spokenWords: [(folded: String, pauseBefore: Bool)] = []
         var pauseBeforeNextWord = false
@@ -286,26 +299,76 @@ public enum DictateSpokenCommands {
             }
         }
 
+        let cleanedFolds: [String?] = cleaned.map { token in
+            if case .word(_, let folded) = token.kind { return folded }
+            return nil
+        }
+
         var result: [Token] = []
         var cursor = 0
-        for token in cleaned {
-            guard case .word(_, let folded) = token.kind else {
+        for (index, token) in cleaned.enumerated() {
+            guard let folded = cleanedFolds[index] else {
                 result.append(token)
                 continue
             }
-            var pauseBefore = false
-            while cursor < spokenWords.count {
-                let candidate = spokenWords[cursor]
-                cursor += 1
-                if candidate.pauseBefore { pauseBefore = true }
-                if candidate.folded == folded { break }
-            }
-            if pauseBefore, !isPause(result.last) {
+            if alignedPause(
+                for: folded,
+                at: index,
+                cleanedFolds: cleanedFolds,
+                spokenWords: spokenWords,
+                cursor: &cursor
+            ), !isPause(result.last) {
                 result.append(Token(kind: .pause))
             }
             result.append(token)
         }
         return result
+    }
+
+    private static func alignedPause(
+        for folded: String,
+        at index: Int,
+        cleanedFolds: [String?],
+        spokenWords: [(folded: String, pauseBefore: Bool)],
+        cursor: inout Int
+    ) -> Bool {
+        guard cursor < spokenWords.count else { return false }
+        let limit = min(spokenWords.count, cursor + pauseAlignmentWindow)
+        var spokenIndex = cursor
+        var fillerPause = false
+        while spokenIndex < limit {
+            let candidate = spokenWords[spokenIndex]
+            if candidate.folded == folded {
+                let pause = fillerPause || candidate.pauseBefore
+                cursor = spokenIndex + 1
+                return pause
+            }
+            if laterCleanedWord(matches: candidate.folded, cleanedFolds: cleanedFolds, after: index) {
+                break
+            }
+            if candidate.pauseBefore, isRemovedFiller(candidate.folded) {
+                fillerPause = true
+            }
+            spokenIndex += 1
+        }
+        // No spoken word spells this cleaned word. It replaced the spoken word
+        // at the cursor ("Pyndanic" → "Pydantic"). Leave every later pause where it is.
+        guard !laterCleanedWord(matches: spokenWords[cursor].folded, cleanedFolds: cleanedFolds, after: index) else {
+            return false
+        }
+        let pause = spokenWords[cursor].pauseBefore
+        cursor += 1
+        return pause
+    }
+
+    private static func laterCleanedWord(matches folded: String, cleanedFolds: [String?], after index: Int) -> Bool {
+        let end = min(cleanedFolds.count, index + 1 + pauseAlignmentWindow)
+        return (index + 1..<end).contains { cleanedFolds[$0] == folded }
+    }
+
+    private static func isRemovedFiller(_ folded: String) -> Bool {
+        if removedFillerWords.contains(folded) { return true }
+        return folded.range(of: removedFillerPattern, options: .regularExpression) != nil
     }
 
     private static func isPause(_ token: Token?) -> Bool {
