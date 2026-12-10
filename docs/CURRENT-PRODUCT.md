@@ -102,10 +102,11 @@ default**); a saved device that is disconnected falls back to the system default
   "uh", "hmm", "éé", "hã", "euh" or "ähm" are removed with the commas the recognizer
   put around them, without a setting; every other word stays as spoken, including
   "like", "tipo", "maybe" or "talvez". A pause written as "..." or "…" then goes
-  too: before a lowercase word it becomes a space ("vamos ... continuar"), before
-  a capital it becomes a period ("shipped ... Then"), and at the start or end of
-  a line it is removed. A pause after . ? or ! does not add a second mark. An
-  ellipsis in quotes, code, or a path stays. A very short clip that
+  too: it becomes one space before a lowercase word, a capital, a name, an acronym,
+  or "I" ("vamos ... continuar", "abre um ... PR", "so ... I think"), and at the
+  start or end of a line it is removed. The recognizer already punctuates the end
+  of a sentence, so a pause never becomes a period. A pause after . ? or ! does
+  not add a second mark. An ellipsis in quotes, code, or a path stays. A very short clip that
   first decodes blank is retried with leading silence, and the retry is kept only
   when two attempts agree.
 - **Custom Words (both modes):** Settings → Voice → **Custom Words** holds names and terms
