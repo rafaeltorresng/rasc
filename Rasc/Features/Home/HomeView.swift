@@ -933,10 +933,13 @@ private struct KeptThoughtSendMenu: View {
     let onSend: (KeptThoughtDestination) -> Void
 
     var body: some View {
-        Menu("Send to") {
-            Button("Obsidian") { onSend(.obsidian) }
-            Button("Things") { onSend(.things) }
-            Button("Apple Notes") { onSend(.appleNotes) }
+        let destinations = KeptThoughtHandoff.availableDestinations()
+        if !destinations.isEmpty {
+            Menu("Send to") {
+                ForEach(destinations, id: \.self) { destination in
+                    Button(destination.menuTitle) { onSend(destination) }
+                }
+            }
         }
     }
 }
