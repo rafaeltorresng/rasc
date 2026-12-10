@@ -163,7 +163,9 @@ struct VoiceGlossary: Sendable {
         let edgeStopword = span.count > 1 && (words[span.lowerBound].isStopword || words[span.upperBound - 1].isStopword)
         if letters == key.letters {
             // Same letters: only spacing, hyphenation, case or accents differ.
-            if span.count == 1, words[span.lowerBound].isLowercase, isDictionary(span.lowerBound) {
+            // A dictionary word already spells them, so leave its case alone
+            // ("Merge" stays Merge; "Github" can still become GitHub).
+            if span.count == 1, isDictionary(span.lowerBound) {
                 return nil
             }
             // "I like" is a phrase, not ILIKE: ordinary words joined across a stopword stay as they are.

@@ -4,6 +4,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## [Unreleased]
 
+- **Developer vocabulary** for Voice to Scratchpad and Dictate, off until recall is measured. A built-in list of 150 programming terms (PR, pull request, merge, branch, commit, deploy, rebase, Git, API, PostgreSQL, and the rest) is ready for the same on-device Custom Words pass, after filler removal. Nothing is sent off the Mac, and the list is not stored. A term you save yourself wins when it is the same word. A dictionary word that already spells a term keeps its spoken case ("Merge" stays Merge), including for Custom Words.
 - **Dictate Polish** in Settings → Voice, off by default. When it is on, Dictate applies local spoken commands in English and Portuguese before inserting: new line, new paragraph, scratch that (the previous phrase in this dictation only), and spoken lists. Voice to Scratchpad is unchanged, and filler removal still runs first.
 - Terminal and code editors receive the raw transcript. Mail receives paragraphs. Other apps can also get a short on-device cleanup on macOS 26. If that pass is unavailable, fails, times out (about 1.5 seconds), or would drop a name, number, date, or identifier, Rasc inserts the command-processed text. Nothing is sent off the Mac.
 - Dictation History keeps the raw transcript. The text inserted or copied may be polished.

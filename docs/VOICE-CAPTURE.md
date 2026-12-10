@@ -234,8 +234,9 @@ can import that same directory through **Choose Model Folder…**.
   similarity), or a coarse phonetic key matches. Guards keep it conservative:
   ordinary dictionary words (English, Brazilian Portuguese and the user's
   spelling languages, via `NSSpellChecker`) need ≥ 0.9 letter similarity, never
-  become a term of four letters or fewer, and a lowercase dictionary word is
-  never recased; spans never cross punctuation or start or end on a stopword
+  become a term of four letters or fewer, and a dictionary word is never recased
+  when it already has the term's letters ("Merge" stays Merge; "Github" can still
+  become GitHub); spans never cross punctuation or start or end on a stopword
   ("I like" stays, not ILIKE). Casing of the saved term, surrounding
   punctuation and possessives are kept. On the Round 6 set (271 clips, 43
   terms plus 64 distractors) exact term recall rose from 41.2% to 69.3% (real
@@ -245,6 +246,14 @@ can import that same directory through **Choose Model Folder…**.
   term (Voicek/Wojciech) need a "sounds like" entry. The list lives in the
   `voice_custom_words` table of the local notes database (migration
   `v12_voice_custom_words`), never in preferences or logs.
+
+A built-in developer vocabulary (`VoiceDeveloperVocabulary`, 150 programming terms,
+no aliases) can be merged into that same pass for Voice to Scratchpad and Dictate.
+It is off until recall is measured on recorded speech in Portuguese, English, and
+Spanish. While it is off, only the user's Custom Words run. When it is on, a user
+term with the same letters replaces the built-in spelling. The list is compiled
+into the app: no network, no extra model, and it is not written to the notes
+database, Settings, or logs.
 
 ## Dictate Polish
 
