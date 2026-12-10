@@ -596,7 +596,7 @@ struct OnboardingView: View {
 
                 Text(
                     globalShortcuts.trigger(for: .voiceDictate) != nil
-                        ? "Auto-detects 25 languages on your Mac. Press \(dictateShortcut) and start talking."
+                        ? "Auto-detects 25 languages on your Mac. Tap \(dictateShortcut) to start and stop, or hold it while you talk."
                         : "Auto-detects 25 languages on your Mac. Set a Dictate shortcut below to try it."
                 )
                     .font(.system(size: 13.5))

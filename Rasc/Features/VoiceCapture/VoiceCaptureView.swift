@@ -901,7 +901,7 @@ struct VoiceCaptureSettings: View {
                         UnifiedShortcutRow(
                             action: .voiceScratchpad,
                             title: "Shortcut",
-                            subtitle: "Record directly into a new thought in Scratchpad.",
+                            subtitle: "Record directly into a new thought in Scratchpad. Tap to start and stop, or hold while you talk.",
                             showsRestoreDefault: false
                         )
                         .padding(.horizontal, 14)
@@ -915,7 +915,7 @@ struct VoiceCaptureSettings: View {
                         UnifiedShortcutRow(
                             action: .voiceDictate,
                             title: "Shortcut",
-                            subtitle: "Dictate where you’re typing without opening Rasc.",
+                            subtitle: "Dictate where you’re typing without opening Rasc. Tap to start and stop, or hold while you talk.",
                             showsRestoreDefault: false
                         )
                         .padding(.horizontal, 14)
