@@ -15,6 +15,8 @@
 		010000000000000000000041 /* RascCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000004 /* RascCore */; };
 		010000000000000000000042 /* RascCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000004 /* RascCore */; };
 		F40000000000000000000004 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		B11000000000000000000001 /* RascCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000004 /* RascCore */; };
+		B11000000000000000000002 /* RascCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000004 /* RascCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -31,6 +33,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = F40000000000000000000020;
 			remoteInfo = VoiceModelDownloader;
+		};
+		B17000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 090000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B10000000000000000000001;
+			remoteInfo = RascMobile;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -52,6 +61,8 @@
 		020000000000000000000003 /* Rasc.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Rasc.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		020000000000000000000004 /* RascTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RascTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */ = {isa = PBXFileReference; explicitFileType = wrapper.xpc-service; includeInIndex = 0; path = com.rafaeltorres.rasc.VoiceModelDownloader.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
+		B12000000000000000000001 /* RascMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RascMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B12000000000000000000002 /* RascMobileTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RascMobileTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -122,6 +133,24 @@
 			path = VoiceModelDownloader;
 			sourceTree = "<group>";
 		};
+		B13000000000000000000001 /* RascMobile */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = RascMobile;
+			sourceTree = "<group>";
+		};
+		B13000000000000000000002 /* RascMobileTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = RascMobileTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -153,6 +182,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B14000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B11000000000000000000001 /* RascCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B14000000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B11000000000000000000002 /* RascCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -162,6 +207,8 @@
 				050000000000000000000002 /* Rasc */,
 				050000000000000000000003 /* RascTests */,
 				F40000000000000000000015 /* VoiceModelDownloader */,
+				B13000000000000000000001 /* RascMobile */,
+				B13000000000000000000002 /* RascMobileTests */,
 				050000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -172,6 +219,8 @@
 				020000000000000000000003 /* Rasc.app */,
 				020000000000000000000004 /* RascTests.xctest */,
 				F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */,
+				B12000000000000000000001 /* RascMobile.app */,
+				B12000000000000000000002 /* RascMobileTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -251,6 +300,53 @@
 			productReference = F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */;
 			productType = "com.apple.product-type.xpc-service";
 		};
+		B10000000000000000000001 /* RascMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B19000000000000000000001 /* Build configuration list for PBXNativeTarget "RascMobile" */;
+			buildPhases = (
+				B15000000000000000000001 /* Sources */,
+				B14000000000000000000001 /* Frameworks */,
+				B16000000000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B13000000000000000000001 /* RascMobile */,
+			);
+			name = RascMobile;
+			packageProductDependencies = (
+				0D0000000000000000000004 /* RascCore */,
+			);
+			productName = RascMobile;
+			productReference = B12000000000000000000001 /* RascMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B10000000000000000000002 /* RascMobileTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B19000000000000000000002 /* Build configuration list for PBXNativeTarget "RascMobileTests" */;
+			buildPhases = (
+				B15000000000000000000002 /* Sources */,
+				B14000000000000000000002 /* Frameworks */,
+				B16000000000000000000002 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B17000000000000000000002 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B13000000000000000000002 /* RascMobileTests */,
+			);
+			name = RascMobileTests;
+			packageProductDependencies = (
+				0D0000000000000000000004 /* RascCore */,
+			);
+			productName = RascMobileTests;
+			productReference = B12000000000000000000002 /* RascMobileTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -270,6 +366,13 @@
 					};
 					F40000000000000000000020 = {
 						CreatedOnToolsVersion = 26.2;
+					};
+					B10000000000000000000001 = {
+						CreatedOnToolsVersion = 26.2;
+					};
+					B10000000000000000000002 = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = B10000000000000000000001;
 					};
 				};
 			};
@@ -296,6 +399,8 @@
 				080000000000000000000001 /* Rasc */,
 				080000000000000000000002 /* RascTests */,
 				F40000000000000000000020 /* VoiceModelDownloader */,
+				B10000000000000000000001 /* RascMobile */,
+				B10000000000000000000002 /* RascMobileTests */,
 			);
 		};
 /* End PBXProject section */
@@ -309,6 +414,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		070000000000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B16000000000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B16000000000000000000002 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -339,6 +458,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B15000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B15000000000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -351,6 +484,11 @@
 			isa = PBXTargetDependency;
 			target = F40000000000000000000020 /* VoiceModelDownloader */;
 			targetProxy = F40000000000000000000005 /* PBXContainerItemProxy */;
+		};
+		B17000000000000000000002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B10000000000000000000001 /* RascMobile */;
+			targetProxy = B17000000000000000000001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -608,6 +746,126 @@
 			};
 			name = Release;
 		};
+		B18000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 41;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Rasc;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.2.9;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rafaeltorres.rasc.mobile;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B18000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 41;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Rasc;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.2.9;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rafaeltorres.rasc.mobile;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		B18000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.rafaeltorres.rasc.mobile.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RascMobile.app/RascMobile";
+			};
+			name = Debug;
+		};
+		B18000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.rafaeltorres.rasc.mobile.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RascMobile.app/RascMobile";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -634,6 +892,24 @@
 			buildConfigurations = (
 				0B0000000000000000000005 /* Debug */,
 				0B0000000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B19000000000000000000001 /* Build configuration list for PBXNativeTarget "RascMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B18000000000000000000001 /* Debug */,
+				B18000000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B19000000000000000000002 /* Build configuration list for PBXNativeTarget "RascMobileTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B18000000000000000000003 /* Debug */,
+				B18000000000000000000004 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

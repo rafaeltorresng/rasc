@@ -73,6 +73,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private nonisolated(unsafe) var defaultObservers: [NSObjectProtocol] = []
     private nonisolated(unsafe) var workspaceObservers: [NSObjectProtocol] = []
     private nonisolated(unsafe) var keyMonitor: Any?
+    private let keptDestinationPicker = KeptThoughtDestinationPicker()
     private var homeIsVisible = false
     private var menuIsTracking = false
     private nonisolated(unsafe) var occlusionTimer: Timer?
@@ -174,6 +175,9 @@ final class PanelController: NSObject, NSWindowDelegate {
                 },
                 onUnkeep: { [weak self] in
                     Task { await self?.unkeepActiveNote() }
+                },
+                onSendKeptThought: { [weak self] destination in
+                    self?.sendActiveKeptThought(to: destination)
                 }
             )
             .environment(\.onboardingScratchpadActions, onboardingActions)
@@ -381,6 +385,43 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Presents Obsidian, Things, and Apple Notes. Nothing is sent until one is chosen.
+    func presentKeptDestinationMenu() {
+        guard session.canSendKeptThought, panel.isVisible, panel.isKeyWindow, let contentView = panel.contentView else { return }
+        keptDestinationPicker.popUp(in: contentView) { [weak self] destination in
+            self?.sendActiveKeptThought(to: destination)
+        }
+    }
+
+    func sendActiveKeptThought(to destination: KeptThoughtDestination) {
+        Task { @MainActor in
+            do {
+                guard let note = try await session.noteForKeptSend() else {
+                    session.reportCompletionFailure(.send(destination, nil))
+                    return
+                }
+                let thought = try KeptThoughtHandoff.prepare(note)
+                guard KeptThoughtHandoff.openDestination(thought, destination: destination) else {
+                    session.reportCompletionFailure(.send(destination, nil))
+                    return
+                }
+            } catch let error as KeptThoughtHandoffError {
+                session.reportCompletionFailure(.send(destination, error))
+            } catch {
+                session.reportCompletionFailure(.send(destination, nil))
+            }
+        }
+    }
+
+    private func refreshKeptSendMenu() {
+        KeptThoughtMenuState.shared.setCanSend(
+            KeptThoughtMenuPolicy.shouldShow(
+                panelIsKey: panel.isVisible && panel.isKeyWindow,
+                thoughtCanSend: session.canSendKeptThought
+            )
+        )
+    }
+
     func exportActiveThought() async {
         await noteExport.exportThought(from: panel) {
             try await session.activeThoughtForExport()
@@ -483,6 +524,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         let durationMs = Int(elapsed.components.seconds * 1_000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
         AppDiagnostics.panelPresentCompleted(surface: surfaceLabel, durationMs: max(durationMs, 0))
         onboardingDelegate?.panelDidShow()
+        refreshKeptSendMenu()
     }
 
     func hide(restorePreviousApplication: Bool = true) async {
@@ -506,6 +548,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         let shouldRestorePreviousApplication = restorePreviousApplication && NSApp.isActive
 
         panel.orderOut(nil)
+        refreshKeptSendMenu()
         resizePanelForTransientSurface(allowWhileHiding: true)
         if windowFrameStore.hasSavedFrame {
             windowFrameStore.save(panel)
@@ -548,6 +591,14 @@ final class PanelController: NSObject, NSWindowDelegate {
             await self?.hide()
         }
         return false
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        refreshKeptSendMenu()
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        refreshKeptSendMenu()
     }
 
     func windowDidMove(_ notification: Notification) {
@@ -984,6 +1035,10 @@ final class PanelController: NSObject, NSWindowDelegate {
         session.onMessageDidShow = { [weak self] message in
             self?.onboardingDelegate?.sessionMessageDidShow(message)
         }
+        session.onKeptSendEligibilityDidChange = { [weak self] in
+            self?.refreshKeptSendMenu()
+        }
+        refreshKeptSendMenu()
     }
 
     func refreshSearchAfterVoiceCapture() {
@@ -1000,6 +1055,8 @@ final class PanelController: NSObject, NSWindowDelegate {
             Task { await copyActiveNote() }
         case .shareNote:
             shareActiveNote()
+        case .sendKeptThought:
+            presentKeptDestinationMenu()
         case .exportThought:
             Task { await exportActiveThought() }
         case .exportThoughts:

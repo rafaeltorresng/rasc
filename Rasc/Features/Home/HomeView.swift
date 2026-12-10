@@ -634,6 +634,7 @@ struct HomeView: View {
                     onToggleSelection: { session.toggleSelection(note.id) },
                     onExtendSelection: { session.extendSelectionTo(note.id) },
                     onCopy: { copyNote(note.id) },
+                    onSend: { sendKeptNote(note.id, to: $0) },
                     onExport: { onExportThought(note.id) },
                     onDuplicate: { duplicateNote(note.id) },
                     onKeep: { keepNote(note.id) },
@@ -669,6 +670,7 @@ struct HomeView: View {
                     onToggleSelection: { session.toggleSelection(note.id) },
                     onExtendSelection: { session.extendSelectionTo(note.id) },
                     onCopy: { copyNote(note.id) },
+                    onSend: { sendKeptNote(note.id, to: $0) },
                     onExport: { onExportThought(note.id) },
                     onDuplicate: { duplicateNote(note.id) },
                     onKeep: { keepNote(note.id) },
@@ -708,6 +710,32 @@ struct HomeView: View {
     private func openSelectedNote() {
         guard let note = session.selectedNote() else { return }
         onOpenNote(note.id)
+    }
+
+    private func sendKeptNote(_ noteID: UUID, to destination: KeptThoughtDestination) {
+        Task {
+            do {
+                guard let note = try await session.noteForSend(id: noteID) else {
+                    session.actionErrorMessage = KeptThoughtHandoff.failureMessage(for: destination)
+                    retryAction = { sendKeptNote(noteID, to: destination) }
+                    return
+                }
+                let thought = try KeptThoughtHandoff.prepare(note)
+                guard KeptThoughtHandoff.openDestination(thought, destination: destination) else {
+                    session.actionErrorMessage = KeptThoughtHandoff.failureMessage(for: destination)
+                    retryAction = { sendKeptNote(noteID, to: destination) }
+                    return
+                }
+                session.actionErrorMessage = nil
+                retryAction = nil
+            } catch let error as KeptThoughtHandoffError {
+                session.actionErrorMessage = KeptThoughtHandoff.failureMessage(for: destination, error: error)
+                retryAction = error == .hasImages ? nil : { sendKeptNote(noteID, to: destination) }
+            } catch {
+                session.actionErrorMessage = KeptThoughtHandoff.failureMessage(for: destination)
+                retryAction = { sendKeptNote(noteID, to: destination) }
+            }
+        }
     }
 
     private func copyNote(_ noteID: UUID) {
@@ -901,6 +929,18 @@ struct ThoughtSearchField: View {
     }
 }
 
+private struct KeptThoughtSendMenu: View {
+    let onSend: (KeptThoughtDestination) -> Void
+
+    var body: some View {
+        Menu("Send to") {
+            Button("Obsidian") { onSend(.obsidian) }
+            Button("Things") { onSend(.things) }
+            Button("Apple Notes") { onSend(.appleNotes) }
+        }
+    }
+}
+
 private struct HomeNoteRowView: View {
     let note: Note
     let isSelected: Bool
@@ -916,6 +956,7 @@ private struct HomeNoteRowView: View {
     var onToggleSelection: () -> Void = {}
     var onExtendSelection: () -> Void = {}
     let onCopy: () -> Void
+    var onSend: (KeptThoughtDestination) -> Void = { _ in }
     let onExport: () -> Void
     let onDuplicate: () -> Void
     var onKeep: () -> Void = {}
@@ -1100,6 +1141,9 @@ private struct HomeNoteRowView: View {
             Button("Keep", action: onKeep)
         }
         Button("Copy content", action: onCopy)
+        if KeptThoughtHandoff.canOffer(note) {
+            KeptThoughtSendMenu(onSend: onSend)
+        }
         Button("Export Thought…", action: onExport)
         Button("Duplicate", action: onDuplicate)
             .disabled(!note.hasMeaningfulContent)
@@ -1443,6 +1487,7 @@ private struct HomeNoteCardView: View {
     var onToggleSelection: () -> Void = {}
     var onExtendSelection: () -> Void = {}
     let onCopy: () -> Void
+    var onSend: (KeptThoughtDestination) -> Void = { _ in }
     let onExport: () -> Void
     let onDuplicate: () -> Void
     var onKeep: () -> Void = {}
@@ -1653,6 +1698,9 @@ private struct HomeNoteCardView: View {
             Button("Keep", action: onKeep)
         }
         Button("Copy content", action: onCopy)
+        if KeptThoughtHandoff.canOffer(note) {
+            KeptThoughtSendMenu(onSend: onSend)
+        }
         Button("Export Thought…", action: onExport)
         Button("Duplicate", action: onDuplicate)
             .disabled(!note.hasMeaningfulContent)

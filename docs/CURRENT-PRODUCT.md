@@ -10,12 +10,17 @@ source/transparency; download remains the primary product action when a verified
 artifact is available.
 Private-beta access requests, checkout and licensing are not current priorities.
 
+## iPhone
+
+RascMobile is the first iPhone capture loop. It opens a blank scratch with the keyboard up, autosaves on the phone, and offers Keep, Discard with Undo, a Thoughts list, search, and Markdown export of one thought. Notes stay in a local SQLite file on the device. Leaving the app finishes a pending save before the phone can suspend it. Sync and voice are not in this build.
+
 ## Lifecycle
 
 - Invoke opens the panel with the current scratch. Capture does not require a title or destination.
 - Autosave persists locally. Esc hides the panel and preserves the current scratch.
 - Keep persists a kept timestamp, clears the active scratch and returns to work.
 - Unkeep returns the thought to unfinished status. Copy and Share are explicit handoffs.
+- **Send to**, next to Share, hands one Kept thought's text to Obsidian, Things, or Apple Notes after that destination is chosen. Unkept thoughts, empty thoughts, and thoughts with images do not offer it; images stay on Share and Export. The menu-bar item is shown only while that scratch is the key window.
 - Export Thought saves a portable Markdown copy with any images. Export Thoughts
   offers Kept, All, and an explicit searchable selection. All includes unfinished
   thoughts. Export preserves the source thought and its lifecycle state.

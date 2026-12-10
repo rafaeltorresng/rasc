@@ -1,0 +1,130 @@
+import Foundation
+import Testing
+@testable import Rasc
+@testable import RascCore
+
+struct KeptThoughtHandoffTests {
+    @Test
+    func urlFieldsPercentEncodeSpacesAccentsAndNewlines() {
+        let value = "café au lait\nnext & more"
+        let encoded = "caf%C3%A9%20au%20lait%0Anext%20%26%20more"
+        let obsidian = KeptThoughtHandoff.obsidianURL(title: value, content: value)
+        let things = KeptThoughtHandoff.thingsURL(title: value, notes: value)
+
+        #expect(obsidian?.absoluteString == "obsidian://new?name=\(encoded)&content=\(encoded)")
+        #expect(things?.absoluteString == "things:///add?title=\(encoded)&notes=\(encoded)")
+        #expect(obsidian?.absoluteString.contains("vault=") == false)
+        #expect(obsidian?.absoluteString.contains("file=") == false)
+        #expect(obsidian?.absoluteString.contains("path=") == false)
+        #expect(things?.absoluteString.contains("list=") == false)
+    }
+
+    @Test
+    func keptNoteBuildsObsidianAndThingsURLsFromTitleAndBody() throws {
+        let note = makeNote(content: "hello world\ncafé\nline two", keptAt: Date())
+        let prepared = try KeptThoughtHandoff.prepare(note)
+
+        #expect(prepared.title == "hello world")
+        #expect(prepared.body == "café\nline two")
+        #expect(prepared.plainText == note.content)
+        #expect(
+            KeptThoughtHandoff.obsidianURL(title: prepared.title, content: prepared.body)?.absoluteString
+                == "obsidian://new?name=hello%20world&content=caf%C3%A9%0Aline%20two"
+        )
+        #expect(
+            KeptThoughtHandoff.thingsURL(title: prepared.title, notes: prepared.body)?.absoluteString
+                == "things:///add?title=hello%20world&notes=caf%C3%A9%0Aline%20two"
+        )
+    }
+
+    @Test
+    func unkeptNoteIsRefused() {
+        let note = makeNote(content: "hello world\ncafé\nline two", keptAt: nil)
+        #expect(throws: KeptThoughtHandoffError.notKept) {
+            try KeptThoughtHandoff.prepare(note)
+        }
+    }
+
+    @Test
+    func sendToSitsNextToShareOnlyForAKeptTextThought() {
+        let unkept = PaletteCommand.availableCommands(
+            isKept: false,
+            hasPersistableContent: true,
+            canPerformCompletion: true,
+            canSendKeptThought: true
+        )
+        let kept = PaletteCommand.availableCommands(
+            isKept: true,
+            hasPersistableContent: true,
+            canPerformCompletion: true,
+            canSendKeptThought: true
+        )
+        let images = PaletteCommand.availableCommands(
+            isKept: true,
+            hasPersistableContent: true,
+            canPerformCompletion: true,
+            canSendKeptThought: false
+        )
+
+        #expect(!unkept.contains(.sendKeptThought))
+        #expect(!images.contains(.sendKeptThought))
+        let share = kept.firstIndex(of: .shareNote)
+        let send = kept.firstIndex(of: .sendKeptThought)
+        #expect(share != nil)
+        #expect(send == share.map { $0 + 1 })
+    }
+
+    @Test
+    func imageAndEmptyKeptNotesAreRefused() {
+        let image = makeNote(content: "caption", keptAt: Date(), hasImages: true)
+        let imageOnly = makeNote(content: "", keptAt: Date(), hasImages: true)
+        let blank = makeNote(content: " \n\t", keptAt: Date())
+
+        #expect(throws: KeptThoughtHandoffError.hasImages) {
+            try KeptThoughtHandoff.prepare(image)
+        }
+        #expect(throws: KeptThoughtHandoffError.hasImages) {
+            try KeptThoughtHandoff.prepare(imageOnly)
+        }
+        #expect(throws: KeptThoughtHandoffError.empty) {
+            try KeptThoughtHandoff.prepare(blank)
+        }
+        #expect(!KeptThoughtHandoff.canOffer(image))
+        #expect(!KeptThoughtHandoff.canOffer(blank))
+        #expect(KeptThoughtHandoff.canOffer(makeNote(content: "caption", keptAt: Date())))
+    }
+
+    @Test
+    func splitKeepsLeadingBlankLinesOutOfTheTitle() {
+        #expect(KeptThoughtHandoff.split("\n\nTitle\r\nbody") == ("Title", "body"))
+        #expect(KeptThoughtHandoff.split("Only line") == ("Only line", ""))
+        #expect(KeptThoughtHandoff.split(" \n ") == ("", ""))
+    }
+
+    @Test
+    func imageRefusalDoesNotOfferRetry() {
+        #expect(!ScratchpadSession.CompletionFailure.send(.obsidian, .hasImages).allowsRetry)
+        #expect(ScratchpadSession.CompletionFailure.send(.things, nil).allowsRetry)
+        #expect(ScratchpadSession.CompletionFailure.send(.appleNotes, .empty).allowsRetry)
+    }
+
+    @Test
+    func menuBarSendToRequiresTheKeyScratchpad() {
+        #expect(KeptThoughtMenuPolicy.shouldShow(panelIsKey: true, thoughtCanSend: true))
+        #expect(!KeptThoughtMenuPolicy.shouldShow(panelIsKey: false, thoughtCanSend: true))
+        #expect(!KeptThoughtMenuPolicy.shouldShow(panelIsKey: true, thoughtCanSend: false))
+    }
+
+    private func makeNote(content: String, keptAt: Date?, hasImages: Bool = false) -> Note {
+        let now = Date()
+        return Note(
+            id: UUID(),
+            content: content,
+            createdAt: now,
+            updatedAt: now,
+            deletedAt: nil,
+            keptAt: keptAt,
+            hasImages: hasImages
+        )
+    }
+}
