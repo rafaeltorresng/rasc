@@ -46,6 +46,16 @@ struct VoiceTranscriptPauseTests {
         ("pasa ... Úrsula sale", "pasa. Úrsula sale"),
         ("mira ... Ñandú corre", "mira. Ñandú corre"),
         ("a ... B ... c", "a. B c"),
+        ("... Hello", "Hello"),
+        ("… Hello", "Hello"),
+        ("Uh. ... Then", "Then"),
+        ("Wait. ... Then", "Wait. Then"),
+        ("Wait? ... Really", "Wait? Really"),
+        ("Wait! ... Stop", "Wait! Stop"),
+        ("\"Wait.\" ... Then", "\"Wait.\" Then"),
+        ("a ... ... B", "a. B"),
+        ("So, ... Then", "So. Then"),
+        ("- ... Buy", "Buy"),
     ])
     func replacesAPauseBeforeACapital(input: String, expected: String) {
         #expect(VoiceTranscriptSanitizer.clean(input) == expected)
@@ -102,6 +112,8 @@ struct VoiceTranscriptPauseTests {
     @Test(arguments: [
         ("wait .... then", "wait .... then"),
         ("hold….. on", "hold….. on"),
+        ("hold .… on", "hold .… on"),
+        ("hold …… on", "hold …… on"),
         ("version 1....", "version 1...."),
         ("section ... 3 starts", "section ... 3 starts"),
         ("done ...!", "done ...!"),

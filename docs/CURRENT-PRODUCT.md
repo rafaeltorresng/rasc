@@ -103,8 +103,9 @@ default**); a saved device that is disconnected falls back to the system default
   put around them, without a setting; every other word stays as spoken, including
   "like", "tipo", "maybe" or "talvez". A pause written as "..." or "…" then goes
   too: before a lowercase word it becomes a space ("vamos ... continuar"), before
-  a capital it becomes a period ("shipped ... Then"), and at the end of a line it
-  is removed. An ellipsis in quotes, code, or a path stays. A very short clip that
+  a capital it becomes a period ("shipped ... Then"), and at the start or end of
+  a line it is removed. A pause after . ? or ! does not add a second mark. An
+  ellipsis in quotes, code, or a path stays. A very short clip that
   first decodes blank is retried with leading silence, and the retry is kept only
   when two attempts agree.
 - **Custom Words (both modes):** Settings → Voice → **Custom Words** holds names and terms

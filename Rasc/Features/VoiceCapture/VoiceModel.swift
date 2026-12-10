@@ -1133,21 +1133,18 @@ enum VoiceTranscriptSanitizer {
         var stack: [Character] = []
         var index = 0
         while index < characters.count {
-            if let length = pauseMarkLength(characters, at: index),
-               stack.isEmpty,
-               !pauseMarkIsKept(characters, index, length) {
-                let next = nextNonWhitespace(characters, from: index + length)
+            if stack.isEmpty, let next = pauseRunEnd(characters, from: index) {
                 if next == characters.count {
                     while let last = result.last, last.isWhitespace { result.removeLast() }
                     break
                 }
                 let letter = characters[next]
-                if letter.isLetter, letter.isLowercase || letter.isUppercase {
+                if letter.isLetter {
                     while let last = result.last, last.isWhitespace { result.removeLast() }
                     if letter.isLowercase {
                         if !result.isEmpty { result.append(" ") }
                     } else {
-                        result.append(". ")
+                        appendCapitalBreak(&result)
                     }
                     index = next
                     continue
@@ -1160,9 +1157,58 @@ enum VoiceTranscriptSanitizer {
         return result
     }
 
-    /// Exactly three ASCII dots, not a longer run, or one Unicode ellipsis.
+    /// The index after a run of pause marks separated by whitespace, when the
+    /// mark at `index` is a pause. A following digit or symbol is not part of
+    /// the run, so the caller leaves that mark in place.
+    private static func pauseRunEnd(_ characters: [Character], from index: Int) -> Int? {
+        guard let length = pauseMarkLength(characters, at: index),
+              !pauseMarkIsKept(characters, index, length) else { return nil }
+        var cursor = index + length
+        while true {
+            let next = nextNonWhitespace(characters, from: cursor)
+            guard next < characters.count,
+                  let mark = pauseMarkLength(characters, at: next),
+                  !pauseMarkIsKept(characters, next, mark) else {
+                return next
+            }
+            cursor = next + mark
+        }
+    }
+
+    /// A capital after a pause starts a sentence, without a second period and
+    /// without a period when nothing was said before it.
+    private static func appendCapitalBreak(_ result: inout String) {
+        while result.last?.isWhitespace == true { result.removeLast() }
+        if sentenceAlreadyEnded(result) {
+            result.append(" ")
+            return
+        }
+        if let last = result.last, ",;:-".contains(last) {
+            result.removeLast()
+            while result.last?.isWhitespace == true { result.removeLast() }
+        }
+        guard !result.isEmpty else { return }
+        result.append(". ")
+    }
+
+    private static func sentenceAlreadyEnded(_ result: String) -> Bool {
+        var characters = Array(result)
+        let closers: Set<Character> = ["\"", "'", "”", "’", "»", "`"]
+        while let last = characters.last, closers.contains(last) {
+            characters.removeLast()
+        }
+        guard let last = characters.last else { return false }
+        return ".!?".contains(last)
+    }
+
+    /// Exactly three ASCII dots, not a longer run, or one Unicode ellipsis
+    /// that is not touching another ellipsis or a dot.
     private static func pauseMarkLength(_ characters: [Character], at index: Int) -> Int? {
-        if characters[index] == "…" { return 1 }
+        if characters[index] == "…" {
+            if index > 0, characters[index - 1] == "." || characters[index - 1] == "…" { return nil }
+            if index + 1 < characters.count, characters[index + 1] == "." || characters[index + 1] == "…" { return nil }
+            return 1
+        }
         guard index + 2 < characters.count,
               characters[index] == ".",
               characters[index + 1] == ".",
