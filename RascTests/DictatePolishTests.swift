@@ -1,0 +1,285 @@
+import AppKit
+import Foundation
+import Testing
+@testable import Rasc
+
+@Suite
+struct DictatePolishTests {
+    private struct CommandFixture: Decodable {
+        let id: String
+        let language: String
+        let category: [String]
+        let input: String
+        let destination: String
+        let expected: String
+    }
+
+    private struct GuardFixture: Decodable {
+        let id: String
+        let language: String
+        let category: [String]
+        let source: String
+        let proposal: String
+        let accept: Bool
+    }
+
+    @Test func commandFixturesCoverEnglishAndPortuguese() throws {
+        let cases = try load(CommandFixture.self, name: "DictatePolish.v1.jsonl")
+        #expect(Set(cases.map(\.id)).count == cases.count)
+        #expect(cases.filter { $0.language == "en" }.count >= 8)
+        #expect(cases.filter { $0.language == "pt" }.count >= 8)
+        for fixture in cases {
+            let destination = try destination(fixture.destination, id: fixture.id)
+            let output = DictatePolish.commandText(transcript: fixture.input, destination: destination)
+            #expect(output == fixture.expected, "\(fixture.id)")
+        }
+    }
+
+    @Test func guardFixturesRejectDroppedNamesNumbersDatesAndIdentifiers() throws {
+        let cases = try load(GuardFixture.self, name: "DictatePolishGuards.v1.jsonl")
+        #expect(cases.contains { $0.language == "en" })
+        #expect(cases.contains { $0.language == "pt" })
+        for fixture in cases {
+            let accepted = DictatePolishGuards.acceptedText(source: fixture.source, proposal: fixture.proposal)
+            if fixture.accept {
+                #expect(accepted != nil, "\(fixture.id)")
+            } else {
+                #expect(accepted == nil, "\(fixture.id)")
+            }
+        }
+    }
+
+    @Test func onlyKnownCursorAndJetBrainsEditorsAreVerbatim() {
+        #expect(DictatePolishTarget.destination(bundleIdentifier: "com.todesktop.230313mzl4w4u92", appName: nil) == .verbatim)
+        #expect(DictatePolishTarget.destination(bundleIdentifier: "com.todesktop.other", appName: nil) == .standard)
+        #expect(DictatePolishTarget.destination(bundleIdentifier: "com.jetbrains.intellij", appName: nil) == .verbatim)
+        #expect(DictatePolishTarget.destination(bundleIdentifier: "com.jetbrains.toolbox", appName: nil) == .standard)
+    }
+
+    @Test func scratchThatStaysInsideTheCurrentDictation() {
+        let olderNote = "Secret older note about project 88."
+        let dictation = "Keep the note from yesterday. Move it to Monday scratch that to Friday."
+        let output = DictateSpokenCommands.apply(dictation)
+        #expect(output == "Keep the note from yesterday. to Friday.")
+        #expect(!output.contains("Monday"))
+        #expect(!output.contains("Secret"))
+        #expect(!output.contains("88"))
+        #expect(olderNote != dictation)
+    }
+
+    @Test func portugueseScratchThatKeepsTheEarlierSentence() {
+        let output = DictateSpokenCommands.apply("Guarda a nota de ontem. Move para segunda apaga isso para sexta.")
+        #expect(output == "Guarda a nota de ontem. para sexta.")
+        #expect(!output.contains("segunda"))
+    }
+
+    @Test(arguments: [
+        "com.apple.Terminal",
+        "com.googlecode.iterm2",
+        "com.mitchellh.ghostty",
+        "dev.warp.Warp-Stable",
+        "com.github.wez.wezterm",
+        "com.apple.dt.Xcode",
+        "com.microsoft.VSCode",
+        "com.todesktop.230313mzl4w4u92",
+        "com.jetbrains.intellij",
+        "com.sublimetext.4",
+        "dev.zed.Zed",
+    ])
+    func terminalAndEditorReceiveTheRawTranscript(bundle: String) async {
+        let input = "buy milk new line buy bread"
+        let destination = DictatePolishTarget.destination(bundleIdentifier: bundle, appName: nil)
+        #expect(destination == .verbatim)
+        let output = await DictatePolish.insertionText(
+            transcript: input,
+            destination: destination,
+            client: clientThatMustNotRun()
+        )
+        #expect(output == input)
+    }
+
+    @Test(arguments: ["com.apple.mail", "com.microsoft.Outlook", "org.mozilla.thunderbird"])
+    func mailReceivesParagraphs(bundle: String) async {
+        #expect(DictatePolishTarget.destination(bundleIdentifier: bundle, appName: "Ignored") == .paragraphs)
+        let output = await DictatePolish.insertionText(
+            transcript: "Hi Ana. Please review.",
+            destination: .paragraphs,
+            client: clientThatMustNotRun()
+        )
+        #expect(output == "Hi Ana.\n\nPlease review.")
+    }
+
+    @Test func otherAppsGetCommandsWithoutAChatStyle() async {
+        #expect(DictatePolishTarget.destination(bundleIdentifier: "com.apple.Safari", appName: "Safari") == .standard)
+        #expect(DictatePolishTarget.destination(bundleIdentifier: "com.apple.Notes", appName: "Notes") == .standard)
+        #expect(DictatePolishTarget.destination(bundleIdentifier: nil, appName: "TextEdit") == .standard)
+        #expect(DictatePolishTarget.destination(bundleIdentifier: nil, appName: "Terminal") == .verbatim)
+        #expect(DictatePolishTarget.destination(bundleIdentifier: nil, appName: "Mail") == .paragraphs)
+        let output = DictatePolish.commandText(
+            transcript: "Ship it. Thanks.",
+            destination: .standard
+        )
+        #expect(output == "Ship it. Thanks.")
+    }
+
+    @Test func modelTimeoutFallsBackToCommandText() async {
+        let source = "Ship build 42 today"
+        let client = DictatePolishClient(
+            isAvailable: { true },
+            cleanup: { _ in
+                try await Task.sleep(for: .seconds(30))
+                return "Ship the build today"
+            }
+        )
+        let start = ContinuousClock.now
+        let output = await DictatePolish.insertionText(
+            transcript: source,
+            destination: .standard,
+            client: client,
+            timeout: DictatePolish.modelTimeout
+        )
+        #expect(output == source)
+        #expect(DictatePolish.modelTimeout == .milliseconds(1500))
+        #expect(start.duration(to: .now) < .seconds(3))
+    }
+
+    @Test func unavailableModelDoesNotRunCleanup() async {
+        let client = DictatePolishClient(
+            isAvailable: { false },
+            cleanup: { _ in
+                try await Task.sleep(for: .seconds(30))
+                return "nope"
+            }
+        )
+        let start = ContinuousClock.now
+        let output = await DictatePolish.insertionText(
+            transcript: "buy milk new line buy bread",
+            destination: .standard,
+            client: client
+        )
+        #expect(output == "buy milk\nbuy bread")
+        #expect(start.duration(to: .now) < .milliseconds(500))
+    }
+
+    @Test func failingModelFallsBackToCommandText() async {
+        struct Boom: Error {}
+        let client = DictatePolishClient(
+            isAvailable: { true },
+            cleanup: { _ in throw Boom() }
+        )
+        let output = await DictatePolish.insertionText(
+            transcript: "buy milk new line buy bread",
+            destination: .standard,
+            client: client
+        )
+        #expect(output == "buy milk\nbuy bread")
+    }
+
+    @Test func modelThatDropsANumberOrNameFallsBack() async {
+        let numberClient = DictatePolishClient(
+            isAvailable: { true },
+            cleanup: { _ in "Ship the build today and the notes" }
+        )
+        let numberOutput = await DictatePolish.insertionText(
+            transcript: "Ship build 42 today new line and the notes",
+            destination: .standard,
+            client: numberClient
+        )
+        #expect(numberOutput == "Ship build 42 today\nand the notes")
+
+        let nameClient = DictatePolishClient(
+            isAvailable: { true },
+            cleanup: { _ in "Meet about the build" }
+        )
+        let nameOutput = await DictatePolish.insertionText(
+            transcript: "Meet Ana about the build",
+            destination: .standard,
+            client: nameClient
+        )
+        #expect(nameOutput == "Meet Ana about the build")
+    }
+
+    @Test func acceptedCleanupReplacesRepetition() async {
+        let client = DictatePolishClient(
+            isAvailable: { true },
+            cleanup: { text in
+                try await Task.sleep(for: .milliseconds(40))
+                return text.replacingOccurrences(of: "it it", with: "it")
+            }
+        )
+        let output = await DictatePolish.insertionText(
+            transcript: "I think we should ship it it",
+            destination: .standard,
+            client: client,
+            timeout: .milliseconds(1500)
+        )
+        #expect(output == "I think we should ship it")
+    }
+
+    private func clientThatMustNotRun() -> DictatePolishClient {
+        DictatePolishClient(
+            isAvailable: { true },
+            cleanup: { _ in "should-not-run" }
+        )
+    }
+
+    private func destination(_ raw: String, id: String) throws -> DictatePolishDestination {
+        switch raw {
+        case "verbatim": .verbatim
+        case "paragraphs": .paragraphs
+        case "standard": .standard
+        default: throw FixtureError.unknownDestination(id)
+        }
+    }
+
+    private func load<T: Decodable>(_ type: T.Type, name: String) throws -> [T] {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/\(name)")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        let decoder = JSONDecoder()
+        var decoded: [T] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { continue }
+            decoded.append(try decoder.decode(T.self, from: Data(trimmed.utf8)))
+        }
+        return decoded
+    }
+
+    private enum FixtureError: Error {
+        case unknownDestination(String)
+    }
+}
+
+@MainActor
+@Suite
+struct DictatePolishSettingTests {
+    @Test func polishDefaultsOffAndPersists() {
+        let suiteName = "DictatePolishSettingTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = VoiceCapture(
+            preferences: defaults,
+            supported: true,
+            presentWindows: false,
+            speech: .init(
+                assetsAvailable: { false },
+                prepare: {},
+                transcribe: { _, _ in "" },
+                release: {}
+            ),
+            pasteboard: pasteboard
+        )
+        #expect(!capture.dictatePolish)
+        capture.setDictatePolish(true)
+        #expect(capture.dictatePolish)
+        #expect(defaults.bool(forKey: VoiceCapture.dictatePolishPreferenceKey))
+        capture.setDictatePolish(false)
+        #expect(!capture.dictatePolish)
+        #expect(defaults.object(forKey: VoiceCapture.dictatePolishPreferenceKey) as? Bool == false)
+    }
+}

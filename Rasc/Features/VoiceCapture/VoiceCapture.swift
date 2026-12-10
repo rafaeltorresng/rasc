@@ -108,6 +108,7 @@ final class VoiceCapture: ObservableObject {
     static let dictationDeliveryPreferenceKey = "voiceDictationDelivery"
     static let dictationAlsoClipboardPreferenceKey = "voiceDictationAlsoCopiesToClipboard"
     static let dictationSaveCopyPreferenceKey = "voiceDictationSaveCopy"
+    static let dictatePolishPreferenceKey = "voiceDictatePolish"
     nonisolated static let isSupported: Bool = {
         #if arch(arm64)
         return true
@@ -225,6 +226,8 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var dictationDelivery: VoiceDictationDelivery
     @Published private(set) var dictationAlsoCopiesToClipboard: Bool
     @Published private(set) var standaloneKeepsHistory: Bool
+    /// Dictate-only cleanup. Off until the user turns it on. Voice to Scratchpad ignores it.
+    @Published private(set) var dictatePolish: Bool
     /// The microphone chosen in Settings, by Core Audio UID; nil is the system default.
     @Published private(set) var inputDeviceUID: String?
     /// Display name saved with `inputDeviceUID` for when it is disconnected.
@@ -358,17 +361,18 @@ final class VoiceCapture: ObservableObject {
         pasteboard: NSPasteboard = .general,
         insertText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result)? = nil,
         deliverExternalText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard, Bool, Int) async -> VoiceTextInsertion.Result?)? = nil,
-        insertInCurrentApp: @escaping @MainActor @Sendable (String, NSWindow?, NSResponder?) -> Bool = { text, _, _ in
+        insertInCurrentApp: @escaping @MainActor @Sendable (String, NSWindow?, NSResponder?) -> Bool = { text, window, responder in
             guard NSApp.isActive,
-                  NSWorkspace.shared.frontmostApplication == .current,
-                  let window = NSApp.keyWindow
+                  NSWorkspace.shared.frontmostApplication == .current
             else {
                 return false
             }
+            let targetWindow = window ?? NSApp.keyWindow
+            guard let targetWindow, targetWindow.isKeyWindow else { return false }
             return VoiceTextInsertion.insertIntoWindowEditor(
                 text,
-                window: window,
-                responder: nil
+                window: targetWindow,
+                responder: responder
             )
         },
         isCurrentAppFrontmost: @escaping @MainActor @Sendable () -> Bool = {
@@ -426,6 +430,7 @@ final class VoiceCapture: ObservableObject {
         } else {
             standaloneKeepsHistory = true
         }
+        dictatePolish = preferences.bool(forKey: Self.dictatePolishPreferenceKey)
         inputDeviceUID = preferences.string(forKey: VoiceInputDevices.uidPreferenceKey)
         inputDeviceName = preferences.string(forKey: VoiceInputDevices.namePreferenceKey)
         if initialOutput != .scratchpad && preferences.string(forKey: Self.dictationDeliveryPreferenceKey) == nil {
@@ -651,6 +656,13 @@ final class VoiceCapture: ObservableObject {
         preferences.set(value, forKey: Self.standaloneHistoryPreferenceKey)
     }
 
+    /// Polish applies to Dictate only, and only after the user turns it on.
+    func setDictatePolish(_ value: Bool) {
+        guard value != dictatePolish else { return }
+        dictatePolish = value
+        preferences.set(value, forKey: Self.dictatePolishPreferenceKey)
+    }
+
     // MARK: - Custom Words
 
     func reloadCustomWords() async {
@@ -845,6 +857,9 @@ final class VoiceCapture: ObservableObject {
             standaloneKeepsHistory = preferences.bool(forKey: Self.dictationSaveCopyPreferenceKey)
         } else if preferences.object(forKey: Self.standaloneHistoryPreferenceKey) != nil {
             standaloneKeepsHistory = preferences.bool(forKey: Self.standaloneHistoryPreferenceKey)
+        }
+        if preferences.object(forKey: Self.dictatePolishPreferenceKey) != nil {
+            dictatePolish = preferences.bool(forKey: Self.dictatePolishPreferenceKey)
         }
     }
 
@@ -1576,6 +1591,8 @@ final class VoiceCapture: ObservableObject {
     /// Deliver a finished transcript according to `activeIntent` and `dictationDelivery`.
     /// Delivers to whichever editable field is focused now; never steals focus or
     /// opens a Scratchpad window in `.dictate` mode.
+    /// Polish, when on, changes only the Dictate text that is inserted or copied.
+    /// Dictation History keeps the transcript from before that pass. Voice to Scratchpad does not use it.
     private func deliverTranscript(_ text: String, owner token: UUID) async {
         guard owns(token) else { return }
         switch activeIntent {
@@ -1585,58 +1602,98 @@ final class VoiceCapture: ObservableObject {
             refreshAccessibilityStatus()
             pendingTranscript = nil
             lastFallbackReason = nil
+            // The frontmost app at transcript-ready time, before any cleanup wait.
+            let polishTarget = dictatePolish ? currentTargetApplication() : nil
             switch dictationDelivery {
             case .clipboard:
+                guard let output = await dictateOutput(text, target: polishTarget, owner: token) else { return }
                 if pasteboard.changeCount != initialPasteboardChangeCount {
-                    holdClipboardTranscript(text, reason: .deliveryUnconfirmed)
+                    holdClipboardTranscript(output, reason: .deliveryUnconfirmed)
                 } else {
-                    VoiceTextInsertion.copy(text, to: pasteboard)
+                    VoiceTextInsertion.copy(output, to: pasteboard)
                     transition(.copied)
                     scheduleDeliveryDismiss(.copied, after: .milliseconds(1400))
                 }
             case .insertAtCursor:
                 let frontmostIsRasc = isCurrentAppFrontmost()
                 let app = frontmostIsRasc ? nil : currentTargetApplication()
+                let capturedWindow = frontmostIsRasc ? NSApp.keyWindow : nil
+                let capturedResponder = capturedWindow?.firstResponder
                 if isSecureFieldOrInputActive() {
                     canRetryAudio = false
                     transition(.issue(.secureInputBlocked))
                     return
                 }
-                if insertInCurrentApp(text, NSApp.keyWindow, NSApp.keyWindow?.firstResponder) {
-                    commitInsertion(text, owner: token)
-                } else if frontmostIsRasc {
-                    // Rasc is frontmost with no editable field in focus; never leak into a background app.
-                    copyFallback(text, reason: .noFocusedTextField)
+                guard let output = await dictateOutput(text, target: polishTarget, owner: token) else { return }
+                if isSecureFieldOrInputActive() {
+                    canRetryAudio = false
+                    transition(.issue(.secureInputBlocked))
+                    return
+                }
+                if frontmostIsRasc {
+                    // Only the editor focused when the transcript was ready. A later switch to Rasc
+                    // must not receive text that was classified for another app.
+                    if insertInCurrentApp(output, capturedWindow, capturedResponder) {
+                        commitInsertion(output, owner: token)
+                    } else {
+                        copyFallback(output, reason: .noFocusedTextField)
+                    }
                 } else if let deliverExternalText {
                     let clipboardUntouched = pasteboard.changeCount == initialPasteboardChangeCount
                     guard let result = await deliverExternalText(
-                        text,
+                        output,
                         app,
                         pasteboard,
                         dictationAlsoCopiesToClipboard,
                         initialPasteboardChangeCount
                     ), owns(token) else { return }
-                    guard applyExternalDeliveryResult(result, text: text, clipboardUntouched: clipboardUntouched, owner: token) else { return }
+                    guard applyExternalDeliveryResult(result, text: output, clipboardUntouched: clipboardUntouched, owner: token) else { return }
                 } else if let insertText {
                     let stagingPasteboard = NSPasteboard.withUniqueName()
                     defer { stagingPasteboard.releaseGlobally() }
-                    let result = insertText(text, app, stagingPasteboard)
-                    guard applyLegacyExternalDeliveryResult(result, text: text, owner: token) else { return }
+                    let result = insertText(output, app, stagingPasteboard)
+                    guard applyLegacyExternalDeliveryResult(result, text: output, owner: token) else { return }
                 } else {
                     let clipboardUntouched = pasteboard.changeCount == initialPasteboardChangeCount
                     guard let result = await VoiceTextInsertion.deliver(
-                        text,
+                        output,
                         target: app,
                         pasteboard: pasteboard,
                         alsoCopyToClipboard: dictationAlsoCopiesToClipboard,
                         initialPasteboardChangeCount: initialPasteboardChangeCount,
                         isTrusted: accessibilityTrusted
                     ), owns(token) else { return }
-                    guard applyExternalDeliveryResult(result, text: text, clipboardUntouched: clipboardUntouched, owner: token) else { return }
+                    guard applyExternalDeliveryResult(result, text: output, clipboardUntouched: clipboardUntouched, owner: token) else { return }
                 }
             }
             enqueueStandaloneHistoryIfNeeded(text)
         }
+    }
+
+    /// Polished insertion text, or nil when delivery was cancelled or nothing remained to insert.
+    /// An empty result still stores the raw transcript in Dictation History.
+    private func dictateOutput(_ transcript: String, target: NSRunningApplication?, owner token: UUID) async -> String? {
+        let output = await polishedDictateText(transcript, target: target)
+        guard owns(token), !Task.isCancelled else { return nil }
+        if output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            enqueueStandaloneHistoryIfNeeded(transcript)
+            dismiss()
+            return nil
+        }
+        return output
+    }
+
+    private func polishedDictateText(_ transcript: String, target: NSRunningApplication?) async -> String {
+        guard dictatePolish else { return transcript }
+        let destination = DictatePolishTarget.destination(
+            bundleIdentifier: target?.bundleIdentifier,
+            appName: target?.localizedName
+        )
+        return await DictatePolish.insertionText(
+            transcript: transcript,
+            destination: destination,
+            client: destination == .standard ? DictatePolishOnDevice.client() : nil
+        )
     }
 
     private func applyExternalDeliveryResult(

@@ -83,6 +83,16 @@ default**); a saved device that is disconnected falls back to the system default
   (`origin = .dictation`). Home separates these automatic copies into
   **Dictation History** while keeping written notes, Voice to Scratchpad, and
   any Kept dictation in **Thoughts**. See [VOICE-CAPTURE.md](VOICE-CAPTURE.md).
+- **Polish** (Settings → Voice → Dictate, off by default): when on, Dictate applies
+  local spoken commands in English and Portuguese — new line, new paragraph, scratch
+  that (only the previous phrase in this dictation), and spoken lists — after filler
+  removal. Voice to Scratchpad is unchanged. The app that is frontmost when the
+  transcript is ready decides the result: Terminal and code editors get the raw
+  transcript, Mail gets paragraphs, and every other app gets the commands plus, on
+  macOS 26, a guarded on-device cleanup of about 1.5 seconds. If that cleanup is
+  unavailable, fails, times out, or would drop a name, number, date, or identifier,
+  Rasc inserts the command-processed text. Nothing leaves the Mac. Dictation History
+  stores the raw transcript; the inserted or copied text may be polished.
 - **Transcript cleanup (both modes):** standalone hesitation fillers such as "um",
   "uh", "hmm", "éé", "hã", "euh" or "ähm" are removed with the commas the recognizer
   put around them, without a setting; every other word stays as spoken, including

@@ -4,6 +4,9 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## [Unreleased]
 
+- **Dictate Polish** in Settings → Voice, off by default. When it is on, Dictate applies local spoken commands in English and Portuguese before inserting: new line, new paragraph, scratch that (the previous phrase in this dictation only), and spoken lists. Voice to Scratchpad is unchanged, and filler removal still runs first.
+- Terminal and code editors receive the raw transcript. Mail receives paragraphs. Other apps can also get a short on-device cleanup on macOS 26. If that pass is unavailable, fails, times out (about 1.5 seconds), or would drop a name, number, date, or identifier, Rasc inserts the command-processed text. Nothing is sent off the Mac.
+- Dictation History keeps the raw transcript. The text inserted or copied may be polished.
 - Home shows **Older than a week** for up to five notes that were never Kept and are older than seven days, oldest first. Keep, Refine, and Discard use the existing Home actions: Refine opens the preview and leaves the note unchanged until it is accepted, and Discard registers the same Undo. Not now stores only that note's id and the next oldest fills the list. The row shows when the note was created. Hide on the section removes it, with no Settings row.
 
 ## [0.2.9] (build 41) — 2026-12-10
