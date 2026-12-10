@@ -361,17 +361,18 @@ final class VoiceCapture: ObservableObject {
         pasteboard: NSPasteboard = .general,
         insertText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result)? = nil,
         deliverExternalText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard, Bool, Int) async -> VoiceTextInsertion.Result?)? = nil,
-        insertInCurrentApp: @escaping @MainActor @Sendable (String, NSWindow?, NSResponder?) -> Bool = { text, _, _ in
+        insertInCurrentApp: @escaping @MainActor @Sendable (String, NSWindow?, NSResponder?) -> Bool = { text, window, responder in
             guard NSApp.isActive,
-                  NSWorkspace.shared.frontmostApplication == .current,
-                  let window = NSApp.keyWindow
+                  NSWorkspace.shared.frontmostApplication == .current
             else {
                 return false
             }
+            let targetWindow = window ?? NSApp.keyWindow
+            guard let targetWindow, targetWindow.isKeyWindow else { return false }
             return VoiceTextInsertion.insertIntoWindowEditor(
                 text,
-                window: window,
-                responder: nil
+                window: targetWindow,
+                responder: responder
             )
         },
         isCurrentAppFrontmost: @escaping @MainActor @Sendable () -> Bool = {
@@ -1616,6 +1617,8 @@ final class VoiceCapture: ObservableObject {
             case .insertAtCursor:
                 let frontmostIsRasc = isCurrentAppFrontmost()
                 let app = frontmostIsRasc ? nil : currentTargetApplication()
+                let capturedWindow = frontmostIsRasc ? NSApp.keyWindow : nil
+                let capturedResponder = capturedWindow?.firstResponder
                 if isSecureFieldOrInputActive() {
                     canRetryAudio = false
                     transition(.issue(.secureInputBlocked))
@@ -1627,11 +1630,14 @@ final class VoiceCapture: ObservableObject {
                     transition(.issue(.secureInputBlocked))
                     return
                 }
-                if insertInCurrentApp(output, NSApp.keyWindow, NSApp.keyWindow?.firstResponder) {
-                    commitInsertion(output, owner: token)
-                } else if frontmostIsRasc {
-                    // Rasc is frontmost with no editable field in focus; never leak into a background app.
-                    copyFallback(output, reason: .noFocusedTextField)
+                if frontmostIsRasc {
+                    // Only the editor focused when the transcript was ready. A later switch to Rasc
+                    // must not receive text that was classified for another app.
+                    if insertInCurrentApp(output, capturedWindow, capturedResponder) {
+                        commitInsertion(output, owner: token)
+                    } else {
+                        copyFallback(output, reason: .noFocusedTextField)
+                    }
                 } else if let deliverExternalText {
                     let clipboardUntouched = pasteboard.changeCount == initialPasteboardChangeCount
                     guard let result = await deliverExternalText(

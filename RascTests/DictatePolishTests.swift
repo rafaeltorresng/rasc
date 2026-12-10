@@ -49,6 +49,13 @@ struct DictatePolishTests {
         }
     }
 
+    @Test func onlyKnownCursorAndJetBrainsEditorsAreVerbatim() {
+        #expect(DictatePolishTarget.destination(bundleIdentifier: "com.todesktop.230313mzl4w4u92", appName: nil) == .verbatim)
+        #expect(DictatePolishTarget.destination(bundleIdentifier: "com.todesktop.other", appName: nil) == .standard)
+        #expect(DictatePolishTarget.destination(bundleIdentifier: "com.jetbrains.intellij", appName: nil) == .verbatim)
+        #expect(DictatePolishTarget.destination(bundleIdentifier: "com.jetbrains.toolbox", appName: nil) == .standard)
+    }
+
     @Test func scratchThatStaysInsideTheCurrentDictation() {
         let olderNote = "Secret older note about project 88."
         let dictation = "Keep the note from yesterday. Move it to Monday scratch that to Friday."

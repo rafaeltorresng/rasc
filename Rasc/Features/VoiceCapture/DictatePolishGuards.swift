@@ -19,6 +19,7 @@ enum DictatePolishGuards {
         guard finalized.decision == .changed, finalized.text == proposal else { return nil }
         guard !dropsCapitalizedWords(source: source, proposal: proposal) else { return nil }
         guard !dropsDates(source: source, proposal: proposal) else { return nil }
+        guard !dropsDigitTokens(source: source, proposal: proposal) else { return nil }
         return proposal
     }
 
@@ -37,6 +38,30 @@ enum DictatePolishGuards {
         if !required.isSubset(of: Set(numericDates(in: proposal))) { return true }
         let kept = Set(words(in: proposal).map(fold))
         return words(in: source).map(fold).contains { dateWords.contains($0) && !kept.contains($0) }
+    }
+
+    /// Decimals, grouped numbers, and ordinals that the integer guard does not require.
+    private static func dropsDigitTokens(source: String, proposal: String) -> Bool {
+        var kept: [String: Int] = [:]
+        for token in digitTokens(in: proposal) {
+            kept[token, default: 0] += 1
+        }
+        for token in digitTokens(in: source) {
+            let remaining = kept[token] ?? 0
+            if remaining == 0 { return true }
+            kept[token] = remaining - 1
+        }
+        return false
+    }
+
+    private static func digitTokens(in text: String) -> [String] {
+        let pattern = #"\d+(?:[.,]\d+)*(?:st|nd|rd|th)?"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        return regex.matches(in: text, range: range).compactMap { match in
+            guard let swiftRange = Range(match.range, in: text) else { return nil }
+            return fold(String(text[swiftRange]))
+        }
     }
 
     private static func numericDates(in text: String) -> [String] {
@@ -64,6 +89,8 @@ enum DictatePolishGuards {
         "janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto",
         "setembro", "outubro", "novembro", "dezembro",
         "segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo",
+        "today", "tomorrow", "yesterday", "tonight",
+        "hoje", "amanha", "ontem",
     ]
 
     private static func unwrap(_ proposal: String, source: String) -> String {

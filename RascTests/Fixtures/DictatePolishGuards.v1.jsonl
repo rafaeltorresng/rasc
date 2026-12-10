@@ -13,3 +13,8 @@
 {"id": "guard-pt-diacritic", "language": "pt", "category": ["guard", "diacritic"], "source": "A água acabou", "proposal": "A agua acabou", "accept": false}
 {"id": "guard-pt-identifier", "language": "pt", "category": ["guard", "identifier"], "source": "Olhar next_retry_at amanhã", "proposal": "Olhar amanhã", "accept": false}
 {"id": "guard-pt-accept", "language": "pt", "category": ["guard", "accept"], "source": "acho que vamos enviar enviar", "proposal": "acho que vamos enviar", "accept": true}
+{"id": "guard-en-decimal", "language": "en", "category": ["guard", "number"], "source": "Meet at 3.14", "proposal": "Meet", "accept": false}
+{"id": "guard-en-grouped", "language": "en", "category": ["guard", "number"], "source": "About 1,000 items", "proposal": "About items", "accept": false}
+{"id": "guard-en-ordinal", "language": "en", "category": ["guard", "number"], "source": "See you on the 12th", "proposal": "See you", "accept": false}
+{"id": "guard-en-tomorrow", "language": "en", "category": ["guard", "date"], "source": "Ship tomorrow", "proposal": "Ship", "accept": false}
+{"id": "guard-pt-relative-date", "language": "pt", "category": ["guard", "date"], "source": "Enviar amanhã", "proposal": "Enviar", "accept": false}
