@@ -84,6 +84,16 @@ struct VoiceGlossaryTests {
         #expect(corrected("Pydantic and FastAPI.") == "Pydantic and FastAPI.")
     }
 
+    @Test func capitalizedDictionaryWordKeepsItsCase() {
+        let glossary = VoiceGlossary(words: [Self.word("merge"), Self.word("HEAD"), Self.word("main")])
+        let dictionary: (String) -> Bool = {
+            ["merge", "head", "main", "the", "piles", "of", "line", "street", "is", "closed"].contains($0)
+        }
+        #expect(glossary.correct("Merge the piles.", isDictionaryWord: dictionary) == "Merge the piles.")
+        #expect(glossary.correct("Head of the line.", isDictionaryWord: dictionary) == "Head of the line.")
+        #expect(glossary.correct("Main Street is closed.", isDictionaryWord: dictionary) == "Main Street is closed.")
+    }
+
     @Test func emptyListChangesNothing() {
         let glossary = VoiceGlossary(words: [])
         #expect(glossary.isEmpty)

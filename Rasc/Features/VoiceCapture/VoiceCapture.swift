@@ -700,7 +700,10 @@ final class VoiceCapture: ObservableObject {
 
     private func applyCustomWords(_ words: [VoiceCustomWord]) {
         customWords = words
-        glossary = words.isEmpty ? nil : VoiceGlossary(words: words)
+        // The user's list is what Settings shows. The built-in vocabulary, when on,
+        // is only extra input to the same corrector and is not stored.
+        let combined = VoiceDeveloperVocabulary.merged(with: words)
+        glossary = combined.isEmpty ? nil : VoiceGlossary(words: combined)
     }
 
     /// True when Accessibility is required for legacy `.output` insertion mode.
