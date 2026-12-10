@@ -102,6 +102,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     var onVoiceCaptureShortcut: ((NSEvent) -> Bool)?
     var onDidHide: (() -> Void)?
     var onNotesMutated: (() -> Void)?
+    var onHomeReturnSectionShown: (() -> Void)?
 
     var scratchpadGuidance: OnboardingScratchpadGuidance = .inactive {
         didSet {
@@ -1096,6 +1097,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         case .showOlderThanAWeek:
             session.closeCommandPalette()
             HomeReturnStore().showSection()
+            onHomeReturnSectionShown?()
         case .keyboardShortcuts:
             session.closeCommandPalette()
             SettingsNavigation.revealKeyboardShortcuts()
