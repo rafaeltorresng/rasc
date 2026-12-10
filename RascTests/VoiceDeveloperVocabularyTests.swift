@@ -66,6 +66,12 @@ struct VoiceDeveloperVocabularyTests {
         "Emergency crews closed the road.",
         "She committed to the idea before lunch.",
         "The branches of the tree were heavy with fruit.",
+        "Go home",
+        "the Swift river",
+        "push the door",
+        "pull the door",
+        "main street",
+        "the build of the house",
         "Please pull the door and do not push it.",
         "There is a patch of sun on the kitchen floor.",
         "The remote village had no road.",
@@ -164,12 +170,12 @@ struct VoiceDeveloperVocabularyTests {
 
     @Test func vocabularyIsOffAndCarriesNoAliases() {
         #expect(VoiceDeveloperVocabulary.isEnabled == false)
-        #expect(VoiceDeveloperVocabulary.terms.count == 150)
+        #expect(VoiceDeveloperVocabulary.terms.count == 115)
         let keys = VoiceDeveloperVocabulary.terms.map { VoiceGlossary.letters($0) }
         #expect(Set(keys).count == keys.count)
         #expect(VoiceGlossary(words: Self.builtInWords(enabled: false)).isEmpty)
         let enabled = Self.builtInWords(enabled: true)
-        #expect(enabled.count == 150)
+        #expect(enabled.count == 115)
         #expect(enabled.allSatisfy { $0.alias == nil })
         #expect(enabled.contains { $0.term == "PostgreSQL" })
         #expect(enabled.contains { $0.term == "PR" })
@@ -183,7 +189,7 @@ struct VoiceDeveloperVocabularyTests {
         #expect(enabled.first?.alias == "get hub")
         #expect(enabled.filter { VoiceGlossary.letters($0.term) == "github" }.count == 1)
         #expect(enabled.contains { $0.term == "PostgreSQL" })
-        #expect(enabled.count == 150)
+        #expect(enabled.count == 115)
     }
 
     @Test func joinsSplitProperNounsWithoutTouchingOrdinaryCase() async {
