@@ -52,15 +52,18 @@ can import that same directory through **Choose Model Folder…**.
   focus, its native key handler also consumes the assigned shortcut so it cannot type into
   the note.
 - **Tap versus hold (push-to-talk).** `VoiceShortcutHold` (pure, in `VoiceCapture.swift`)
-  remembers a press that started a capture. Released before 300 ms it was a tap and the
-  capture keeps recording until the next press; held longer, release finishes it, a
-  release while still `checking`/`starting` discards it (no capture of silence), and a
-  held capture with no detected speech is dismissed without the No Speech issue. Chords
+  remembers a press that started a capture. Released before 400 ms (the modifier tap
+  limit) it was a tap and the capture keeps recording until the next press; held longer
+  while `listening`, release finishes it. A release while still `checking`/`starting` is
+  treated as a tap, so a slow keypress on a cold start never cancels. A held capture with
+  no detected speech is dismissed without the No Speech issue. Chords
   use the `KeyboardShortcuts` key-up event. Modifier-only triggers cannot start on press
   (the modifier may belong to another shortcut), so `ModifierTapRecognizer` begins a hold
-  only after the modifier stays down 300 ms with no other key, modifier, click or scroll;
-  input during the hold interrupts it, discarding a capture younger than 1.5 s and
-  otherwise keeping it recording. Esc during a modifier hold cancels through the usual
+  only after the modifier stays down 400 ms with no other key, modifier, click or scroll
+  (never before the tap limit, so every tap stays a tap); input during the hold interrupts
+  it, discarding a capture younger than 1.5 s and otherwise finishing it (quietly if
+  silent). While a hold is active the monitor polls `NSEvent.modifierFlags` every 250 ms
+  and ends the hold if the release was missed. Esc during a modifier hold cancels through the usual
   confirmation rules. A press while recording still finishes, and all starts go through
   the same `activate` path, so Secure Input refusal, Dictate target capture and per-start
   permission checks are unchanged. Toggle Scratchpad/Home modifier taps have no hold.

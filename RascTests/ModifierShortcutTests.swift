@@ -133,7 +133,23 @@ struct ModifierShortcutTests {
     // MARK: push-to-talk hold
 
     private func makeHoldRecognizer(_ shortcut: ModifierShortcut = .option) -> ModifierTapRecognizer {
-        ModifierTapRecognizer(shortcut: shortcut, holdThreshold: .milliseconds(300))
+        ModifierTapRecognizer(shortcut: shortcut, maximumTapDuration: .milliseconds(300), holdThreshold: .milliseconds(300))
+    }
+
+    @Test func holdNeverBeginsBeforeTheTapLimit() {
+        // A slow tap released at 350 ms is still a tap, never a hold.
+        var recognizer = ModifierTapRecognizer(shortcut: .option, holdThreshold: .milliseconds(300))
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0))
+        #expect(recognizer.pendingHoldDeadline == at(400))
+        #expect(recognizer.process(.holdTimerElapsed, at: at(300)) == .none)
+        #expect(!recognizer.isHolding)
+        #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(350)) == .tap)
+
+        // The Voice hold threshold matches the tap limit.
+        #expect(VoiceShortcutHold.threshold >= ModifierTapRecognizer.defaultMaximumTapDuration)
+        var voice = ModifierTapRecognizer(shortcut: .option, holdThreshold: VoiceShortcutHold.threshold)
+        _ = voice.process(.modifierPressed(.option, otherModifiersDown: false), at: at(1_000))
+        #expect(voice.process(.modifierReleased(.option, otherModifiersDown: false), at: at(1_350)) == .tap)
     }
 
     @Test func cleanHoldBeginsAtThresholdAndEndsOnRelease() {
@@ -206,7 +222,8 @@ struct ModifierShortcutTests {
 
         _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(1_000))
         _ = recognizer.process(.holdTimerElapsed, at: at(1_300))
-        _ = recognizer.process(.resync(modifierDown: false), at: at(1_400))
+        // The release was missed (Secure Input, another event tap): the hold ends.
+        #expect(recognizer.process(.resync(modifierDown: false), at: at(1_400)) == .holdEnded)
         #expect(!recognizer.isHolding)
         #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(1_500)) == .none)
 

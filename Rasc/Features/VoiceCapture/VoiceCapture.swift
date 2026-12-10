@@ -21,16 +21,19 @@ enum VoiceCaptureInterruptionReason: Equatable, Sendable {
 ///
 /// A press that starts a capture is remembered. Released before `threshold`,
 /// it was a tap and the capture keeps recording until the next press (the
-/// toggle behavior). Held past `threshold`, it is push-to-talk: release
-/// finishes the capture, or discards it if the microphone had not opened yet,
-/// so a short accidental hold never produces a capture of silence.
+/// toggle behavior). Held past `threshold` while the microphone is listening,
+/// it is push-to-talk and release finishes the capture. A release before the
+/// microphone opened is treated as a tap, so a slow keypress on a cold start
+/// never cancels the capture it started.
 struct VoiceShortcutHold: Equatable {
-    /// Matches the tap/hold split of push-to-talk dictation tools: long enough
-    /// for a deliberate tap, short enough that holding feels immediate.
-    static let threshold: Duration = .milliseconds(300)
+    /// Equal to the modifier tap limit, so every release that counts as a
+    /// modifier tap is also a tap here; still short enough that holding feels
+    /// immediate.
+    static let threshold: Duration = ModifierTapRecognizer.defaultMaximumTapDuration
     /// A modifier hold interrupted by other input within this window was most
     /// likely the modifier of another shortcut (for example ⌥-click), so its
-    /// capture is discarded. Later interruptions keep the recording instead.
+    /// capture is discarded. Later interruptions finish the recording, quietly
+    /// discarding it if nothing was said.
     static let accidentalWindow: Duration = .milliseconds(1500)
 
     enum CaptureState: Equatable {
@@ -63,12 +66,8 @@ struct VoiceShortcutHold: Equatable {
             return .none
         }
         reset()
-        guard pressedAt.duration(to: now) >= threshold else { return .none }
-        switch state {
-        case .recording: return .finish
-        case .preparing: return .discard
-        case .other: return .none
-        }
+        guard pressedAt.duration(to: now) >= threshold, state == .recording else { return .none }
+        return .finish
     }
 
     /// The held modifier became part of another shortcut or click.
@@ -87,7 +86,9 @@ struct VoiceShortcutHold: Equatable {
             return .discard
         case .recording where pressedAt.duration(to: now) < accidentalWindow:
             return .discard
-        case .recording, .other:
+        case .recording:
+            return .finish
+        case .other:
             return .none
         }
     }
@@ -1082,8 +1083,9 @@ final class VoiceCapture: ObservableObject {
         // can both see one chord); keep the hold it belongs to.
     }
 
-    /// The Voice shortcut was released: finishes a held capture, discards one
-    /// whose microphone never opened, and leaves a tapped capture recording.
+    /// The Voice shortcut was released: finishes a capture held while
+    /// listening, and leaves a tapped capture, or one whose microphone had not
+    /// opened yet, recording until the next press.
     func shortcutReleased(at now: ContinuousClock.Instant = .now) {
         guard shortcutHold.isPressed else { return }
         switch shortcutHold.released(owner: id, state: holdCaptureState, at: now) {
@@ -1102,8 +1104,10 @@ final class VoiceCapture: ObservableObject {
             shortcutReleased()
         case .interrupted:
             guard shortcutHold.isPressed else { return }
-            if shortcutHold.interrupted(owner: id, state: holdCaptureState, at: .now) == .discard {
-                cancel()
+            switch shortcutHold.interrupted(owner: id, state: holdCaptureState, at: .now) {
+            case .finish: finish(interruption: .none, quietIfSilent: true)
+            case .discard: cancel()
+            case .none: break
             }
         case .cancelled:
             guard shortcutHold.isPressed else { return }

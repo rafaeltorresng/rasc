@@ -2175,11 +2175,18 @@ struct VoiceCaptureTests {
         #expect(hold.released(owner: owner, state: .recording, at: start.advanced(by: .milliseconds(120))) == .none)
         #expect(!hold.isPressed)
 
+        // A slow tap (350 ms) is still a tap.
         hold.pressed(owner: owner, at: start)
-        #expect(hold.released(owner: owner, state: .recording, at: start.advanced(by: .milliseconds(300))) == .finish)
+        #expect(hold.released(owner: owner, state: .recording, at: start.advanced(by: .milliseconds(350))) == .none)
 
         hold.pressed(owner: owner, at: start)
-        #expect(hold.released(owner: owner, state: .preparing, at: start.advanced(by: .milliseconds(450))) == .discard)
+        #expect(hold.released(owner: owner, state: .recording, at: start.advanced(by: .milliseconds(400))) == .finish)
+
+        // Released before the microphone opened: a tap, never a cancel.
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: owner, state: .preparing, at: start.advanced(by: .milliseconds(320))) == .none)
+        hold.pressed(owner: owner, at: start)
+        #expect(hold.released(owner: owner, state: .preparing, at: start.advanced(by: .seconds(2))) == .none)
 
         hold.pressed(owner: owner, at: start)
         #expect(hold.released(owner: owner, state: .other, at: start.advanced(by: .seconds(3))) == .none)
@@ -2201,9 +2208,10 @@ struct VoiceCaptureTests {
         hold.pressed(owner: owner, at: start)
         #expect(hold.interrupted(owner: owner, state: .recording, at: start.advanced(by: .milliseconds(900))) == .discard)
 
-        // Past the accidental window the recording is kept, never discarded.
+        // Past the accidental window the recording finishes; it never turns
+        // into an open-ended toggle recording.
         hold.pressed(owner: owner, at: start)
-        #expect(hold.interrupted(owner: owner, state: .recording, at: start.advanced(by: .seconds(4))) == .none)
+        #expect(hold.interrupted(owner: owner, state: .recording, at: start.advanced(by: .seconds(4))) == .finish)
         #expect(!hold.isPressed)
     }
 
@@ -2247,7 +2255,33 @@ struct VoiceCaptureTests {
         #expect(await fixture.input.active == nil)
     }
 
-    @Test func holdReleasedBeforeMicrophoneOpensDiscardsQuietly() async throws {
+    @Test func slowKeypressBeforeMicrophoneOpensKeepsRecordingAsToggle() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(presentWindows: false, pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+
+        // A cold start: the key comes up after the threshold but while the
+        // capture is still preparing. It must not cancel.
+        let pressed = ContinuousClock.now
+        capture.shortcutPressed(intent: .dictate, at: pressed)
+        #expect(capture.phase == .checking)
+        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(450)))
+        try await wait { capture.phase == .listening }
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(capture.phase == .listening)
+
+        try await Task.sleep(for: .milliseconds(200)) // shortcut debounce
+        capture.shortcutPressed(intent: .dictate)
+        capture.shortcutReleased()
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+    }
+
+    @Test func slowTapWhileListeningKeepsRecording() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let capture = fixture.capture(presentWindows: false)
@@ -2255,11 +2289,29 @@ struct VoiceCaptureTests {
 
         let pressed = ContinuousClock.now
         capture.shortcutPressed(intent: .dictate, at: pressed)
-        #expect(capture.phase == .checking)
-        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(400)))
+        try await wait { capture.phase == .listening }
+        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(350)))
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(capture.phase == .listening)
+        capture.cancel()
         try await wait { capture.phase == .idle }
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(capture.phase == .idle)
+    }
+
+    @Test func modifierHoldInterruptedLateFinishesInsteadOfToggling() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(presentWindows: false, pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+
+        // Held for longer than the accidental window, then e.g. a Command-click.
+        capture.handleModifierHold(.began(pressedAt: .now.advanced(by: .seconds(-2))), intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.handleModifierHold(.interrupted, intent: .dictate)
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
         #expect(await fixture.input.active == nil)
     }
 
