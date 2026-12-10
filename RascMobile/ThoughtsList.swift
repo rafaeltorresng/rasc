@@ -63,7 +63,9 @@ struct ThoughtsList: View {
         .searchable(text: $query, prompt: "Search")
         .background(MobilePalette.paper(scheme))
         .safeAreaInset(edge: .bottom) {
-            if let message = session.actionError ?? session.saveError {
+            if session.searchResults.isEmpty, session.actionError != nil {
+                EmptyView()
+            } else if let message = session.actionError ?? session.saveError {
                 Text(message)
                     .font(.footnote)
                     .foregroundStyle(.secondary)

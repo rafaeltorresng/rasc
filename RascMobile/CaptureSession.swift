@@ -212,20 +212,25 @@ final class CaptureSession {
 
     @discardableResult
     func open(id: UUID) async throws -> Bool {
-        try await flush()
-        guard let editable = try await repository.fetchEditable(id: id) else {
+        do {
+            try await flush()
+            guard let editable = try await repository.fetchEditable(id: id) else {
+                actionError = "Couldn't open this thought."
+                return false
+            }
+            epoch += 1
+            noteID = editable.note.id
+            text = editable.document?.text ?? editable.note.content
+            isKept = editable.note.isKept
+            editorFocusToken += 1
+            feedback = nil
+            actionError = nil
+            saveError = nil
+            return true
+        } catch {
             actionError = "Couldn't open this thought."
-            return false
+            throw error
         }
-        epoch += 1
-        noteID = editable.note.id
-        text = editable.document?.text ?? editable.note.content
-        isKept = editable.note.isKept
-        editorFocusToken += 1
-        feedback = nil
-        actionError = nil
-        saveError = nil
-        return true
     }
 
     @discardableResult

@@ -74,7 +74,9 @@ enum MobileBackgroundKeepalive {
         let token = Token()
         token.store(
             application.beginBackgroundTask(withName: "Save notes") {
-                Task { @MainActor in
+                // UIKit calls this on the main thread and requires the task to end
+                // before the handler returns.
+                MainActor.assumeIsolated {
                     token.end()
                 }
             }
@@ -85,7 +87,8 @@ enum MobileBackgroundKeepalive {
         }
     }
 
-    private final class Token: @unchecked Sendable {
+    @MainActor
+    private final class Token {
         private let lock = NSLock()
         private var identifier: UIBackgroundTaskIdentifier = .invalid
         private var ended = false

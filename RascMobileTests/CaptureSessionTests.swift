@@ -148,6 +148,65 @@ struct CaptureSessionTests {
         #expect(recent.map(\.content).sorted() == ["copper kettle on the stove", "unrelated rain"])
     }
 
+    @Test func keptStatusStaysVisibleWhileAnOlderDiscardCanBeUndone() async throws {
+        let store = try TemporaryNotes()
+        defer { store.cleanup() }
+        let session = store.session()
+        session.replaceText("first")
+        let receipt = try #require(try await session.discard())
+
+        session.replaceText("second")
+        try await session.keep()
+
+        #expect(session.statusText == "Kept")
+        #expect(session.canUndoDiscard)
+        #expect(try await store.repository.fetch(id: receipt.noteID) == nil)
+    }
+
+    @Test func bannerUndoRemovesTheSystemActionAfterRestore() async throws {
+        let store = try TemporaryNotes()
+        defer { store.cleanup() }
+        let session = store.session()
+        let manager = UndoManager()
+        session.replaceText("bring me back")
+
+        await session.discardForUndo(using: manager)
+
+        #expect(manager.canUndo)
+        #expect(session.canUndoDiscard)
+        await session.undoFromBanner(using: manager)
+        #expect(session.statusText == "Restored")
+        #expect(session.text == "bring me back")
+        #expect(!session.canUndoDiscard)
+        #expect(!manager.canUndo)
+    }
+
+    @Test func openingAMissingThoughtSurfacesAnError() async throws {
+        let store = try TemporaryNotes()
+        defer { store.cleanup() }
+        let session = store.session()
+
+        let opened = try await session.open(id: UUID())
+
+        #expect(!opened)
+        #expect(session.actionError == "Couldn't open this thought.")
+    }
+
+    @Test func openingAfterTheDatabaseClosesSurfacesAnError() async throws {
+        let store = try TemporaryNotes()
+        defer { store.cleanup() }
+        let session = store.session()
+        session.replaceText("still here")
+        try await session.flush()
+        let id = try #require(session.noteID)
+        try store.repository.closeForTesting()
+
+        await #expect(throws: (any Error).self) {
+            try await session.open(id: id)
+        }
+        #expect(session.actionError == "Couldn't open this thought.")
+    }
+
     @Test func searchIncludesTextTypedInsideTheAutosaveWindow() async throws {
         let store = try TemporaryNotes()
         defer { store.cleanup() }
