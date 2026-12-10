@@ -127,6 +127,45 @@ struct DictatePolishTests {
         ) == "refactor the parser\ncover the empty case")
     }
 
+    @Test func customWordRewritesKeepThePauseOnTheNextCommand() {
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog nova linha check data",
+            spoken: "use data dog ... nova linha ... check data"
+        ) == "use Datadog\ncheck data")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog nova linha walk the dog",
+            spoken: "use data dog ... nova linha ... walk the dog"
+        ) == "use Datadog\nwalk the dog")
+        #expect(DictateSpokenCommands.apply(
+            "fix foobar nova linha check bar",
+            spoken: "fix foo<unk>bar ... nova linha ... check bar"
+        ) == "fix foobar\ncheck bar")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog and a b c d e data nova linha",
+            spoken: "use data dog and a b c d e data ... nova linha"
+        ) == "use Datadog and a b c d e data\n")
+        #expect(DictateSpokenCommands.apply(
+            "use VS Code nova linha",
+            spoken: "use vscode ... uh nova linha"
+        ) == "use VS Code\n")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog nova linha",
+            spoken: "use data ... uh dog nova linha"
+        ) == "use Datadog nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "abre um carro nova linha",
+            spoken: "abre um carro ... nova linha"
+        ) == "abre um carro\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello um nova linha",
+            spoken: "hello ... um nova linha"
+        ) == "hello um nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... um nova linha"
+        ) == "hello\n")
+    }
+
     @Test func scratchThatStaysInsideTheCurrentDictation() {
         let olderNote = "Secret older note about project 88."
         let dictation = "Keep the note from yesterday. Move it to Monday ... scratch that ... to Friday."
