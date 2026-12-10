@@ -66,7 +66,7 @@ can import that same directory through **Choose Model Folder…**.
   silent). While a hold is active the monitor polls `NSEvent.modifierFlags` every 250 ms
   and ends the hold if the release was missed. Esc during a modifier hold cancels through the usual
   confirmation rules. A press while recording still finishes, and all starts go through
-  the same `activate` path, so Secure Input refusal, Dictate target capture and per-start
+  the same `activate` path, so Secure Input refusal and per-start
   permission checks are unchanged. Toggle Scratchpad/Home modifier taps have no hold.
 - **Microphone choice.** Settings → Voice → Microphone lists Core Audio devices with input
   channels (refreshed on device changes only while the Voice tab is visible) and stores

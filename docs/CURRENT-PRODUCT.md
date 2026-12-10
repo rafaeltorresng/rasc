@@ -215,7 +215,7 @@ remain tracked in the [manual checklist](NATIVE-UI-VALIDATION.md).
 
 No notes, clipboard contents or credentials belong in diagnostics. Streaming `16 kHz`
 audio resampling (`VoiceAudio.mono16k()` in `VoiceMicrophone.swift`), fail-closed SQLite
-WAL + `v11_scale_indexes_and_origin`, and Developer ID + notarized Sparkle distribution
+WAL + `v12_voice_custom_words`, and Developer ID + notarized Sparkle distribution
 (`Scripts/release/build-signed-release.sh`) are current on
 `main` (earlier `0.1.16` build 22/31 records remain historical provenance in
 [RELEASE.md](RELEASE.md)).
