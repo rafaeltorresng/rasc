@@ -53,6 +53,44 @@ struct VoiceCaptureTests {
         #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
     }
 
+    @Test func customWordsCorrectTranscriptsAfterFillerRemovalOnlyOnceSaved() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(pasteboard: pasteboard, decode: { _ in "Uh, we validate it with Pyndanic models." })
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+
+        func dictate() async throws -> String? {
+            capture.activate()
+            try await wait { capture.phase == .listening }
+            capture.finish()
+            try await wait { capture.phase == .copied }
+            let text = pasteboard.string(forType: .string)
+            capture.cancel()
+            try await wait { capture.phase == .idle }
+            return text
+        }
+
+        // No custom words: the transcript is unchanged apart from filler removal.
+        #expect(try await dictate() == "We validate it with Pyndanic models.")
+
+        #expect(await capture.addCustomWord(term: "Pydantic", alias: "") == nil)
+        #expect(await capture.addCustomWord(term: "pydantic", alias: "") == "“Pydantic” is already in your list.")
+        #expect(try await dictate() == "We validate it with Pydantic models.")
+        #expect(try await fixture.repository.voiceCustomWords().map(\.term) == ["Pydantic"])
+
+        // A fresh capture loads the saved list from the database.
+        let reloaded = fixture.capture(pasteboard: pasteboard)
+        try await wait { reloaded.customWords.map(\.term) == ["Pydantic"] }
+
+        let id = try #require(capture.customWords.first?.id)
+        #expect(await capture.removeCustomWord(id: id) == nil)
+        #expect(capture.customWords.isEmpty)
+        #expect(try await dictate() == "We validate it with Pyndanic models.")
+    }
+
     @Test func clipboardModeSavesStandaloneHistoryOnlyWhenEnabled() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

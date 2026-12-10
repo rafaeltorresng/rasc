@@ -4,7 +4,8 @@ Voice Capture and Dictate are opt-in features for Apple silicon Macs running mac
 or later (the Fluid Speech Pro Core ML model requires macOS 15.0; before 0.2.8 the
 features were gated to macOS 26). Rasc itself targets macOS 15.0. Speech recognition uses Fluid Speech Pro
 in verbatim mode, plus `VoiceTranscriptSanitizer` cleanup of whitespace, recognizer
-artifacts and standalone hesitation fillers ("um", "uh", "éé", "hã", "euh", "ähm").
+artifacts and standalone hesitation fillers ("um", "uh", "éé", "hã", "euh", "ähm"),
+then the user's optional **Custom Words**.
 Voice Capture opens the transcript in Scratchpad as an unfinished thought (`origin = .scratch`),
 while Dictate inserts into the focused external app via `AXSelectedText` or copies to the
 clipboard (and optionally keeps a local note with `origin = .dictation`). Refine remains a
@@ -178,7 +179,7 @@ can import that same directory through **Choose Model Folder…**.
   at 70.2%, often as confident text in the wrong language, so it was not
   adopted. Synthetic silence, noise, hum and click controls produced no text.
   [Short-clip study](../Experiments/VoiceCapture/Round5/REPORT.md#short-clip-blank-recovery)
-- The pinned batch path uses no streaming decoder or vocabulary rescoring.
+- The pinned batch path uses no streaming decoder or acoustic vocabulary rescoring.
   `VoiceTranscriptSanitizer.clean` normalizes spacing, strips recognizer
   artifacts and removes standalone hesitation fillers, together with the pause
   commas or ellipses attached to them, recapitalizing a sentence that started
@@ -195,6 +196,25 @@ can import that same directory through **Choose Model Folder…**.
   record timing only. For current metrics see:
   - Round 4 FLEURS (`5.354%` pooled WER, `69.90 ms` p50 warm): `Experiments/VoiceCapture/Round4/RESULTS.md`.
   - Historical engine comparisons, software timing endpoints and the final reliability follow-up have separate provenance. [Voice evidence](evidence/voice-competitive-web-data.json)
+- **Custom Words** (`VoiceGlossary`, Settings → Voice) run right after
+  `VoiceTranscriptSanitizer.clean`, for Voice to Scratchpad and Dictate, only when
+  the list is not empty. The pass is text-only and deterministic: no model,
+  audio or network. A span of one to a few words becomes a saved term (or its
+  optional "sounds like" spelling) when its letters match closely (≥ 0.75
+  similarity), or a coarse phonetic key matches. Guards keep it conservative:
+  ordinary dictionary words (English, Brazilian Portuguese and the user's
+  spelling languages, via `NSSpellChecker`) need ≥ 0.9 letter similarity, never
+  become a term of four letters or fewer, and a lowercase dictionary word is
+  never recased; spans never cross punctuation or start or end on a stopword
+  ("I like" stays, not ILIKE). Casing of the saved term, surrounding
+  punctuation and possessives are kept. On the Round 6 set (271 clips, 43
+  terms plus 64 distractors) exact term recall rose from 41.2% to 69.3% (real
+  speech 40% → 83%), WER 10.01% → 9.03%, with one false insertion ("I like",
+  since guarded) in 144 term-free clips; about 10 ms per transcript.
+  [Round 6](../Experiments/VoiceCapture/Round6/REPORT.md) Spellings far from the
+  term (Voicek/Wojciech) need a "sounds like" entry. The list lives in the
+  `voice_custom_words` table of the local notes database (migration
+  `v12_voice_custom_words`), never in preferences or logs.
 
 ## Release gates
 
