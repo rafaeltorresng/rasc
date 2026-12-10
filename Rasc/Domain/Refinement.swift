@@ -213,10 +213,21 @@ struct RefinementRequest: Equatable, Sendable {
         self.requestID = requestID
         self.snapshot = snapshot
         self.instruction = instruction
-        // A translation instruction is an explicit, one-request output language.
-        self.languagePolicy = instruction?.targetLocale.map(RefineLanguagePolicy.fixed) ?? languagePolicy
+        // A translation instruction is an explicit, one-request output language,
+        // unless it names the language the note is already written in.
+        self.languagePolicy = instruction?.targetLocale
+            .flatMap { Self.translationTarget($0, note: snapshot.text) }
+            .map(RefineLanguagePolicy.fixed) ?? languagePolicy
         scope = snapshot.selection == nil ? .wholeNote : .selection
         inputText = snapshot.selectedText ?? snapshot.text
+    }
+
+    private static func translationTarget(_ target: Locale, note: String) -> Locale? {
+        let noteLanguage = RefineLanguageResolver.resolve(policy: .matchNote, inputText: note, surroundingText: nil)
+        guard noteLanguage.enforcesPostValidation,
+              noteLanguage.label == RefineLanguageResolver.label(for: target)
+        else { return target }
+        return nil
     }
 
     /// True when the output language may differ from the note's language.
@@ -304,7 +315,9 @@ struct RefineInstruction: Equatable, Sendable {
     static let maximumLength = 160
 
     let text: String
-    /// Set when the instruction names exactly one supported output language.
+    /// Set when the instruction explicitly asks for one supported output
+    /// language ("translate…", "in English", "para inglês", "al español").
+    /// Merely naming a language ("fix the English grammar") is not a target.
     let targetLocale: Locale?
 
     init?(_ raw: String) {
@@ -322,16 +335,30 @@ struct RefineInstruction: Equatable, Sendable {
         (["spanish", "espanhol", "espanol"], "es-ES"),
     ]
 
+    /// Words that introduce an output language: "in/to/into English",
+    /// "em/para português", "en/al español".
+    private static let targetPrepositions: Set<String> = ["in", "to", "into", "em", "para", "en", "al"]
+
     private static func targetLocale(in text: String) -> Locale? {
-        let words = Set(
-            text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
-                .split { !$0.isLetter }
-                .map(String.init)
-        )
-        let matches = languageNames.filter { !words.isDisjoint(with: $0.names) }
-        // Exactly one language named: anything else is too ambiguous to translate.
-        guard matches.count == 1 else { return nil }
-        return Locale(identifier: matches[0].locale)
+        let words = text
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .split { !$0.isLetter }
+            .map(String.init)
+        func languages(_ candidates: some Sequence<String>) -> [String] {
+            let set = Set(candidates)
+            return languageNames.filter { !set.isDisjoint(with: $0.names) }.map(\.locale)
+        }
+        // A language right after a target preposition is the explicit target.
+        let introduced = languages(zip(words, words.dropFirst())
+            .filter { targetPrepositions.contains($0.0) }
+            .map(\.1))
+        if introduced.count == 1 { return Locale(identifier: introduced[0]) }
+        guard introduced.isEmpty,
+              words.contains(where: { $0.hasPrefix("translat") || $0.hasPrefix("tradu") })
+        else { return nil }
+        // "translate…" with exactly one language named; more is too ambiguous.
+        let named = languages(words)
+        return named.count == 1 ? Locale(identifier: named[0]) : nil
     }
 }
 

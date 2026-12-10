@@ -183,7 +183,7 @@ enum RefineLanguageResolver {
             .joined(separator: " ")
     }
 
-    private static func label(for locale: Locale) -> RefineLanguageLabel? {
+    static func label(for locale: Locale) -> RefineLanguageLabel? {
         let identifier = locale.identifier.lowercased()
         if identifier.hasPrefix("pt") { return .portuguese }
         if identifier.hasPrefix("es") { return .spanish }

@@ -10,6 +10,10 @@ struct RefineOutputGuardsTests {
             ("a água está fria", "A agua está fria."),
             ("revisar a organização do time", "Revisar a organizacao do time."),
             ("eles são rápidos", "Eles sao rápidos."),
+            // Two homographs stripped at once look like accent stripping.
+            ("ele está aqui e eles têm tempo", "Ele esta aqui e eles tem tempo."),
+            // A homograph does not excuse another stripped word.
+            ("está na organização", "Esta na organizacao."),
         ]
         for (input, output) in cases {
             #expect(RefineTextIntegrityGuard.dropsDiacritics(input: input, output: output), "\(output)")
@@ -24,6 +28,11 @@ struct RefineOutputGuardsTests {
             ("isso é bom", "Isso e aquilo são bons."),
             // The unaccented form was already in the input.
             ("agua ou água", "Água ou agua."),
+            // One known homograph may legitimately lose its accent.
+            ("está casa é minha", "Esta casa é minha."),
+            ("ele têm um carro", "Ele tem um carro."),
+            ("vou pôr a culpa no time", "Vou por a culpa no time."),
+            ("sólo quiero café", "Solo quiero café."),
         ]
         for (input, output) in cases {
             #expect(!RefineTextIntegrityGuard.dropsDiacritics(input: input, output: output), "\(output)")
@@ -150,8 +159,39 @@ struct RefineOutputGuardsTests {
         #expect(RefineInstruction("en español")?.targetLocale == Locale(identifier: "es-ES"))
         // Two languages named: too ambiguous to pick a target.
         #expect(RefineInstruction("English or Spanish")?.targetLocale == nil)
+        // Explicit forms.
+        #expect(RefineInstruction("translate this to Spanish")?.targetLocale == Locale(identifier: "es-ES"))
+        #expect(RefineInstruction("translate from English to Spanish")?.targetLocale == Locale(identifier: "es-ES"))
+        #expect(RefineInstruction("translate, Portuguese")?.targetLocale == Locale(identifier: "pt-BR"))
+        #expect(RefineInstruction("traduza para o inglês")?.targetLocale == Locale(identifier: "en-US"))
+        #expect(RefineInstruction("traducir al inglés")?.targetLocale == Locale(identifier: "en-US"))
+        #expect(RefineInstruction("más corto, en portugués")?.targetLocale == Locale(identifier: "pt-BR"))
+        // Merely naming a language is not a translation.
+        #expect(RefineInstruction("fix the English grammar")?.targetLocale == nil)
+        #expect(RefineInstruction("shorter, keep it Portuguese")?.targetLocale == nil)
+        #expect(RefineInstruction("corrigir o português")?.targetLocale == nil)
+        #expect(RefineInstruction("melhorar o inglês do texto")?.targetLocale == nil)
+        #expect(RefineInstruction("corregir el español")?.targetLocale == nil)
+        #expect(RefineInstruction("mejor inglés, más corto")?.targetLocale == nil)
         let long = String(repeating: "a", count: 400)
         #expect(RefineInstruction(long)?.text.count == RefineInstruction.maximumLength)
+    }
+
+    @Test func namingTheNoteLanguageIsNotATranslation() throws {
+        let portuguese = "talvez enviar o relatório amanhã, não sei se o time já revisou"
+        let english = "maybe send the report tomorrow, not sure if the team has reviewed it"
+        let spanish = "tal vez enviar el informe mañana, no sé si el equipo ya lo revisó"
+
+        let samePT = try instructedRequest(portuguese, instruction: "mais curto, em português")
+        #expect(!samePT.isTranslation)
+        #expect(samePT.languagePolicy == .matchNote)
+        #expect(try !instructedRequest(english, instruction: "shorter, in English").isTranslation)
+        #expect(try !instructedRequest(spanish, instruction: "más corto, en español").isTranslation)
+
+        #expect(try instructedRequest(portuguese, instruction: "in English").isTranslation)
+        #expect(try instructedRequest(english, instruction: "para português").isTranslation)
+        #expect(try instructedRequest(english, instruction: "al español").isTranslation)
+        #expect(try !instructedRequest(english, instruction: "fix the English grammar").isTranslation)
     }
 
     @Test func paletteQueryParsing() {

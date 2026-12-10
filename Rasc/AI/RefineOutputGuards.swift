@@ -79,23 +79,35 @@ enum RefineTextIntegrityGuard {
 
     // MARK: - Diacritics
 
+    /// Portuguese and Spanish words whose unaccented form is a different valid
+    /// word, so removing the accent can be a real fix (`está` → `esta`,
+    /// `têm` → `tem`, `sólo` → `solo`).
+    private static let accentHomographs: Set<String> = [
+        "está", "têm", "vêm", "pôr", "pára", "pôde", "pólo", "pêlo",
+        "él", "tú", "mí", "sí", "sé", "dé", "té", "más", "aún",
+        "sólo", "éste", "ésta", "ése", "ésa",
+    ]
+
     /// True when an accented input word reappears in the output only in its
     /// unaccented form (`água` → `agua`, `organização` → `organizacao`).
     /// Adding accents is allowed; single letters (`é` → `e`) are ignored because
-    /// the unaccented form is a different common word.
+    /// the unaccented form is a different common word. One known homograph
+    /// (`está` → `esta`) may lose its accent; two or more look like stripping.
     static func dropsDiacritics(input: String, output: String) -> Bool {
         let inputWords = Set(words(in: input).map { $0.lowercased() })
         let outputWords = Set(words(in: output).map { $0.lowercased() })
         let accentedInputs = inputWords.filter { $0 != folded($0) && folded($0).count >= 2 }
         guard !accentedInputs.isEmpty else { return false }
 
+        var homographLosses = 0
         for word in accentedInputs {
             let plain = folded(word)
             if outputWords.contains(plain), !outputWords.contains(word), !inputWords.contains(plain) {
-                return true
+                guard accentHomographs.contains(word) else { return true }
+                homographLosses += 1
             }
         }
-        return false
+        return homographLosses >= 2
     }
 
     // MARK: - Unfinished ending
