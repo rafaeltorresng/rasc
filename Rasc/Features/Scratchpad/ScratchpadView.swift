@@ -61,11 +61,13 @@ struct ScratchpadView: View {
                     }
                 } else if let failure = session.completionFailure {
                     feedbackRow(failure.text) {
-                        Button("Retry") {
-                            if case .send(let destination, _) = failure {
-                                onSendKeptThought(destination)
-                            } else {
-                                onPaletteCommand(failure.command)
+                        if failure.allowsRetry {
+                            Button("Retry") {
+                                if case .send(let destination, _) = failure {
+                                    onSendKeptThought(destination)
+                                } else {
+                                    onPaletteCommand(failure.command)
+                                }
                             }
                         }
                         Button("Dismiss") { session.dismissCompletionFailure() }

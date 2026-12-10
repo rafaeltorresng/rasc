@@ -73,6 +73,11 @@ final class ScratchpadSession {
             case .send: .sendKeptThought
             }
         }
+
+        var allowsRetry: Bool {
+            if case .send(_, .hasImages) = self { return false }
+            return true
+        }
     }
 
     enum ThoughtCompletionOutcome: Equatable {
@@ -213,7 +218,12 @@ final class ScratchpadSession {
     private var autosaveTask: Task<Void, Never>?
     private var searchTask: Task<Void, Never>?
     private var refinementTask: Task<Void, Never>?
-    private var acceptanceTask: Task<Void, Error>?
+    private var acceptanceTask: Task<Void, Error>? {
+        didSet {
+            guard (acceptanceTask == nil) != (oldValue == nil) else { return }
+            noteKeptSendEligibility()
+        }
+    }
     private var messageTask: Task<Void, Never>?
     private var feedbackTask: Task<Void, Never>?
     private var discardBannerTask: Task<Void, Never>?

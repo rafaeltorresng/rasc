@@ -730,7 +730,7 @@ struct HomeView: View {
                 retryAction = nil
             } catch let error as KeptThoughtHandoffError {
                 session.actionErrorMessage = KeptThoughtHandoff.failureMessage(for: destination, error: error)
-                retryAction = { sendKeptNote(noteID, to: destination) }
+                retryAction = error == .hasImages ? nil : { sendKeptNote(noteID, to: destination) }
             } catch {
                 session.actionErrorMessage = KeptThoughtHandoff.failureMessage(for: destination)
                 retryAction = { sendKeptNote(noteID, to: destination) }

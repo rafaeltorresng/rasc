@@ -102,6 +102,13 @@ struct KeptThoughtHandoffTests {
     }
 
     @Test
+    func imageRefusalDoesNotOfferRetry() {
+        #expect(!ScratchpadSession.CompletionFailure.send(.obsidian, .hasImages).allowsRetry)
+        #expect(ScratchpadSession.CompletionFailure.send(.things, nil).allowsRetry)
+        #expect(ScratchpadSession.CompletionFailure.send(.appleNotes, .empty).allowsRetry)
+    }
+
+    @Test
     func menuBarSendToRequiresTheKeyScratchpad() {
         #expect(KeptThoughtMenuPolicy.shouldShow(panelIsKey: true, thoughtCanSend: true))
         #expect(!KeptThoughtMenuPolicy.shouldShow(panelIsKey: false, thoughtCanSend: true))
