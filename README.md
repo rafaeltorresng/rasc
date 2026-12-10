@@ -72,7 +72,6 @@ macOS 15+ on Apple silicon · Refine needs macOS 26+ with Apple Intelligence.
 | **Voice to Scratchpad & Dictate** (optional) | Same as the app · opt-in `~650 MB` (`622.09 MiB`) offline speech model · 5-minute cap per recording |
 | **Refine** (optional) | macOS 26 or later · compatible Mac with Apple Intelligence enabled |
 | **Build from source** | Xcode 26.2 or later · Swift 6 · macOS 26 SDK |
-| **iPhone capture (RascMobile)** | iOS 18 or later · local SQLite only · sync and voice are not in this build |
 
 ---
 
@@ -116,6 +115,8 @@ Capture, autosave, Keep, Home, Search, and Voice work independently of Refine. D
 ## Build & Test
 
 Open `Rasc.xcodeproj`, select the shared **Rasc** scheme, and run. Swift packages are pinned in `Package.resolved`; `ThinkingOrbsKit` and `Sparkle` are vendored locally.
+
+**RascMobile** is a separate iOS scheme in the same project. It is in development and is not released: there is no App Store, TestFlight, or downloadable iPhone build. Sync and voice are not implemented yet.
 
 ```sh
 # Build

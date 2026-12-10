@@ -10,10 +10,6 @@ source/transparency; download remains the primary product action when a verified
 artifact is available.
 Private-beta access requests, checkout and licensing are not current priorities.
 
-## iPhone
-
-RascMobile is the first iPhone capture loop. It opens a blank scratch with the keyboard up, autosaves on the phone, and offers Keep, Discard with Undo, a Thoughts list, search, and Markdown export of one thought. Notes stay in a local SQLite file on the device. Leaving the app finishes a pending save before the phone can suspend it. Sync and voice are not in this build.
-
 ## Lifecycle
 
 - Invoke opens the panel with the current scratch. Capture does not require a title or destination.
@@ -233,6 +229,7 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 - **Dictate & Voice Capture:** Requires macOS 15+ on Apple silicon and the opt-in `622.09 MiB` (`~650 MB`) offline speech model. Recordings have a `300 s` (5-minute) cap. Dictate delivers to the field focused when the transcript is ready, which may differ from the one focused when recording began. Paste deliveries are not read back, so a target that ignores `⌘V` receives nothing while the HUD reports Inserted.
 - **Refine:** Requires macOS 26+ on a compatible Mac with Apple Intelligence enabled; may still alter a detail or decline an edit, which is why acceptance is always explicit.
 - **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Custom Words correct only the final transcript text; there is no acoustic vocabulary boosting or pronunciation training.
+- **iPhone:** The RascMobile target in this repository is in development and is not released. It is not part of the Mac download, and there is no App Store, TestFlight, or downloadable iPhone build. The source currently implements a local capture loop: a blank scratch, autosave, Keep, Discard with Undo, Thoughts, search, and Markdown export of one thought, in a SQLite file on the phone. Sync and voice are not implemented yet.
 
 ## Validation boundaries
 
