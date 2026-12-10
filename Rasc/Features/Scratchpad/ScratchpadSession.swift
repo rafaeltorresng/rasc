@@ -52,6 +52,7 @@ final class ScratchpadSession {
 
     enum CompletionFailure: Equatable {
         case keep, unkeep, discard, copy, share
+        case send(KeptThoughtDestination, KeptThoughtHandoffError?)
         var text: String {
             switch self {
             case .keep: "Couldn't keep this thought. Your text is still here."
@@ -59,6 +60,7 @@ final class ScratchpadSession {
             case .discard: "Couldn't discard this thought. It is still available."
             case .copy: "Couldn't prepare this thought for copying. Try again."
             case .share: "Couldn't prepare this thought for sharing. Try again."
+            case .send(let destination, let error): KeptThoughtHandoff.failureMessage(for: destination, error: error)
             }
         }
         var command: PaletteCommand {
@@ -68,7 +70,13 @@ final class ScratchpadSession {
             case .discard: .discardNote
             case .copy: .copyNote
             case .share: .shareNote
+            case .send: .sendKeptThought
             }
+        }
+
+        var allowsRetry: Bool {
+            if case .send(_, .hasImages) = self { return false }
+            return true
         }
     }
 
@@ -89,6 +97,7 @@ final class ScratchpadSession {
             guard text != oldValue else { return }
             contentRevision &+= 1
             onTextDidChange?(text)
+            noteKeptSendEligibility()
             if isApplyingAcceptedRefinement { return }
             completionFailure = nil
             if activeRefinementID != nil {
@@ -98,7 +107,12 @@ final class ScratchpadSession {
             }
         }
     }
-    private(set) var document: NoteDocument?
+    private(set) var document: NoteDocument? {
+        didSet {
+            guard document != oldValue else { return }
+            noteKeptSendEligibility()
+        }
+    }
     private var persistedDocument: NoteDocument?
     private var documentWriteTask: Task<Void, Error>?
     private var pendingImageImport: Task<Int?, Error>?
@@ -108,6 +122,7 @@ final class ScratchpadSession {
         didSet {
             guard oldValue != surface else { return }
             onSurfaceDidChange?(surface)
+            noteKeptSendEligibility()
         }
     }
 
@@ -128,6 +143,8 @@ final class ScratchpadSession {
     var onSearchResultsDidChange: ((Int) -> Void)?
     /// Fired when the palette refreshes its filtered commands; drives transient panel sizing.
     var onPaletteResultsDidChange: ((Int) -> Void)?
+    /// The panel refreshes the menu bar from this. Sessions do not write that menu themselves.
+    var onKeptSendEligibilityDidChange: (() -> Void)?
 
     var surfaceDiagnosticLabel: String {
         switch surface {
@@ -175,7 +192,12 @@ final class ScratchpadSession {
     private(set) var discardRestoreErrorMessage: String?
     private(set) var completionFailure: CompletionFailure?
     private(set) var searchErrorMessage: String?
-    private(set) var activeNoteKeptAt: Date?
+    private(set) var activeNoteKeptAt: Date? {
+        didSet {
+            guard activeNoteKeptAt != oldValue else { return }
+            noteKeptSendEligibility()
+        }
+    }
     private(set) var transientFeedback: String?
     private(set) var activeRefinementRequest: RefinementRequest?
     private(set) var refinementPreview: RefinementPreview?
@@ -196,7 +218,12 @@ final class ScratchpadSession {
     private var autosaveTask: Task<Void, Never>?
     private var searchTask: Task<Void, Never>?
     private var refinementTask: Task<Void, Never>?
-    private var acceptanceTask: Task<Void, Error>?
+    private var acceptanceTask: Task<Void, Error>? {
+        didSet {
+            guard (acceptanceTask == nil) != (oldValue == nil) else { return }
+            noteKeptSendEligibility()
+        }
+    }
     private var messageTask: Task<Void, Never>?
     private var feedbackTask: Task<Void, Never>?
     private var discardBannerTask: Task<Void, Never>?
@@ -308,6 +335,14 @@ final class ScratchpadSession {
         activeNoteKeptAt != nil
     }
 
+    /// A Kept thought with text and no images, while this surface can complete an action.
+    var canSendKeptThought: Bool {
+        canPerformThoughtCompletion
+            && isActiveNoteKept
+            && document?.hasImages != true
+            && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var canPerformThoughtCompletion: Bool {
         guard acceptanceTask == nil else { return false }
         switch surface {
@@ -390,6 +425,21 @@ final class ScratchpadSession {
         try await prepareForThoughtCompletionAction()
         guard hasPersistableContent else { return nil }
         return document ?? NoteDocument(parts: [.text(text)])
+    }
+
+    /// The persisted Kept thought, after a flush. Nil when this surface cannot send.
+    /// Throws when the saved thought has images or no text.
+    func noteForKeptSend() async throws -> Note? {
+        guard canPerformThoughtCompletion, isActiveNoteKept, let noteID else { return nil }
+        try await prepareForThoughtCompletionAction()
+        guard canPerformThoughtCompletion, isActiveNoteKept, self.noteID == noteID else { return nil }
+        guard let note = try await repository.fetch(id: noteID) else { return nil }
+        _ = try KeptThoughtHandoff.prepare(note)
+        return note
+    }
+
+    private func noteKeptSendEligibility() {
+        onKeptSendEligibilityDidChange?()
     }
 
     func activeThoughtForExport() async throws -> UUID? {
@@ -1600,7 +1650,8 @@ final class ScratchpadSession {
             isKept: isActiveNoteKept,
             hasPersistableContent: hasPersistableContent,
             canPerformCompletion: canPerformThoughtCompletion,
-            includesVoiceCapture: includesVoiceCapture()
+            includesVoiceCapture: includesVoiceCapture(),
+            canSendKeptThought: canSendKeptThought
         )
     }
 

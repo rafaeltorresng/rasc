@@ -459,6 +459,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         activeKeyScratchpadPanel?.shareActiveNote()
     }
 
+    func sendActiveKeptThought(to destination: KeptThoughtDestination) {
+        activeKeyScratchpadPanel?.sendActiveKeptThought(to: destination)
+    }
+
     func exportThought() {
         Task { await bootstrap.exportThought() }
     }
