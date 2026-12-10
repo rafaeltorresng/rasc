@@ -10,6 +10,10 @@ source/transparency; download remains the primary product action when a verified
 artifact is available.
 Private-beta access requests, checkout and licensing are not current priorities.
 
+## iPhone
+
+RascMobile is the first iPhone capture loop. It opens a blank scratch with the keyboard up, autosaves on the phone, and offers Keep, Discard with Undo, a Thoughts list, search, and Markdown export of one thought. Notes stay in a local SQLite file on the device. Sync and voice are not in this build.
+
 ## Lifecycle
 
 - Invoke opens the panel with the current scratch. Capture does not require a title or destination.
