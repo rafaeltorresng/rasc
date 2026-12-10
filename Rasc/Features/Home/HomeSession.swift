@@ -511,7 +511,7 @@ final class HomeSession {
         await reloadImmediately()
     }
 
-    /// Hides the weekly look on this Mac. There is no Settings control for it.
+    /// Hides the weekly look on this Mac. The Command Palette can show it again. There is no Settings row.
     func hideReturnSection() {
         returnStore.hideSection()
         returnSectionHidden = true

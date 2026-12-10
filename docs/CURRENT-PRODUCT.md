@@ -10,10 +10,6 @@ source/transparency; download remains the primary product action when a verified
 artifact is available.
 Private-beta access requests, checkout and licensing are not current priorities.
 
-## iPhone
-
-RascMobile is the first iPhone capture loop. It opens a blank scratch with the keyboard up, autosaves on the phone, and offers Keep, Discard with Undo, a Thoughts list, search, and Markdown export of one thought. Notes stay in a local SQLite file on the device. Leaving the app finishes a pending save before the phone can suspend it. Sync and voice are not in this build.
-
 ## Lifecycle
 
 - Invoke opens the panel with the current scratch. Capture does not require a title or destination.
@@ -107,10 +103,11 @@ default**); a saved device that is disconnected falls back to the system default
   "uh", "hmm", "éé", "hã", "euh" or "ähm" are removed with the commas the recognizer
   put around them, without a setting; every other word stays as spoken, including
   "like", "tipo", "maybe" or "talvez". A pause written as "..." or "…" then goes
-  too: before a lowercase word it becomes a space ("vamos ... continuar"), before
-  a capital it becomes a period ("shipped ... Then"), and at the start or end of
-  a line it is removed. A pause after . ? or ! does not add a second mark. An
-  ellipsis in quotes, code, or a path stays. A very short clip that
+  too: it becomes one space before a lowercase word, a capital, a name, an acronym,
+  or "I" ("vamos ... continuar", "abre um ... PR", "so ... I think"), and at the
+  start or end of a line it is removed. The recognizer already punctuates the end
+  of a sentence, so a pause never becomes a period. A pause after . ? or ! does
+  not add a second mark. An ellipsis in quotes, code, or a path stays. A very short clip that
   first decodes blank is retried with leading silence, and the retry is kept only
   when two attempts agree.
 - **Custom Words (both modes):** Settings → Voice → **Custom Words** holds names and terms
@@ -121,12 +118,13 @@ default**); a saved device that is disconnected falls back to the system default
   "bar", "not when"). A dictionary word that already has the term's letters keeps the
   case that was spoken ("Merge" stays Merge). With an empty list transcripts are unchanged.
   The list is stored in the local notes database and included in **Back Up Database…**.
-- **Developer vocabulary (both modes):** A built-in list of 150 programming terms (PR,
+- **Developer vocabulary (both modes):** A built-in list of 115 programming terms (PR,
   pull request, merge, branch, commit, deploy, rebase, Git, API, PostgreSQL, and the rest)
-  is ready for that same on-device pass. It is off until recall is measured on real speech
-  in Portuguese, English, and Spanish, so this list does not change transcripts. It is not
-  stored, not shown in Settings, and has no guessed "sounds like" spellings. A term saved
-  in Custom Words keeps that spelling when it is the same word.
+  is ready for that same on-device pass. Ordinary English words were removed. It is still
+  off until recorded speech is measured in Portuguese, English, and Spanish, so this list
+  does not change transcripts. It is not stored, not shown in Settings, and has no guessed
+  "sounds like" spellings. A term saved in Custom Words keeps that spelling when it is the
+  same word.
 
 ## Integrations
 
@@ -208,7 +206,7 @@ single-line excerpt, right-aligned timestamp. A toggle in the header switches to
 card view that shows a multi-line excerpt of each note; ordering, search, selection
 and keyboard navigation are identical in both views, and the choice is remembered.
 
-Home shows **Older than a week** above that list when a note was never Kept and was created more than seven days ago. The section lists the oldest five and is absent when none qualify, while searching, or after Hide. Hide is stored on this Mac and has no Settings row. Each row offers Keep, Refine, Discard, and Not now. Keep is the same Home Keep action. Refine opens that note in the existing Refine preview and leaves the text unchanged until the suggestion is accepted. Discard registers the same Undo receipt as any other Home discard. Not now stores only that note's id and the next oldest fills the open slot; the text stays in the main list, the row shows the creation time, and a dismissed id stays dismissed.
+Home shows **Older than a week** above that list when a note was never Kept and was created more than seven days ago. The section lists the oldest five and is absent when none qualify, while searching, or after Hide. Hide is stored on this Mac and has no Settings row. While the section is hidden, the Command Palette includes Show Older than a week; choosing it clears that, reloads Home if it is already open, and the section can appear again. Each row offers Keep, Refine, Discard, and Not now. Keep is the same Home Keep action. Refine opens that note in the existing Refine preview and leaves the text unchanged until the suggestion is accepted. Discard registers the same Undo receipt as any other Home discard. Not now stores only that note's id, in dismissal order, and keeps at most 100, dropping the oldest when another is added. The next oldest fills the open slot; the text stays in the main list, the row shows the creation time, and a dismissed id stays dismissed while it remains in that list.
 
 Arrows move within the visible order in both views — by row in the list, by cell in
 the card view; there is no horizontal wrap. Search-field caret editing stays
@@ -237,6 +235,7 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 - **Dictate & Voice Capture:** Requires macOS 15+ on Apple silicon and the opt-in `622.09 MiB` (`~650 MB`) offline speech model. Recordings have a `300 s` (5-minute) cap. Dictate delivers to the field focused when the transcript is ready, which may differ from the one focused when recording began. Paste deliveries are not read back, so a target that ignores `⌘V` receives nothing while the HUD reports Inserted.
 - **Refine:** Requires macOS 26+ on a compatible Mac with Apple Intelligence enabled; may still alter a detail or decline an edit, which is why acceptance is always explicit.
 - **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Custom Words correct only the final transcript text; there is no acoustic vocabulary boosting or pronunciation training.
+- **iPhone:** The RascMobile target in this repository is in development and is not released. It is not part of the Mac download, and there is no App Store, TestFlight, or downloadable iPhone build. The source currently implements a local capture loop: a blank scratch, autosave, Keep, Discard with Undo, Thoughts, search, and Markdown export of one thought, in a SQLite file on the phone. Sync and voice are not implemented yet.
 
 ## Validation boundaries
 

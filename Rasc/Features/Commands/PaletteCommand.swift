@@ -13,6 +13,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     case newScratch
     case findNote
     case openHome
+    case showOlderThanAWeek
     case refine
     case voiceCapture
     case dictate
@@ -45,6 +46,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Search thoughts"
         case .openHome:
             "Open Home"
+        case .showOlderThanAWeek:
+            "Show Older than a week"
         case .refine:
             "Refine"
         case .voiceCapture:
@@ -82,6 +85,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "magnifyingglass"
         case .openHome:
             "house"
+        case .showOlderThanAWeek:
+            "eye"
         case .refine:
             "pencil.line"
         case .voiceCapture:
@@ -103,7 +108,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             ""
         case .copyNote:
             ""
-        case .shareNote, .sendKeptThought, .exportThought, .exportThoughts, .voiceCapture, .dictate:
+        case .shareNote, .sendKeptThought, .exportThought, .exportThoughts, .voiceCapture, .dictate, .showOlderThanAWeek:
             ""
         case .discardNote:
             ""
@@ -171,6 +176,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Searches your local thoughts"
         case .openHome:
             "Opens Rasc Home"
+        case .showOlderThanAWeek:
+            "Shows Older than a week on Home again"
         case .refine:
             "Refines the current note"
         case .voiceCapture:
@@ -189,7 +196,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         hasPersistableContent: Bool,
         canPerformCompletion: Bool,
         includesVoiceCapture: Bool = false,
-        canSendKeptThought: Bool = false
+        canSendKeptThought: Bool = false,
+        includesShowOlderThanAWeek: Bool = false
     ) -> [PaletteCommand] {
         var commands: [PaletteCommand] = []
 
@@ -214,6 +222,11 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             .newScratch,
             .findNote,
             .openHome,
+        ])
+        if includesShowOlderThanAWeek {
+            commands.append(.showOlderThanAWeek)
+        }
+        commands.append(contentsOf: [
             .exportThoughts,
             .refine,
             .keyboardShortcuts,

@@ -243,7 +243,21 @@ struct OverlayStateTests {
 
         session.openCommandPalette()
 
+        #expect(!session.filteredCommands.contains(.showOlderThanAWeek))
         #expect(session.filteredCommands == expectedPaletteCommands(for: session))
+
+        let hidden = ScratchpadSession(
+            repository: fixture.repository,
+            userDefaults: fixture.userDefaults,
+            isReturnSectionHidden: { true }
+        )
+        hidden.openCommandPalette()
+
+        #expect(PaletteCommand.showOlderThanAWeek.title == "Show Older than a week")
+        #expect(hidden.filteredCommands.contains(.showOlderThanAWeek))
+        let home = hidden.filteredCommands.firstIndex(of: .openHome)
+        #expect(hidden.filteredCommands.firstIndex(of: .showOlderThanAWeek) == home.map { $0 + 1 })
+        #expect(hidden.filteredCommands == expectedPaletteCommands(for: hidden, includesShowOlderThanAWeek: true))
     }
 
     @Test
@@ -312,14 +326,18 @@ struct OverlayStateTests {
         #expect(session.commandPaletteKeyFocusRequest == 1)
     }
 
-    private func expectedPaletteCommands(for session: ScratchpadSession) -> [PaletteCommand] {
+    private func expectedPaletteCommands(
+        for session: ScratchpadSession,
+        includesShowOlderThanAWeek: Bool = false
+    ) -> [PaletteCommand] {
         PaletteCommand.availableCommands(
             isKept: session.isActiveNoteKept,
             hasPersistableContent: session.hasPersistableContent,
             canPerformCompletion: session.canPerformThoughtCompletion,
             // The session reads the shared voice-enabled state at render time;
             // match it so the expectation is independent of local preferences.
-            includesVoiceCapture: VoiceCapture.shared.enabled
+            includesVoiceCapture: VoiceCapture.shared.enabled,
+            includesShowOlderThanAWeek: includesShowOlderThanAWeek
         )
     }
 
