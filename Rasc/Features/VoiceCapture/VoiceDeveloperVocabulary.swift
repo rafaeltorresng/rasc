@@ -11,42 +11,42 @@ import RascCore
 /// No aliases: a heard-as spelling is included only when a transcript cites it, and
 /// none of these terms has one. A wrong alias inserts the term by itself.
 /// Terms that rewrite an ordinary word were left out ("end point", "producto",
-/// "quiero", "clon", "crudo", "paginación").
+/// "quiero", "clon", "crudo", "paginación"), along with ordinary English words a
+/// sentence can use without meaning the tool (push, pull, main, build, Go, Swift,
+/// and the rest of that kind).
 enum VoiceDeveloperVocabulary {
     /// Flip only after the false-insertion set stays clean and Parakeet recall is measured.
     static let isEnabled = false
 
-    /// Usual written forms. About 150 terms a person would dictate in a prompt.
+    /// Usual written forms. 115 terms a person would dictate in a prompt.
     static let terms: [String] = [
         // Git and review
         "PR", "pull request", "merge request", "merge", "branch", "commit", "rebase",
         "Git", "GitHub", "GitLab", "Bitbucket",
-        "checkout", "fork", "fetch", "push", "pull", "stash", "tag",
-        "remote", "upstream", "diff", "patch", "squash", "submodule", "worktree",
-        "blame", "amend", "main", "HEAD",
+        "checkout", "upstream", "diff", "squash", "submodule", "worktree",
         // Shipping
-        "deploy", "staging", "release", "feature flag", "environment", "build",
+        "deploy", "staging", "feature flag",
         "pipeline", "artifact", "semver", ".gitignore",
         // Infra
-        "Docker", "Dockerfile", "Kubernetes", "Terraform", "Ansible", "Nginx", "Jenkins", "Helm",
+        "Docker", "Dockerfile", "Kubernetes", "Terraform", "Ansible", "Nginx", "Jenkins",
         "AWS", "GCP", "Azure", "Cloudflare", "Vercel", "Netlify", "Heroku", "Lambda",
         "S3", "DNS", "CDN", "TLS", "SSH", "HTTP", "HTTPS", "CI",
-        "container", "cluster", "pod",
+        "pod",
         // Data and API
         "API", "REST", "GraphQL", "gRPC", "JSON", "YAML", "XML", "CSV", "SQL",
         "PostgreSQL", "MySQL", "SQLite", "Redis", "MongoDB", "Supabase", "Prisma",
-        "schema", "Alembic", "index", "queue", "Kafka", "payload",
+        "Alembic", "Kafka", "payload",
         "JWT", "OAuth", "CORS", "SDK", "CLI", "URL",
         // Languages and tools
-        "TypeScript", "JavaScript", "Python", "Swift", "SwiftUI", "Kotlin", "Rust", "Go", "Java",
-        "React", "Next.js", "Node.js", "npm", "pnpm",
-        "Django", "Flask", "FastAPI", "Rails", "Spring", "Pydantic", "Tailwind",
+        "TypeScript", "JavaScript", "Python", "SwiftUI", "Kotlin",
+        "Next.js", "Node.js", "npm", "pnpm",
+        "Django", "Flask", "FastAPI", "Rails", "Pydantic", "Tailwind",
         "Vite", "ESLint", "Prettier", "pytest", "Playwright", "Xcode",
-        "regex", "async", "await", "monorepo", "refactor", "lint", "boolean", "enum",
+        "regex", "async", "await", "monorepo", "refactor", "lint",
         "stdout", "stderr", "ILIKE", "GRDB", "AppKit",
-        "localhost", "middleware", "breakpoint", "linter", "callback", "deadlock",
-        "replica", "stdin", "UUID", "protobuf", "cron",
-        "Cargo", "Jest", "Cypress", "Sentry", "Cocoa",
+        "localhost", "middleware", "breakpoint", "linter", "deadlock",
+        "stdin", "UUID", "protobuf", "cron",
+        "Cypress",
     ]
 
     /// User terms first. A user term with the same letters replaces the built-in spelling.

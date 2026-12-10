@@ -134,6 +134,36 @@ struct HomeReturnStoreTests {
     }
 
     @Test
+    func dismissKeepsTheHundredMostRecentIdentifiersInDismissalOrder() throws {
+        let (defaults, suite) = try isolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let secret = "weekly look private phrase"
+        let store = HomeReturnStore(userDefaults: defaults)
+        var ids: [UUID] = []
+        ids.reserveCapacity(HomeReturnStore.dismissedIDLimit + 1)
+        for index in 0..<(HomeReturnStore.dismissedIDLimit + 1) {
+            let suffix = String(format: "%012X", 0x200 - index)
+            ids.append(try #require(UUID(uuidString: "00000000-0000-0000-0000-\(suffix)")))
+        }
+
+        for id in ids {
+            store.dismiss(noteID: id)
+        }
+
+        let stored = try #require(defaults.stringArray(forKey: HomeReturnStore.dismissedIDsKey))
+        let kept = ids.dropFirst().map(\.uuidString)
+        #expect(stored == kept)
+        #expect(stored.count == HomeReturnStore.dismissedIDLimit)
+        #expect(stored.allSatisfy { UUID(uuidString: $0) != nil })
+        #expect(!store.dismissedNoteIDs().contains(ids[0]))
+        #expect(store.dismissedNoteIDs() == Set(ids.dropFirst()))
+        #expect(!String(describing: defaults.persistentDomain(forName: suite) ?? [:]).contains(secret))
+
+        store.dismiss(noteID: ids[1])
+        #expect(defaults.stringArray(forKey: HomeReturnStore.dismissedIDsKey) == kept)
+    }
+
+    @Test
     func hidingTheSectionStoresABoolean() throws {
         let (defaults, suite) = try isolatedDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -144,6 +174,10 @@ struct HomeReturnStoreTests {
 
         #expect(store.isSectionHidden)
         #expect(defaults.object(forKey: HomeReturnStore.sectionHiddenKey) as? Bool == true)
+
+        store.showSection()
+        #expect(!store.isSectionHidden)
+        #expect(defaults.object(forKey: HomeReturnStore.sectionHiddenKey) == nil)
     }
 
     private func isolatedDefaults() throws -> (UserDefaults, String) {
@@ -317,6 +351,33 @@ struct HomeReturnSessionTests {
         await session.reloadImmediately()
         #expect(session.returnNotes.isEmpty)
         #expect(!session.showsReturnSection)
+    }
+
+    @Test
+    func showingTheSectionBringsItBackAcrossReloads() async throws {
+        let repository = try makeRepository()
+        _ = try await repository.createScratch(content: "old enough once the clock moves")
+        let (defaults, suite) = try isolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = HomeReturnStore(userDefaults: defaults)
+        let session = HomeSession(
+            repository: repository,
+            returnStore: store,
+            clock: { Date().addingTimeInterval(HomeReturnSelection.minimumAge + 120) }
+        )
+
+        await session.reloadImmediately()
+        #expect(session.showsReturnSection)
+
+        session.hideReturnSection()
+        #expect(!session.showsReturnSection)
+
+        store.showSection()
+        await session.reloadImmediately()
+        #expect(session.showsReturnSection)
+        #expect(session.returnNotes.count == 1)
+        #expect(!store.isSectionHidden)
+        #expect(defaults.object(forKey: HomeReturnStore.sectionHiddenKey) == nil)
     }
 
     @Test

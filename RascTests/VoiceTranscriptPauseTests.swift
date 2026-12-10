@@ -30,22 +30,30 @@ struct VoiceTranscriptPauseTests {
     }
 
     @Test(arguments: [
-        ("shipped ... Then we test", "shipped. Then we test"),
-        ("shipped… Then we test", "shipped. Then we test"),
-        ("SHIPPED ... THEN", "SHIPPED. THEN"),
+        ("shipped ... Then we test", "shipped Then we test"),
+        ("shipped… Then we test", "shipped Then we test"),
+        ("SHIPPED ... THEN", "SHIPPED THEN"),
+        // A pause is a space before a name, an acronym, or "I".
+        ("abre um ... PR", "abre um PR"),
+        ("abre um … PR", "abre um PR"),
+        ("so ... I think", "so I think"),
+        ("so … I think", "so I think"),
+        ("fala com ... Maria agora", "fala com Maria agora"),
+        ("check the ... API first", "check the API first"),
+        ("yes ... I can", "yes I can"),
         // Portuguese and Spanish capitals, including accented ones.
-        ("pronto ... Depois a gente testa", "pronto. Depois a gente testa"),
-        ("sim ... É verdade", "sim. É verdade"),
-        ("ok ... Água na mesa", "ok. Água na mesa"),
-        ("listo ... Ahora seguimos", "listo. Ahora seguimos"),
-        ("hola ... Ángel llegó", "hola. Ángel llegó"),
-        ("listo ... Álvaro viene", "listo. Álvaro viene"),
-        ("vale ... Érika llama", "vale. Érika llama"),
-        ("bien ... Íñigo entra", "bien. Íñigo entra"),
-        ("luego ... Óscar habla", "luego. Óscar habla"),
-        ("pasa ... Úrsula sale", "pasa. Úrsula sale"),
-        ("mira ... Ñandú corre", "mira. Ñandú corre"),
-        ("a ... B ... c", "a. B c"),
+        ("pronto ... Depois a gente testa", "pronto Depois a gente testa"),
+        ("sim ... É verdade", "sim É verdade"),
+        ("ok ... Água na mesa", "ok Água na mesa"),
+        ("listo ... Ahora seguimos", "listo Ahora seguimos"),
+        ("hola ... Ángel llegó", "hola Ángel llegó"),
+        ("listo ... Álvaro viene", "listo Álvaro viene"),
+        ("vale ... Érika llama", "vale Érika llama"),
+        ("bien ... Íñigo entra", "bien Íñigo entra"),
+        ("luego ... Óscar habla", "luego Óscar habla"),
+        ("pasa ... Úrsula sale", "pasa Úrsula sale"),
+        ("mira ... Ñandú corre", "mira Ñandú corre"),
+        ("a ... B ... c", "a B c"),
         ("... Hello", "Hello"),
         ("… Hello", "Hello"),
         ("Uh. ... Then", "Then"),
@@ -53,11 +61,11 @@ struct VoiceTranscriptPauseTests {
         ("Wait? ... Really", "Wait? Really"),
         ("Wait! ... Stop", "Wait! Stop"),
         ("\"Wait.\" ... Then", "\"Wait.\" Then"),
-        ("a ... ... B", "a. B"),
-        ("So, ... Then", "So. Then"),
-        ("- ... Buy", "Buy"),
+        ("a ... ... B", "a B"),
+        ("So, ... Then", "So, Then"),
+        ("- ... Buy", "- Buy"),
     ])
-    func replacesAPauseBeforeACapital(input: String, expected: String) {
+    func turnsAPauseBeforeACapitalIntoASpace(input: String, expected: String) {
         #expect(VoiceTranscriptSanitizer.clean(input) == expected)
     }
 
@@ -173,7 +181,7 @@ struct VoiceTranscriptPauseTests {
 
     @Test func livePreviewUsesTheSamePass() {
         #expect(VoiceCapture.partialTail("vamos ... continuar") == "vamos continuar")
-        #expect(VoiceCapture.partialTail("shipped ... Then we test") == "shipped. Then we test")
+        #expect(VoiceCapture.partialTail("shipped ... Then we test") == "shipped Then we test")
         let long = String(repeating: "word ", count: 40) + "vamos ... continuar"
         let tail = VoiceCapture.partialTail(long)
         #expect(tail.hasPrefix("…"))

@@ -1119,10 +1119,12 @@ enum VoiceTranscriptSanitizer {
     }
 
     /// Drops a pause the recognizer wrote as "..." or "…", after filler removal.
-    /// Before a lowercase word the pause becomes one space, before a capital it
-    /// becomes a period and a space, and at the end of the line it is removed.
-    /// An ellipsis in quotes, backticks, a path, or glued inside a token stays.
-    /// One unmatched quote on the line keeps every ellipsis on that line.
+    /// The pause becomes one space before any letter (a lowercase word, a capital,
+    /// a name, an acronym, or "I"), and at the start or end of the line it is
+    /// removed. The recognizer already punctuates the end of a sentence, so a
+    /// pause never becomes a period. An ellipsis in quotes, backticks, a path,
+    /// or glued inside a token stays. One unmatched quote on the line keeps
+    /// every ellipsis on that line.
     private static func removingPauseMarks(from line: String) -> String {
         guard line.contains("…") || line.contains("...") else { return line }
         let characters = Array(line)
@@ -1141,11 +1143,7 @@ enum VoiceTranscriptSanitizer {
                 let letter = characters[next]
                 if letter.isLetter {
                     while let last = result.last, last.isWhitespace { result.removeLast() }
-                    if letter.isLowercase {
-                        if !result.isEmpty { result.append(" ") }
-                    } else {
-                        appendCapitalBreak(&result)
-                    }
+                    if !result.isEmpty { result.append(" ") }
                     index = next
                     continue
                 }
@@ -1173,32 +1171,6 @@ enum VoiceTranscriptSanitizer {
             }
             cursor = next + mark
         }
-    }
-
-    /// A capital after a pause starts a sentence, without a second period and
-    /// without a period when nothing was said before it.
-    private static func appendCapitalBreak(_ result: inout String) {
-        while result.last?.isWhitespace == true { result.removeLast() }
-        if sentenceAlreadyEnded(result) {
-            result.append(" ")
-            return
-        }
-        if let last = result.last, ",;:-".contains(last) {
-            result.removeLast()
-            while result.last?.isWhitespace == true { result.removeLast() }
-        }
-        guard !result.isEmpty else { return }
-        result.append(". ")
-    }
-
-    private static func sentenceAlreadyEnded(_ result: String) -> Bool {
-        var characters = Array(result)
-        let closers: Set<Character> = ["\"", "'", "”", "’", "»", "`"]
-        while let last = characters.last, closers.contains(last) {
-            characters.removeLast()
-        }
-        guard let last = characters.last else { return false }
-        return ".!?".contains(last)
     }
 
     /// Exactly three ASCII dots, not a longer run, or one Unicode ellipsis

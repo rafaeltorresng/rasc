@@ -247,13 +247,13 @@ can import that same directory through **Choose Model Folder…**.
   `voice_custom_words` table of the local notes database (migration
   `v12_voice_custom_words`), never in preferences or logs.
 
-A built-in developer vocabulary (`VoiceDeveloperVocabulary`, 150 programming terms,
+A built-in developer vocabulary (`VoiceDeveloperVocabulary`, 115 programming terms,
 no aliases) can be merged into that same pass for Voice to Scratchpad and Dictate.
-It is off until recall is measured on recorded speech in Portuguese, English, and
-Spanish. While it is off, only the user's Custom Words run. When it is on, a user
-term with the same letters replaces the built-in spelling. The list is compiled
-into the app: no network, no extra model, and it is not written to the notes
-database, Settings, or logs.
+Ordinary English words were removed. It is still off until recorded speech is
+measured in Portuguese, English, and Spanish. While it is off, only the user's
+Custom Words run. When it is on, a user term with the same letters replaces the
+built-in spelling. The list is compiled into the app: no network, no extra model,
+and it is not written to the notes database, Settings, or logs.
 
 ## Dictate Polish
 
