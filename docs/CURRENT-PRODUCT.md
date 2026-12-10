@@ -55,6 +55,11 @@ default**); a saved device that is disconnected falls back to the system default
   new unfinished thought (`origin = .scratch`) with the caret at the end. Continue writing,
   use Refine, or Keep or Discard with the usual commands; any previous scratch stays
   searchable in Home.
+- **Live text:** while recording, the HUD shows the last words heard (one or two lines,
+  refreshed at most every 500 ms) in place of Listening/Dictating. It is display-only:
+  Dictate never inserts it, it is hidden while Secure Input is active, and on Stop the
+  committed transcript is the same full-recording transcript as without previews.
+  VoiceOver reads it as the HUD's value, refreshed at most every 5 s.
 - **Dictate:** inserts verbatim into the text field that has keyboard focus when the
   transcript is ready, refusing Secure Input / password fields (nothing is inserted or
   copied). Native editors get an Accessibility `AXSelectedText` write, or a
