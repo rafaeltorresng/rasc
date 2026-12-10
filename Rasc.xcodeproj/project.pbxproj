@@ -3,177 +3,16 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 56;
+	objectVersion = 77;
 	objects = {
 
 /* Begin PBXBuildFile section */
-		F40000000000000000000001 /* VoiceModelDownloadProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000010 /* VoiceModelDownloadProtocol.swift */; };
-		F40000000000000000000002 /* VoiceModelDownloadProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000010 /* VoiceModelDownloadProtocol.swift */; };
-		F40000000000000000000003 /* VoiceModelDownloaderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000011 /* VoiceModelDownloaderService.swift */; };
-		F40000000000000000000004 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		F10000000000000000000005 /* VoiceModelManifest.json in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* VoiceModelManifest.json */; };
-		F30000000000000000000005 /* VoiceCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000005 /* VoiceCaptureTests.swift */; };
-		F30000000000000000000017 /* VoiceGlossaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000017 /* VoiceGlossaryTests.swift */; };
-		F30000000000000000000004 /* VoiceCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000004 /* VoiceCaptureView.swift */; };
-		F30000000000000000000003 /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000003 /* VoiceCapture.swift */; };
-		F30000000000000000000002 /* VoiceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002 /* VoiceModel.swift */; };
-		F30000000000000000000016 /* VoiceGlossary.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000016 /* VoiceGlossary.swift */; };
-		F30000000000000000000001 /* VoiceMicrophone.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000001 /* VoiceMicrophone.swift */; };
-		F10000000000000000000001 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000002 /* FluidAudio */; };
-		010000000000000000000001 /* RascApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000001 /* RascApp.swift */; };
-		010000000000000000000002 /* PanelControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000002 /* PanelControllerTests.swift */; };
 		010000000000000000000003 /* KeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000001 /* KeyboardShortcuts */; };
-		010000000000000000000004 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000005 /* AppDelegate.swift */; };
-		010000000000000000000005 /* PanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000006 /* PanelController.swift */; };
-		010000000000000000000006 /* ScratchpadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000007 /* ScratchpadView.swift */; };
-		010000000000000000000008 /* NoteRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000009 /* NoteRepositoryTests.swift */; };
-		010000000000000000000009 /* NoteRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000000A /* NoteRepository.swift */; };
 		01000000000000000000000A /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000002 /* GRDB */; };
 		01000000000000000000000B /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000002 /* GRDB */; };
-		01000000000000000000000C /* AppDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000000B /* AppDatabase.swift */; };
-		01000000000000000000000D /* Note.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000000C /* Note.swift */; };
-		01000000000000000000000E /* ScratchpadSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000000D /* ScratchpadSessionTests.swift */; };
-		01000000000000000000000F /* ActiveNoteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000000E /* ActiveNoteStore.swift */; };
-		010000000000000000000010 /* HistorySearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000000F /* HistorySearchView.swift */; };
-		010000000000000000000011 /* Refinement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000010 /* Refinement.swift */; };
-		010000000000000000000012 /* RefinementProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000011 /* RefinementProvider.swift */; };
-		010000000000000000000013 /* RefinementContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000012 /* RefinementContractTests.swift */; };
-		010000000000000000000014 /* RefinementEvals.v1.json in Resources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000013 /* RefinementEvals.v1.json */; };
-		010000000000000000000015 /* RefinementRevision.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000014 /* RefinementRevision.swift */; };
-		010000000000000000000016 /* RefinementSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000015 /* RefinementSessionTests.swift */; };
-		010000000000000000000017 /* FoundationModelsProviderContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000016 /* FoundationModelsProviderContractTests.swift */; };
-		010000000000000000000018 /* RefinementPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000017 /* RefinementPrompt.swift */; };
-		010000000000000000000019 /* FoundationModelsRefinementProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000018 /* FoundationModelsRefinementProvider.swift */; };
-		010000000000000000000143 /* RefineUncertaintyLossGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000243 /* RefineUncertaintyLossGuard.swift */; };
-		010000000000000000000144 /* RefineUncertaintyLossGuardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000244 /* RefineUncertaintyLossGuardTests.swift */; };
-		010000000000000000000145 /* RefineUncertaintyLossGuardLiveSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000245 /* RefineUncertaintyLossGuardLiveSmokeTests.swift */; };
-		010000000000000000000146 /* RefineOutputGuards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000246 /* RefineOutputGuards.swift */; };
-		010000000000000000000147 /* RefineOutputGuardsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000247 /* RefineOutputGuardsTests.swift */; };
-		01000000000000000000001A /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000019 /* MenuBarController.swift */; };
-		01000000000000000000001B /* LoginItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000001A /* LoginItemController.swift */; };
-		01000000000000000000001C /* WindowFrameStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000001B /* WindowFrameStore.swift */; };
-		010000000000000000000081 /* RascWindowMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000081 /* RascWindowMetrics.swift */; };
-		010000000000000000000082 /* RascWindowPlacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000082 /* RascWindowPlacement.swift */; };
-		01000000000000000000001D /* PaletteCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000001C /* PaletteCommand.swift */; };
-		01000000000000000000001E /* CommandPaletteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000001D /* CommandPaletteView.swift */; };
-		01000000000000000000001F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000001E /* SettingsView.swift */; };
-		010000000000000000000020 /* TransientSurfaceStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000001F /* TransientSurfaceStyle.swift */; };
-		010000000000000000000021 /* OverlayStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000020 /* OverlayStateTests.swift */; };
-		010000000000000000000022 /* LoginItemControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000021 /* LoginItemControllerTests.swift */; };
-		010000000000000000000023 /* PaletteCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000022 /* PaletteCommandTests.swift */; };
-		010000000000000000000024 /* GlobalShortcutMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000023 /* GlobalShortcutMigration.swift */; };
-		010000000000000000000025 /* GlobalShortcutMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000024 /* GlobalShortcutMigrationTests.swift */; };
-		010000000000000000000026 /* ScratchpadPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000025 /* ScratchpadPanel.swift */; };
-		010000000000000000000027 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000026 /* AppSettings.swift */; };
-		010000000000000000000028 /* AppDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000027 /* AppDiagnostics.swift */; };
-		010000000000000000000029 /* AppBootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000028 /* AppBootstrap.swift */; };
-		01000000000000000000002A /* WindowFrameStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000029 /* WindowFrameStoreTests.swift */; };
-		01000000000000000000002B /* OnboardingStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000002B /* OnboardingStep.swift */; };
-		01000000000000000000002C /* OnboardingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000002C /* OnboardingStore.swift */; };
-		01000000000000000000002D /* OnboardingEligibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000002D /* OnboardingEligibility.swift */; };
-		01000000000000000000002E /* OnboardingCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000002E /* OnboardingCoordinator.swift */; };
-		01000000000000000000002F /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000002F /* OnboardingView.swift */; };
-		010000000000000000000030 /* OnboardingWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000030 /* OnboardingWindowController.swift */; };
-		010000000000000000000031 /* OnboardingScratchpadOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000031 /* OnboardingScratchpadOverlay.swift */; };
-		010000000000000000000032 /* GlobalShortcutFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000032 /* GlobalShortcutFormatting.swift */; };
-		010000000000000000000033 /* RascOrb.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000033 /* RascOrb.swift */; };
-		0100000000000000000000A1 /* RascDrawnMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0200000000000000000000A1 /* RascDrawnMark.swift */; };
 		010000000000000000000039 /* ThinkingOrbsKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000003 /* ThinkingOrbsKit */; };
-		010000000000000000000034 /* OnboardingStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000034 /* OnboardingStoreTests.swift */; };
-		010000000000000000000084 /* SparkleUpdaterConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000084 /* SparkleUpdaterConfigurationTests.swift */; };
-		010000000000000000000035 /* OnboardingEligibilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000035 /* OnboardingEligibilityTests.swift */; };
-		010000000000000000000036 /* OnboardingBehaviorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000036 /* OnboardingBehaviorTests.swift */; };
-		010000000000000000000037 /* RascMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000037 /* RascMotion.swift */; };
-		010000000000000000000038 /* ShortcutKeycapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000038 /* ShortcutKeycapView.swift */; };
-		01000000000000000000003A /* ThirdPartyNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000039 /* ThirdPartyNotices.txt */; };
-		01000000000000000000003B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000003A /* Assets.xcassets */; };
-		01000000000000000000003C /* RascLogo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000003B /* RascLogo.swift */; };
-		01000000000000000000003D /* RascSurfaceShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000003C /* RascSurfaceShell.swift */; };
-		010000000000000000000043 /* HomeWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000043 /* HomeWindowController.swift */; };
-		010000000000000000000044 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000044 /* HomeView.swift */; };
-		010000000000000000000045 /* HomeSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000045 /* HomeSession.swift */; };
-		010000000000000000000046 /* HomeTemporalGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000046 /* HomeTemporalGrouping.swift */; };
-		010000000000000000000047 /* HomeTemporalGroupingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000047 /* HomeTemporalGroupingTests.swift */; };
-		010000000000000000000048 /* HomeWindowControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000048 /* HomeWindowControllerTests.swift */; };
-		010000000000000000000049 /* HomeSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000049 /* HomeSessionTests.swift */; };
-		01000000000000000000004A /* SettingsWindowPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000004A /* SettingsWindowPresentation.swift */; };
-		01000000000000000000004B /* SettingsWindowPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000004B /* SettingsWindowPresentationTests.swift */; };
-		01000000000000000000004C /* BetaFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000004C /* BetaFeedback.swift */; };
-		01000000000000000000004D /* BetaFeedbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000004D /* BetaFeedbackTests.swift */; };
-		01000000000000000000004E /* RefineEvalModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000004E /* RefineEvalModels.swift */; };
-		01000000000000000000004F /* ProtectedTokenExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000004F /* ProtectedTokenExtractor.swift */; };
-		010000000000000000000050 /* RefineEvalLanguageAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000050 /* RefineEvalLanguageAnalyzer.swift */; };
-		010000000000000000000051 /* RefineSemanticJudge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000051 /* RefineSemanticJudge.swift */; };
-		010000000000000000000052 /* RefineEvalScorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000052 /* RefineEvalScorer.swift */; };
-		010000000000000000000053 /* RefineEvalDatasetLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000053 /* RefineEvalDatasetLoader.swift */; };
-		010000000000000000000054 /* RefineEvalRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000054 /* RefineEvalRunner.swift */; };
-		010000000000000000000055 /* RefineEvalReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000055 /* RefineEvalReport.swift */; };
-		010000000000000000000056 /* RefineEvalComparator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000056 /* RefineEvalComparator.swift */; };
-		010000000000000000000057 /* RefineEvalCommandLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000057 /* RefineEvalCommandLine.swift */; };
-		0B00000000000000000000C2 /* VoiceEvalCommandLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000C1 /* VoiceEvalCommandLine.swift */; };
-		0B00000000000000000000C4 /* EfficiencyBenchmarkCommandLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000C3 /* EfficiencyBenchmarkCommandLine.swift */; };
-		010000000000000000000059 /* RefineLanguageDetection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000059 /* RefineLanguageDetection.swift */; };
-		01000000000000000000005A /* RefineLanguagePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000005A /* RefineLanguagePolicy.swift */; };
-		01000000000000000000005B /* RefineLanguageResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000005B /* RefineLanguageResolver.swift */; };
-		01000000000000000000006E /* RefineLanguageResolverV1.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000006E /* RefineLanguageResolverV1.swift */; };
-		01000000000000000000005C /* RefineLanguageValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000005C /* RefineLanguageValidator.swift */; };
-		010000000000000000000071 /* RefineIndependentLanguageAssessment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000071 /* RefineIndependentLanguageAssessment.swift */; };
-		010000000000000000000075 /* RefineLanguageSourceEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000072 /* RefineLanguageSourceEvidence.swift */; };
-		010000000000000000000076 /* RefineUnresolvedLanguageGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000073 /* RefineUnresolvedLanguageGuard.swift */; };
-		010000000000000000000077 /* RefinementImplementationBaseline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000074 /* RefinementImplementationBaseline.swift */; };
-		010000000000000000000078 /* RefineLanguageSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000075 /* RefineLanguageSettingsStore.swift */; };
-		010000000000000000000079 /* RefineSupportedLocales.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000076 /* RefineSupportedLocales.swift */; };
-		01000000000000000000007A /* RefineLanguagePreferenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000077 /* RefineLanguagePreferenceTests.swift */; };
-		010000000000000000000080 /* AppThemeSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000080 /* AppThemeSettingsTests.swift */; };
-		01000000000000000000007B /* AppReliabilityLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000078 /* AppReliabilityLifecycleTests.swift */; };
-		01000000000000000000007C /* AppReliabilityScaleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000079 /* AppReliabilityScaleTests.swift */; };
-		01000000000000000000007D /* HomeLifecycleGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000007D /* HomeLifecycleGrouping.swift */; };
-		01000000000000000000007E /* NoteHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000007E /* NoteHandoff.swift */; };
-		B70000000000000000000001 /* ExternalCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70000000000000000000011 /* ExternalCommands.swift */; };
-		B70000000000000000000002 /* RascAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70000000000000000000012 /* RascAppIntents.swift */; };
-		01000000000000000000007F /* ThoughtCompletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000007F /* ThoughtCompletionTests.swift */; };
-		010000000000000000000083 /* QualitySprintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000083 /* QualitySprintTests.swift */; };
-		010000000000000000000058 /* RefineReliabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000058 /* RefineReliabilityTests.swift */; };
-		01000000000000000000005D /* RefineLanguageContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000005D /* RefineLanguageContractTests.swift */; };
-		01000000000000000000005E /* RefinementLanguageTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000005E /* RefinementLanguageTrace.swift */; };
-		01000000000000000000005F /* RefineEvalIndependentLanguageAssessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000005F /* RefineEvalIndependentLanguageAssessor.swift */; };
-		010000000000000000000060 /* RefineEvalLanguageDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000060 /* RefineEvalLanguageDiagnostics.swift */; };
-		010000000000000000000061 /* RefineAdjudicationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000061 /* RefineAdjudicationModels.swift */; };
-		010000000000000000000062 /* RefineAdjudicationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000062 /* RefineAdjudicationStore.swift */; };
-		010000000000000000000063 /* RefinePriorityQueueBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000063 /* RefinePriorityQueueBuilder.swift */; };
-		010000000000000000000064 /* RefineCorpusCorrector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000064 /* RefineCorpusCorrector.swift */; };
-		010000000000000000000065 /* RefineEvalLanguageBehaviorMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000065 /* RefineEvalLanguageBehaviorMetrics.swift */; };
-		010000000000000000000066 /* RefineReviewCommandLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000066 /* RefineReviewCommandLine.swift */; };
-		010000000000000000000067 /* RefineAdjudicationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000067 /* RefineAdjudicationTests.swift */; };
-		010000000000000000000068 /* RefineReviewPayloadBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000068 /* RefineReviewPayloadBuilder.swift */; };
-		010000000000000000000069 /* RefineProtectedLiteralValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000069 /* RefineProtectedLiteralValidator.swift */; };
-		01000000000000000000006A /* RefinementSelectionDuplicateContextGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000006A /* RefinementSelectionDuplicateContextGuard.swift */; };
-		01000000000000000000006B /* RefineEvalLanguageResolverCandidate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000006B /* RefineEvalLanguageResolverCandidate.swift */; };
-		01000000000000000000006C /* RefineEvalLanguageResolverBenchmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000006C /* RefineEvalLanguageResolverBenchmark.swift */; };
-		01000000000000000000006D /* RefineEvalLanguageResolverCommandLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02000000000000000000006D /* RefineEvalLanguageResolverCommandLine.swift */; };
-		A10000000000000000000001 /* ScratchpadSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* ScratchpadSession.swift */; };
-		A10000000000000000000003 /* DiscardUndoRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* DiscardUndoRegistration.swift */; };
-		010000000000000000000090 /* ThemeSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000090 /* ThemeSettings.swift */; };
-		0100000000000000000000F1 /* RascSwatchPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0200000000000000000000F1 /* RascSwatchPicker.swift */; };
-		010000000000000000000091 /* SearchMatchHighlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000091 /* SearchMatchHighlight.swift */; };
-		010000000000000000000092 /* WordDiff.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000092 /* WordDiff.swift */; };
-		010000000000000000000093 /* SearchMatchHighlightTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000093 /* SearchMatchHighlightTests.swift */; };
-		010000000000000000000094 /* WordDiffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000094 /* WordDiffTests.swift */; };
-		010000000000000000000095 /* ThemeSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000095 /* ThemeSettingsTests.swift */; };
-		010000000000000000000096 /* HomeViewModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000096 /* HomeViewModeTests.swift */; };
-		010000000000000000000097 /* HomeViewMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000097 /* HomeViewMode.swift */; };
-		010000000000000000000098 /* HomeSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000098 /* HomeSnapshotTests.swift */; };
-		010000000000000000000099 /* RefinePreviewModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000099 /* RefinePreviewModeTests.swift */; };
-		EE0000000000000000000001 /* NoteExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0000000000000000000001 /* NoteExport.swift */; };
-		EE0000000000000000000002 /* NoteExportFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0000000000000000000002 /* NoteExportFiles.swift */; };
-		EE0000000000000000000003 /* NoteExportController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0000000000000000000003 /* NoteExportController.swift */; };
-		EE0000000000000000000004 /* NoteExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0000000000000000000004 /* NoteExportTests.swift */; };
-		B70000000000000000000003 /* ExternalCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70000000000000000000013 /* ExternalCommandTests.swift */; };
-		0B00000000000000000000A2 /* ModifierShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000A1 /* ModifierShortcut.swift */; };
-		0B00000000000000000000A4 /* ModifierShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000A3 /* ModifierShortcutTests.swift */; };
-		0B00000000000000000000B2 /* VoiceTextInsertion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000B1 /* VoiceTextInsertion.swift */; };
-		0B00000000000000000000D2 /* UnifiedShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000D1 /* UnifiedShortcuts.swift */; };
-		0B00000000000000000000D4 /* UnifiedShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B00000000000000000000D3 /* UnifiedShortcutTests.swift */; };
+		F10000000000000000000001 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000002 /* FluidAudio */; };
+		F40000000000000000000004 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -208,175 +47,80 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		F40000000000000000000010 /* VoiceModelDownloadProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceModelDownloadProtocol.swift; sourceTree = SOURCE_ROOT; };
-		F40000000000000000000011 /* VoiceModelDownloaderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceModelDownloaderService.swift; sourceTree = "<group>"; };
-		F40000000000000000000012 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		F40000000000000000000013 /* VoiceModelDownloader.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VoiceModelDownloader.entitlements; sourceTree = "<group>"; };
-		F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */ = {isa = PBXFileReference; explicitFileType = wrapper.xpc-service; includeInIndex = 0; path = com.rafaeltorres.rasc.VoiceModelDownloader.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
-		F10000000000000000000004 /* VoiceModelManifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Rasc/Resources/VoiceModelManifest.json; sourceTree = SOURCE_ROOT; };
-		F20000000000000000000005 /* VoiceCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCaptureTests.swift; sourceTree = "<group>"; };
-		F20000000000000000000017 /* VoiceGlossaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceGlossaryTests.swift; sourceTree = "<group>"; };
-		F20000000000000000000004 /* VoiceCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceCaptureView.swift; sourceTree = SOURCE_ROOT; };
-		F20000000000000000000003 /* VoiceCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceCapture.swift; sourceTree = SOURCE_ROOT; };
-		F20000000000000000000002 /* VoiceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceModel.swift; sourceTree = SOURCE_ROOT; };
-		F20000000000000000000016 /* VoiceGlossary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceGlossary.swift; sourceTree = SOURCE_ROOT; };
-		F20000000000000000000001 /* VoiceMicrophone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceMicrophone.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000001 /* RascApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/App/RascApp.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000002 /* PanelControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelControllerTests.swift; sourceTree = "<group>"; };
 		020000000000000000000003 /* Rasc.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Rasc.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		020000000000000000000004 /* RascTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RascTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		020000000000000000000005 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/App/AppDelegate.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000006 /* PanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/PanelController.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000007 /* ScratchpadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Scratchpad/ScratchpadView.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000009 /* NoteRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteRepositoryTests.swift; sourceTree = "<group>"; };
-		02000000000000000000000A /* NoteRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Data/NoteRepository.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000000B /* AppDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Data/AppDatabase.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000000C /* Note.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Domain/Note.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000000D /* ScratchpadSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScratchpadSessionTests.swift; sourceTree = "<group>"; };
-		02000000000000000000000E /* ActiveNoteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Data/ActiveNoteStore.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000000F /* HistorySearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Search/HistorySearchView.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000010 /* Refinement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Domain/Refinement.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000011 /* RefinementProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefinementProvider.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000012 /* RefinementContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefinementContractTests.swift; sourceTree = "<group>"; };
-		020000000000000000000013 /* RefinementEvals.v1.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Fixtures/RefinementEvals.v1.json; sourceTree = "<group>"; };
-		020000000000000000000014 /* RefinementRevision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Domain/RefinementRevision.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000015 /* RefinementSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefinementSessionTests.swift; sourceTree = "<group>"; };
-		020000000000000000000016 /* FoundationModelsProviderContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundationModelsProviderContractTests.swift; sourceTree = "<group>"; };
-		020000000000000000000017 /* RefinementPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefinementPrompt.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000018 /* FoundationModelsRefinementProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/FoundationModelsRefinementProvider.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000243 /* RefineUncertaintyLossGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineUncertaintyLossGuard.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000244 /* RefineUncertaintyLossGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefineUncertaintyLossGuardTests.swift; sourceTree = "<group>"; };
-		020000000000000000000245 /* RefineUncertaintyLossGuardLiveSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefineUncertaintyLossGuardLiveSmokeTests.swift; sourceTree = "<group>"; };
-		020000000000000000000246 /* RefineOutputGuards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineOutputGuards.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000247 /* RefineOutputGuardsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefineOutputGuardsTests.swift; sourceTree = "<group>"; };
-		020000000000000000000019 /* MenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/MenuBarController.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000001A /* LoginItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/LoginItemController.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000001B /* WindowFrameStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/WindowFrameStore.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000081 /* RascWindowMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/RascWindowMetrics.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000082 /* RascWindowPlacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/RascWindowPlacement.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000001C /* PaletteCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Commands/PaletteCommand.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000001D /* CommandPaletteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Commands/CommandPaletteView.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000001E /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Settings/SettingsView.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000001F /* TransientSurfaceStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/UI/TransientSurfaceStyle.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000020 /* OverlayStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayStateTests.swift; sourceTree = "<group>"; };
-		020000000000000000000021 /* LoginItemControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemControllerTests.swift; sourceTree = "<group>"; };
-		020000000000000000000022 /* PaletteCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaletteCommandTests.swift; sourceTree = "<group>"; };
-		020000000000000000000023 /* GlobalShortcutMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/GlobalShortcutMigration.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000024 /* GlobalShortcutMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalShortcutMigrationTests.swift; sourceTree = "<group>"; };
-		020000000000000000000025 /* ScratchpadPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/ScratchpadPanel.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000026 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Settings/AppSettings.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000027 /* AppDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/AppDiagnostics.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000028 /* AppBootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/AppBootstrap.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000029 /* WindowFrameStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowFrameStoreTests.swift; sourceTree = "<group>"; };
-		02000000000000000000002A /* Rasc.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Rasc/Rasc.entitlements; sourceTree = SOURCE_ROOT; };
-		A20000000000000000000002 /* Rasc.debug.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Rasc/Rasc.debug.entitlements; sourceTree = SOURCE_ROOT; };
-		A2000000000000000000000E /* Rasc.sparkle.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Rasc/Rasc.sparkle.entitlements; sourceTree = SOURCE_ROOT; };
-		02000000000000000000002B /* OnboardingStep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Onboarding/OnboardingStep.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000002C /* OnboardingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Onboarding/OnboardingStore.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000002D /* OnboardingEligibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Onboarding/OnboardingEligibility.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000002E /* OnboardingCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Onboarding/OnboardingCoordinator.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000002F /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Onboarding/OnboardingView.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000030 /* OnboardingWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Onboarding/OnboardingWindowController.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000031 /* OnboardingScratchpadOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Onboarding/OnboardingScratchpadOverlay.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000032 /* GlobalShortcutFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/GlobalShortcutFormatting.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000033 /* RascOrb.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/UI/RascOrb.swift; sourceTree = SOURCE_ROOT; };
-		0200000000000000000000A1 /* RascDrawnMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/UI/RascDrawnMark.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000034 /* OnboardingStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingStoreTests.swift; sourceTree = "<group>"; };
-		020000000000000000000084 /* SparkleUpdaterConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparkleUpdaterConfigurationTests.swift; sourceTree = "<group>"; };
-		020000000000000000000035 /* OnboardingEligibilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingEligibilityTests.swift; sourceTree = "<group>"; };
-		020000000000000000000036 /* OnboardingBehaviorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingBehaviorTests.swift; sourceTree = "<group>"; };
-		020000000000000000000037 /* RascMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/UI/RascMotion.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000038 /* ShortcutKeycapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/UI/ShortcutKeycapView.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000039 /* ThirdPartyNotices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Rasc/Resources/ThirdPartyNotices.txt; sourceTree = SOURCE_ROOT; };
-		02000000000000000000003A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Rasc/Resources/Assets.xcassets; sourceTree = SOURCE_ROOT; };
-		02000000000000000000003B /* RascLogo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/UI/RascLogo.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000003C /* RascSurfaceShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/UI/RascSurfaceShell.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000043 /* HomeWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Home/HomeWindowController.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000044 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Home/HomeView.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000045 /* HomeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Home/HomeSession.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000046 /* HomeTemporalGrouping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Home/HomeTemporalGrouping.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000047 /* HomeTemporalGroupingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeTemporalGroupingTests.swift; sourceTree = "<group>"; };
-		020000000000000000000048 /* HomeWindowControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWindowControllerTests.swift; sourceTree = "<group>"; };
-		020000000000000000000049 /* HomeSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeSessionTests.swift; sourceTree = "<group>"; };
-		02000000000000000000004A /* SettingsWindowPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/SettingsWindowPresentation.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000004B /* SettingsWindowPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowPresentationTests.swift; sourceTree = "<group>"; };
-		02000000000000000000004C /* BetaFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/BetaFeedback.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000004D /* BetaFeedbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BetaFeedbackTests.swift; sourceTree = "<group>"; };
-		02000000000000000000004E /* RefineEvalModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalModels.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000004F /* ProtectedTokenExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/ProtectedTokenExtractor.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000050 /* RefineEvalLanguageAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalLanguageAnalyzer.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000051 /* RefineSemanticJudge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineSemanticJudge.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000052 /* RefineEvalScorer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalScorer.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000053 /* RefineEvalDatasetLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalDatasetLoader.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000054 /* RefineEvalRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalRunner.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000055 /* RefineEvalReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalReport.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000056 /* RefineEvalComparator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalComparator.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000057 /* RefineEvalCommandLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalCommandLine.swift; sourceTree = SOURCE_ROOT; };
-		0B00000000000000000000C1 /* VoiceEvalCommandLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/VoiceCapture/VoiceEvalCommandLine.swift; sourceTree = SOURCE_ROOT; };
-		0B00000000000000000000C3 /* EfficiencyBenchmarkCommandLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/Efficiency/EfficiencyBenchmarkCommandLine.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000059 /* RefineLanguageDetection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineLanguageDetection.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000005A /* RefineLanguagePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineLanguagePolicy.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000005B /* RefineLanguageResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineLanguageResolver.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000006E /* RefineLanguageResolverV1.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineLanguageResolverV1.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000005C /* RefineLanguageValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineLanguageValidator.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000071 /* RefineIndependentLanguageAssessment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineIndependentLanguageAssessment.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000072 /* RefineLanguageSourceEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineLanguageSourceEvidence.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000073 /* RefineUnresolvedLanguageGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineUnresolvedLanguageGuard.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000074 /* RefinementImplementationBaseline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefinementImplementationBaseline.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000075 /* RefineLanguageSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Settings/RefineLanguageSettingsStore.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000076 /* RefineSupportedLocales.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineSupportedLocales.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000077 /* RefineLanguagePreferenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefineLanguagePreferenceTests.swift; sourceTree = "<group>"; };
-		020000000000000000000080 /* AppThemeSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppThemeSettingsTests.swift; sourceTree = "<group>"; };
-		020000000000000000000078 /* AppReliabilityLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReliabilityLifecycleTests.swift; sourceTree = "<group>"; };
-		020000000000000000000079 /* AppReliabilityScaleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReliabilityScaleTests.swift; sourceTree = "<group>"; };
-		02000000000000000000007D /* HomeLifecycleGrouping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Home/HomeLifecycleGrouping.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000007E /* NoteHandoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/NoteHandoff.swift; sourceTree = SOURCE_ROOT; };
-		B70000000000000000000011 /* ExternalCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/ExternalCommands.swift; sourceTree = SOURCE_ROOT; };
-		B70000000000000000000012 /* RascAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/App/RascAppIntents.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000007F /* ThoughtCompletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThoughtCompletionTests.swift; sourceTree = "<group>"; };
-		020000000000000000000083 /* QualitySprintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QualitySprintTests.swift; sourceTree = "<group>"; };
-		020000000000000000000058 /* RefineReliabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefineReliabilityTests.swift; sourceTree = "<group>"; };
-		02000000000000000000005D /* RefineLanguageContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefineLanguageContractTests.swift; sourceTree = "<group>"; };
-		02000000000000000000005E /* RefinementLanguageTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Domain/RefinementLanguageTrace.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000005F /* RefineEvalIndependentLanguageAssessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalIndependentLanguageAssessor.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000060 /* RefineEvalLanguageDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalLanguageDiagnostics.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000061 /* RefineAdjudicationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineAdjudicationModels.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000062 /* RefineAdjudicationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineAdjudicationStore.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000063 /* RefinePriorityQueueBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefinePriorityQueueBuilder.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000064 /* RefineCorpusCorrector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineCorpusCorrector.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000065 /* RefineEvalLanguageBehaviorMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalLanguageBehaviorMetrics.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000066 /* RefineReviewCommandLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineReviewCommandLine.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000067 /* RefineAdjudicationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefineAdjudicationTests.swift; sourceTree = "<group>"; };
-		020000000000000000000068 /* RefineReviewPayloadBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineReviewPayloadBuilder.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000069 /* RefineProtectedLiteralValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/AI/RefineProtectedLiteralValidator.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000006A /* RefinementSelectionDuplicateContextGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Domain/RefinementSelectionDuplicateContextGuard.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000006B /* RefineEvalLanguageResolverCandidate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalLanguageResolverCandidate.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000006C /* RefineEvalLanguageResolverBenchmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalLanguageResolverBenchmark.swift; sourceTree = SOURCE_ROOT; };
-		02000000000000000000006D /* RefineEvalLanguageResolverCommandLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Eval/RefineReliability/RefineEvalLanguageResolverCommandLine.swift; sourceTree = SOURCE_ROOT; };
-		A20000000000000000000001 /* ScratchpadSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Scratchpad/ScratchpadSession.swift; sourceTree = SOURCE_ROOT; };
-		A20000000000000000000003 /* DiscardUndoRegistration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/DiscardUndoRegistration.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000090 /* ThemeSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Settings/ThemeSettings.swift; sourceTree = SOURCE_ROOT; };
-		0200000000000000000000F1 /* RascSwatchPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Settings/RascSwatchPicker.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000091 /* SearchMatchHighlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/UI/SearchMatchHighlight.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000092 /* WordDiff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/UI/WordDiff.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000093 /* SearchMatchHighlightTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchMatchHighlightTests.swift; sourceTree = "<group>"; };
-		020000000000000000000094 /* WordDiffTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordDiffTests.swift; sourceTree = "<group>"; };
-		020000000000000000000095 /* ThemeSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeSettingsTests.swift; sourceTree = "<group>"; };
-		020000000000000000000096 /* HomeViewModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewModeTests.swift; sourceTree = "<group>"; };
-		020000000000000000000097 /* HomeViewMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/Home/HomeViewMode.swift; sourceTree = SOURCE_ROOT; };
-		020000000000000000000098 /* HomeSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeSnapshotTests.swift; sourceTree = "<group>"; };
-		020000000000000000000099 /* RefinePreviewModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefinePreviewModeTests.swift; sourceTree = "<group>"; };
-		EF0000000000000000000001 /* NoteExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Domain/NoteExport.swift; sourceTree = SOURCE_ROOT; };
-		EF0000000000000000000002 /* NoteExportFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/NoteExportFiles.swift; sourceTree = SOURCE_ROOT; };
-		EF0000000000000000000003 /* NoteExportController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/NoteExportController.swift; sourceTree = SOURCE_ROOT; };
-		EF0000000000000000000004 /* NoteExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteExportTests.swift; sourceTree = "<group>"; };
-		B70000000000000000000013 /* ExternalCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalCommandTests.swift; sourceTree = "<group>"; };
-		0B00000000000000000000A1 /* ModifierShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/ModifierShortcut.swift; sourceTree = SOURCE_ROOT; };
-		0B00000000000000000000A3 /* ModifierShortcutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModifierShortcutTests.swift; sourceTree = "<group>"; };
-		0B00000000000000000000B1 /* VoiceTextInsertion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/VoiceTextInsertion.swift; sourceTree = SOURCE_ROOT; };
-		0B00000000000000000000D1 /* UnifiedShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Platform/UnifiedShortcuts.swift; sourceTree = SOURCE_ROOT; };
-		0B00000000000000000000D3 /* UnifiedShortcutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedShortcutTests.swift; sourceTree = "<group>"; };
+		F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */ = {isa = PBXFileReference; explicitFileType = wrapper.xpc-service; includeInIndex = 0; path = com.rafaeltorres.rasc.VoiceModelDownloader.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		E20000000000000000000001 /* Exceptions for "Rasc" folder in "Rasc" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				Rasc.debug.entitlements,
+				Rasc.entitlements,
+				Rasc.sparkle.entitlements,
+				Resources/Brand/rasc-symbol-master.png,
+				Resources/Brand/rasc-twin-fish-master.png,
+			);
+			target = 080000000000000000000001 /* Rasc */;
+		};
+		E20000000000000000000002 /* Exceptions for "VoiceModelDownloader" folder in "VoiceModelDownloader" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				VoiceModelDownloader.entitlements,
+			);
+			target = F40000000000000000000020 /* VoiceModelDownloader */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
+		E30000000000000000000001 /* Exceptions for "Rasc" folder in "Compile Sources" phase from "VoiceModelDownloader" target */ = {
+			isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
+			buildPhase = F40000000000000000000017 /* Sources */;
+			membershipExceptions = (
+				Features/VoiceCapture/VoiceModelDownloadProtocol.swift,
+			);
+		};
+/* End PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		050000000000000000000002 /* Rasc */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E20000000000000000000001 /* Exceptions for "Rasc" folder in "Rasc" target */,
+				E30000000000000000000001 /* Exceptions for "Rasc" folder in "Compile Sources" phase from "VoiceModelDownloader" target */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Rasc;
+			sourceTree = "<group>";
+		};
+		050000000000000000000003 /* RascTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = RascTests;
+			sourceTree = "<group>";
+		};
+		F40000000000000000000015 /* VoiceModelDownloader */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E20000000000000000000002 /* Exceptions for "VoiceModelDownloader" folder in "VoiceModelDownloader" target */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = VoiceModelDownloader;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		040000000000000000000001 /* Frameworks */ = {
@@ -418,192 +162,6 @@
 			);
 			sourceTree = "<group>";
 		};
-		050000000000000000000002 /* Rasc */ = {
-			isa = PBXGroup;
-			children = (
-				02000000000000000000002A /* Rasc.entitlements */,
-				A2000000000000000000000E /* Rasc.sparkle.entitlements */,
-				A20000000000000000000002 /* Rasc.debug.entitlements */,
-				020000000000000000000001 /* RascApp.swift */,
-				020000000000000000000005 /* AppDelegate.swift */,
-				F20000000000000000000004 /* VoiceCaptureView.swift */,
-				F20000000000000000000003 /* VoiceCapture.swift */,
-				F20000000000000000000002 /* VoiceModel.swift */,
-				F20000000000000000000016 /* VoiceGlossary.swift */,
-				F40000000000000000000010 /* VoiceModelDownloadProtocol.swift */,
-				F20000000000000000000001 /* VoiceMicrophone.swift */,
-				020000000000000000000006 /* PanelController.swift */,
-				020000000000000000000007 /* ScratchpadView.swift */,
-				A20000000000000000000001 /* ScratchpadSession.swift */,
-                A20000000000000000000003 /* DiscardUndoRegistration.swift */,
-				020000000000000000000019 /* MenuBarController.swift */,
-				02000000000000000000001A /* LoginItemController.swift */,
-				02000000000000000000001B /* WindowFrameStore.swift */,
-				020000000000000000000081 /* RascWindowMetrics.swift */,
-				020000000000000000000082 /* RascWindowPlacement.swift */,
-				02000000000000000000001C /* PaletteCommand.swift */,
-				02000000000000000000001D /* CommandPaletteView.swift */,
-				02000000000000000000001E /* SettingsView.swift */,
-				020000000000000000000026 /* AppSettings.swift */,
-				020000000000000000000075 /* RefineLanguageSettingsStore.swift */,
-				020000000000000000000027 /* AppDiagnostics.swift */,
-				020000000000000000000028 /* AppBootstrap.swift */,
-				02000000000000000000001F /* TransientSurfaceStyle.swift */,
-				020000000000000000000097 /* HomeViewMode.swift */,
-				020000000000000000000090 /* ThemeSettings.swift */,
-				0200000000000000000000F1 /* RascSwatchPicker.swift */,
-				020000000000000000000091 /* SearchMatchHighlight.swift */,
-				020000000000000000000092 /* WordDiff.swift */,
-				020000000000000000000023 /* GlobalShortcutMigration.swift */,
-				020000000000000000000025 /* ScratchpadPanel.swift */,
-				02000000000000000000000A /* NoteRepository.swift */,
-				02000000000000000000000B /* AppDatabase.swift */,
-				02000000000000000000000C /* Note.swift */,
-				EF0000000000000000000001 /* NoteExport.swift */,
-				02000000000000000000000E /* ActiveNoteStore.swift */,
-				02000000000000000000000F /* HistorySearchView.swift */,
-				020000000000000000000010 /* Refinement.swift */,
-				02000000000000000000006A /* RefinementSelectionDuplicateContextGuard.swift */,
-				02000000000000000000005E /* RefinementLanguageTrace.swift */,
-				020000000000000000000011 /* RefinementProvider.swift */,
-				020000000000000000000014 /* RefinementRevision.swift */,
-				020000000000000000000017 /* RefinementPrompt.swift */,
-				020000000000000000000059 /* RefineLanguageDetection.swift */,
-				02000000000000000000005A /* RefineLanguagePolicy.swift */,
-				02000000000000000000005B /* RefineLanguageResolver.swift */,
-				02000000000000000000006E /* RefineLanguageResolverV1.swift */,
-				02000000000000000000005C /* RefineLanguageValidator.swift */,
-				020000000000000000000071 /* RefineIndependentLanguageAssessment.swift */,
-				020000000000000000000072 /* RefineLanguageSourceEvidence.swift */,
-				020000000000000000000073 /* RefineUnresolvedLanguageGuard.swift */,
-				020000000000000000000074 /* RefinementImplementationBaseline.swift */,
-				020000000000000000000076 /* RefineSupportedLocales.swift */,
-				020000000000000000000018 /* FoundationModelsRefinementProvider.swift */,
-				020000000000000000000243 /* RefineUncertaintyLossGuard.swift */,
-				020000000000000000000246 /* RefineOutputGuards.swift */,
-				020000000000000000000069 /* RefineProtectedLiteralValidator.swift */,
-				02000000000000000000002B /* OnboardingStep.swift */,
-				02000000000000000000002C /* OnboardingStore.swift */,
-				02000000000000000000002D /* OnboardingEligibility.swift */,
-				02000000000000000000002E /* OnboardingCoordinator.swift */,
-				02000000000000000000002F /* OnboardingView.swift */,
-				020000000000000000000030 /* OnboardingWindowController.swift */,
-				020000000000000000000031 /* OnboardingScratchpadOverlay.swift */,
-				020000000000000000000032 /* GlobalShortcutFormatting.swift */,
-				0B00000000000000000000A1 /* ModifierShortcut.swift */,
-				0B00000000000000000000B1 /* VoiceTextInsertion.swift */,
-				0B00000000000000000000D1 /* UnifiedShortcuts.swift */,
-				020000000000000000000033 /* RascOrb.swift */,
-				0200000000000000000000A1 /* RascDrawnMark.swift */,
-				020000000000000000000037 /* RascMotion.swift */,
-				02000000000000000000003C /* RascSurfaceShell.swift */,
-				020000000000000000000038 /* ShortcutKeycapView.swift */,
-				020000000000000000000039 /* ThirdPartyNotices.txt */,
-				02000000000000000000003A /* Assets.xcassets */,
-				F10000000000000000000004 /* VoiceModelManifest.json */,
-				02000000000000000000003B /* RascLogo.swift */,
-				020000000000000000000043 /* HomeWindowController.swift */,
-				020000000000000000000044 /* HomeView.swift */,
-				020000000000000000000045 /* HomeSession.swift */,
-				020000000000000000000046 /* HomeTemporalGrouping.swift */,
-				02000000000000000000007D /* HomeLifecycleGrouping.swift */,
-				02000000000000000000004A /* SettingsWindowPresentation.swift */,
-				02000000000000000000004C /* BetaFeedback.swift */,
-				02000000000000000000007E /* NoteHandoff.swift */,
-				B70000000000000000000011 /* ExternalCommands.swift */,
-				B70000000000000000000012 /* RascAppIntents.swift */,
-				EF0000000000000000000003 /* NoteExportController.swift */,
-				EF0000000000000000000002 /* NoteExportFiles.swift */,
-				02000000000000000000004E /* RefineEvalModels.swift */,
-				02000000000000000000004F /* ProtectedTokenExtractor.swift */,
-				020000000000000000000050 /* RefineEvalLanguageAnalyzer.swift */,
-				020000000000000000000051 /* RefineSemanticJudge.swift */,
-				020000000000000000000052 /* RefineEvalScorer.swift */,
-				020000000000000000000053 /* RefineEvalDatasetLoader.swift */,
-				020000000000000000000054 /* RefineEvalRunner.swift */,
-				020000000000000000000055 /* RefineEvalReport.swift */,
-				020000000000000000000056 /* RefineEvalComparator.swift */,
-				020000000000000000000057 /* RefineEvalCommandLine.swift */,
-				0B00000000000000000000C1 /* VoiceEvalCommandLine.swift */,
-				0B00000000000000000000C3 /* EfficiencyBenchmarkCommandLine.swift */,
-				02000000000000000000005F /* RefineEvalIndependentLanguageAssessor.swift */,
-				020000000000000000000060 /* RefineEvalLanguageDiagnostics.swift */,
-				020000000000000000000061 /* RefineAdjudicationModels.swift */,
-				020000000000000000000062 /* RefineAdjudicationStore.swift */,
-				020000000000000000000063 /* RefinePriorityQueueBuilder.swift */,
-				020000000000000000000064 /* RefineCorpusCorrector.swift */,
-				020000000000000000000065 /* RefineEvalLanguageBehaviorMetrics.swift */,
-				020000000000000000000066 /* RefineReviewCommandLine.swift */,
-				020000000000000000000068 /* RefineReviewPayloadBuilder.swift */,
-				02000000000000000000006B /* RefineEvalLanguageResolverCandidate.swift */,
-				02000000000000000000006C /* RefineEvalLanguageResolverBenchmark.swift */,
-				02000000000000000000006D /* RefineEvalLanguageResolverCommandLine.swift */,
-			);
-			name = Rasc;
-			sourceTree = "<group>";
-		};
-		050000000000000000000003 /* RascTests */ = {
-			isa = PBXGroup;
-			children = (
-				020000000000000000000002 /* PanelControllerTests.swift */,
-				020000000000000000000009 /* NoteRepositoryTests.swift */,
-				F20000000000000000000005 /* VoiceCaptureTests.swift */,
-				F20000000000000000000017 /* VoiceGlossaryTests.swift */,
-				02000000000000000000000D /* ScratchpadSessionTests.swift */,
-				020000000000000000000012 /* RefinementContractTests.swift */,
-				020000000000000000000013 /* RefinementEvals.v1.json */,
-				020000000000000000000015 /* RefinementSessionTests.swift */,
-				020000000000000000000244 /* RefineUncertaintyLossGuardTests.swift */,
-				020000000000000000000245 /* RefineUncertaintyLossGuardLiveSmokeTests.swift */,
-				020000000000000000000247 /* RefineOutputGuardsTests.swift */,
-				020000000000000000000016 /* FoundationModelsProviderContractTests.swift */,
-				020000000000000000000020 /* OverlayStateTests.swift */,
-				020000000000000000000021 /* LoginItemControllerTests.swift */,
-				020000000000000000000022 /* PaletteCommandTests.swift */,
-				020000000000000000000024 /* GlobalShortcutMigrationTests.swift */,
-				020000000000000000000029 /* WindowFrameStoreTests.swift */,
-				020000000000000000000034 /* OnboardingStoreTests.swift */,
-				020000000000000000000035 /* OnboardingEligibilityTests.swift */,
-				020000000000000000000036 /* OnboardingBehaviorTests.swift */,
-				020000000000000000000047 /* HomeTemporalGroupingTests.swift */,
-				020000000000000000000048 /* HomeWindowControllerTests.swift */,
-				020000000000000000000049 /* HomeSessionTests.swift */,
-				020000000000000000000093 /* SearchMatchHighlightTests.swift */,
-				020000000000000000000094 /* WordDiffTests.swift */,
-				020000000000000000000095 /* ThemeSettingsTests.swift */,
-				020000000000000000000096 /* HomeViewModeTests.swift */,
-				020000000000000000000099 /* RefinePreviewModeTests.swift */,
-				020000000000000000000098 /* HomeSnapshotTests.swift */,
-				0B00000000000000000000A3 /* ModifierShortcutTests.swift */,
-				0B00000000000000000000D3 /* UnifiedShortcutTests.swift */,
-				02000000000000000000004B /* SettingsWindowPresentationTests.swift */,
-				02000000000000000000004D /* BetaFeedbackTests.swift */,
-				020000000000000000000058 /* RefineReliabilityTests.swift */,
-				02000000000000000000005D /* RefineLanguageContractTests.swift */,
-				020000000000000000000077 /* RefineLanguagePreferenceTests.swift */,
-				020000000000000000000080 /* AppThemeSettingsTests.swift */,
-				020000000000000000000078 /* AppReliabilityLifecycleTests.swift */,
-				020000000000000000000079 /* AppReliabilityScaleTests.swift */,
-				02000000000000000000007F /* ThoughtCompletionTests.swift */,
-				EF0000000000000000000004 /* NoteExportTests.swift */,
-				B70000000000000000000013 /* ExternalCommandTests.swift */,
-				020000000000000000000083 /* QualitySprintTests.swift */,
-				020000000000000000000084 /* SparkleUpdaterConfigurationTests.swift */,
-				020000000000000000000067 /* RefineAdjudicationTests.swift */,
-			);
-			path = RascTests;
-			sourceTree = SOURCE_ROOT;
-		};
-		F40000000000000000000015 /* VoiceModelDownloader */ = {
-			isa = PBXGroup;
-			children = (
-				F40000000000000000000011 /* VoiceModelDownloaderService.swift */,
-				F40000000000000000000012 /* Info.plist */,
-				F40000000000000000000013 /* VoiceModelDownloader.entitlements */,
-			);
-			path = VoiceModelDownloader;
-			sourceTree = "<group>";
-		};
 		050000000000000000000004 /* Products */ = {
 			isa = PBXGroup;
 			children = (
@@ -631,6 +189,9 @@
 			dependencies = (
 				F40000000000000000000021 /* PBXTargetDependency */,
 			);
+			fileSystemSynchronizedGroups = (
+				050000000000000000000002 /* Rasc */,
+			);
 			name = Rasc;
 			packageProductDependencies = (
 				0D0000000000000000000001 /* KeyboardShortcuts */,
@@ -655,6 +216,9 @@
 			dependencies = (
 				030000000000000000000002 /* PBXTargetDependency */,
 			);
+			fileSystemSynchronizedGroups = (
+				050000000000000000000003 /* RascTests */,
+			);
 			name = RascTests;
 			productName = RascTests;
 			productReference = 020000000000000000000004 /* RascTests.xctest */;
@@ -670,6 +234,9 @@
 			buildRules = (
 			);
 			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F40000000000000000000015 /* VoiceModelDownloader */,
 			);
 			name = VoiceModelDownloader;
 			productName = VoiceModelDownloader;
@@ -729,9 +296,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				01000000000000000000003A /* ThirdPartyNotices.txt in Resources */,
-				01000000000000000000003B /* Assets.xcassets in Resources */,
-				F10000000000000000000005 /* VoiceModelManifest.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -739,7 +303,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				010000000000000000000014 /* RefinementEvals.v1.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -750,117 +313,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				010000000000000000000001 /* RascApp.swift in Sources */,
-				010000000000000000000004 /* AppDelegate.swift in Sources */,
-				F30000000000000000000004 /* VoiceCaptureView.swift in Sources */,
-				F30000000000000000000003 /* VoiceCapture.swift in Sources */,
-				F30000000000000000000002 /* VoiceModel.swift in Sources */,
-				F30000000000000000000016 /* VoiceGlossary.swift in Sources */,
-				F40000000000000000000001 /* VoiceModelDownloadProtocol.swift in Sources */,
-				F30000000000000000000001 /* VoiceMicrophone.swift in Sources */,
-				010000000000000000000005 /* PanelController.swift in Sources */,
-				010000000000000000000006 /* ScratchpadView.swift in Sources */,
-				A10000000000000000000001 /* ScratchpadSession.swift in Sources */,
-                A10000000000000000000003 /* DiscardUndoRegistration.swift in Sources */,
-				01000000000000000000001A /* MenuBarController.swift in Sources */,
-				01000000000000000000001B /* LoginItemController.swift in Sources */,
-				01000000000000000000001C /* WindowFrameStore.swift in Sources */,
-				010000000000000000000081 /* RascWindowMetrics.swift in Sources */,
-				010000000000000000000082 /* RascWindowPlacement.swift in Sources */,
-				01000000000000000000001D /* PaletteCommand.swift in Sources */,
-				01000000000000000000001E /* CommandPaletteView.swift in Sources */,
-				01000000000000000000001F /* SettingsView.swift in Sources */,
-				010000000000000000000027 /* AppSettings.swift in Sources */,
-				010000000000000000000090 /* ThemeSettings.swift in Sources */,
-				0100000000000000000000F1 /* RascSwatchPicker.swift in Sources */,
-				010000000000000000000091 /* SearchMatchHighlight.swift in Sources */,
-				010000000000000000000097 /* HomeViewMode.swift in Sources */,
-				010000000000000000000092 /* WordDiff.swift in Sources */,
-				010000000000000000000028 /* AppDiagnostics.swift in Sources */,
-				010000000000000000000029 /* AppBootstrap.swift in Sources */,
-				010000000000000000000020 /* TransientSurfaceStyle.swift in Sources */,
-				010000000000000000000024 /* GlobalShortcutMigration.swift in Sources */,
-				010000000000000000000026 /* ScratchpadPanel.swift in Sources */,
-				010000000000000000000009 /* NoteRepository.swift in Sources */,
-				01000000000000000000000C /* AppDatabase.swift in Sources */,
-				01000000000000000000000D /* Note.swift in Sources */,
-				EE0000000000000000000001 /* NoteExport.swift in Sources */,
-				01000000000000000000000F /* ActiveNoteStore.swift in Sources */,
-				010000000000000000000010 /* HistorySearchView.swift in Sources */,
-				010000000000000000000011 /* Refinement.swift in Sources */,
-				01000000000000000000006A /* RefinementSelectionDuplicateContextGuard.swift in Sources */,
-				01000000000000000000006B /* RefineEvalLanguageResolverCandidate.swift in Sources */,
-				01000000000000000000006C /* RefineEvalLanguageResolverBenchmark.swift in Sources */,
-				01000000000000000000006D /* RefineEvalLanguageResolverCommandLine.swift in Sources */,
-				010000000000000000000012 /* RefinementProvider.swift in Sources */,
-				010000000000000000000015 /* RefinementRevision.swift in Sources */,
-				010000000000000000000018 /* RefinementPrompt.swift in Sources */,
-				010000000000000000000019 /* FoundationModelsRefinementProvider.swift in Sources */,
-				010000000000000000000143 /* RefineUncertaintyLossGuard.swift in Sources */,
-				010000000000000000000146 /* RefineOutputGuards.swift in Sources */,
-				010000000000000000000069 /* RefineProtectedLiteralValidator.swift in Sources */,
-				01000000000000000000002B /* OnboardingStep.swift in Sources */,
-				01000000000000000000002C /* OnboardingStore.swift in Sources */,
-				01000000000000000000002D /* OnboardingEligibility.swift in Sources */,
-				01000000000000000000002E /* OnboardingCoordinator.swift in Sources */,
-				01000000000000000000002F /* OnboardingView.swift in Sources */,
-				010000000000000000000030 /* OnboardingWindowController.swift in Sources */,
-				010000000000000000000031 /* OnboardingScratchpadOverlay.swift in Sources */,
-				010000000000000000000032 /* GlobalShortcutFormatting.swift in Sources */,
-				0B00000000000000000000A2 /* ModifierShortcut.swift in Sources */,
-				0B00000000000000000000B2 /* VoiceTextInsertion.swift in Sources */,
-				0B00000000000000000000D2 /* UnifiedShortcuts.swift in Sources */,
-				010000000000000000000033 /* RascOrb.swift in Sources */,
-				0100000000000000000000A1 /* RascDrawnMark.swift in Sources */,
-				010000000000000000000037 /* RascMotion.swift in Sources */,
-				01000000000000000000003D /* RascSurfaceShell.swift in Sources */,
-				010000000000000000000038 /* ShortcutKeycapView.swift in Sources */,
-				01000000000000000000003C /* RascLogo.swift in Sources */,
-				010000000000000000000043 /* HomeWindowController.swift in Sources */,
-				010000000000000000000044 /* HomeView.swift in Sources */,
-				010000000000000000000045 /* HomeSession.swift in Sources */,
-				010000000000000000000046 /* HomeTemporalGrouping.swift in Sources */,
-				01000000000000000000007D /* HomeLifecycleGrouping.swift in Sources */,
-				01000000000000000000004A /* SettingsWindowPresentation.swift in Sources */,
-				01000000000000000000004C /* BetaFeedback.swift in Sources */,
-				01000000000000000000007E /* NoteHandoff.swift in Sources */,
-				B70000000000000000000001 /* ExternalCommands.swift in Sources */,
-				B70000000000000000000002 /* RascAppIntents.swift in Sources */,
-				EE0000000000000000000003 /* NoteExportController.swift in Sources */,
-				EE0000000000000000000002 /* NoteExportFiles.swift in Sources */,
-				01000000000000000000004E /* RefineEvalModels.swift in Sources */,
-				01000000000000000000004F /* ProtectedTokenExtractor.swift in Sources */,
-				010000000000000000000050 /* RefineEvalLanguageAnalyzer.swift in Sources */,
-				010000000000000000000051 /* RefineSemanticJudge.swift in Sources */,
-				010000000000000000000052 /* RefineEvalScorer.swift in Sources */,
-				010000000000000000000053 /* RefineEvalDatasetLoader.swift in Sources */,
-				010000000000000000000054 /* RefineEvalRunner.swift in Sources */,
-				010000000000000000000055 /* RefineEvalReport.swift in Sources */,
-				010000000000000000000056 /* RefineEvalComparator.swift in Sources */,
-				010000000000000000000057 /* RefineEvalCommandLine.swift in Sources */,
-				0B00000000000000000000C2 /* VoiceEvalCommandLine.swift in Sources */,
-				0B00000000000000000000C4 /* EfficiencyBenchmarkCommandLine.swift in Sources */,
-				010000000000000000000059 /* RefineLanguageDetection.swift in Sources */,
-				01000000000000000000005A /* RefineLanguagePolicy.swift in Sources */,
-				01000000000000000000005B /* RefineLanguageResolver.swift in Sources */,
-				01000000000000000000006E /* RefineLanguageResolverV1.swift in Sources */,
-				01000000000000000000005C /* RefineLanguageValidator.swift in Sources */,
-				010000000000000000000071 /* RefineIndependentLanguageAssessment.swift in Sources */,
-				010000000000000000000075 /* RefineLanguageSourceEvidence.swift in Sources */,
-				010000000000000000000076 /* RefineUnresolvedLanguageGuard.swift in Sources */,
-				010000000000000000000077 /* RefinementImplementationBaseline.swift in Sources */,
-				010000000000000000000078 /* RefineLanguageSettingsStore.swift in Sources */,
-				010000000000000000000079 /* RefineSupportedLocales.swift in Sources */,
-				01000000000000000000005E /* RefinementLanguageTrace.swift in Sources */,
-				01000000000000000000005F /* RefineEvalIndependentLanguageAssessor.swift in Sources */,
-				010000000000000000000060 /* RefineEvalLanguageDiagnostics.swift in Sources */,
-				010000000000000000000061 /* RefineAdjudicationModels.swift in Sources */,
-				010000000000000000000062 /* RefineAdjudicationStore.swift in Sources */,
-				010000000000000000000063 /* RefinePriorityQueueBuilder.swift in Sources */,
-				010000000000000000000064 /* RefineCorpusCorrector.swift in Sources */,
-				010000000000000000000065 /* RefineEvalLanguageBehaviorMetrics.swift in Sources */,
-				010000000000000000000066 /* RefineReviewCommandLine.swift in Sources */,
-				010000000000000000000068 /* RefineReviewPayloadBuilder.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -868,50 +320,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				010000000000000000000002 /* PanelControllerTests.swift in Sources */,
-				010000000000000000000008 /* NoteRepositoryTests.swift in Sources */,
-				F30000000000000000000005 /* VoiceCaptureTests.swift in Sources */,
-				F30000000000000000000017 /* VoiceGlossaryTests.swift in Sources */,
-				01000000000000000000000E /* ScratchpadSessionTests.swift in Sources */,
-				010000000000000000000013 /* RefinementContractTests.swift in Sources */,
-				010000000000000000000016 /* RefinementSessionTests.swift in Sources */,
-				010000000000000000000144 /* RefineUncertaintyLossGuardTests.swift in Sources */,
-				010000000000000000000145 /* RefineUncertaintyLossGuardLiveSmokeTests.swift in Sources */,
-				010000000000000000000147 /* RefineOutputGuardsTests.swift in Sources */,
-				010000000000000000000017 /* FoundationModelsProviderContractTests.swift in Sources */,
-				010000000000000000000021 /* OverlayStateTests.swift in Sources */,
-				010000000000000000000022 /* LoginItemControllerTests.swift in Sources */,
-				010000000000000000000023 /* PaletteCommandTests.swift in Sources */,
-				010000000000000000000025 /* GlobalShortcutMigrationTests.swift in Sources */,
-				01000000000000000000002A /* WindowFrameStoreTests.swift in Sources */,
-				010000000000000000000034 /* OnboardingStoreTests.swift in Sources */,
-				010000000000000000000035 /* OnboardingEligibilityTests.swift in Sources */,
-				010000000000000000000036 /* OnboardingBehaviorTests.swift in Sources */,
-				010000000000000000000047 /* HomeTemporalGroupingTests.swift in Sources */,
-				010000000000000000000048 /* HomeWindowControllerTests.swift in Sources */,
-				010000000000000000000049 /* HomeSessionTests.swift in Sources */,
-				01000000000000000000004B /* SettingsWindowPresentationTests.swift in Sources */,
-				01000000000000000000004D /* BetaFeedbackTests.swift in Sources */,
-				010000000000000000000058 /* RefineReliabilityTests.swift in Sources */,
-				01000000000000000000005D /* RefineLanguageContractTests.swift in Sources */,
-				01000000000000000000007A /* RefineLanguagePreferenceTests.swift in Sources */,
-				010000000000000000000080 /* AppThemeSettingsTests.swift in Sources */,
-				010000000000000000000093 /* SearchMatchHighlightTests.swift in Sources */,
-				010000000000000000000094 /* WordDiffTests.swift in Sources */,
-				010000000000000000000095 /* ThemeSettingsTests.swift in Sources */,
-				010000000000000000000096 /* HomeViewModeTests.swift in Sources */,
-				010000000000000000000099 /* RefinePreviewModeTests.swift in Sources */,
-				010000000000000000000098 /* HomeSnapshotTests.swift in Sources */,
-				0B00000000000000000000A4 /* ModifierShortcutTests.swift in Sources */,
-				0B00000000000000000000D4 /* UnifiedShortcutTests.swift in Sources */,
-				01000000000000000000007B /* AppReliabilityLifecycleTests.swift in Sources */,
-				01000000000000000000007C /* AppReliabilityScaleTests.swift in Sources */,
-				01000000000000000000007F /* ThoughtCompletionTests.swift in Sources */,
-				EE0000000000000000000004 /* NoteExportTests.swift in Sources */,
-				B70000000000000000000003 /* ExternalCommandTests.swift in Sources */,
-				010000000000000000000083 /* QualitySprintTests.swift in Sources */,
-				010000000000000000000084 /* SparkleUpdaterConfigurationTests.swift in Sources */,
-				010000000000000000000067 /* RefineAdjudicationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -919,8 +327,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				F40000000000000000000002 /* VoiceModelDownloadProtocol.swift in Sources */,
-				F40000000000000000000003 /* VoiceModelDownloaderService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
