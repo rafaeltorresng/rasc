@@ -730,6 +730,29 @@ actor NoteRepository {
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destinationURL.path)
     }
 
+    // MARK: - Voice Custom Words
+
+    func voiceCustomWords() throws -> [VoiceCustomWord] {
+        try database.read { db in
+            try VoiceCustomWord.order(Column("created_at"), Column.rowID).fetchAll(db)
+        }
+    }
+
+    func addVoiceCustomWord(_ word: VoiceCustomWord) throws {
+        try database.write { db in
+            guard try VoiceCustomWord.fetchCount(db) < VoiceCustomWord.maximumCount else {
+                throw VoiceCustomWord.Problem.limitReached
+            }
+            try word.insert(db)
+        }
+    }
+
+    func removeVoiceCustomWord(id: UUID) throws {
+        _ = try database.write { db in
+            try VoiceCustomWord.deleteOne(db, key: id)
+        }
+    }
+
     func checkpointForTermination() {
         AppDatabase.checkpointForTermination(database)
     }

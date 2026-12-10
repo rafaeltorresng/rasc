@@ -13,9 +13,11 @@
 		F40000000000000000000004 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		F10000000000000000000005 /* VoiceModelManifest.json in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* VoiceModelManifest.json */; };
 		F30000000000000000000005 /* VoiceCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000005 /* VoiceCaptureTests.swift */; };
+		F30000000000000000000017 /* VoiceGlossaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000017 /* VoiceGlossaryTests.swift */; };
 		F30000000000000000000004 /* VoiceCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000004 /* VoiceCaptureView.swift */; };
 		F30000000000000000000003 /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000003 /* VoiceCapture.swift */; };
 		F30000000000000000000002 /* VoiceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002 /* VoiceModel.swift */; };
+		F30000000000000000000016 /* VoiceGlossary.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000016 /* VoiceGlossary.swift */; };
 		F30000000000000000000001 /* VoiceMicrophone.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000001 /* VoiceMicrophone.swift */; };
 		F10000000000000000000001 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000002 /* FluidAudio */; };
 		010000000000000000000001 /* RascApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 020000000000000000000001 /* RascApp.swift */; };
@@ -213,9 +215,11 @@
 		F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */ = {isa = PBXFileReference; explicitFileType = wrapper.xpc-service; includeInIndex = 0; path = com.rafaeltorres.rasc.VoiceModelDownloader.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 		F10000000000000000000004 /* VoiceModelManifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Rasc/Resources/VoiceModelManifest.json; sourceTree = SOURCE_ROOT; };
 		F20000000000000000000005 /* VoiceCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCaptureTests.swift; sourceTree = "<group>"; };
+		F20000000000000000000017 /* VoiceGlossaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceGlossaryTests.swift; sourceTree = "<group>"; };
 		F20000000000000000000004 /* VoiceCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceCaptureView.swift; sourceTree = SOURCE_ROOT; };
 		F20000000000000000000003 /* VoiceCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceCapture.swift; sourceTree = SOURCE_ROOT; };
 		F20000000000000000000002 /* VoiceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceModel.swift; sourceTree = SOURCE_ROOT; };
+		F20000000000000000000016 /* VoiceGlossary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceGlossary.swift; sourceTree = SOURCE_ROOT; };
 		F20000000000000000000001 /* VoiceMicrophone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/Features/VoiceCapture/VoiceMicrophone.swift; sourceTree = SOURCE_ROOT; };
 		020000000000000000000001 /* RascApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rasc/App/RascApp.swift; sourceTree = SOURCE_ROOT; };
 		020000000000000000000002 /* PanelControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelControllerTests.swift; sourceTree = "<group>"; };
@@ -425,6 +429,7 @@
 				F20000000000000000000004 /* VoiceCaptureView.swift */,
 				F20000000000000000000003 /* VoiceCapture.swift */,
 				F20000000000000000000002 /* VoiceModel.swift */,
+				F20000000000000000000016 /* VoiceGlossary.swift */,
 				F40000000000000000000010 /* VoiceModelDownloadProtocol.swift */,
 				F20000000000000000000001 /* VoiceMicrophone.swift */,
 				020000000000000000000006 /* PanelController.swift */,
@@ -543,6 +548,7 @@
 				020000000000000000000002 /* PanelControllerTests.swift */,
 				020000000000000000000009 /* NoteRepositoryTests.swift */,
 				F20000000000000000000005 /* VoiceCaptureTests.swift */,
+				F20000000000000000000017 /* VoiceGlossaryTests.swift */,
 				02000000000000000000000D /* ScratchpadSessionTests.swift */,
 				020000000000000000000012 /* RefinementContractTests.swift */,
 				020000000000000000000013 /* RefinementEvals.v1.json */,
@@ -749,6 +755,7 @@
 				F30000000000000000000004 /* VoiceCaptureView.swift in Sources */,
 				F30000000000000000000003 /* VoiceCapture.swift in Sources */,
 				F30000000000000000000002 /* VoiceModel.swift in Sources */,
+				F30000000000000000000016 /* VoiceGlossary.swift in Sources */,
 				F40000000000000000000001 /* VoiceModelDownloadProtocol.swift in Sources */,
 				F30000000000000000000001 /* VoiceMicrophone.swift in Sources */,
 				010000000000000000000005 /* PanelController.swift in Sources */,
@@ -864,6 +871,7 @@
 				010000000000000000000002 /* PanelControllerTests.swift in Sources */,
 				010000000000000000000008 /* NoteRepositoryTests.swift in Sources */,
 				F30000000000000000000005 /* VoiceCaptureTests.swift in Sources */,
+				F30000000000000000000017 /* VoiceGlossaryTests.swift in Sources */,
 				01000000000000000000000E /* ScratchpadSessionTests.swift in Sources */,
 				010000000000000000000013 /* RefinementContractTests.swift in Sources */,
 				010000000000000000000016 /* RefinementSessionTests.swift in Sources */,

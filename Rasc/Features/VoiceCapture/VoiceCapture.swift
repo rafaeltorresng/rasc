@@ -233,6 +233,8 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var timeLimitWarningSeconds: Int?
     @Published private(set) var lastFallbackReason: VoiceTextInsertion.Reason?
     @Published private(set) var fallbackNeedsCopy = false
+    /// Custom Words, loaded from the notes database. Empty means transcripts are not changed.
+    @Published private(set) var customWords: [VoiceCustomWord] = []
 
     private let preferences: UserDefaults
     private let support: Bool
@@ -257,6 +259,7 @@ final class VoiceCapture: ObservableObject {
     private let systemFocusedApplicationProvider: @MainActor @Sendable (NSRunningApplication?) -> NSRunningApplication?
     private lazy var modifierMonitor = ModifierShortcutMonitor()
     private var repository: NoteRepository?
+    private var glossary: VoiceGlossary?
     private lazy var windows = VoiceCaptureWindows(capture: self)
     private var handlesShortcut = false
     private var setupTask: Task<Void, Never>?
@@ -465,6 +468,7 @@ final class VoiceCapture: ObservableObject {
 
     func connect(repository: NoteRepository) {
         self.repository = repository
+        Task { await reloadCustomWords() }
         if presentWindows && preferences === UserDefaults.standard {
             GlobalShortcutStore.shared.migrateLegacyPreferencesIfNeeded()
             reloadDictationPreferences()
@@ -629,6 +633,45 @@ final class VoiceCapture: ObservableObject {
         standaloneKeepsHistory = value
         preferences.set(value, forKey: Self.dictationSaveCopyPreferenceKey)
         preferences.set(value, forKey: Self.standaloneHistoryPreferenceKey)
+    }
+
+    // MARK: - Custom Words
+
+    func reloadCustomWords() async {
+        guard let repository, let words = try? await repository.voiceCustomWords() else { return }
+        applyCustomWords(words)
+    }
+
+    /// Saves a Custom Word. Returns a plain-language problem, or nil once it is saved.
+    func addCustomWord(term: String, alias: String) async -> String? {
+        guard let repository else { return "Custom Words are available once your notes finish loading." }
+        do {
+            let word = try VoiceCustomWord.make(term: term, alias: alias, existing: customWords)
+            try await repository.addVoiceCustomWord(word)
+            applyCustomWords(customWords + [word])
+            return nil
+        } catch let problem as VoiceCustomWord.Problem {
+            return problem.message
+        } catch {
+            return "Couldn’t save this word. Your list was not changed."
+        }
+    }
+
+    /// Removes a Custom Word. Returns a plain-language problem, or nil once it is removed.
+    func removeCustomWord(id: UUID) async -> String? {
+        guard let repository else { return "Custom Words are available once your notes finish loading." }
+        do {
+            try await repository.removeVoiceCustomWord(id: id)
+            applyCustomWords(customWords.filter { $0.id != id })
+            return nil
+        } catch {
+            return "Couldn’t remove this word. Your list was not changed."
+        }
+    }
+
+    private func applyCustomWords(_ words: [VoiceCustomWord]) {
+        customWords = words
+        glossary = words.isEmpty ? nil : VoiceGlossary(words: words)
     }
 
     /// True when Accessibility is required for legacy `.output` insertion mode.
@@ -1350,7 +1393,16 @@ final class VoiceCapture: ObservableObject {
                 guard owns(token), decodeID == attempt else { return }
                 clearDecodeTimers()
                 releaseAudio()
-                let text = VoiceTranscriptSanitizer.clean(rawText)
+                var text = VoiceTranscriptSanitizer.clean(rawText)
+                if let glossary {
+                    let isDictionaryWord = VoiceGlossary.dictionaryLookup(for: text)
+                    let cleaned = text
+                    text = await Task.detached(priority: .userInitiated) {
+                        glossary.correct(cleaned, isDictionaryWord: isDictionaryWord)
+                    }.value
+                    // Decode timers are already cleared; a cancel during correction drops the token.
+                    guard owns(token) else { return }
+                }
                 guard text.contains(where: { $0.isLetter || $0.isNumber }) else {
                     clearCancelConfirmation()
                     transition(.issue(.noSpeech))

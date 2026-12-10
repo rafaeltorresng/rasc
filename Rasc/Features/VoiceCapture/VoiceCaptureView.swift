@@ -957,6 +957,8 @@ struct VoiceCaptureSettings: View {
                         }
                     }
 
+                    VoiceCustomWordsSection(capture: capture)
+
                     if needsContextualAccessibilityPrompt {
                         SettingsSectionCard(title: "Permissions") {
                             VStack(alignment: .leading, spacing: 8) {
@@ -1362,6 +1364,130 @@ struct VoiceCaptureSettings: View {
             panel.beginSheetModal(for: window, completionHandler: selected)
         } else {
             panel.begin(completionHandler: selected)
+        }
+    }
+}
+
+/// Settings → Voice → Custom Words: names and terms Voice to Scratchpad and Dictate spell the user's way.
+private struct VoiceCustomWordsSection: View {
+    @ObservedObject var capture: VoiceCapture
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var scheme
+    @State private var term = ""
+    @State private var alias = ""
+    @State private var problem: String?
+    @FocusState private var focusedField: Field?
+
+    private enum Field {
+        case term
+        case alias
+    }
+
+    private var canAdd: Bool {
+        term.contains { $0.isLetter || $0.isNumber }
+    }
+
+    var body: some View {
+        SettingsSectionCard(
+            title: "Custom Words",
+            footer: "If Rasc keeps hearing a word differently, add how it sounds. Your list stays on this Mac."
+        ) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Names and terms Rasc should spell your way.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(palette.secondaryText(for: scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    TextField("Word or phrase", text: limited($term))
+                        .focused($focusedField, equals: .term)
+                        .onSubmit { focusedField = .alias }
+                        .accessibilityLabel("Word or phrase")
+                    TextField("Sounds like (optional)", text: limited($alias))
+                        .focused($focusedField, equals: .alias)
+                        .onSubmit(add)
+                        .accessibilityLabel("Sounds like, optional")
+                        .accessibilityHint("How the word sounds when Rasc mishears it.")
+                    Button("Add", action: add)
+                        .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
+                        .disabled(!canAdd)
+                }
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 12.5))
+
+                if let problem {
+                    Text(problem)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(palette.secondaryText(for: scheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+
+            ForEach(capture.customWords) { word in
+                SettingsRowDivider()
+                row(word)
+            }
+        }
+    }
+
+    private func row(_ word: VoiceCustomWord) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(word.term)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.noteText(for: scheme))
+                    .lineLimit(1)
+                if let alias = word.alias {
+                    Text("Sounds like “\(alias)”")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(palette.secondaryText(for: scheme))
+                        .lineLimit(1)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            Button {
+                remove(word)
+            } label: {
+                Image(systemName: "minus.circle")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.secondaryText(for: scheme))
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Remove")
+            .accessibilityLabel("Remove \(word.term)")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+    }
+
+    private func limited(_ binding: Binding<String>) -> Binding<String> {
+        Binding(
+            get: { binding.wrappedValue },
+            set: { binding.wrappedValue = String($0.prefix(VoiceCustomWord.maximumLength)) }
+        )
+    }
+
+    private func add() {
+        guard canAdd else { return }
+        let newTerm = term
+        let newAlias = alias
+        Task {
+            problem = await capture.addCustomWord(term: newTerm, alias: newAlias)
+            if problem == nil {
+                term = ""
+                alias = ""
+                focusedField = .term
+            }
+        }
+    }
+
+    private func remove(_ word: VoiceCustomWord) {
+        Task {
+            problem = await capture.removeCustomWord(id: word.id)
         }
     }
 }
