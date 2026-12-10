@@ -193,17 +193,17 @@ final class RascServicesProvider: NSObject {
     func newThoughtFromSelection(
         _ pasteboard: NSPasteboard,
         userData: String?,
-        error: AutoreleasingUnsafeMutablePointer<NSString>
+        error: AutoreleasingUnsafeMutablePointer<NSString?>?
     ) {
         let text: String?
         do {
             text = try ExternalThoughtText.validated(pasteboard.string(forType: .string) ?? "")
         } catch let failure {
-            error.pointee = failure.message as NSString
+            error?.pointee = failure.message as NSString
             return
         }
         guard let text else {
-            error.pointee = ExternalCommandError.emptyText.message as NSString
+            error?.pointee = ExternalCommandError.emptyText.message as NSString
             return
         }
         Task { @MainActor in
