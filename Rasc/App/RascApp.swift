@@ -80,6 +80,20 @@ struct RascApp: App {
                     appDelegate.shareActiveNote()
                 }
 
+                if KeptThoughtMenuState.shared.canSend {
+                    Menu("Send to") {
+                        Button("Obsidian") {
+                            appDelegate.sendActiveKeptThought(to: .obsidian)
+                        }
+                        Button("Things") {
+                            appDelegate.sendActiveKeptThought(to: .things)
+                        }
+                        Button("Apple Notes") {
+                            appDelegate.sendActiveKeptThought(to: .appleNotes)
+                        }
+                    }
+                }
+
                 Button("Discard Note") {
                     appDelegate.discardActiveNote()
                 }

@@ -9,6 +9,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 - Terminal and code editors receive the raw transcript. Mail receives paragraphs. Other apps can also get a short on-device cleanup on macOS 26. If that pass is unavailable, fails, times out (about 1.5 seconds), or would drop a name, number, date, or identifier, Rasc inserts the command-processed text. Nothing is sent off the Mac.
 - Dictation History keeps the raw transcript. The text inserted or copied may be polished.
 - Home shows **Older than a week** for up to five notes that were never Kept and are older than seven days, oldest first. Keep, Refine, and Discard use the existing Home actions: Refine opens the preview and leaves the note unchanged until it is accepted, and Discard registers the same Undo. Not now stores only that note's id and the next oldest fills the list. The row shows when the note was created. Hide on the section removes it, with no Settings row.
+- **Send to**, next to Share, hands one Kept thought's text to Obsidian, Things, or Apple Notes. Nothing is sent until that destination is chosen. Unkept thoughts, empty thoughts, and thoughts with images do not offer it; images stay on Share and Export. The menu-bar item is shown only while that scratch is the key window.
 
 ## [0.2.9] (build 41) — 2026-12-10
 

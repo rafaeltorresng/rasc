@@ -6,6 +6,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     case unkeep
     case copyNote
     case shareNote
+    case sendKeptThought
     case exportThought
     case exportThoughts
     case discardNote
@@ -30,6 +31,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Copy Note"
         case .shareNote:
             "Share…"
+        case .sendKeptThought:
+            "Send to…"
         case .exportThought:
             "Export Thought…"
         case .exportThoughts:
@@ -65,6 +68,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "doc.on.doc"
         case .shareNote:
             "square.and.arrow.up"
+        case .sendKeptThought:
+            "arrow.up.forward.app"
         case .exportThought:
             "arrow.up.doc"
         case .exportThoughts:
@@ -98,7 +103,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             ""
         case .copyNote:
             ""
-        case .shareNote, .exportThought, .exportThoughts, .voiceCapture, .dictate:
+        case .shareNote, .sendKeptThought, .exportThought, .exportThoughts, .voiceCapture, .dictate:
             ""
         case .discardNote:
             ""
@@ -152,6 +157,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Copies the entire note to the clipboard"
         case .shareNote:
             "Shares the note using macOS share sheet"
+        case .sendKeptThought:
+            "Sends this kept thought's text to Obsidian, Things, or Apple Notes"
         case .exportThought:
             "Saves a copy of this thought with its images"
         case .exportThoughts:
@@ -181,7 +188,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         isKept: Bool,
         hasPersistableContent: Bool,
         canPerformCompletion: Bool,
-        includesVoiceCapture: Bool = false
+        includesVoiceCapture: Bool = false,
+        canSendKeptThought: Bool = false
     ) -> [PaletteCommand] {
         var commands: [PaletteCommand] = []
 
@@ -194,6 +202,9 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             if hasPersistableContent {
                 commands.append(.copyNote)
                 commands.append(.shareNote)
+                if isKept && canSendKeptThought {
+                    commands.append(.sendKeptThought)
+                }
                 commands.append(.exportThought)
             }
             commands.append(.discardNote)
