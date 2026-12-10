@@ -199,7 +199,7 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 
 ## Known limitations and scope boundaries
 
-- **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are Developer ID signed and Apple-notarized with Hardened Runtime (since `0.2.5`; the latest published release is `0.2.8`, build 40). Sparkle checks `https://rasc.app/appcast.xml` passively in the background and installs only after explicit confirmation (`Check for Updates…` is also available).
+- **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are Developer ID signed and Apple-notarized with Hardened Runtime (since `0.2.5`; the latest release is `0.2.9`, build 41). Sparkle checks `https://rasc.app/appcast.xml` passively in the background and installs only after explicit confirmation (`Check for Updates…` is also available).
 - **Dictate & Voice Capture:** Requires macOS 15+ on Apple silicon and the opt-in `622.09 MiB` (`~650 MB`) offline speech model. Recordings have a `300 s` (5-minute) cap. Dictate delivers to the field focused when the transcript is ready, which may differ from the one focused when recording began. Paste deliveries are not read back, so a target that ignores `⌘V` receives nothing while the HUD reports Inserted.
 - **Refine:** Requires macOS 26+ on a compatible Mac with Apple Intelligence enabled; may still alter a detail or decline an edit, which is why acceptance is always explicit.
 - **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Custom Words correct only the final transcript text; there is no acoustic vocabulary boosting or pronunciation training.
@@ -207,8 +207,8 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 ## Validation boundaries
 
 Automated domain tests cannot validate VoiceOver, Full Keyboard Access, active-window
-focus or Spaces (`658` domain tests + `AppReliabilityScaleTests`, and `713` tests in `56`
-suites in the full `xcodebuild test` run pass for 0.2.8; synthetic
+focus or Spaces (`738` domain tests + `AppReliabilityScaleTests`, and `793` tests in `64`
+suites in the full `xcodebuild test` run pass for 0.2.9; synthetic
 Light/Dark UI captures in [docs/evidence/screenshots/](evidence/screenshots/manifest.json)
 are historical layout evidence from `30c5c14`). Physical desktop interaction items
 remain tracked in the [manual checklist](NATIVE-UI-VALIDATION.md).

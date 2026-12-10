@@ -2,8 +2,9 @@
 
 All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md`.
 
-## Unreleased
+## [0.2.9] (build 41) — 2026-12-10
 
+- Developer ID signed and Apple-notarized (`Rasc-0.2.9.dmg`, `5.84 MiB`, `17.62 MiB` app bundle), with Sparkle deltas from `0.2.5`–`0.2.8` and `sparkle:minimumSystemVersion` `15.0`.
 - **Requires macOS 15 or later** for the whole app, Voice and Dictate included (Refine still needs macOS 26 with Apple Intelligence). The deployment target is now macOS 15.0; Macs on macOS 14 stay on 0.2.8.
 - **Voice to Scratchpad** and **Dictate** remove standalone hesitation fillers ("um", "uh", "hmm", "éé", "hã", "euh", "ähm") and the commas around them, keeping real words such as Portuguese "um carro" and German "um 5 Uhr".
 - Very short recordings that the speech model first returned empty are retried with leading silence; the text is used only when two retries agree. On short-crop fixtures this recovered 82 of 327 blank first passes at first-pass word precision.
@@ -14,6 +15,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 - **Integrations:** Shortcuts and Spotlight actions (New Thought, Open Scratchpad, Search Thoughts, Start Voice to Scratchpad), `rasc://new`, `rasc://open` and `rasc://search` links, and a **New Rasc Thought from Selection** Services item. New Thought with text saves an unfinished thought without opening a window. All inbound and local only; nothing Keeps, discards or edits an existing thought.
 - **Refine one-off instructions:** type `refine` and a short instruction in the Command Palette (`refine shorter`, `refine more formal`, `refine in English`, `refine as a bullet list`). Only an explicit target (`translate…`, `in English`, `para inglês`, `al español`) in a language other than the note's translates. It applies to that request only, is previewed and reversible like plain Refine, and keeps names, numbers and identifiers.
 - **Refine reliability:** suggestions that drop a hedge ("talvez", "maybe"), strip accents, or complete a note ending in an ellipsis are now set aside instead of previewed, including for selections; a transient on-device model error is retried once.
+- Release notes: [docs/RELEASE-NOTES-v0.2.9.md](docs/RELEASE-NOTES-v0.2.9.md)
 
 ## [0.2.8] (build 40) — 2026-12-09
 
@@ -78,6 +80,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 - [v0.1.15](docs/RELEASE-NOTES-v0.1.15.md) (build 21, 2026-11-24)
 - [v0.1.14](docs/RELEASE-NOTES-v0.1.14.md) · [v0.1.13](docs/RELEASE-NOTES-v0.1.13.md) · [v0.1.12](docs/RELEASE-NOTES-v0.1.12.md) · [v0.1.11](docs/RELEASE-NOTES-v0.1.11.md) · [v0.1.10](docs/RELEASE-NOTES-v0.1.10.md) · [v0.1.9](docs/RELEASE-NOTES-v0.1.9.md) · [v0.1.8](docs/RELEASE-NOTES-v0.1.8.md) · [v0.1.7](docs/RELEASE-NOTES-v0.1.7.md) · [v0.1.6](docs/RELEASE-NOTES-v0.1.6.md) · [v0.1.5](docs/RELEASE-NOTES-v0.1.5.md) · [v0.1.4](docs/RELEASE-NOTES-v0.1.4.md) · [v0.1.3](docs/RELEASE-NOTES-v0.1.3.md) · [v0.1.2](docs/RELEASE-NOTES-v0.1.2.md) · [v0.1.1](docs/RELEASE-NOTES-v0.1.1.md) · [v0.1](docs/RELEASE-NOTES-v0.1.md)
 
+[0.2.9]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.9
 [0.2.8]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.8
 [0.2.7]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.7
 [0.2.6]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.6
