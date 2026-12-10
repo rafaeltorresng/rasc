@@ -100,8 +100,12 @@ default**); a saved device that is disconnected falls back to the system default
 - **Transcript cleanup (both modes):** standalone hesitation fillers such as "um",
   "uh", "hmm", "éé", "hã", "euh" or "ähm" are removed with the commas the recognizer
   put around them, without a setting; every other word stays as spoken, including
-  "like", "tipo", "maybe" or "talvez". A very short clip that first decodes blank is
-  retried with leading silence, and the retry is kept only when two attempts agree.
+  "like", "tipo", "maybe" or "talvez". A pause written as "..." or "…" then goes
+  too: before a lowercase word it becomes a space ("vamos ... continuar"), before
+  a capital it becomes a period ("shipped ... Then"), and at the end of a line it
+  is removed. An ellipsis in quotes, code, or a path stays. A very short clip that
+  first decodes blank is retried with leading silence, and the retry is kept only
+  when two attempts agree.
 - **Custom Words (both modes):** Settings → Voice → **Custom Words** holds names and terms
   Rasc should spell your way (up to 200 entries of 60 characters), each with an optional
   "sounds like" spelling (for example **Okafor**, sounds like "O'Caffer"). After filler

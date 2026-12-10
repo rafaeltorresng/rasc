@@ -1016,7 +1016,7 @@ enum VoiceTranscriptSanitizer {
             .replacingOccurrences(of: "\r", with: "\n")
 
         let lines = normalizedNewlines.split(separator: "\n", omittingEmptySubsequences: false).map { line in
-            removingHesitations(from: String(line))
+            removingPauseMarks(from: removingHesitations(from: String(line)))
                 .replacingOccurrences(of: #"[ \t]{2,}"#, with: " ", options: .regularExpression)
                 .trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
         }
@@ -1116,5 +1116,138 @@ enum VoiceTranscriptSanitizer {
             result += word + separator
         }
         return result
+    }
+
+    /// Drops a pause the recognizer wrote as "..." or "…", after filler removal.
+    /// Before a lowercase word the pause becomes one space, before a capital it
+    /// becomes a period and a space, and at the end of the line it is removed.
+    /// An ellipsis in quotes, backticks, a path, or glued inside a token stays.
+    /// One unmatched quote on the line keeps every ellipsis on that line.
+    private static func removingPauseMarks(from line: String) -> String {
+        guard line.contains("…") || line.contains("...") else { return line }
+        let characters = Array(line)
+        guard quotesAreBalanced(characters) else { return line }
+
+        var result = ""
+        result.reserveCapacity(characters.count)
+        var stack: [Character] = []
+        var index = 0
+        while index < characters.count {
+            if let length = pauseMarkLength(characters, at: index),
+               stack.isEmpty,
+               !pauseMarkIsKept(characters, index, length) {
+                let next = nextNonWhitespace(characters, from: index + length)
+                if next == characters.count {
+                    while let last = result.last, last.isWhitespace { result.removeLast() }
+                    break
+                }
+                let letter = characters[next]
+                if letter.isLetter, letter.isLowercase || letter.isUppercase {
+                    while let last = result.last, last.isWhitespace { result.removeLast() }
+                    if letter.isLowercase {
+                        if !result.isEmpty { result.append(" ") }
+                    } else {
+                        result.append(". ")
+                    }
+                    index = next
+                    continue
+                }
+            }
+            guard applyQuote(characters, index, &stack) else { return line }
+            result.append(characters[index])
+            index += 1
+        }
+        return result
+    }
+
+    /// Exactly three ASCII dots, not a longer run, or one Unicode ellipsis.
+    private static func pauseMarkLength(_ characters: [Character], at index: Int) -> Int? {
+        if characters[index] == "…" { return 1 }
+        guard index + 2 < characters.count,
+              characters[index] == ".",
+              characters[index + 1] == ".",
+              characters[index + 2] == ".",
+              index == 0 || characters[index - 1] != ".",
+              index + 3 == characters.count || characters[index + 3] != "." else {
+            return nil
+        }
+        return 3
+    }
+
+    /// Code and paths keep their dots: glued on both sides (`foo...bar`), or
+    /// touching a slash or backslash. `../` and `.../` stay; `v1.2.3` is not a
+    /// pause mark.
+    private static func pauseMarkIsKept(_ characters: [Character], _ index: Int, _ length: Int) -> Bool {
+        let end = index + length
+        let before = index > 0 ? characters[index - 1] : nil
+        let after = end < characters.count ? characters[end] : nil
+        if let before, let after, !before.isWhitespace, !after.isWhitespace {
+            return true
+        }
+        if let before, before == "/" || before == "\\" { return true }
+        if let after, after == "/" || after == "\\" { return true }
+        return false
+    }
+
+    private static func nextNonWhitespace(_ characters: [Character], from index: Int) -> Int {
+        var next = index
+        while next < characters.count, characters[next].isWhitespace {
+            next += 1
+        }
+        return next
+    }
+
+    private static func quotesAreBalanced(_ characters: [Character]) -> Bool {
+        var stack: [Character] = []
+        for index in characters.indices {
+            if !applyQuote(characters, index, &stack) { return false }
+        }
+        return stack.isEmpty
+    }
+
+    /// Quote characters are `quotes`. `'` and `’` between letters, or a
+    /// possessive stuck to a word, are apostrophes, so "don't ... know" can
+    /// still lose its pause. A closer with no opener unbalances the line.
+    @discardableResult
+    private static func applyQuote(_ characters: [Character], _ index: Int, _ stack: inout [Character]) -> Bool {
+        switch characters[index] {
+        case "\"", "`":
+            let character = characters[index]
+            if stack.last == character { stack.removeLast() } else { stack.append(character) }
+        case "“":
+            stack.append("“")
+        case "”":
+            guard stack.last == "“" else { return false }
+            stack.removeLast()
+        case "«":
+            stack.append("«")
+        case "»":
+            guard stack.last == "«" else { return false }
+            stack.removeLast()
+        case "‘":
+            stack.append("‘")
+        case "’":
+            if isApostrophe(characters, index, stack) { break }
+            if stack.last == "‘" || stack.last == "’" { stack.removeLast() } else { stack.append("’") }
+        case "'":
+            if isApostrophe(characters, index, stack) { break }
+            if stack.last == "'" { stack.removeLast() } else { stack.append("'") }
+        default:
+            break
+        }
+        return true
+    }
+
+    /// An apostrophe joins a word (`don't`, `l'eau`, `boys'`). A mark between
+    /// two letters stays an apostrophe even inside an open quote. A closer for
+    /// the quote on the stack is a quote, not an apostrophe.
+    private static func isApostrophe(_ characters: [Character], _ index: Int, _ stack: [Character]) -> Bool {
+        let character = characters[index]
+        let precededByLetter = index > 0 && characters[index - 1].isLetter
+        let followedByLetter = index + 1 < characters.count && characters[index + 1].isLetter
+        if precededByLetter, followedByLetter { return true }
+        if character == "'", stack.last == "'" { return false }
+        if character == "’", stack.last == "‘" || stack.last == "’" { return false }
+        return precededByLetter
     }
 }
