@@ -485,6 +485,19 @@ actor NoteRepository {
         }
     }
 
+    /// Unkept notes created strictly before `cutoff`, oldest first. `cutoff` is exclusive:
+    /// a note created at that instant is not included. Discarded notes stay out.
+    func fetchUnkeptCreatedBefore(_ cutoff: Date) throws -> [Note] {
+        try database.read { database in
+            try Note
+                .filter(Note.Columns.deletedAt == nil)
+                .filter(Note.Columns.keptAt == nil)
+                .filter(Note.Columns.createdAt < cutoff)
+                .order(Note.Columns.createdAt.asc, Column.rowID.asc)
+                .fetchAll(database)
+        }
+    }
+
     func search(_ query: String, limit: Int, scope: NoteBrowseScope = .all) throws -> [Note] {
         let normalizedQuery = query.precomposedStringWithCanonicalMapping
             .trimmingCharacters(in: .whitespacesAndNewlines)

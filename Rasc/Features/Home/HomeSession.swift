@@ -64,11 +64,16 @@ final class HomeSession {
 
     private(set) var showsHistoryHint = false
     private(set) var focusSearchRequestID: Int = 0
+    /// Thoughts never Kept and older than a week, after dismissal and the visible cap.
+    private(set) var returnNotes: [Note] = []
+    private(set) var returnSectionHidden = false
 
     private let repository: NoteRepository
     private let prepareForDuplicate: @MainActor (UUID) async throws -> Void
     private let discoveryStore: OnboardingStore
+    private let returnStore: HomeReturnStore
     private let calendar: Calendar
+    private let clock: @MainActor () -> Date
     private var reloadTask: Task<Void, Never>?
     private var discardBannerDismissTask: Task<Void, Never>?
     private var now: Date
@@ -77,14 +82,19 @@ final class HomeSession {
         repository: NoteRepository,
         prepareForDuplicate: @escaping @MainActor (UUID) async throws -> Void = { _ in },
         discoveryStore: OnboardingStore = OnboardingStore(),
+        returnStore: HomeReturnStore = HomeReturnStore(),
         calendar: Calendar = .current,
-        now: Date = Date()
+        now: Date = Date(),
+        clock: @escaping @MainActor () -> Date = { Date() }
     ) {
         self.repository = repository
         self.prepareForDuplicate = prepareForDuplicate
         self.discoveryStore = discoveryStore
+        self.returnStore = returnStore
         self.calendar = calendar
+        self.clock = clock
         self.now = now
+        self.returnSectionHidden = returnStore.isSectionHidden
     }
 
     var isSearching: Bool {
@@ -101,6 +111,11 @@ final class HomeSession {
 
     var showsNoSearchResults: Bool {
         isSearching && searchResults.isEmpty && loadErrorMessage == nil && !isLoading
+    }
+
+    /// The weekly look is a Home list, absent while searching, when hidden, or when nothing qualifies.
+    var showsReturnSection: Bool {
+        !isSearching && !returnSectionHidden && !returnNotes.isEmpty && loadErrorMessage == nil
     }
 
     var displayedNotes: [Note] {
@@ -180,6 +195,7 @@ final class HomeSession {
         reloadTask = nil
         browseGroups = []
         searchResults = []
+        returnNotes = []
         hasMoreSearchResults = false
         isLoading = false
     }
@@ -483,6 +499,19 @@ final class HomeSession {
         await reloadImmediately()
     }
 
+    /// Remembers only this note's id. The thought stays in Home.
+    func dismissReturnNote(id: UUID) {
+        returnStore.dismiss(noteID: id)
+        returnNotes.removeAll { $0.id == id }
+    }
+
+    /// Hides the weekly look on this Mac. There is no Settings control for it.
+    func hideReturnSection() {
+        returnStore.hideSection()
+        returnSectionHidden = true
+        returnNotes = []
+    }
+
     func unkeepNote(id: UUID) async throws {
         _ = try await repository.unkeep(id: id)
         await reloadImmediately()
@@ -501,7 +530,7 @@ final class HomeSession {
     }
 
     private func performReload() async {
-        now = Date()
+        now = clock()
         isLoading = true
         loadErrorMessage = nil
         let query = normalizedSearchQuery
@@ -531,6 +560,8 @@ final class HomeSession {
                 browseGroups = []
             }
 
+            try await loadReturnNotes()
+            guard !Task.isCancelled, normalizedSearchQuery == query, browseView.scope == scope else { return }
             reconcileSelection()
             isLoading = false
         } catch is CancellationError {
@@ -539,10 +570,27 @@ final class HomeSession {
             guard !Task.isCancelled else { return }
             browseGroups = []
             searchResults = []
+            returnNotes = []
             selectedNoteID = nil
             loadErrorMessage = "Couldn't load notes."
             isLoading = false
         }
+    }
+
+    private func loadReturnNotes() async throws {
+        returnSectionHidden = returnStore.isSectionHidden
+        guard !returnSectionHidden else {
+            returnNotes = []
+            return
+        }
+        let cutoff = now.addingTimeInterval(-HomeReturnSelection.minimumAge)
+        let candidates = try await repository.fetchUnkeptCreatedBefore(cutoff)
+        guard !Task.isCancelled else { return }
+        returnNotes = HomeReturnSelection.select(
+            from: candidates,
+            dismissedIDs: returnStore.dismissedNoteIDs(),
+            now: now
+        )
     }
 
     private func refreshHistoryHint() {

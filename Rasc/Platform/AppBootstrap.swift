@@ -157,6 +157,11 @@ final class AppBootstrap {
                     await panel.openNote(id: noteID)
                 }
             },
+            onRefineNote: { noteID in
+                Task { @MainActor in
+                    await panel.refineNote(id: noteID)
+                }
+            },
             onNewScratch: {
                 Task { @MainActor in
                     await panel.startNewScratch()
