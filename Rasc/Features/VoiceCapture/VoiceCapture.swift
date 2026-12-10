@@ -1622,6 +1622,11 @@ final class VoiceCapture: ObservableObject {
                     return
                 }
                 guard let output = await dictateOutput(text, target: polishTarget, owner: token) else { return }
+                if isSecureFieldOrInputActive() {
+                    canRetryAudio = false
+                    transition(.issue(.secureInputBlocked))
+                    return
+                }
                 if insertInCurrentApp(output, NSApp.keyWindow, NSApp.keyWindow?.firstResponder) {
                     commitInsertion(output, owner: token)
                 } else if frontmostIsRasc {
