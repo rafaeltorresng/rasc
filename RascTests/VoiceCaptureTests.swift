@@ -1367,7 +1367,8 @@ struct VoiceCaptureTests {
             },
             insertInCurrentApp: { text, _, _ in
                 VoiceTextInsertion.insertIntoWindowEditor(text, window: window)
-            }
+            },
+            isCurrentAppFrontmost: { true }
         )
         capture.setEnabled(true)
         capture.connect(repository: fixture.repository)
