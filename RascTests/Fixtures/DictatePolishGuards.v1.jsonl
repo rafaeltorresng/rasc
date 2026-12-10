@@ -1,0 +1,15 @@
+{"id": "guard-en-number", "language": "en", "category": ["guard", "number"], "source": "Ship build 42 today", "proposal": "Ship the build today", "accept": false}
+{"id": "guard-en-name", "language": "en", "category": ["guard", "name"], "source": "Meet Ana about the build", "proposal": "Meet about the build", "accept": false}
+{"id": "guard-en-leading-name", "language": "en", "category": ["guard", "name"], "source": "Ana called about build 42", "proposal": "Called about build 42", "accept": false}
+{"id": "guard-en-date", "language": "en", "category": ["guard", "date"], "source": "Ship on 12/05/2026", "proposal": "Ship soon", "accept": false}
+{"id": "guard-en-iso-date", "language": "en", "category": ["guard", "date"], "source": "Ship on 2026-05-12", "proposal": "Ship soon", "accept": false}
+{"id": "guard-en-weekday", "language": "en", "category": ["guard", "date"], "source": "Ship on Monday", "proposal": "Ship soon", "accept": false}
+{"id": "guard-en-identifier", "language": "en", "category": ["guard", "identifier"], "source": "Check next_retry_at tomorrow", "proposal": "Check tomorrow", "accept": false}
+{"id": "guard-en-accept", "language": "en", "category": ["guard", "accept"], "source": "I think we should ship it it", "proposal": "I think we should ship it", "accept": true}
+{"id": "guard-pt-name", "language": "pt", "category": ["guard", "name"], "source": "Falar com Ana amanhã", "proposal": "Falar amanhã", "accept": false}
+{"id": "guard-pt-number", "language": "pt", "category": ["guard", "number"], "source": "O build é 42 hoje", "proposal": "O build é hoje", "accept": false}
+{"id": "guard-pt-date", "language": "pt", "category": ["guard", "date"], "source": "Reunião em 12/05/2026", "proposal": "Reunião em breve", "accept": false}
+{"id": "guard-pt-weekday", "language": "pt", "category": ["guard", "date"], "source": "Enviar na segunda", "proposal": "Enviar logo", "accept": false}
+{"id": "guard-pt-diacritic", "language": "pt", "category": ["guard", "diacritic"], "source": "A água acabou", "proposal": "A agua acabou", "accept": false}
+{"id": "guard-pt-identifier", "language": "pt", "category": ["guard", "identifier"], "source": "Olhar next_retry_at amanhã", "proposal": "Olhar amanhã", "accept": false}
+{"id": "guard-pt-accept", "language": "pt", "category": ["guard", "accept"], "source": "acho que vamos enviar enviar", "proposal": "acho que vamos enviar", "accept": true}

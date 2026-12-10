@@ -1,0 +1,28 @@
+{"id": "en-newline-001", "language": "en", "category": ["command", "newline"], "input": "buy milk new line buy bread", "destination": "standard", "expected": "buy milk\nbuy bread"}
+{"id": "en-paragraph-001", "language": "en", "category": ["command", "paragraph"], "input": "buy milk new paragraph buy bread", "destination": "standard", "expected": "buy milk\n\nbuy bread"}
+{"id": "en-scratch-001", "language": "en", "category": ["command", "scratch"], "input": "Keep the note from yesterday. Move it to Monday scratch that to Friday.", "destination": "standard", "expected": "Keep the note from yesterday. to Friday."}
+{"id": "en-scratch-002", "language": "en", "category": ["command", "scratch"], "input": "alpha, beta scratch that gamma", "destination": "standard", "expected": "alpha gamma"}
+{"id": "en-scratch-003", "language": "en", "category": ["command", "scratch"], "input": "One. Two scratch that Three scratch that", "destination": "standard", "expected": "One."}
+{"id": "en-list-001", "language": "en", "category": ["command", "list"], "input": "number one milk number two bread number three eggs", "destination": "standard", "expected": "1. milk\n2. bread\n3. eggs"}
+{"id": "en-list-002", "language": "en", "category": ["command", "list"], "input": "shopping list number one milk number two bread", "destination": "standard", "expected": "shopping list\n1. milk\n2. bread"}
+{"id": "en-list-003", "language": "en", "category": ["command", "list"], "input": "Number one milk Number two bread", "destination": "standard", "expected": "1. milk\n2. bread"}
+{"id": "en-list-004", "language": "en", "category": ["command", "list"], "input": "number 1 milk number 2 bread", "destination": "standard", "expected": "1. milk\n2. bread"}
+{"id": "en-list-false-001", "language": "en", "category": ["command", "list"], "input": "the number one priority is shipping", "destination": "standard", "expected": "the number one priority is shipping"}
+{"id": "en-newline-false-001", "language": "en", "category": ["command", "newline"], "input": "a new line of products", "destination": "standard", "expected": "a new line of products"}
+{"id": "en-verbatim-001", "language": "en", "category": ["target", "verbatim"], "input": "buy milk new line buy bread", "destination": "verbatim", "expected": "buy milk new line buy bread"}
+{"id": "en-mail-001", "language": "en", "category": ["target", "paragraphs"], "input": "Hi Ana. The build is 42. Please review.", "destination": "paragraphs", "expected": "Hi Ana.\n\nThe build is 42.\n\nPlease review."}
+{"id": "en-mail-002", "language": "en", "category": ["target", "paragraphs"], "input": "Dr. Ana is coming. Please confirm.", "destination": "paragraphs", "expected": "Dr. Ana is coming.\n\nPlease confirm."}
+{"id": "en-mail-003", "language": "en", "category": ["target", "paragraphs"], "input": "buy milk new line buy bread", "destination": "paragraphs", "expected": "buy milk\n\nbuy bread"}
+{"id": "en-standard-001", "language": "en", "category": ["target", "standard"], "input": "Hi Ana. Please review.", "destination": "standard", "expected": "Hi Ana. Please review."}
+{"id": "pt-newline-001", "language": "pt", "category": ["command", "newline"], "input": "comprar leite nova linha comprar pão", "destination": "standard", "expected": "comprar leite\ncomprar pão"}
+{"id": "pt-paragraph-001", "language": "pt", "category": ["command", "paragraph"], "input": "oi Ana novo parágrafo o build é 42", "destination": "standard", "expected": "oi Ana\n\no build é 42"}
+{"id": "pt-paragraph-002", "language": "pt", "category": ["command", "paragraph"], "input": "oi Ana novo paragrafo o build é 42", "destination": "standard", "expected": "oi Ana\n\no build é 42"}
+{"id": "pt-scratch-001", "language": "pt", "category": ["command", "scratch"], "input": "Guarda a nota de ontem. Move para segunda apaga isso para sexta.", "destination": "standard", "expected": "Guarda a nota de ontem. para sexta."}
+{"id": "pt-list-001", "language": "pt", "category": ["command", "list"], "input": "número um leite número dois pão número três ovos", "destination": "standard", "expected": "1. leite\n2. pão\n3. ovos"}
+{"id": "pt-list-002", "language": "pt", "category": ["command", "list"], "input": "numero um leite numero dois pao", "destination": "standard", "expected": "1. leite\n2. pao"}
+{"id": "pt-list-003", "language": "pt", "category": ["command", "list"], "input": "número 1 leite número 2 pão", "destination": "standard", "expected": "1. leite\n2. pão"}
+{"id": "pt-newline-false-001", "language": "pt", "category": ["command", "newline"], "input": "uma nova linha de produtos", "destination": "standard", "expected": "uma nova linha de produtos"}
+{"id": "pt-list-false-001", "language": "pt", "category": ["command", "list"], "input": "o número um da lista", "destination": "standard", "expected": "o número um da lista"}
+{"id": "pt-mail-001", "language": "pt", "category": ["target", "paragraphs"], "input": "Oi Ana. O build é 42. Pode revisar.", "destination": "paragraphs", "expected": "Oi Ana.\n\nO build é 42.\n\nPode revisar."}
+{"id": "pt-mail-002", "language": "pt", "category": ["target", "paragraphs"], "input": "Sra. Ana vem amanhã. Pode confirmar.", "destination": "paragraphs", "expected": "Sra. Ana vem amanhã.\n\nPode confirmar."}
+{"id": "pt-verbatim-001", "language": "pt", "category": ["target", "verbatim"], "input": "comprar leite nova linha comprar pão", "destination": "verbatim", "expected": "comprar leite nova linha comprar pão"}

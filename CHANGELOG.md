@@ -2,6 +2,12 @@
 
 All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md`.
 
+## [Unreleased]
+
+- **Dictate Polish** in Settings → Voice, off by default. When it is on, Dictate applies local spoken commands in English and Portuguese before inserting: new line, new paragraph, scratch that (the previous phrase in this dictation only), and spoken lists. Voice to Scratchpad is unchanged, and filler removal still runs first.
+- Terminal and code editors receive the raw transcript. Mail receives paragraphs. Other apps can also get a short on-device cleanup on macOS 26. If that pass is unavailable, fails, times out (about 1.5 seconds), or would drop a name, number, date, or identifier, Rasc inserts the command-processed text. Nothing is sent off the Mac.
+- Dictation History keeps the raw transcript. The text inserted or copied may be polished.
+
 ## [0.2.9] (build 41) — 2026-12-10
 
 - Developer ID signed and Apple-notarized (`Rasc-0.2.9.dmg`, `5.84 MiB`, `17.62 MiB` app bundle), with Sparkle deltas from `0.2.5`–`0.2.8` and `sparkle:minimumSystemVersion` `15.0`.
