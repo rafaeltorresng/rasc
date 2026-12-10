@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 private final class HomeActionCallbacks {
     var onOpenNote: (UUID) -> Void = { _ in }
+    var onRefineNote: (UUID) -> Void = { _ in }
     var onNewScratch: () -> Void = {}
     var onNoteDiscarded: (UUID) -> Void = { _ in }
     var onNoteKept: (UUID) -> Void = { _ in }
@@ -68,6 +69,7 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
     func show(
         repository: NoteRepository,
         onOpenNote: @escaping (UUID) -> Void,
+        onRefineNote: @escaping (UUID) -> Void = { _ in },
         onNewScratch: @escaping () -> Void,
         prepareForDuplicate: @escaping @MainActor (UUID) async throws -> Void = { _ in },
         onNoteDiscarded: @escaping (UUID) -> Void = { _ in },
@@ -90,6 +92,7 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
         session.requestSearchFocus()
 
         callbacks.onOpenNote = onOpenNote
+        callbacks.onRefineNote = onRefineNote
         callbacks.onNewScratch = onNewScratch
         callbacks.onNoteDiscarded = onNoteDiscarded
         callbacks.onNoteKept = onNoteKept
@@ -107,6 +110,7 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
                     onNewScratch: { callbacks?.onNewScratch() },
                     onNoteDiscarded: { callbacks?.onNoteDiscarded($0) },
                     onNoteKept: { callbacks?.onNoteKept($0) },
+                    onRefineNote: { callbacks?.onRefineNote($0) },
                     onNoteUnkept: { callbacks?.onNoteUnkept($0) },
                     onExportThought: { callbacks?.onExportThought($0) },
                     onExportSelected: { callbacks?.onExportSelected($0) }

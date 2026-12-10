@@ -34,6 +34,8 @@ struct HomeView: View {
     let onNewScratch: () -> Void
     let onNoteDiscarded: (UUID) -> Void
     var onNoteKept: (UUID) -> Void = { _ in }
+    /// Opens the note in the existing Refine preview. The suggestion is not applied.
+    var onRefineNote: (UUID) -> Void = { _ in }
     let onNoteUnkept: (UUID) -> Void
     let onExportThought: (UUID) -> Void
     /// Batch export of an explicit selection.
@@ -95,7 +97,7 @@ struct HomeView: View {
                 .fill(palette.border(for: colorScheme).opacity(0.60))
                 .frame(height: 1)
 
-            if session.showsEmptyHome {
+            if session.showsEmptyHome && !session.showsReturnSection {
                 homeContentColumn {
                     emptyHomeState
                 }
@@ -127,14 +129,22 @@ struct HomeView: View {
                                         )
                                 }
 
-                                contentBody
-                                    .frame(
-                                        maxWidth: viewMode == .cards ? HomeLayout.contentMaxWidth : HomeLayout.readingColumnMaxWidth,
-                                        alignment: .leading
-                                    )
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.top, HomeLayout.contentTopPadding)
-                                    .padding(.bottom, HomeLayout.contentBottomPadding)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    if session.showsReturnSection {
+                                        returnSection
+                                            .padding(.bottom, session.showsEmptyHome ? 0 : HomeLayout.temporalGroupSpacing)
+                                    }
+                                    if !session.showsEmptyHome {
+                                        contentBody
+                                    }
+                                }
+                                .frame(
+                                    maxWidth: viewMode == .cards ? HomeLayout.contentMaxWidth : HomeLayout.readingColumnMaxWidth,
+                                    alignment: .leading
+                                )
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, HomeLayout.contentTopPadding)
+                                .padding(.bottom, HomeLayout.contentBottomPadding)
                             }
                         }
                     }
@@ -440,6 +450,20 @@ struct HomeView: View {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(palette.subtleFill(for: colorScheme))
         }
+    }
+
+    private var returnSection: some View {
+        HomeReturnSection(
+            notes: session.returnNotes,
+            timestamp: { session.formattedReturnTimestamp(for: $0) },
+            onKeep: { keepNote($0) },
+            onRefine: { onRefineNote($0) },
+            onDiscard: { discardNote($0) },
+            onNotNow: { noteID in
+                Task { await session.dismissReturnNote(id: noteID) }
+            },
+            onHide: { session.hideReturnSection() }
+        )
     }
 
     @ViewBuilder

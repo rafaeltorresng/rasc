@@ -412,24 +412,32 @@ final class PanelController: NSObject, NSWindowDelegate {
         updatePanelLevel()
     }
 
-    func openNote(id: UUID) async {
+    @discardableResult
+    func openNote(id: UUID) async -> Bool {
         do {
             if panel.isVisible {
                 try await session.flush()
             }
             let opened = try await session.openNote(id: id)
-            guard opened else { return }
+            guard opened else { return false }
         } catch NoteRepository.PersistenceError.structuredContentRequiresDocument {
             session.markStructuredContentUnavailable()
             presentPanel()
-            return
+            return false
         } catch {
             session.markLoadFailed()
             presentPanel()
-            return
+            return false
         }
 
         presentPanel()
+        return true
+    }
+
+    /// Opens the thought and starts Refine. The suggestion stays in the existing preview until it is accepted.
+    func refineNote(id: UUID) async {
+        guard await openNote(id: id) else { return }
+        startRefinement()
     }
 
     func openCapturedScratch(id: UUID, interrupted: Bool) async -> Bool {
