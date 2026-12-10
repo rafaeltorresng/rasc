@@ -97,4 +97,28 @@ struct PaletteCommandTests {
         #expect(PaletteCommand.dictate.title == "Dictate")
         #expect(PaletteCommand.filtered(by: "dictate", in: commands) == [.dictate])
     }
+
+    @Test
+    func showOlderThanAWeekIsListedOnlyWhileTheSectionIsHidden() {
+        let shown = PaletteCommand.availableCommands(
+            isKept: false,
+            hasPersistableContent: true,
+            canPerformCompletion: true
+        )
+        #expect(!shown.contains(.showOlderThanAWeek))
+        #expect(PaletteCommand.filtered(by: "older", in: shown).isEmpty)
+
+        let hidden = PaletteCommand.availableCommands(
+            isKept: false,
+            hasPersistableContent: true,
+            canPerformCompletion: true,
+            includesShowOlderThanAWeek: true
+        )
+        #expect(PaletteCommand.showOlderThanAWeek.title == "Show Older than a week")
+        #expect(hidden.contains(.showOlderThanAWeek))
+        let home = hidden.firstIndex(of: .openHome)
+        #expect(hidden.firstIndex(of: .showOlderThanAWeek) == home.map { $0 + 1 })
+        #expect(PaletteCommand.filtered(by: "older", in: hidden) == [.showOlderThanAWeek])
+        #expect(PaletteCommand.filtered(by: "week", in: hidden) == [.showOlderThanAWeek])
+    }
 }
