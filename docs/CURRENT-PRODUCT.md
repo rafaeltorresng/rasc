@@ -83,6 +83,13 @@ default**); a saved device that is disconnected falls back to the system default
   put around them, without a setting; every other word stays as spoken, including
   "like", "tipo", "maybe" or "talvez". A very short clip that first decodes blank is
   retried with leading silence, and the retry is kept only when two attempts agree.
+- **Custom Words (both modes):** Settings → Voice → **Custom Words** holds names and terms
+  Rasc should spell your way (up to 200 entries of 60 characters), each with an optional
+  "sounds like" spelling (for example **Okafor**, sounds like "O'Caffer"). After filler
+  removal, a deterministic on-device pass replaces close mishearings ("Pyndanic" →
+  Pydantic, "data dog" → Datadog) and leaves ordinary dictionary words alone ("I like",
+  "bar", "not when"). With an empty list transcripts are unchanged. The list is stored in
+  the local notes database and included in **Back Up Database…**.
 
 ## Integrations
 
@@ -189,7 +196,7 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 - **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are Developer ID signed and Apple-notarized with Hardened Runtime (since `0.2.5`; the latest published release is `0.2.8`, build 40). Sparkle checks `https://rasc.app/appcast.xml` passively in the background and installs only after explicit confirmation (`Check for Updates…` is also available).
 - **Dictate & Voice Capture:** Requires macOS 15+ on Apple silicon and the opt-in `622.09 MiB` (`~650 MB`) offline speech model. Recordings have a `300 s` (5-minute) cap. Dictate delivers to the field focused when the transcript is ready, which may differ from the one focused when recording began. Paste deliveries are not read back, so a target that ignores `⌘V` receives nothing while the HUD reports Inserted.
 - **Refine:** Requires macOS 26+ on a compatible Mac with Apple Intelligence enabled; may still alter a detail or decline an edit, which is why acceptance is always explicit.
-- **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Future capabilities (such as optional vocabulary customization) are not shipped.
+- **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Custom Words correct only the final transcript text; there is no acoustic vocabulary boosting or pronunciation training.
 
 ## Validation boundaries
 
