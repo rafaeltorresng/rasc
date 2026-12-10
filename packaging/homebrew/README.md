@@ -25,7 +25,7 @@ brew tap-new --no-git local/rasc-test
 cp packaging/homebrew/rasc.rb "$(brew --repository)/Library/Taps/local/homebrew-rasc-test/Casks/"
 brew trust local/rasc-test
 brew style --cask local/rasc-test/rasc
-brew audit --new --online --cask local/rasc-test/rasc
+brew audit --online --cask local/rasc-test/rasc
 brew livecheck --cask local/rasc-test/rasc
 brew untap local/rasc-test
 ```
