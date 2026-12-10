@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import Combine
 import Foundation
+import FluidAudio
 import GRDB
 import KeyboardShortcuts
 import SwiftUI
@@ -2346,6 +2347,56 @@ struct VoiceCaptureTests {
         }
     }
 
+    @Test func livePartialIsDisplayOnlyAndStopCommitsTheBatchText() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let probe = LivePreviewProbe()
+        let capture = fixture.capture(
+            presentWindows: false,
+            speech: .init(
+                assetsAvailable: { true }, prepare: {},
+                transcribe: { _, ready in await ready(); return "The committed batch text." },
+                release: {},
+                startLive: { probe.start($0) },
+                previewLive: { _, _ in probe.preview() },
+                endLive: { probe.end($0) }
+            ),
+            pasteboard: pasteboard
+        )
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { capture.livePartial == "A partial guess" }
+        #expect(capture.livePartialAccessibilityValue == "A partial guess")
+        capture.finish()
+        #expect(capture.livePartial.isEmpty)
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "The committed batch text.")
+        // Stop keeps the session for the commit; only cancel or reset ends it.
+        #expect(probe.ended.isEmpty)
+
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { !capture.livePartial.isEmpty }
+        let second = try #require(probe.started.last)
+        capture.cancel()
+        try await wait { capture.phase == .idle }
+        #expect(capture.livePartial.isEmpty)
+        try await wait { probe.ended.contains(second) }
+    }
+
+    @Test func livePartialTailKeepsTheNewestWordsCleaned() {
+        #expect(VoiceCapture.partialTail("uh, hello there") == "hello there")
+        let long = (1...40).map { "word\($0)" }.joined(separator: " ")
+        let tail = VoiceCapture.partialTail(long)
+        #expect(tail.hasPrefix("…word"))
+        #expect(tail.hasSuffix("word40"))
+        #expect(tail.count <= 91)
+    }
+
     private func wait(until predicate: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(10))
         while !predicate(), ContinuousClock.now < deadline {
@@ -2991,5 +3042,156 @@ struct VoiceTranscriptHesitationTests {
         #expect(VoiceTranscriptSanitizer.clean("Uh.").isEmpty)
         #expect(VoiceTranscriptSanitizer.clean("Hmm, uhm...").isEmpty)
         #expect(VoiceTranscriptSanitizer.clean(" <unk> Uh. ").isEmpty)
+    }
+}
+
+private final class LivePreviewProbe: @unchecked Sendable {
+    private let lock = NSLock()
+    private var startedIDs: [UUID] = []
+    private var endedIDs: [UUID] = []
+    var started: [UUID] { lock.withLock { startedIDs } }
+    var ended: [UUID] { lock.withLock { endedIDs } }
+    func start(_ id: UUID) -> Bool { lock.withLock { startedIDs.append(id) }; return true }
+    func preview() -> String? { "Uh, a partial guess" }
+    func end(_ id: UUID) { lock.withLock { endedIDs.append(id) } }
+}
+
+/// Records every model call so the live and batch paths can be compared call by call.
+private actor DecodeLog {
+    var calls: [String] = []
+    func add(_ call: String) { calls.append(call) }
+}
+
+/// Live partials must commit exactly the batch text. A deterministic fake model makes
+/// that checkable without the speech model: text and token timings depend only on the
+/// exact samples it receives, and quiet-but-energetic stretches get no tokens, so the
+/// gap-recovery retries run; short clips that start with signal decode blank, so the
+/// short-clip retry runs.
+@Suite
+struct VoiceIncrementalTranscriptionTests {
+    private static func fakeModel(_ log: DecodeLog?) -> VoiceRecordingTranscription.Decode {
+        { samples in
+            var checksum: UInt64 = 1469598103934665603
+            for sample in samples { checksum = (checksum ^ UInt64(sample.bitPattern)) &* 1099511628211 }
+            await log?.add("\(samples.count):\(checksum)")
+            if samples.count < 5 * 16_000, samples.prefix(3_200).contains(where: { $0 != 0 }) {
+                return ASRResult(text: "", confidence: 1, duration: 0, processingTime: 0, tokenTimings: [])
+            }
+            var words: [String] = []
+            var tokens: [TokenTiming] = []
+            for block in stride(from: 0, to: samples.count, by: 16_000) {
+                let slice = samples[block..<min(block + 16_000, samples.count)]
+                let power = slice.reduce(Float(0)) { $0 + $1 * $1 } / Float(slice.count)
+                guard power > 0.0001 else { continue }
+                var hash: UInt32 = 2166136261
+                for sample in slice { hash = (hash ^ sample.bitPattern) &* 16777619 }
+                let id = Int(hash % 500)
+                words.append("w\(id)")
+                let time = Double(block) / 16_000
+                tokens.append(TokenTiming(token: "w\(id)", tokenId: id, startTime: time, endTime: time + 0.5, confidence: 1))
+            }
+            return ASRResult(
+                text: words.joined(separator: " "), confidence: 1, duration: 0, processingTime: 0, tokenTimings: tokens
+            )
+        }
+    }
+
+    /// Speech-like bursts, short pauses and long quiet-speech stretches, seeded.
+    private static func recording(seconds: Double, seed: UInt64) -> [Float] {
+        var state = seed
+        func random() -> Float {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            return Float(state >> 40) / Float(1 << 24)
+        }
+        let count = Int(seconds * 16_000)
+        var samples: [Float] = []
+        samples.reserveCapacity(count)
+        while samples.count < count {
+            let kind = random()
+            let length = Int((0.2 + random() * (kind < 0.15 ? 4 : 1.8)) * 16_000)
+            let amplitude: Float = kind < 0.15 ? 0.005 : kind < 0.45 ? 0.0005 : 0.1
+            let pitch = 0.02 + random() * 0.05
+            for i in 0..<min(length, count - samples.count) {
+                samples.append(amplitude * (sin(Float(i) * pitch) + random() - 0.5))
+            }
+        }
+        return samples
+    }
+
+    @Test(arguments: [0.4, 8, 15.08, 16.3, 31, 75, 181])
+    func liveEngineCommitsExactlyTheBatchText(seconds: Double) async throws {
+        var recording = Self.recording(seconds: seconds, seed: UInt64(seconds * 1000))
+        // VoiceModel pads short recordings to 1 s before either path.
+        if recording.count < 16_000 { recording += [Float](repeating: 0, count: 16_000 - recording.count) }
+        let batchLog = DecodeLog()
+        let batch = try await VoiceRecordingTranscription.transcribe(recording, decode: Self.fakeModel(batchLog))
+
+        // Recording: irregular chunks with a preview after each; Stop arrives before
+        // the last 0.3 s were seen live.
+        let liveLog = DecodeLog()
+        let windows = Self.fakeModel(liveLog)
+        let previews = Self.fakeModel(nil)
+        var engine = VoiceIncrementalTranscription()
+        var fed = 0
+        var chunk = 3_000
+        while fed < recording.count - 4_800 {
+            let next = min(recording.count - 4_800, fed + chunk)
+            try await engine.append(Array(recording[fed..<next]), decode: windows)
+            _ = try await engine.preview(decode: previews)
+            fed = next
+            chunk = chunk % 13_000 + 2_700
+        }
+        if seconds > 30 { #expect(engine.frozen.count >= Int(seconds / 15) - 1) }
+        let live = try await engine.finish(recording, decode: windows)
+        #expect(live == batch)
+        let liveCalls = await liveLog.calls
+        let batchCalls = await batchLog.calls
+        #expect(liveCalls == batchCalls)
+        if seconds > 30 { #expect(batchCalls.count > Int(seconds / 15)) }
+    }
+
+    @Test func liveEngineRefusesAudioThatIsNotTheRecordingPrefix() async throws {
+        let recording = Self.recording(seconds: 40, seed: 7)
+        var engine = VoiceIncrementalTranscription()
+        try await engine.append(Array(recording[..<(35 * 16_000)]), decode: Self.fakeModel(nil))
+        #expect(!engine.frozen.isEmpty)
+        var changed = recording
+        changed[1_000] += 0.001
+        var first = engine
+        #expect(try await first.finish(changed, decode: Self.fakeModel(nil)) == nil)
+        #expect(try await engine.finish(Array(recording[..<(20 * 16_000)]), decode: Self.fakeModel(nil)) == nil)
+    }
+
+    @Test(arguments: [48_000.0, 44_100.0, 16_000.0])
+    func micBufferLiveSamplesArePrefixesOfTheFinalRecording(rate: Double) throws {
+        let input = Self.recording(seconds: 12.3 * rate / 16_000, seed: 3)
+        let plain = MicBuffer(rate: rate, maxDurationSeconds: 20, compactTo16kDuringCapture: true)
+        let live = MicBuffer(rate: rate, maxDurationSeconds: 20, compactTo16kDuringCapture: true)
+        var seen: [Float] = []
+        var offset = 0
+        var block = 512
+        var reads = 0
+        while offset < input.count {
+            let length = min(block, input.count - offset)
+            input.withUnsafeBufferPointer { base in
+                let slice = UnsafeBufferPointer(rebasing: base[offset..<(offset + length)])
+                plain.append(slice)
+                live.append(slice)
+            }
+            offset += length
+            block = block % 4_000 + 480
+            if offset / Int(rate / 2) > reads {
+                reads += 1
+                seen += try #require(live.liveSamples(from: seen.count))
+            }
+        }
+        #expect(reads > 20)
+        #expect(seen.count > 10 * 16_000)
+        let expected = try plain.audio().mono16k()
+        let final = try live.audio().mono16k()
+        #expect(final.count == expected.count)
+        #expect(VoiceIncrementalTranscription.isPrefix(expected, of: final))
+        #expect(VoiceIncrementalTranscription.isPrefix(seen, of: final))
+        #expect(live.liveSamples(from: 0) == nil)
     }
 }

@@ -165,6 +165,10 @@ final class VoiceCapture: ObservableObject {
         var warmIfNeeded: @Sendable () async -> Void = {}
         var transcribe: @Sendable (VoiceAudio, @escaping Ready) async throws -> String
         var release: @Sendable () async -> Void
+        /// Live partial text while recording; display-only. `transcribe` still commits the batch text.
+        var startLive: @Sendable (UUID) async -> Bool = { _ in false }
+        var previewLive: @Sendable (UUID, MicBuffer) async -> String? = { _, _ in nil }
+        var endLive: @Sendable (UUID) async -> Void = { _ in }
 
         static func local() -> Self {
             // Keep Core ML ASR models unloaded at rest and release them 60s after
@@ -178,7 +182,10 @@ final class VoiceCapture: ObservableObject {
                         prepare: { try await model.prepare() },
                         warmIfNeeded: { await model.warmIfNeeded() },
                         transcribe: { try await model.transcribe($0, modelReady: $1) },
-                        release: { await model.releaseForMemoryPressure() })
+                        release: { await model.releaseForMemoryPressure() },
+                        startLive: { await model.startLive(id: $0) },
+                        previewLive: { await model.previewLive(id: $0, from: $1) },
+                        endLive: { await model.endLive(id: $0) })
         }
     }
 
@@ -233,6 +240,11 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var timeLimitWarningSeconds: Int?
     @Published private(set) var lastFallbackReason: VoiceTextInsertion.Reason?
     @Published private(set) var fallbackNeedsCopy = false
+    /// Trailing partial transcript while listening. Display-only: never inserted,
+    /// copied or saved; Stop commits the batch text.
+    @Published private(set) var livePartial = ""
+    /// `livePartial` for VoiceOver, refreshed at most every few seconds.
+    @Published private(set) var livePartialAccessibilityValue = ""
 
     private let preferences: UserDefaults
     private let support: Bool
@@ -271,6 +283,7 @@ final class VoiceCapture: ObservableObject {
     private var slowPreparation: Task<Void, Never>?
     private var releaseAfterCapture = false
     private var meter: Task<Void, Never>?
+    private var livePreview: (token: UUID, task: Task<Void, Never>)?
     private var audioExpiry: Task<Void, Never>?
     private var cancelConfirmationTimeoutTask: Task<Void, Never>?
     private var id: UUID?
@@ -439,6 +452,7 @@ final class VoiceCapture: ObservableObject {
             operation?.cancel()
             transition(.transcribing)
             meter?.cancel()
+            stopLivePreview(endingSession: true)
             inputLevel.update(0)
             operation = Task {
                 await input.stop(token)
@@ -994,6 +1008,7 @@ final class VoiceCapture: ObservableObject {
     }
 
     func handleResourceConstraint() {
+        stopLivePreview(endingSession: true)
         reprepareTask?.cancel()
         reprepareTask = nil
         releasedForResourceConstraint = true
@@ -1225,6 +1240,7 @@ final class VoiceCapture: ObservableObject {
                     recordingElapsedSeconds = 0
                     transition(.listening)
                     prepareModel()
+                    startLivePreview(audio, owner: token)
                 }
                 if phase == .starting, started.duration(to: .now) > .seconds(5.5) {
                     interruptInput()
@@ -1264,6 +1280,65 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
+    /// Previews run at most every 500 ms; a slow decode only delays the next one.
+    /// If a preview fails or falls far behind, previews stop silently and Stop still
+    /// commits the batch text.
+    private func startLivePreview(_ audio: MicBuffer, owner token: UUID) {
+        stopLivePreview(endingSession: true)
+        let speech = self.speech
+        let task = Task { [weak self] in
+            guard await speech.startLive(token) else { return }
+            guard let self, self.owns(token) else {
+                await speech.endLive(token)
+                return
+            }
+            var spokenAt: ContinuousClock.Instant?
+            while self.owns(token), self.phase == .listening {
+                let tick = ContinuousClock.now
+                guard let raw = await speech.previewLive(token, audio),
+                      tick.duration(to: .now) < .seconds(2)
+                else { break }
+                guard self.owns(token), self.phase == .listening else { return }
+                // Nothing is shown while a secure text field is active.
+                let text = self.isSecureFieldOrInputActive() ? "" : Self.partialTail(raw)
+                if text != self.livePartial { self.livePartial = text }
+                if text.isEmpty || spokenAt.map({ $0.duration(to: .now) >= .seconds(5) }) ?? true {
+                    spokenAt = text.isEmpty ? nil : .now
+                    if text != self.livePartialAccessibilityValue { self.livePartialAccessibilityValue = text }
+                }
+                do { try await Task.sleep(until: tick.advanced(by: .milliseconds(500))) } catch { return }
+            }
+            if self.livePreview?.token == token { self.clearLivePartial() }
+        }
+        livePreview = (token, task)
+    }
+
+    private func stopLivePreview(endingSession: Bool) {
+        guard let preview = livePreview else { return }
+        livePreview = nil
+        preview.task.cancel()
+        clearLivePartial()
+        if endingSession {
+            let speech = self.speech
+            Task { await speech.endLive(preview.token) }
+        }
+    }
+
+    private func clearLivePartial() {
+        if !livePartial.isEmpty { livePartial = "" }
+        if !livePartialAccessibilityValue.isEmpty { livePartialAccessibilityValue = "" }
+    }
+
+    /// The last words of a raw preview, cleaned like the committed text. Only the
+    /// tail is shown, so only the tail is cleaned.
+    nonisolated static func partialTail(_ raw: String, limit: Int = 90) -> String {
+        guard raw.count > limit else { return VoiceTranscriptSanitizer.clean(raw) }
+        var tail = raw.suffix(limit)
+        if let space = tail.firstIndex(where: \.isWhitespace) { tail = tail[space...] }
+        let cleaned = VoiceTranscriptSanitizer.clean(String(tail))
+        return cleaned.isEmpty ? "" : "…" + cleaned
+    }
+
     private func interruptInput() {
         if phase == .listening || phase == .finishing {
             finish(interruption: .hardwareInterrupted)
@@ -1297,6 +1372,7 @@ final class VoiceCapture: ObservableObject {
         operation?.cancel()
         transition(.finishing)
         meter?.cancel()
+        stopLivePreview(endingSession: false)
         inputLevel.update(0)
         operation = Task {
             if !interrupted {
@@ -1857,6 +1933,7 @@ final class VoiceCapture: ObservableObject {
     private func resetInput() {
         meter?.cancel()
         meter = nil
+        stopLivePreview(endingSession: true)
         buffer = nil
         inputLevel.update(0)
         clearDecodeTimers()
