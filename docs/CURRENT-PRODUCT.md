@@ -116,12 +116,13 @@ default**); a saved device that is disconnected falls back to the system default
   "bar", "not when"). A dictionary word that already has the term's letters keeps the
   case that was spoken ("Merge" stays Merge). With an empty list transcripts are unchanged.
   The list is stored in the local notes database and included in **Back Up Database…**.
-- **Developer vocabulary (both modes):** A built-in list of 150 programming terms (PR,
+- **Developer vocabulary (both modes):** A built-in list of 115 programming terms (PR,
   pull request, merge, branch, commit, deploy, rebase, Git, API, PostgreSQL, and the rest)
-  is ready for that same on-device pass. It is off until recall is measured on real speech
-  in Portuguese, English, and Spanish, so this list does not change transcripts. It is not
-  stored, not shown in Settings, and has no guessed "sounds like" spellings. A term saved
-  in Custom Words keeps that spelling when it is the same word.
+  is ready for that same on-device pass. Ordinary English words were removed. It is still
+  off until recorded speech is measured in Portuguese, English, and Spanish, so this list
+  does not change transcripts. It is not stored, not shown in Settings, and has no guessed
+  "sounds like" spellings. A term saved in Custom Words keeps that spelling when it is the
+  same word.
 
 ## Integrations
 
