@@ -499,10 +499,10 @@ final class HomeSession {
         await reloadImmediately()
     }
 
-    /// Remembers only this note's id. The thought stays in Home.
-    func dismissReturnNote(id: UUID) {
+    /// Remembers only this note's id and refills the visible five. The thought stays in Home.
+    func dismissReturnNote(id: UUID) async {
         returnStore.dismiss(noteID: id)
-        returnNotes.removeAll { $0.id == id }
+        await reloadImmediately()
     }
 
     /// Hides the weekly look on this Mac. There is no Settings control for it.
@@ -522,6 +522,11 @@ final class HomeSession {
             return HomeNoteTimestampFormatter.format(keptAt, calendar: calendar, now: now)
         }
         return HomeNoteTimestampFormatter.format(note.updatedAt, calendar: calendar, now: now)
+    }
+
+    /// The weekly section is ordered by creation, so its time is the creation time.
+    func formattedReturnTimestamp(for note: Note) -> String {
+        HomeNoteTimestampFormatter.format(note.createdAt, calendar: calendar, now: now)
     }
 
     private var normalizedSearchQuery: String {

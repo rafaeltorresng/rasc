@@ -455,11 +455,13 @@ struct HomeView: View {
     private var returnSection: some View {
         HomeReturnSection(
             notes: session.returnNotes,
-            timestamp: { session.formattedTimestamp(for: $0) },
+            timestamp: { session.formattedReturnTimestamp(for: $0) },
             onKeep: { keepNote($0) },
             onRefine: { onRefineNote($0) },
             onDiscard: { discardNote($0) },
-            onNotNow: { session.dismissReturnNote(id: $0) },
+            onNotNow: { noteID in
+                Task { await session.dismissReturnNote(id: noteID) }
+            },
             onHide: { session.hideReturnSection() }
         )
     }

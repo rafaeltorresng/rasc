@@ -285,8 +285,7 @@ struct HomeReturnSessionTests {
         #expect(session.returnNotes.map(\.id) == created.prefix(5).map(\.id))
 
         let secret = created[0].content
-        session.dismissReturnNote(id: created[0].id)
-        await session.reloadImmediately()
+        await session.dismissReturnNote(id: created[0].id)
 
         #expect(session.returnNotes.map(\.id) == Array(created.dropFirst().map(\.id)))
         let domain = try #require(defaults.persistentDomain(forName: suite))

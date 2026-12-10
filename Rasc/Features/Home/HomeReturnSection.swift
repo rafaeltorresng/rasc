@@ -1,5 +1,12 @@
 import SwiftUI
 
+/// Not the note id. `scrollTo(note.id)` must land on the main list row, not this copy.
+enum HomeReturnScrollID {
+    static func row(_ noteID: UUID) -> String {
+        "home-return-\(noteID.uuidString)"
+    }
+}
+
 /// Quiet Home list for thoughts left unkept longer than a week.
 struct HomeReturnSection: View {
     let notes: [Note]
@@ -17,16 +24,18 @@ struct HomeReturnSection: View {
         VStack(alignment: .leading, spacing: 10) {
             header
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
+                let rows = notes.map { ReturnRowIdentity(note: $0) }
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     HomeReturnRow(
-                        note: note,
-                        timestamp: timestamp(note),
-                        onKeep: { onKeep(note.id) },
-                        onRefine: { onRefine(note.id) },
-                        onDiscard: { onDiscard(note.id) },
-                        onNotNow: { onNotNow(note.id) }
+                        note: row.note,
+                        timestamp: timestamp(row.note),
+                        onKeep: { onKeep(row.note.id) },
+                        onRefine: { onRefine(row.note.id) },
+                        onDiscard: { onDiscard(row.note.id) },
+                        onNotNow: { onNotNow(row.note.id) }
                     )
-                    if index < notes.count - 1 {
+                    .id(row.id)
+                    if index < rows.count - 1 {
                         Rectangle()
                             .fill(palette.border(for: colorScheme).opacity(0.45))
                             .frame(height: 1)
@@ -58,6 +67,12 @@ struct HomeReturnSection: View {
         }
         .padding(.horizontal, 12)
     }
+}
+
+/// Scroll identity for the weekly row. Distinct from `Note.id`, which the main list uses.
+private struct ReturnRowIdentity: Identifiable {
+    let note: Note
+    var id: String { HomeReturnScrollID.row(note.id) }
 }
 
 private struct HomeReturnRow: View {
