@@ -1,0 +1,22 @@
+# Dispatch-only. The runner labeled [self-hosted, macOS, rasc] is the
+# maintainer's to install; this repository does not register one. A local
+# `Scripts/perf-budget.sh <derived-data-path>` run is the check.
+# GitHub-hosted macOS is intentionally not used (Actions has no credits).
+name: Launch performance budget
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: perf-budget
+  cancel-in-progress: false
+jobs:
+  perf-budget:
+    runs-on: [self-hosted, macOS, rasc]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Debug launch budget
+        run: bash Scripts/perf-budget.sh "${{ github.workspace }}/.derivedData/Rasc"
