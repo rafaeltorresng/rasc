@@ -81,15 +81,14 @@ struct RascApp: App {
                 }
 
                 if KeptThoughtMenuState.shared.canSend {
-                    Menu("Send to") {
-                        Button("Obsidian") {
-                            appDelegate.sendActiveKeptThought(to: .obsidian)
-                        }
-                        Button("Things") {
-                            appDelegate.sendActiveKeptThought(to: .things)
-                        }
-                        Button("Apple Notes") {
-                            appDelegate.sendActiveKeptThought(to: .appleNotes)
+                    let destinations = KeptThoughtHandoff.availableDestinations()
+                    if !destinations.isEmpty {
+                        Menu("Send to") {
+                            ForEach(destinations, id: \.self) { destination in
+                                Button(destination.menuTitle) {
+                                    appDelegate.sendActiveKeptThought(to: destination)
+                                }
+                            }
                         }
                     }
                 }

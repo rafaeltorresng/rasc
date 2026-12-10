@@ -210,6 +210,8 @@ final class ScratchpadSession {
     private let activeNoteStore: ActiveNoteStore
     private let languageSettings: RefineLanguageSettingsStore
     private let includesVoiceCapture: @MainActor () -> Bool
+    /// False when Obsidian, Things, and Apple Notes are all unavailable.
+    private let sendDestinationAvailable: @MainActor () -> Bool
     private let returnSectionHidden: @MainActor () -> Bool
     private var noteID: UUID?
     /// Changes whenever the displayed scratch stops being the one a save was started for.
@@ -260,6 +262,7 @@ final class ScratchpadSession {
         userDefaults: UserDefaults = .standard,
         languageSettings: RefineLanguageSettingsStore? = nil,
         includesVoiceCapture: @escaping @MainActor () -> Bool = { VoiceCapture.shared.enabled },
+        sendDestinationAvailable: (@MainActor () -> Bool)? = nil,
         isReturnSectionHidden: (@MainActor () -> Bool)? = nil
     ) {
         self.repository = repository
@@ -267,6 +270,9 @@ final class ScratchpadSession {
         activeNoteStore = ActiveNoteStore(userDefaults: userDefaults)
         self.languageSettings = languageSettings ?? RefineLanguageSettingsStore(userDefaults: userDefaults)
         self.includesVoiceCapture = includesVoiceCapture
+        self.sendDestinationAvailable = sendDestinationAvailable ?? {
+            !KeptThoughtHandoff.availableDestinations().isEmpty
+        }
         self.returnSectionHidden = isReturnSectionHidden ?? {
             HomeReturnStore(userDefaults: userDefaults).isSectionHidden
         }
@@ -1656,7 +1662,7 @@ final class ScratchpadSession {
             hasPersistableContent: hasPersistableContent,
             canPerformCompletion: canPerformThoughtCompletion,
             includesVoiceCapture: includesVoiceCapture(),
-            canSendKeptThought: canSendKeptThought,
+            canSendKeptThought: canSendKeptThought && sendDestinationAvailable(),
             includesShowOlderThanAWeek: returnSectionHidden()
         )
     }
