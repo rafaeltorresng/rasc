@@ -2478,6 +2478,56 @@ struct VoiceCaptureTests {
         try await wait { probe.ended.contains(second) }
     }
 
+    @Test func silentFinishAndFinishingCancelEndLiveSession() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let probe = LivePreviewProbe()
+        let capture = fixture.capture(
+            audible: false,
+            presentWindows: false,
+            speech: .init(
+                assetsAvailable: { true }, prepare: {},
+                transcribe: { _, ready in await ready(); return "unexpected" },
+                release: {},
+                startLive: { probe.start($0) },
+                previewLive: { _, _ in probe.preview() },
+                endLive: { probe.end($0) }
+            )
+        )
+
+        // Silent tap finish transitions to .issue(.noSpeech) and ends the live session.
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { !probe.started.isEmpty }
+        let first = try #require(probe.started.last)
+        capture.finish()
+        try await wait { capture.phase == .issue(.noSpeech) }
+        try await wait { probe.ended.contains(first) }
+        capture.cancel()
+        try await wait { capture.phase == .idle }
+
+        // Silent push-to-talk release dismisses quietly and still ends the live session.
+        let start = ContinuousClock.now
+        capture.shortcutPressed(intent: .scratchpad, at: start)
+        try await wait { capture.phase == .listening }
+        try await wait { probe.started.count == 2 }
+        let second = try #require(probe.started.last)
+        capture.shortcutReleased(at: start.advanced(by: .milliseconds(500)))
+        try await wait { capture.phase == .idle }
+        try await wait { probe.ended.contains(second) }
+
+        // Cancelling during the 120 ms finishing end-buffer ends the live session.
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { probe.started.count == 3 }
+        let third = try #require(probe.started.last)
+        capture.finish()
+        #expect(capture.phase == .finishing)
+        capture.cancel()
+        try await wait { capture.phase == .idle }
+        try await wait { probe.ended.contains(third) }
+    }
+
     @Test func livePartialTailKeepsTheNewestWordsCleaned() {
         #expect(VoiceCapture.partialTail("uh, hello there") == "hello there")
         let long = (1...40).map { "word\($0)" }.joined(separator: " ")

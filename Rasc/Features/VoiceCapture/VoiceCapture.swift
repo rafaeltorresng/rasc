@@ -288,6 +288,7 @@ final class VoiceCapture: ObservableObject {
     private var releaseAfterCapture = false
     private var meter: Task<Void, Never>?
     private var livePreview: (token: UUID, task: Task<Void, Never>)?
+    private var liveSessionToken: UUID?
     private var audioExpiry: Task<Void, Never>?
     private var cancelConfirmationTimeoutTask: Task<Void, Never>?
     private var id: UUID?
@@ -1332,6 +1333,7 @@ final class VoiceCapture: ObservableObject {
     /// commits the batch text.
     private func startLivePreview(_ audio: MicBuffer, owner token: UUID) {
         stopLivePreview(endingSession: true)
+        liveSessionToken = token
         let speech = self.speech
         let task = Task { [weak self] in
             guard await speech.startLive(token) else { return }
@@ -1361,13 +1363,15 @@ final class VoiceCapture: ObservableObject {
     }
 
     private func stopLivePreview(endingSession: Bool) {
-        guard let preview = livePreview else { return }
-        livePreview = nil
-        preview.task.cancel()
+        if let preview = livePreview {
+            livePreview = nil
+            preview.task.cancel()
+        }
         clearLivePartial()
-        if endingSession {
+        if endingSession, let sessionToken = liveSessionToken {
+            liveSessionToken = nil
             let speech = self.speech
-            Task { await speech.endLive(preview.token) }
+            Task { await speech.endLive(sessionToken) }
         }
     }
 
@@ -1431,6 +1435,7 @@ final class VoiceCapture: ObservableObject {
             self.buffer = nil
             recordedAudioDuration = max(recordedAudioDuration, .seconds(audio.activitySeconds))
             guard audio.activitySeconds >= 0.07 else {
+                stopLivePreview(endingSession: true)
                 clearCancelConfirmation()
                 if quietIfSilent && !interrupted {
                     // A push-to-talk hold with nothing said is not worth an error.
@@ -1450,6 +1455,8 @@ final class VoiceCapture: ObservableObject {
     }
 
     private func transcribe(_ audio: VoiceAudio, owner token: UUID) {
+        // `speech.transcribe` takes ownership of the live session for this recording.
+        if liveSessionToken == token { liveSessionToken = nil }
         let attempt = UUID()
         decodeID = attempt
         audioExpiry?.cancel()

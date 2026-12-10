@@ -463,61 +463,66 @@ actor VoiceModel {
         let id = UUID()
         let taskStart = ContinuousClock.now
         let task = Task {
-            let models = try await preparedModel()
-            let loadedAt = ContinuousClock.now
-            try Task.checkCancellation()
-            await modelReady()
-            let readyAt = ContinuousClock.now
-            var samples = try audio.mono16k()
-            if samples.count < 16_000 {
-                samples.append(contentsOf: repeatElement(0, count: 16_000 - samples.count))
-            }
-            try Task.checkCancellation()
-            let session = takeLive()
-            await session?.previews.cleanup()
-            var manager = session?.windows ?? AsrManager()
-            let start = ContinuousClock.now
             do {
-                if session == nil { try await manager.initialize(models: models) }
-                let initialized = ContinuousClock.now
-                var liveText: String?
-                var liveWindows = 0
-                if var engine = session?.engine {
-                    liveWindows = engine.frozen.count
-                    liveText = try await engine.finish(samples, decode: VoiceRecordingTranscription.decoder(manager))
-                    if liveText == nil {
-                        // The audio seen while recording is not this recording's prefix:
-                        // decode all of it on a fresh manager, exactly as without previews.
-                        liveWindows = 0
-                        await manager.cleanup()
-                        manager = AsrManager()
-                        try await manager.initialize(models: models)
-                    }
-                }
-                let text: String = if let liveText {
-                    liveText
-                } else {
-                    try await VoiceRecordingTranscription.transcribe(samples, using: manager)
-                }
-                let inferred = ContinuousClock.now
+                let models = try await preparedModel()
+                let loadedAt = ContinuousClock.now
                 try Task.checkCancellation()
-                await manager.cleanup()
-                let cleaned = ContinuousClock.now
-                Self.logger.debug("Local transcription: \(Self.milliseconds(since: start), privacy: .public) ms")
-                lastTiming = TranscriptionTiming(
-                    modelLoadMs: Self.ms(taskStart.duration(to: loadedAt)),
-                    modelReadyMs: Self.ms(taskStart.duration(to: readyAt)),
-                    audioPrepareMs: Self.ms(readyAt.duration(to: start)),
-                    initializeMs: Self.ms(start.duration(to: initialized)),
-                    inferenceMs: Self.ms(initialized.duration(to: inferred)),
-                    cleanupMs: Self.ms(inferred.duration(to: cleaned)),
-                    totalMs: Self.ms(taskStart.duration(to: cleaned)),
-                    audioSeconds: audio.seconds,
-                    liveWindows: liveWindows
-                )
-                return text
+                await modelReady()
+                let readyAt = ContinuousClock.now
+                var samples = try audio.mono16k()
+                if samples.count < 16_000 {
+                    samples.append(contentsOf: repeatElement(0, count: 16_000 - samples.count))
+                }
+                try Task.checkCancellation()
+                let session = takeLive()
+                await session?.previews.cleanup()
+                var manager = session?.windows ?? AsrManager()
+                let start = ContinuousClock.now
+                do {
+                    if session == nil { try await manager.initialize(models: models) }
+                    let initialized = ContinuousClock.now
+                    var liveText: String?
+                    var liveWindows = 0
+                    if var engine = session?.engine {
+                        liveWindows = engine.frozen.count
+                        liveText = try await engine.finish(samples, decode: VoiceRecordingTranscription.decoder(manager))
+                        if liveText == nil {
+                            // The audio seen while recording is not this recording's prefix:
+                            // decode all of it on a fresh manager, exactly as without previews.
+                            liveWindows = 0
+                            await manager.cleanup()
+                            manager = AsrManager()
+                            try await manager.initialize(models: models)
+                        }
+                    }
+                    let text: String = if let liveText {
+                        liveText
+                    } else {
+                        try await VoiceRecordingTranscription.transcribe(samples, using: manager)
+                    }
+                    let inferred = ContinuousClock.now
+                    try Task.checkCancellation()
+                    await manager.cleanup()
+                    let cleaned = ContinuousClock.now
+                    Self.logger.debug("Local transcription: \(Self.milliseconds(since: start), privacy: .public) ms")
+                    lastTiming = TranscriptionTiming(
+                        modelLoadMs: Self.ms(taskStart.duration(to: loadedAt)),
+                        modelReadyMs: Self.ms(taskStart.duration(to: readyAt)),
+                        audioPrepareMs: Self.ms(readyAt.duration(to: start)),
+                        initializeMs: Self.ms(start.duration(to: initialized)),
+                        inferenceMs: Self.ms(initialized.duration(to: inferred)),
+                        cleanupMs: Self.ms(inferred.duration(to: cleaned)),
+                        totalMs: Self.ms(taskStart.duration(to: cleaned)),
+                        audioSeconds: audio.seconds,
+                        liveWindows: liveWindows
+                    )
+                    return text
+                } catch {
+                    await manager.cleanup()
+                    throw error
+                }
             } catch {
-                await manager.cleanup()
+                await cleanupLiveSession()
                 throw error
             }
         }
@@ -534,7 +539,7 @@ actor VoiceModel {
 
     /// Loads the model and opens a live session for one recording.
     func startLive(id: UUID) async -> Bool {
-        await endLive()
+        await endLiveAfterPrediction()
         guard let models = try? await preparedModel() else { return false }
         let windows = AsrManager()
         let previews = AsrManager()
@@ -542,6 +547,8 @@ actor VoiceModel {
             try await windows.initialize(models: models)
             try await previews.initialize(models: models)
         } catch {
+            await windows.cleanup()
+            await previews.cleanup()
             return false
         }
         guard live == nil, !Task.isCancelled else {
@@ -571,7 +578,7 @@ actor VoiceModel {
                 try await engine.append(chunk, decode: VoiceRecordingTranscription.decoder(session.windows))
             } catch {
                 // A failed window may leave its manager mid-sequence; fall back to batch.
-                if live?.id == id { await endLive() }
+                if live?.id == id { await cleanupLiveSession() }
                 throw error
             }
             guard live?.id == id else { throw CancellationError() }
@@ -586,10 +593,20 @@ actor VoiceModel {
     /// Ends a live session without committing anything (cancel, memory pressure).
     func endLive(id: UUID) async {
         guard live?.id == id else { return }
-        await endLive()
+        await endLiveAfterPrediction()
     }
 
-    private func endLive() async {
+    private func endLiveAfterPrediction() async {
+        guard let session = takeLive() else { return }
+        while let previous = prediction {
+            _ = await previous.task.result
+            finishPrediction(previous.id)
+        }
+        await session.windows.cleanup()
+        await session.previews.cleanup()
+    }
+
+    private func cleanupLiveSession() async {
         guard let session = takeLive() else { return }
         await session.windows.cleanup()
         await session.previews.cleanup()

@@ -554,9 +554,12 @@ final class MicBuffer: @unchecked Sendable {
                 )
                 if streamingResampler == nil { return (nil, nil) }
             }
-            if let streamingResampler, var pending = chunks.last, !pending.isEmpty {
+            if let streamingResampler, !chunks.isEmpty {
+                var pending = chunks
                 chunks.removeAll()
-                streamingResampler.enqueue(&pending)
+                for index in pending.indices where !pending[index].isEmpty {
+                    streamingResampler.enqueue(&pending[index])
+                }
             }
             return (streamingResampler, streamingResampler == nil ? [] : nil)
         }
