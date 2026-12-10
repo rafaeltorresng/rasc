@@ -45,9 +45,9 @@ standard global shortcut or a clean single-modifier tap (`Option`, `Command`, `C
 or `Shift`; Accessibility permission is requested only when using global modifier-only
 shortcuts or cursor insertion). The menu bar can also start, finish, or dismiss capture.
 A quick tap of a Voice shortcut starts recording and the next tap finishes it; holding the
-shortcut longer than 300 ms is push-to-talk, recording while held and finishing on
-release (a hold released before the microphone opens, or with nothing said, is dismissed
-quietly). Settings → Voice → **Microphone** chooses the input device (default: **System
+shortcut longer than 400 ms is push-to-talk, recording while held and finishing on
+release (a hold with nothing said is dismissed quietly; a release before the microphone
+is listening counts as a tap, so recording continues until the next press). Settings → Voice → **Microphone** chooses the input device (default: **System
 default**); a saved device that is disconnected falls back to the system default.
 
 - **Voice Capture** (max **5 minutes / 300 s** with a 15 s warning countdown): wait for
@@ -135,8 +135,9 @@ For a one-off change, type `refine` and a short instruction in the Command Palet
 only and is never remembered; there are no named modes or presets. The suggestion is
 previewed and accepted exactly like plain Refine, with the instruction shown in the
 preview heading. Names, numbers, dates and identifiers are still preserved; an
-instruction that names English, Portuguese or Spanish translates the note while
-keeping names and identifiers. If the instruction cannot be applied safely, Rasc
+instruction that explicitly asks for English, Portuguese or Spanish (`translate…`,
+`in English`, `para inglês`, `al español`) translates the note while keeping names and
+identifiers; naming the note's own language (`fix the English grammar`) does not. If the instruction cannot be applied safely, Rasc
 says so and leaves the note unchanged.
 
 Every suggestion passes deterministic checks before preview. Rasc sets aside a
