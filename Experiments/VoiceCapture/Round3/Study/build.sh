@@ -8,12 +8,14 @@ models="${4:?Stage model packs first}"
 fixtures="${5:-}"
 mkdir -p "$output/Contents/MacOS" "$output/Contents/Resources/Models"
 for source in "$here"/{Audio,Recognition,ModelAssets,StudyFixture,StudyEvaluation,StudySession,CaptureSurface,StudyView,StudyValidation,NativeEvidence,NativeMic,VoiceStudy,LocalBenchmark,StudyEvidence}.swift \
-  "$base"/Rasc/{UI/TransientSurfaceStyle,UI/RascSurfaceShell,UI/ShortcutKeycapView,UI/RascMotion,Platform/AppDiagnostics,Platform/WindowFrameStore,Platform/RascWindowPlacement,Platform/RascWindowMetrics,Settings/ThemeSettings,Domain/Note,Domain/NoteExport,Domain/RefinementRevision,Data/AppDatabase}.swift; do
+  "$base"/Rasc/{UI/TransientSurfaceStyle,UI/RascSurfaceShell,UI/ShortcutKeycapView,UI/RascMotion,Platform/AppDiagnostics,Platform/WindowFrameStore,Platform/RascWindowPlacement,Platform/RascWindowMetrics,Settings/ThemeSettings}.swift \
+  "$base"/Packages/RascCore/Sources/RascCore/{Domain/Note,Domain/NoteExport,Domain/RefinementRevision,Data/AppDatabase}.swift; do
     ln -sfn "$source" "$build/Sources/$(basename "$source")"
 done
-cat "$base/Rasc/Data/NoteRepository.swift" "$here/../../Persistence/RepositoryExtension.swift" \
+core="$base/Packages/RascCore/Sources/RascCore"
+cat "$core/Data/NoteRepository.swift" "$here/../../Persistence/RepositoryExtension.swift" \
   "$here/StudyRepository.swift" > "$build/Sources/NoteRepository.swift"
-sed -n '/^struct RefinementMetadata/,/^}/p' "$base/Rasc/Domain/Refinement.swift" > "$build/Sources/RefinementMetadata.swift"
+sed -n '/^public struct RefinementMetadata/,/^}/p' "$core/Domain/Refinement.swift" > "$build/Sources/RefinementMetadata.swift"
 if [[ -e "$build/Sources/Bootstrap.swift" ]]; then mv "$build/Sources/Bootstrap.swift" "$build/Bootstrap.swift"; fi
 swift build --package-path "$build" -c release -j 5
 cp "$build/.build/release/VoiceStudy" "$output/Contents/MacOS/VoiceStudy"

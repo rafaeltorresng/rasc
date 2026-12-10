@@ -7,7 +7,7 @@ cd "$ROOT"
 OUT="$ROOT/Evals/Refine/experiments/M12B-003-nochange-ambiguity/references/m12b-001-rerun"
 mkdir -p "$OUT"
 
-if ! rg -q 'static let version = "refine-v2-language"' "$ROOT/Rasc/AI/RefinementPrompt.swift"; then
+if ! rg -q '(static public|public static) let version = "refine-v2-language"' "$ROOT/Packages/RascCore/Sources/RascCore/AI/RefinementPrompt.swift"; then
   echo "M12B-001 prompt is not active; refusing to overwrite the matched reference." >&2
   exit 2
 fi

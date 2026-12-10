@@ -5,10 +5,11 @@ base="$(cd "${1:?Path to fresh Rasc source checkout}" && pwd)"
 grdb="$(cd "${2:?Path to Xcode-pinned GRDB.swift checkout}" && pwd)"
 work="$(mktemp -d /tmp/rasc-voice-persistence.XXXXXX)"
 mkdir "$work/Sources"
-cat "$base/Rasc/Data/NoteRepository.swift" "$here/RepositoryExtension.swift" > "$work/Sources/NoteRepository.swift"
-sed -n '/^struct RefinementMetadata/,/^}/p' "$base/Rasc/Domain/Refinement.swift" > "$work/Sources/RefinementMetadata.swift"
-for source in Rasc/Data/{AppDatabase,ActiveNoteStore}.swift Rasc/Domain/{Note,NoteExport,RefinementRevision}.swift; do
-  ln -s "$base/$source" "$work/Sources/$(basename "$source")"
+core="$base/Packages/RascCore/Sources/RascCore"
+cat "$core/Data/NoteRepository.swift" "$here/RepositoryExtension.swift" > "$work/Sources/NoteRepository.swift"
+sed -n '/^public struct RefinementMetadata/,/^}/p' "$core/Domain/Refinement.swift" > "$work/Sources/RefinementMetadata.swift"
+for source in Data/{AppDatabase,ActiveNoteStore}.swift Domain/{Note,NoteExport,RefinementRevision}.swift; do
+  ln -s "$core/$source" "$work/Sources/$(basename "$source")"
 done
 ln -s "$here/Validate.swift" "$work/Sources/Validate.swift"
 cat > "$work/Package.swift" <<SWIFT

@@ -59,6 +59,17 @@ for relative_root in ("Domain", "Data", "AI"):
 for relative in MOVED_FILES:
     remove_stale_symlink(work / "Sources/Rasc" / relative)
 
+core_harness = work / "Sources/RascCore"
+if core_harness.exists():
+    for child in sorted(core_harness.rglob("*"), reverse=True):
+        if not child.is_symlink():
+            continue
+        if not (CORE_SOURCES / child.relative_to(core_harness)).exists():
+            child.unlink()
+    for child in sorted(core_harness.rglob("*"), reverse=True):
+        if child.is_dir() and not any(child.iterdir()):
+            child.rmdir()
+
 for source in (ROOT / "Rasc").rglob("*.swift"):
     relative = source.relative_to(ROOT / "Rasc")
     if source.name == "RascApp.swift" or is_moved(relative):

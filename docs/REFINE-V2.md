@@ -105,7 +105,7 @@ Prompt version `refine-v3-integrity-guards`. This section is current.
 
 **Pipeline changes**
 
-- `RefinementFinalizer` (`Rasc/AI/RefineOutputGuards.swift`) is the single finalize chain for the app and the DEBUG eval harness. The harness previously skipped `RefineUncertaintyLossGuard`, so its numbers did not match the product.
+- `RefinementFinalizer` (`Packages/RascCore/Sources/RascCore/AI/RefineOutputGuards.swift`) is the single finalize chain for the app and the DEBUG eval harness. The harness previously skipped `RefineUncertaintyLossGuard`, so its numbers did not match the product.
 - A `changed` decision whose text is identical to the input is recorded as `noChange`. The app already showed it as "already useful". The harness scored it as a failure, which was 48 of 89 baseline failures.
 - `RefineTextIntegrityGuard` turns a suggestion into `noChange` when it strips an accent from an input word (`água` → `agua`, single letters excluded; one known PT/ES homograph such as `está` → `esta`, `têm` → `tem`, `sólo` → `solo` may lose its accent, two or more may not) or completes a note that ends with `...`/`…`. A completion means the ellipsis is dropped or the trailing fragment grows by more than two words.
 - `RefineUncertaintyLossGuard` now covers selections too. For a fixed output language or a translation instruction, a hedged input must keep at least one hedge in any supported language. The hedge list now includes Spanish hedges and `probably`/`likely`/`provavelmente`.
