@@ -2,6 +2,10 @@
 
 All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md`.
 
+## [Unreleased]
+
+- Home shows **Older than a week** for up to five notes that were never Kept and are older than seven days, oldest first. Keep, Refine, and Discard use the existing Home actions: Refine opens the preview and leaves the note unchanged until it is accepted, and Discard registers the same Undo. Not now stores only that note's id and the next oldest fills the list. The row shows when the note was created. Hide on the section removes it, with no Settings row.
+
 ## [0.2.9] (build 41) — 2026-12-10
 
 - Developer ID signed and Apple-notarized (`Rasc-0.2.9.dmg`, `5.84 MiB`, `17.62 MiB` app bundle), with Sparkle deltas from `0.2.5`–`0.2.8` and `sparkle:minimumSystemVersion` `15.0`.

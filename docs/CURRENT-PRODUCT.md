@@ -176,6 +176,8 @@ single-line excerpt, right-aligned timestamp. A toggle in the header switches to
 card view that shows a multi-line excerpt of each note; ordering, search, selection
 and keyboard navigation are identical in both views, and the choice is remembered.
 
+Home shows **Older than a week** above that list when a note was never Kept and was created more than seven days ago. The section lists the oldest five and is absent when none qualify, while searching, or after Hide. Hide is stored on this Mac and has no Settings row. Each row offers Keep, Refine, Discard, and Not now. Keep is the same Home Keep action. Refine opens that note in the existing Refine preview and leaves the text unchanged until the suggestion is accepted. Discard registers the same Undo receipt as any other Home discard. Not now stores only that note's id and the next oldest fills the open slot; the text stays in the main list, the row shows the creation time, and a dismissed id stays dismissed.
+
 Arrows move within the visible order in both views — by row in the list, by cell in
 the card view; there is no horizontal wrap. Search-field caret editing stays
 distinct from list navigation; Down or Return transfers focus to results.
