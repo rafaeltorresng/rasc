@@ -147,18 +147,23 @@ public struct DictatePolishClient: Sendable {
     public var cleanup: @Sendable (String) async throws -> String
 }
 
-/// Spoken-command pass plus the optional guarded cleanup. History stays on the caller's raw transcript.
+/// Spoken-command pass plus the optional guarded cleanup.
+/// `spoken` is the transcript before pause marks are removed. History stays on the caller's cleaned transcript.
 public enum DictatePolish {
     static public let modelTimeout: Duration = .milliseconds(1500)
 
-    static public func commandText(transcript: String, destination: DictatePolishDestination) -> String {
+    static public func commandText(
+        transcript: String,
+        destination: DictatePolishDestination,
+        spoken: String? = nil
+    ) -> String {
         switch destination {
         case .verbatim:
             transcript
         case .standard:
-            DictateSpokenCommands.apply(transcript)
+            DictateSpokenCommands.apply(transcript, spoken: spoken)
         case .paragraphs:
-            DictatePolishParagraphs.format(DictateSpokenCommands.apply(transcript))
+            DictatePolishParagraphs.format(DictateSpokenCommands.apply(transcript, spoken: spoken))
         }
     }
 
@@ -167,9 +172,10 @@ public enum DictatePolish {
         transcript: String,
         destination: DictatePolishDestination,
         client: DictatePolishClient?,
-        timeout: Duration = modelTimeout
+        timeout: Duration = modelTimeout,
+        spoken: String? = nil
     ) async -> String {
-        let commands = commandText(transcript: transcript, destination: destination)
+        let commands = commandText(transcript: transcript, destination: destination, spoken: spoken)
         guard destination == .standard, let client, !Task.isCancelled else { return commands }
         guard !commands.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return commands }
         guard await client.isAvailable() else { return commands }
@@ -191,8 +197,10 @@ public enum DictatePolish {
 }
 
 public enum DictateSpokenCommands {
-    static public func apply(_ transcript: String) -> String {
-        let tokens = tokenize(transcript)
+    /// `spoken` is the transcript before cleanup removes "..." and "…".
+    /// A line, paragraph, or scratch command counts only when those words are the whole phrase.
+    static public func apply(_ transcript: String, spoken: String? = nil) -> String {
+        let tokens = tokens(for: transcript, spoken: spoken)
         let commands = commands(in: tokens)
         guard !commands.isEmpty else { return transcript }
         return render(reduce(tokens, commands: commands))
@@ -204,6 +212,7 @@ public enum DictateSpokenCommands {
             case sentence(Character)
             case clause(Character)
             case glue(Character)
+            case pause
             case newline
         }
 
@@ -228,6 +237,7 @@ public enum DictateSpokenCommands {
         case sentence(Character)
         case clause(Character)
         case glue(Character)
+        case pause
         case newline
         case paragraph
         case list(Int)
@@ -242,8 +252,6 @@ public enum DictateSpokenCommands {
         (["apaga", "isso"], .scratch),
     ]
 
-    private static let lineContinuations: Set<String> = ["of", "de", "do", "da", "dos", "das"]
-
     private static let numberWords: [String: Int] = [
         "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
         "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
@@ -256,9 +264,59 @@ public enum DictateSpokenCommands {
         "dezoito": 18, "dezenove": 19, "dezanove": 19, "vinte": 20,
     ]
 
+    private static func tokens(for transcript: String, spoken: String?) -> [Token] {
+        let cleaned = tokenize(transcript)
+        guard let spoken, spoken != transcript else { return cleaned }
+        return mergingPauses(from: tokenize(spoken), into: cleaned)
+    }
+
+    /// Pause marks in `spoken` become boundaries beside the same words in the cleaned transcript.
+    private static func mergingPauses(from spoken: [Token], into cleaned: [Token]) -> [Token] {
+        var spokenWords: [(folded: String, pauseBefore: Bool)] = []
+        var pauseBeforeNextWord = false
+        for token in spoken {
+            switch token.kind {
+            case .pause:
+                pauseBeforeNextWord = true
+            case .word(_, let folded):
+                spokenWords.append((folded, pauseBeforeNextWord))
+                pauseBeforeNextWord = false
+            default:
+                break
+            }
+        }
+
+        var result: [Token] = []
+        var cursor = 0
+        for token in cleaned {
+            guard case .word(_, let folded) = token.kind else {
+                result.append(token)
+                continue
+            }
+            var pauseBefore = false
+            while cursor < spokenWords.count {
+                let candidate = spokenWords[cursor]
+                cursor += 1
+                if candidate.pauseBefore { pauseBefore = true }
+                if candidate.folded == folded { break }
+            }
+            if pauseBefore, !isPause(result.last) {
+                result.append(Token(kind: .pause))
+            }
+            result.append(token)
+        }
+        return result
+    }
+
+    private static func isPause(_ token: Token?) -> Bool {
+        if case .pause = token?.kind { return true }
+        return false
+    }
+
     private static func tokenize(_ text: String) -> [Token] {
         var tokens: [Token] = []
         var word = ""
+        var quoteStack: [Character] = []
         var index = text.startIndex
 
         func flush() {
@@ -282,7 +340,23 @@ public enum DictateSpokenCommands {
                 continue
             }
             flush()
-            if character == "\n" {
+            if let length = pauseMarkLength(in: text, at: index),
+               !pauseMarkIsKept(in: text, at: index, length: length) {
+                if quoteStack.isEmpty {
+                    tokens.append(Token(kind: .pause))
+                } else if character == "…" {
+                    tokens.append(Token(kind: .glue("…")))
+                } else {
+                    for _ in 0..<length {
+                        tokens.append(Token(kind: .glue(".")))
+                    }
+                }
+                index = text.index(index, offsetBy: length)
+                continue
+            }
+            if noteQuote(character, stack: &quoteStack) {
+                tokens.append(Token(kind: .glue(character)))
+            } else if character == "\n" {
                 tokens.append(Token(kind: .newline))
             } else if ".!?".contains(character) {
                 tokens.append(Token(kind: .sentence(character)))
@@ -295,6 +369,60 @@ public enum DictateSpokenCommands {
         }
         flush()
         return tokens
+    }
+
+    /// Three ASCII dots, or one ellipsis, when the mark is not glued into a token or a path.
+    private static func pauseMarkLength(in text: String, at index: String.Index) -> Int? {
+        let character = text[index]
+        if character == "…" {
+            if index > text.startIndex {
+                let previous = text[text.index(before: index)]
+                if previous == "." || previous == "…" { return nil }
+            }
+            let after = text.index(after: index)
+            if after < text.endIndex {
+                let following = text[after]
+                if following == "." || following == "…" { return nil }
+            }
+            return 1
+        }
+        guard character == "." else { return nil }
+        let second = text.index(after: index)
+        guard second < text.endIndex, text[second] == "." else { return nil }
+        let third = text.index(after: second)
+        guard third < text.endIndex, text[third] == "." else { return nil }
+        if index > text.startIndex, text[text.index(before: index)] == "." { return nil }
+        let fourth = text.index(after: third)
+        if fourth < text.endIndex, text[fourth] == "." { return nil }
+        return 3
+    }
+
+    private static func pauseMarkIsKept(in text: String, at index: String.Index, length: Int) -> Bool {
+        let end = text.index(index, offsetBy: length)
+        let before = index > text.startIndex ? text[text.index(before: index)] : nil
+        let after = end < text.endIndex ? text[end] : nil
+        if let before, let after, !before.isWhitespace, !after.isWhitespace { return true }
+        if before == "/" || before == "\\" { return true }
+        if after == "/" || after == "\\" { return true }
+        return false
+    }
+
+    private static func noteQuote(_ character: Character, stack: inout [Character]) -> Bool {
+        switch character {
+        case "\"", "`":
+            if stack.last == character { stack.removeLast() } else { stack.append(character) }
+        case "“":
+            stack.append("“")
+        case "”":
+            if stack.last == "“" { stack.removeLast() }
+        case "«":
+            stack.append("«")
+        case "»":
+            if stack.last == "«" { stack.removeLast() }
+        default:
+            return false
+        }
+        return true
     }
 
     private static func commands(in tokens: [Token]) -> [Command] {
@@ -314,11 +442,8 @@ public enum DictateSpokenCommands {
     private static func match(at index: Int, tokens: [Token]) -> Command? {
         for phrase in phrases {
             guard matches(phrase.words, at: index, tokens: tokens) else { continue }
-            if isStructural(phrase.kind),
-               let next = nextWord(after: index + phrase.words.count, tokens: tokens),
-               lineContinuations.contains(next) {
-                continue
-            }
+            // The words after a list marker are the item. Line, paragraph, and scratch are the whole phrase.
+            guard isWholePhrase(from: index, length: phrase.words.count, tokens: tokens) else { continue }
             return Command(
                 start: index,
                 length: lengthIncludingTrailingPunctuation(phrase.words.count, at: index, tokens: tokens),
@@ -333,6 +458,28 @@ public enum DictateSpokenCommands {
         )
     }
 
+    /// Start, end, a pause, or punctuation. Nothing else may sit in the phrase with the command.
+    private static func isWholePhrase(from index: Int, length: Int, tokens: [Token]) -> Bool {
+        isBoundary(before: index, tokens: tokens) && isBoundary(at: index + length, tokens: tokens)
+    }
+
+    private static func isBoundary(before index: Int, tokens: [Token]) -> Bool {
+        index == 0 || isBoundaryToken(tokens[index - 1])
+    }
+
+    private static func isBoundary(at index: Int, tokens: [Token]) -> Bool {
+        index >= tokens.count || isBoundaryToken(tokens[index])
+    }
+
+    private static func isBoundaryToken(_ token: Token) -> Bool {
+        switch token.kind {
+        case .sentence, .clause, .pause, .newline:
+            true
+        case .word, .glue:
+            false
+        }
+    }
+
     /// One spoken item becomes a list only when it starts the dictation. Two or more always do.
     private static func droppingLoneInteriorList(_ commands: [Command], tokens: [Token]) -> [Command] {
         let lists = commands.filter {
@@ -343,13 +490,6 @@ public enum DictateSpokenCommands {
             return commands
         }
         return commands.filter { $0.start != only.start }
-    }
-
-    private static func isStructural(_ kind: Command.Kind) -> Bool {
-        switch kind {
-        case .line, .paragraph: true
-        case .scratch, .list: false
-        }
     }
 
     private static func matches(_ words: [String], at index: Int, tokens: [Token]) -> Bool {
@@ -384,15 +524,6 @@ public enum DictateSpokenCommands {
         }
     }
 
-    private static func nextWord(after index: Int, tokens: [Token]) -> String? {
-        var cursor = index
-        while cursor < tokens.count {
-            if case .word(_, let folded) = tokens[cursor].kind { return folded }
-            cursor += 1
-        }
-        return nil
-    }
-
     private static func previousWord(before index: Int, tokens: [Token]) -> String? {
         var cursor = index - 1
         while cursor >= 0 {
@@ -421,6 +552,8 @@ public enum DictateSpokenCommands {
                 atoms.append(.clause(mark))
             case .glue(let mark):
                 atoms.append(.glue(mark))
+            case .pause:
+                atoms.append(.pause)
             case .newline:
                 atoms.append(.newline)
             }
@@ -446,6 +579,7 @@ public enum DictateSpokenCommands {
     }
 
     private static func dropTrailingClause(_ atoms: inout [Atom]) {
+        while case .pause = atoms.last { atoms.removeLast() }
         if case .clause = atoms.last { atoms.removeLast() }
     }
 
@@ -456,7 +590,7 @@ public enum DictateSpokenCommands {
             switch last {
             case .word:
                 removedWord = true
-            case .clause, .glue:
+            case .clause, .glue, .pause:
                 if removedWord { return }
             case .sentence, .newline, .paragraph:
                 if removedWord {
@@ -496,6 +630,8 @@ public enum DictateSpokenCommands {
             case .sentence(let mark), .clause(let mark), .glue(let mark):
                 writeBreak()
                 output += String(mark)
+            case .pause:
+                break
             case .newline:
                 pending = .line
             case .paragraph:
@@ -507,7 +643,25 @@ public enum DictateSpokenCommands {
                 output += "\(number). "
             }
         }
-        return output.trimmingCharacters(in: .whitespacesAndNewlines)
+        if output.isEmpty {
+            switch pending {
+            case .line: return "\n"
+            case .paragraph: return "\n\n"
+            case nil: return ""
+            }
+        }
+        let trailing = pending
+        writeBreak()
+        var trimmed = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch trailing {
+        case .line:
+            trimmed += "\n"
+        case .paragraph:
+            trimmed += "\n\n"
+        case nil:
+            break
+        }
+        return trimmed
     }
 
     private static func appendWord(_ word: String, to output: inout String) {

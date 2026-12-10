@@ -57,9 +57,63 @@ struct DictatePolishTests {
         #expect(DictatePolishTarget.destination(bundleIdentifier: "com.jetbrains.toolbox", appName: nil) == .standard)
     }
 
+    @Test func spokenCommandsFireOnlyAsAWholePhrase() {
+        #expect(DictateSpokenCommands.apply("adicione uma nova linha no arquivo") == "adicione uma nova linha no arquivo")
+        #expect(DictateSpokenCommands.apply("apaga isso do código e refaz") == "apaga isso do código e refaz")
+        #expect(DictateSpokenCommands.apply("Deixa o parser. apaga isso do código e refaz") == "Deixa o parser. apaga isso do código e refaz")
+        #expect(DictateSpokenCommands.apply("add a new line in the file") == "add a new line in the file")
+        #expect(DictateSpokenCommands.apply("open the file new line") == "open the file new line")
+        #expect(DictateSpokenCommands.apply("Leave the helper. scratch that out of the code and rewrite it") == "Leave the helper. scratch that out of the code and rewrite it")
+        #expect(DictateSpokenCommands.apply("scratch that from the diff and redo the test") == "scratch that from the diff and redo the test")
+        #expect(DictateSpokenCommands.apply("keep the comment \"wait ... nova linha\" in the file") == "keep the comment \"wait ... nova linha\" in the file")
+
+        #expect(DictateSpokenCommands.apply("nova linha") == "\n")
+        #expect(DictateSpokenCommands.apply("new line") == "\n")
+        #expect(DictateSpokenCommands.apply("abre o arquivo. nova linha") == "abre o arquivo.\n")
+        #expect(DictateSpokenCommands.apply("abre o arquivo. nova linha.") == "abre o arquivo.\n")
+        #expect(DictateSpokenCommands.apply("open the file. new line") == "open the file.\n")
+        #expect(DictateSpokenCommands.apply("abre o arquivo ... nova linha") == "abre o arquivo\n")
+        #expect(DictateSpokenCommands.apply("open the file ... new line") == "open the file\n")
+        #expect(DictateSpokenCommands.apply("abre o arquivo … nova linha") == "abre o arquivo\n")
+        #expect(DictateSpokenCommands.apply("abre o arquivo. nova linha agora") == "abre o arquivo. nova linha agora")
+
+        #expect(DictateSpokenCommands.apply(
+            "abre o arquivo nova linha",
+            spoken: "abre o arquivo ... nova linha"
+        ) == "abre o arquivo\n")
+        #expect(DictateSpokenCommands.apply(
+            "open the file new line",
+            spoken: "open the file … new line"
+        ) == "open the file\n")
+        #expect(DictateSpokenCommands.apply(
+            "abre o arquivo nova linha",
+            spoken: "abre o arquivo ... uh nova linha"
+        ) == "abre o arquivo\n")
+        #expect(DictateSpokenCommands.apply(
+            "adicione uma nova linha no arquivo",
+            spoken: "adicione uma nova linha no arquivo"
+        ) == "adicione uma nova linha no arquivo")
+        #expect(DictatePolish.commandText(
+            transcript: "Deixa o parser. apaga isso do código e refaz",
+            destination: .standard,
+            spoken: "Deixa o parser ... apaga isso do código e refaz"
+        ) == "Deixa o parser. apaga isso do código e refaz")
+
+        #expect(DictateSpokenCommands.apply("refatora o parser ... nova linha ... cobre o caso vazio") == "refatora o parser\ncobre o caso vazio")
+        #expect(DictateSpokenCommands.apply("refactor the parser ... new line ... cover the empty case") == "refactor the parser\ncover the empty case")
+        #expect(DictateSpokenCommands.apply("escreve o teste. nova linha. chama o helper") == "escreve o teste.\nchama o helper")
+        #expect(DictateSpokenCommands.apply("write the test. new line. call the helper") == "write the test.\ncall the helper")
+        #expect(DictateSpokenCommands.apply("mantém o guard ... apaga isso ... e segue") == "e segue")
+        #expect(DictateSpokenCommands.apply("keep the guard ... scratch that ... and continue") == "and continue")
+        #expect(DictateSpokenCommands.apply(
+            "refactor the parser new line cover the empty case",
+            spoken: "refactor the parser ... new line ... cover the empty case"
+        ) == "refactor the parser\ncover the empty case")
+    }
+
     @Test func scratchThatStaysInsideTheCurrentDictation() {
         let olderNote = "Secret older note about project 88."
-        let dictation = "Keep the note from yesterday. Move it to Monday scratch that to Friday."
+        let dictation = "Keep the note from yesterday. Move it to Monday ... scratch that ... to Friday."
         let output = DictateSpokenCommands.apply(dictation)
         #expect(output == "Keep the note from yesterday. to Friday.")
         #expect(!output.contains("Monday"))
@@ -69,7 +123,7 @@ struct DictatePolishTests {
     }
 
     @Test func portugueseScratchThatKeepsTheEarlierSentence() {
-        let output = DictateSpokenCommands.apply("Guarda a nota de ontem. Move para segunda apaga isso para sexta.")
+        let output = DictateSpokenCommands.apply("Guarda a nota de ontem. Move para segunda ... apaga isso ... para sexta.")
         #expect(output == "Guarda a nota de ontem. para sexta.")
         #expect(!output.contains("segunda"))
     }
@@ -154,7 +208,7 @@ struct DictatePolishTests {
         )
         let start = ContinuousClock.now
         let output = await DictatePolish.insertionText(
-            transcript: "buy milk new line buy bread",
+            transcript: "buy milk ... new line ... buy bread",
             destination: .standard,
             client: client
         )
@@ -169,7 +223,7 @@ struct DictatePolishTests {
             cleanup: { _ in throw Boom() }
         )
         let output = await DictatePolish.insertionText(
-            transcript: "buy milk new line buy bread",
+            transcript: "buy milk ... new line ... buy bread",
             destination: .standard,
             client: client
         )
@@ -182,7 +236,7 @@ struct DictatePolishTests {
             cleanup: { _ in "Ship the build today and the notes" }
         )
         let numberOutput = await DictatePolish.insertionText(
-            transcript: "Ship build 42 today new line and the notes",
+            transcript: "Ship build 42 today ... new line ... and the notes",
             destination: .standard,
             client: numberClient
         )

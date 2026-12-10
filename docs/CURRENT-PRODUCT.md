@@ -91,7 +91,12 @@ default**); a saved device that is disconnected falls back to the system default
 - **Polish** (Settings → Voice → Dictate, off by default): when on, Dictate applies
   local spoken commands in English and Portuguese — new line, new paragraph, scratch
   that (only the previous phrase in this dictation), and spoken lists — after filler
-  removal. Voice to Scratchpad is unchanged. The app that is frontmost when the
+  removal. A command counts only when it is the whole phrase: isolated by a pause or
+  by punctuation, or at the end of the dictation, with no further words before the next
+  boundary. "nova linha", "abre o arquivo. nova linha", and "abre o arquivo ... nova linha"
+  still insert a break. "adicione uma nova linha no arquivo" stays one sentence, and
+  "apaga isso do código e refaz" leaves the previous phrase. Pause marks are read from
+  the transcript before cleanup removes them. Voice to Scratchpad is unchanged. The app that is frontmost when the
   transcript is ready decides the result: Terminal and code editors get the raw
   transcript, Mail gets paragraphs, and every other app gets the commands plus, on
   macOS 26, a guarded on-device cleanup of about 1.5 seconds. If that cleanup is
