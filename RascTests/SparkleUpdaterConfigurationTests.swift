@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 struct SparkleUpdaterConfigurationTests {
     private let validKey = Data(repeating: 7, count: 32).base64EncodedString()

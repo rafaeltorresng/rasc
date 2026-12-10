@@ -1,3 +1,4 @@
+import RascCore
 import AVFoundation
 import Accelerate
 import CoreAudio

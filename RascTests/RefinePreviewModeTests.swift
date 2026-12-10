@@ -1,5 +1,6 @@
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 @Suite
 struct RefinePreviewModeTests {

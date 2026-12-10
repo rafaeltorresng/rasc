@@ -1,4 +1,5 @@
 #if RASC_EFFICIENCY_BENCHMARK
+import RascCore
 import AppKit
 import AVFoundation
 import CoreGraphics

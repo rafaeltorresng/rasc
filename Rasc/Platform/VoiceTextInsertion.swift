@@ -1,3 +1,4 @@
+import RascCore
 import AppKit
 import ApplicationServices
 import Carbon.HIToolbox

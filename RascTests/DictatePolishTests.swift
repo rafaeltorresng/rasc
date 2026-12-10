@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 @Suite
 struct DictatePolishTests {

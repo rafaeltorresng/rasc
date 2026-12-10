@@ -1,3 +1,4 @@
+import RascCore
 import AppKit
 
 /// Initial, minimum and maximum content sizes for Rasc's main surfaces.

@@ -1,4 +1,5 @@
 #if DEBUG
+import RascCore
 import Foundation
 
 enum RefineEvalCorpusVersion: String, Codable, Sendable {
@@ -35,6 +36,18 @@ struct RefineCorpusLanguagePolicy: Codable, Equatable, Sendable {
     var mode: RefineCorpusLanguagePolicyMode
     var preferredLocale: String?
     var locale: String?
+}
+
+extension RefineLanguagePolicy {
+    init(corpusPolicy: RefineCorpusLanguagePolicy) {
+        switch corpusPolicy.mode {
+        case .matchNote:
+            self = .matchNote
+        case .fixedLocale:
+            let identifier = corpusPolicy.locale ?? corpusPolicy.preferredLocale ?? "en-US"
+            self = .fixed(Locale(identifier: identifier))
+        }
+    }
 }
 
 struct RefineEvalExpectation: Codable, Equatable, Sendable {

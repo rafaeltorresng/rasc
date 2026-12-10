@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 // Short on-device smoke test for the production-patch guard. Not a regression suite.
 @Suite(.serialized)

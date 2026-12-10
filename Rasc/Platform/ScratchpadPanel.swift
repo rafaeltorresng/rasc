@@ -1,3 +1,4 @@
+import RascCore
 import AppKit
 
 /// NSPanel that can receive keyboard focus while remaining a non-activating utility surface.

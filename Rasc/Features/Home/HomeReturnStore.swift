@@ -1,3 +1,4 @@
+import RascCore
 import Foundation
 
 /// Home weekly-look preferences. Stores note ids and a section flag only — never text.

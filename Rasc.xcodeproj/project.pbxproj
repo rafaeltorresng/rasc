@@ -12,6 +12,8 @@
 		01000000000000000000000B /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000002 /* GRDB */; };
 		010000000000000000000039 /* ThinkingOrbsKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000003 /* ThinkingOrbsKit */; };
 		F10000000000000000000001 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000002 /* FluidAudio */; };
+		010000000000000000000041 /* RascCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000004 /* RascCore */; };
+		010000000000000000000042 /* RascCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000004 /* RascCore */; };
 		F40000000000000000000004 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -131,6 +133,7 @@
 				01000000000000000000000A /* GRDB in Frameworks */,
 				010000000000000000000039 /* ThinkingOrbsKit in Frameworks */,
 				F10000000000000000000001 /* FluidAudio in Frameworks */,
+				010000000000000000000041 /* RascCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -139,6 +142,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				01000000000000000000000B /* GRDB in Frameworks */,
+				010000000000000000000042 /* RascCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -198,6 +202,7 @@
 				0D0000000000000000000002 /* GRDB */,
 				0D0000000000000000000003 /* ThinkingOrbsKit */,
 				F10000000000000000000002 /* FluidAudio */,
+				0D0000000000000000000004 /* RascCore */,
 			);
 			productName = Rasc;
 			productReference = 020000000000000000000003 /* Rasc.app */;
@@ -220,6 +225,9 @@
 				050000000000000000000003 /* RascTests */,
 			);
 			name = RascTests;
+			packageProductDependencies = (
+				0D0000000000000000000004 /* RascCore */,
+			);
 			productName = RascTests;
 			productReference = 020000000000000000000004 /* RascTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
@@ -279,6 +287,7 @@
 				0C0000000000000000000002 /* XCRemoteSwiftPackageReference "GRDB.swift" */,
 				F10000000000000000000003 /* XCRemoteSwiftPackageReference "FluidAudio" */,
 				0C0000000000000000000003 /* XCLocalSwiftPackageReference "ThinkingOrbsKit" */,
+				0C0000000000000000000004 /* XCLocalSwiftPackageReference "RascCore" */,
 			);
 			productRefGroup = 050000000000000000000004 /* Products */;
 			projectDirPath = "";
@@ -672,6 +681,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Vendor/ThinkingOrbsKit;
 		};
+		0C0000000000000000000004 /* XCLocalSwiftPackageReference "RascCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/RascCore;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -694,6 +707,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 0C0000000000000000000003 /* XCLocalSwiftPackageReference "ThinkingOrbsKit" */;
 			productName = ThinkingOrbsKit;
+		};
+		0D0000000000000000000004 /* RascCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0C0000000000000000000004 /* XCLocalSwiftPackageReference "RascCore" */;
+			productName = RascCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

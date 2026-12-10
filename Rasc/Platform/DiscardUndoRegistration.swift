@@ -1,3 +1,4 @@
+import RascCore
 import Foundation
 
 /// A separate Undo target lets a visible Undo button consume precisely its own

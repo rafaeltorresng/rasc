@@ -1,4 +1,5 @@
 #if DEBUG
+import RascCore
 import Foundation
 
 enum RefineAdjudicationVerdict: String, Codable, Sendable, CaseIterable {

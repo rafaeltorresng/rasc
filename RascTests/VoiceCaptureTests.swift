@@ -8,6 +8,7 @@ import KeyboardShortcuts
 import SwiftUI
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 @MainActor
 @Suite(.serialized)

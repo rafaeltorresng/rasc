@@ -1,4 +1,5 @@
 #if DEBUG
+import RascCore
 import Foundation
 
 struct RefineEvalLanguageResolverCaseResult: Codable, Equatable, Sendable {

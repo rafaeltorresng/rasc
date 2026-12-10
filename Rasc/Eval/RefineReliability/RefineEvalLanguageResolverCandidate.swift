@@ -1,4 +1,5 @@
 #if DEBUG
+import RascCore
 import Foundation
 
 /// Deprecated alias retained for M12B-007A benchmark wiring. Production resolver v2 lives in `RefineLanguageResolver`.

@@ -1,3 +1,4 @@
+import RascCore
 import SwiftUI
 
 struct OnboardingScratchpadActions: @unchecked Sendable {

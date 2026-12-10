@@ -3,6 +3,7 @@ import Foundation
 import os
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 @MainActor
 @Suite(.serialized)

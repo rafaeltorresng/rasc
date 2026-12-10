@@ -1,4 +1,5 @@
 #if DEBUG
+import RascCore
 import AVFoundation
 import Foundation
 
