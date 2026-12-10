@@ -52,6 +52,9 @@ final class AppBootstrap {
                 controller.onNotesMutated = { [weak self] in
                     self?.reloadHomeIfVisible()
                 }
+                controller.onHomeReturnSectionShown = { [weak self] in
+                    self?.reloadHomeIfVisible()
+                }
                 panelController = controller
                 hasLoadFailure = false
                 VoiceCapture.shared.connect(repository: repository)
