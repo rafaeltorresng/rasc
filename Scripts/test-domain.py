@@ -21,6 +21,18 @@ for name in ["GRDB.swift", "KeyboardShortcuts", "FluidAudio"]:
     if not (checkouts / name / "Package.swift").exists():
         parser.error(f"Resolve Xcode packages first; missing {checkouts / name}")
 
+# Domain, Data, AI, and the Foundation-only Dictate Polish sources live in RascCore.
+MOVED_ROOTS = {"Domain", "Data", "AI"}
+MOVED_FILES = {
+    Path("Features/VoiceCapture/DictatePolish.swift"),
+    Path("Features/VoiceCapture/DictatePolishGuards.swift"),
+    Path("Features/VoiceCapture/DictatePolishOnDevice.swift"),
+}
+CORE_SOURCES = ROOT / "Packages/RascCore/Sources/RascCore"
+
+def is_moved(relative):
+    return relative.parts[0] in MOVED_ROOTS or relative in MOVED_FILES
+
 def link(source, destination):
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.is_symlink() and destination.resolve() == source.resolve():
@@ -29,9 +41,42 @@ def link(source, destination):
         parser.error(f"Refusing to overwrite unrelated harness file: {destination}")
     destination.symlink_to(source)
 
+def remove_stale_symlink(destination):
+    if destination.is_symlink():
+        destination.unlink()
+    elif destination.is_dir():
+        for child in sorted(destination.rglob("*"), reverse=True):
+            if child.is_symlink():
+                child.unlink()
+        for child in sorted(destination.rglob("*"), reverse=True):
+            if child.is_dir() and not any(child.iterdir()):
+                child.rmdir()
+        if destination.is_dir() and not any(destination.iterdir()):
+            destination.rmdir()
+
+for relative_root in ("Domain", "Data", "AI"):
+    remove_stale_symlink(work / "Sources/Rasc" / relative_root)
+for relative in MOVED_FILES:
+    remove_stale_symlink(work / "Sources/Rasc" / relative)
+
+core_harness = work / "Sources/RascCore"
+if core_harness.exists():
+    for child in sorted(core_harness.rglob("*"), reverse=True):
+        if not child.is_symlink():
+            continue
+        if not (CORE_SOURCES / child.relative_to(core_harness)).exists():
+            child.unlink()
+    for child in sorted(core_harness.rglob("*"), reverse=True):
+        if child.is_dir() and not any(child.iterdir()):
+            child.rmdir()
+
 for source in (ROOT / "Rasc").rglob("*.swift"):
-    if source.name != "RascApp.swift":
-        link(source, work / "Sources/Rasc" / source.relative_to(ROOT / "Rasc"))
+    relative = source.relative_to(ROOT / "Rasc")
+    if source.name == "RascApp.swift" or is_moved(relative):
+        continue
+    link(source, work / "Sources/Rasc" / relative)
+for source in CORE_SOURCES.rglob("*.swift"):
+    link(source, work / "Sources/RascCore" / source.relative_to(CORE_SOURCES))
 for source in (ROOT / "RascTests").glob("*.swift"):
     if source.name not in WINDOW_SUITES:
         link(source, work / "Tests/RascTests" / source.name)
@@ -47,8 +92,9 @@ import PackageDescription
 let package = Package(name: "RascDomainVerification", platforms: [.macOS(.v15)], dependencies: [
 {dependencies}
 ], targets: [
-.target(name: "Rasc", dependencies: [.product(name: "GRDB", package: "GRDB.swift"), .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts"), .product(name: "ThinkingOrbsKit", package: "ThinkingOrbsKit"), .product(name: "FluidAudio", package: "FluidAudio")]),
-.testTarget(name: "RascTests", dependencies: ["Rasc"], resources: [.copy("Fixtures")])
+.target(name: "RascCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift")], swiftSettings: [.define("DEBUG", .when(configuration: .debug))]),
+.target(name: "Rasc", dependencies: ["RascCore", .product(name: "GRDB", package: "GRDB.swift"), .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts"), .product(name: "ThinkingOrbsKit", package: "ThinkingOrbsKit"), .product(name: "FluidAudio", package: "FluidAudio")]),
+.testTarget(name: "RascTests", dependencies: ["Rasc", "RascCore"], resources: [.copy("Fixtures")])
 ])
 ''')
 print("Running actual sources and domain tests. Five native window suites require Xcode.", flush=True)

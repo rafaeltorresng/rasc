@@ -1,3 +1,4 @@
+import RascCore
 import SwiftUI
 
 enum RascMotion {

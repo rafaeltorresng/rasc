@@ -2,6 +2,7 @@ import Foundation
 import KeyboardShortcuts
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 struct GlobalShortcutMigrationTests {
     @Test

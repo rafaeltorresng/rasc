@@ -1,3 +1,4 @@
+import RascCore
 import SwiftUI
 
 /// Authorial animated ink mark aligned with Graphite Paper (`docs/BRAND.md`)

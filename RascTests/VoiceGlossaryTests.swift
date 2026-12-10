@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 /// Guard cases ported from the Round 6 bench (`Experiments/VoiceCapture/Round6`).
 struct VoiceGlossaryTests {

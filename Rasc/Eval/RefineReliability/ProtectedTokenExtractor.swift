@@ -1,4 +1,5 @@
 #if DEBUG
+import RascCore
 import Foundation
 
 enum ProtectedTokenCategory: String, Codable, Sendable, CaseIterable {

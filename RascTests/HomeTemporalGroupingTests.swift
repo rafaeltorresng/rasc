@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 @Suite
 @MainActor

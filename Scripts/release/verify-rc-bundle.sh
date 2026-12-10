@@ -47,7 +47,8 @@ done
 echo "M12C-002 strings absent"
 
 echo "==> Production Refine prompt and language settings present"
-PROMPT_VERSION="$(sed -n 's/^[[:space:]]*static let version = "\([^"]*\)"/\1/p' "${ROOT_DIR}/Rasc/AI/RefinementPrompt.swift")"
+PROMPT_FILE="${ROOT_DIR}/Packages/RascCore/Sources/RascCore/AI/RefinementPrompt.swift"
+PROMPT_VERSION="$(sed -n -E 's/^[[:space:]]*(static public|public static) let version = "([^"]*)".*/\2/p' "${PROMPT_FILE}")"
 if [[ -z "${PROMPT_VERSION}" ]] || ! grep -Fqx "${PROMPT_VERSION}" < <(strings "${EXECUTABLE}"); then
   echo "error: expected production prompt version ${PROMPT_VERSION}" >&2
   exit 1

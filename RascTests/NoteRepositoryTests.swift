@@ -4,6 +4,7 @@ import ImageIO
 import GRDB
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 @Suite(.serialized)
 struct NoteRepositoryTests {

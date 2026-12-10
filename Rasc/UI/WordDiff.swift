@@ -1,3 +1,4 @@
+import RascCore
 import SwiftUI
 
 /// Word-level diff between two versions of a note, used by the Refine preview to

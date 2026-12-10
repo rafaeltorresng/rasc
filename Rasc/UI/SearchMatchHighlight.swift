@@ -1,3 +1,4 @@
+import RascCore
 import SwiftUI
 
 /// Search-match highlighting shared by Home, Quick Search and the command palette.

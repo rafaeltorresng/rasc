@@ -1,4 +1,5 @@
 #if DEBUG
+import RascCore
 import Foundation
 
 enum RefineSemanticDimension: String, Codable, Sendable, CaseIterable {

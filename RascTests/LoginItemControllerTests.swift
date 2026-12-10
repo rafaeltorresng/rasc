@@ -1,6 +1,7 @@
 import ServiceManagement
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 struct LoginItemControllerTests {
     @Test

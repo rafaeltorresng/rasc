@@ -1,3 +1,4 @@
+import RascCore
 import SwiftUI
 
 /// Not the note id. `scrollTo(note.id)` must land on the main list row, not this copy.

@@ -1,3 +1,4 @@
+import RascCore
 import Foundation
 
 enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {

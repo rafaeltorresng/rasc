@@ -1,3 +1,4 @@
+import RascCore
 import Foundation
 
 struct RefineLanguagePreferenceResolution: Equatable, Sendable {

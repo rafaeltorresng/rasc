@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 @Suite(.serialized)
 @MainActor

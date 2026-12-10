@@ -8,7 +8,7 @@ EXP="$ROOT/Evals/Refine/experiments/M12B-003-nochange-ambiguity"
 BASELINE="$ROOT/Evals/Refine/reports"
 mkdir -p "$EXP/reports"
 
-if ! rg -q 'static let version = "refine-v3-nochange-ambiguity"' "$ROOT/Rasc/AI/RefinementPrompt.swift"; then
+if ! rg -q '(static public|public static) let version = "refine-v3-nochange-ambiguity"' "$ROOT/Packages/RascCore/Sources/RascCore/AI/RefinementPrompt.swift"; then
   echo "M12B-003 candidate prompt is not active; refusing to overwrite candidate reports." >&2
   exit 2
 fi

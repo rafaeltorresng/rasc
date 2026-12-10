@@ -1,0 +1,204 @@
+import Foundation
+import GRDB
+
+public enum AppDatabaseError: LocalizedError, Equatable {
+    case newerSchemaVersion([String])
+    case integrityCheckFailed(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .newerSchemaVersion:
+            "This notes database was created by a newer version of Rasc."
+        case .integrityCheckFailed:
+            "Rasc’s local notes database failed an integrity check."
+        }
+    }
+}
+
+public enum AppDatabase {
+    static public func open(at databaseURL: URL) throws -> DatabaseQueue {
+        var configuration = Configuration()
+        configuration.busyMode = .timeout(5.0)
+        configuration.prepareDatabase { database in
+            if !database.configuration.readonly {
+                try database.execute(sql: "PRAGMA journal_mode = WAL")
+                try database.execute(sql: "PRAGMA synchronous = NORMAL")
+            }
+        }
+
+        let database = try DatabaseQueue(path: databaseURL.path, configuration: configuration)
+        let migrator = self.migrator
+        try database.read { db in
+            let check = try String.fetchOne(db, sql: "PRAGMA quick_check(1)") ?? "unknown"
+            guard check.lowercased() == "ok" else {
+                throw AppDatabaseError.integrityCheckFailed(check)
+            }
+            if try db.tableExists("grdb_migrations") {
+                let applied = try migrator.appliedIdentifiers(db)
+                let unknown = applied.subtracting(migrator.migrations)
+                guard unknown.isEmpty else {
+                    throw AppDatabaseError.newerSchemaVersion(unknown.sorted())
+                }
+            }
+        }
+
+        try migrator.migrate(database)
+        return database
+    }
+
+    static public func checkpointForTermination(_ database: DatabaseQueue) {
+        _ = try? database.writeWithoutTransaction { db in
+            try db.execute(sql: "PRAGMA wal_checkpoint(TRUNCATE)")
+        }
+    }
+
+    static public var migrator: DatabaseMigrator {
+        var migrator = DatabaseMigrator()
+
+        // This migration shipped in M0. Its identifier and schema are immutable so
+        // existing databases can advance safely to the M1 schema below.
+        migrator.registerMigration("v1_create_notes") { database in
+            try database.create(table: Note.databaseTableName) { table in
+                table.column("id", .text).primaryKey()
+                table.column("content", .text).notNull()
+                table.column("createdAt", .datetime).notNull()
+                table.column("updatedAt", .datetime).notNull()
+            }
+        }
+
+        migrator.registerMigration("v2_m1_notes_schema") { database in
+            try database.alter(table: Note.databaseTableName) { table in
+                table.rename(column: "createdAt", to: "created_at")
+                table.rename(column: "updatedAt", to: "updated_at")
+                table.add(column: "deleted_at", .datetime)
+            }
+        }
+
+        migrator.registerMigration("v3_m2_create_notes_fts") { database in
+            try database.create(virtualTable: "notes_fts", using: FTS5()) { table in
+                table.synchronize(withTable: Note.databaseTableName)
+                table.tokenizer = .unicode61(diacritics: .remove)
+                table.prefixes = [2, 3, 4]
+                table.column("content")
+            }
+        }
+
+        migrator.registerMigration("v4_m3a_create_refinement_revisions") { database in
+            try database.create(table: "refinement_revisions") { table in
+                table.column("id", .text).primaryKey()
+                table.column("note_id", .text)
+                    .notNull()
+                    .indexed()
+                    .references(Note.databaseTableName)
+                table.column("before_content", .text).notNull()
+                table.column("after_content", .text).notNull()
+                table.column("provider", .text).notNull()
+                table.column("model_identifier", .text).notNull()
+                table.column("prompt_version", .text).notNull()
+                table.column("created_at", .datetime).notNull()
+            }
+        }
+
+        migrator.registerMigration("v5_m16_notes_kept_at") { database in
+            try database.alter(table: Note.databaseTableName) { table in
+                table.add(column: "kept_at", .datetime)
+            }
+        }
+
+        migrator.registerMigration("v6_structured_note_content") { database in
+            try database.create(table: "note_documents") { table in
+                table.column("note_id", .text).primaryKey()
+                    .references(Note.databaseTableName, onDelete: .cascade)
+                table.column("document", .blob).notNull()
+            }
+        }
+
+        migrator.registerMigration("v7_note_image_indicator") { database in
+            try database.alter(table: Note.databaseTableName) { table in
+                table.add(column: "has_images", .boolean).notNull().defaults(to: false)
+            }
+            let rows = try Row.fetchAll(database, sql: "SELECT note_id, document FROM note_documents")
+            for row in rows {
+                let id: UUID = row["note_id"]
+                let data: Data = row["document"]
+                let document = try PropertyListDecoder().decode(NoteDocument.self, from: data)
+                try document.validate()
+                if document.hasImages {
+                    try database.execute(sql: "UPDATE notes SET has_images = 1 WHERE id = ?", arguments: [id])
+                }
+            }
+        }
+
+        migrator.registerMigration("v8_structured_text_overrides") { database in
+            // Older binaries see a deliberately unreadable marker, so they cannot
+            // silently ignore text overlays or overwrite newer structured content.
+            try database.rename(table: "note_documents", to: "note_document_bases")
+            try database.execute(sql: "CREATE VIEW note_documents AS SELECT note_id, X'00' AS document FROM note_document_bases")
+            try database.create(table: "note_document_edits") { table in
+                table.column("note_id", .text).primaryKey()
+                    .references("note_document_bases", onDelete: .cascade)
+                table.column("revision", .integer).notNull().defaults(to: 0)
+                table.column("text_segments", .blob)
+            }
+            try database.execute(sql: "INSERT INTO note_document_edits (note_id) SELECT note_id FROM note_document_bases")
+        }
+
+        migrator.registerMigration("v9_voice_review") { database in
+            try database.create(table: "voice_review") { table in
+                table.column("slot", .integer).primaryKey()
+                table.column("id", .text).notNull()
+                table.column("content", .text).notNull()
+            }
+        }
+
+        migrator.registerMigration("v10_voice_review_to_scratch") { database in
+            if let row = try Row.fetchOne(database, sql: "SELECT id, content FROM voice_review WHERE slot = 1") {
+                let id: UUID = row["id"]
+                let exists = try Bool.fetchOne(
+                    database,
+                    sql: "SELECT EXISTS(SELECT 1 FROM notes WHERE id = ?)",
+                    arguments: [id]
+                ) ?? false
+                if !exists {
+                    let now = Date()
+                    let content: String = row["content"]
+                    try database.execute(
+                        sql: """
+                            INSERT INTO notes (id, content, created_at, updated_at, deleted_at, kept_at, has_images)
+                            VALUES (?, ?, ?, ?, NULL, NULL, 0)
+                            """,
+                        arguments: [id, content, now, now]
+                    )
+                }
+            }
+            try database.drop(table: "voice_review")
+        }
+
+        migrator.registerMigration("v11_scale_indexes_and_origin") { database in
+            try database.execute(sql: """
+                CREATE INDEX IF NOT EXISTS notes_active_updated
+                ON notes(updated_at DESC)
+                WHERE deleted_at IS NULL
+                """)
+            try database.execute(sql: """
+                CREATE INDEX IF NOT EXISTS notes_kept_at
+                ON notes(kept_at DESC, updated_at DESC)
+                WHERE deleted_at IS NULL AND kept_at IS NOT NULL
+                """)
+            try database.alter(table: Note.databaseTableName) { table in
+                table.add(column: "origin", .text).notNull().defaults(to: Note.Origin.scratch.rawValue)
+            }
+        }
+
+        migrator.registerMigration("v12_voice_custom_words") { database in
+            try database.create(table: VoiceCustomWord.databaseTableName) { table in
+                table.column("id", .text).primaryKey()
+                table.column("term", .text).notNull()
+                table.column("alias", .text)
+                table.column("created_at", .datetime).notNull()
+            }
+        }
+
+        return migrator
+    }
+}

@@ -4,6 +4,7 @@ import Foundation
 import SwiftUI
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 /// Renders the real Home views through an offscreen NSWindow + NSHostingView so the
 /// list/cards layouts, search-match highlighting and header chrome can be eye-verified

@@ -1,4 +1,5 @@
 #if DEBUG
+import RascCore
 import Foundation
 
 struct RefineEvalLanguageAxisMetric: Codable, Sendable {
