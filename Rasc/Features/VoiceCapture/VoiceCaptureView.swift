@@ -302,15 +302,26 @@ struct VoiceStatusView: View {
         HStack(spacing: 10) {
             leadingBadge
 
-            Text(title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(palette.noteText(for: scheme))
-                .monospacedDigit()
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .layoutPriority(0)
-                .contentTransition(reduceMotion ? .identity : .opacity)
-                .animation(RascMotion.micro(reduceMotion: reduceMotion), value: title)
+            if let partial = livePartial {
+                // Display-only, newest words last; the committed text comes on Stop.
+                Text(partial)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.secondaryText(for: scheme))
+                    .lineLimit(2)
+                    .truncationMode(.head)
+                    .layoutPriority(0)
+                    .accessibilityHidden(true)
+            } else {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(palette.noteText(for: scheme))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .layoutPriority(0)
+                    .contentTransition(reduceMotion ? .identity : .opacity)
+                    .animation(RascMotion.micro(reduceMotion: reduceMotion), value: title)
+            }
 
             Spacer(minLength: 4)
 
@@ -345,6 +356,13 @@ struct VoiceStatusView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(capture.activeIntent == .dictate ? "Dictation" : "Voice Capture")
+        .accessibilityValue(livePartial == nil ? "" : capture.livePartialAccessibilityValue)
+    }
+
+    /// Partial text replaces the title only while listening and outside the discard prompt.
+    private var livePartial: String? {
+        guard capture.phase == .listening, !showsConfirmation, !capture.livePartial.isEmpty else { return nil }
+        return capture.livePartial
     }
 
     private var leadingBadge: some View {

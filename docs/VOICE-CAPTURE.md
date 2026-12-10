@@ -77,6 +77,36 @@ can import that same directory through **Choose Model Folder…**.
   without an error. Bluetooth handshake rebuilds reapply the same device.
 - The capsule is a non-activating `.screenSaver`-level HUD during capture
   and shows a countdown warning during the final 15 s of the **300 s (5-minute)** limit.
+- **Live text (Round 6 go, `Experiments/VoiceCapture/Round6/REPORT.md` §B).** When
+  Listening starts, `VoiceModel.startLive` opens a session with two `AsrManager`s on the
+  loaded model: `windows` makes exactly the calls the batch path would make, in order;
+  `previews` decodes only display text. Every ≤500 ms `VoiceCapture` calls `previewLive`,
+  which reads the new 16 kHz samples from `MicBuffer.liveSamples(from:)` (a partly filled
+  capture chunk is handed to the streaming resampler early; `AVAudioConverter` output is
+  bit-identical for any block size, so the recording is unchanged) and feeds
+  `VoiceIncrementalTranscription`. A window is frozen (decoded with its gap-recovery
+  retry) once its cut is final, `count ≥ start + 15 s − 1 frame + 1 s`; the preview is the
+  frozen windows plus a plain decode of the current tail. Ticks never overlap, so a slow
+  decode coalesces into the next one. On Stop, `transcribe` checks that the audio seen
+  live is a byte-exact prefix of the recording and decodes only the rest with the batch
+  loop (with nothing frozen, it is the batch call itself, short-clip retry included);
+  otherwise it decodes the whole recording on a fresh manager. `VoiceTranscriptSanitizer`
+  then runs on the result exactly as before. Previews stop silently if a tick fails or
+  takes over 2 s; memory pressure, cancel and model release end the session. The HUD
+  shows the cleaned trailing ~90 characters (two lines, head-truncated, `secondaryText`),
+  nothing while Secure Input is active, and VoiceOver gets it as the HUD value at most
+  every 5 s. Push-to-talk, the cap and the countdown are unchanged.
+  Validation (2026-12-10, M3 Pro, shipped pack cloned with `cp -c`, engine and batch code
+  copied verbatim from `VoiceModel.swift`): committed text identical to the batch path on
+  **168/168** Round 5 long-form and VoiceArena clips (70 over 15 s, 68 with frozen windows;
+  98 short clips take the batch call directly). Stop→text on the long-form clips:
+  60 s 433–442 → 95–96 ms, 180 s 1,069–1,485 → 43–53 ms, 300 s 793–2,775 → 38–186 ms
+  (accelerated feed). Real-time 180 s mixed EN/PT: Stop→text **1,578 → 62 ms**; CPU while
+  recording **0.24 cores** (batch: ~0); preview lag p50/p95/max 114/138/338 ms; peak
+  process footprint 73.5 vs 56.5 MiB (bench process, not the app). `RascTests`
+  `VoiceIncrementalTranscriptionTests` checks the same equivalence call by call with a
+  deterministic fake model (gap and short-clip retries exercised). Needs manual check:
+  real microphone, HUD layout, VoiceOver, Instruments energy, macOS 15.
 - Audio capture allocates memory lazily in 5 s chunks up to the capture limit (`MicBuffer`), selects
   the active channel via `vDSP.maximumMagnitude` on multi-channel/USB interfaces, compacts
   short captures off the CoreAudio callback, resamples non-16 kHz streams through a reusable

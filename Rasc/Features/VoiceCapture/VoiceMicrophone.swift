@@ -250,6 +250,14 @@ private final class StreamingResampler16k: @unchecked Sendable {
         }
     }
 
+    /// Output produced so far after `offset`; nil after a failure or once finalized.
+    func output(from offset: Int) -> [Float]? {
+        queue.sync {
+            guard !failed, offset <= output.count else { return nil }
+            return Array(output[offset...])
+        }
+    }
+
     private func recycle(_ holder: ReusableChunk) {
         holder.samples.removeAll(keepingCapacity: true)
         poolLock.withLock {
@@ -526,6 +534,49 @@ final class MicBuffer: @unchecked Sendable {
             peak: snapshot.peak,
             activitySeconds: snapshot.activitySeconds
         )
+    }
+
+    /// The 16 kHz samples `audio().mono16k()` will hold after `offset`, so far; nil
+    /// once sealed or when they cannot be read. A partly filled chunk goes to the
+    /// streaming resampler first: its output does not depend on block size, so the
+    /// final recording is unchanged.
+    func liveSamples(from offset: Int) -> [Float]? {
+        let source: (resampler: StreamingResampler16k?, samples: [Float]?) = lock.withLock {
+            guard !sealed else { return (nil, nil) }
+            guard shouldLiveResample else {
+                return (nil, rate == 16_000 ? directSamples(from: offset) : nil)
+            }
+            if streamingResampler == nil, chunks.last?.isEmpty == false {
+                streamingResampler = try? StreamingResampler16k(
+                    inputRate: rate,
+                    maxBlockFrames: chunkCapacity,
+                    maxOutputFrames: Int(ceil(maxDurationSeconds * 16_000)) + 1_024
+                )
+                if streamingResampler == nil { return (nil, nil) }
+            }
+            if let streamingResampler, var pending = chunks.last, !pending.isEmpty {
+                chunks.removeAll()
+                streamingResampler.enqueue(&pending)
+            }
+            return (streamingResampler, streamingResampler == nil ? [] : nil)
+        }
+        if let resampler = source.resampler { return resampler.output(from: offset) }
+        return source.samples
+    }
+
+    /// Captured 16 kHz samples after `offset`, with non-finite values zeroed as `mono16k()` does.
+    private func directSamples(from offset: Int) -> [Float]? {
+        var result: [Float] = []
+        var skip = offset
+        for chunk in chunks {
+            if skip >= chunk.count {
+                skip -= chunk.count
+                continue
+            }
+            result.append(contentsOf: chunk[skip...].lazy.map { $0.isFinite ? $0 : 0 })
+            skip = 0
+        }
+        return skip == 0 ? result : nil
     }
 
     var hasReceivedFrames: Bool {
