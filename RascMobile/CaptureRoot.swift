@@ -18,15 +18,12 @@ struct CaptureRoot: View {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Thoughts") { showThoughts = true }
                     }
-                    ToolbarItemGroup(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button("Export") { exportCurrent() }
                             .disabled(!session.canExport)
-                        Button("Discard") { discardCurrent() }
-                            .disabled(!session.canDiscard)
-                            .tint(MobilePalette.destructive(scheme))
-                        Button("Keep") { keepCurrent() }
-                            .buttonStyle(KeepButtonStyle())
-                            .disabled(!session.canKeep)
+                    }
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        captureActions
                     }
                 }
                 .navigationDestination(isPresented: $showThoughts) {
@@ -47,6 +44,17 @@ struct CaptureRoot: View {
             }
             session.reportExportFailure()
         }
+    }
+
+    @ViewBuilder
+    private var captureActions: some View {
+        Spacer()
+        Button("Discard") { discardCurrent() }
+            .disabled(!session.canDiscard)
+            .tint(MobilePalette.destructive(scheme))
+        Button("Keep") { keepCurrent() }
+            .buttonStyle(KeepButtonStyle())
+            .disabled(!session.canKeep)
     }
 
     private func keepCurrent() {
