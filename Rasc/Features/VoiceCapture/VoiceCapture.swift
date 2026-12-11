@@ -302,7 +302,7 @@ final class VoiceCapture: ObservableObject {
     private var pendingTranscript: String?
     private var pendingClipboardTranscript: String?
     private var initialPasteboardChangeCount = 0
-    private var pendingConfirmedDelivery: (text: String, token: UUID)?
+    private var pendingConfirmedDelivery: (text: String, spoken: String, token: UUID)?
     private var capturedScratchID: UUID?
     private var captureWasInterrupted: Bool { interruptionReason != .none }
     private var announcedTimeLimitWarning = false
@@ -1518,10 +1518,10 @@ final class VoiceCapture: ObservableObject {
                 Self.logger.debug("Finish to transcript: \(Self.ms(start), privacy: .public) ms")
                 if isConfirmingCancel {
                     // Hold delivery until the user decides whether to Keep or Discard.
-                    pendingConfirmedDelivery = (text, token)
+                    pendingConfirmedDelivery = (text, rawText, token)
                     return
                 }
-                await deliverTranscript(text, owner: token)
+                await deliverTranscript(text, spoken: rawText, owner: token)
             } catch {
                 guard owns(token), decodeID == attempt else { return }
                 clearCancelConfirmation()
@@ -1597,7 +1597,7 @@ final class VoiceCapture: ObservableObject {
     /// opens a Scratchpad window in `.dictate` mode.
     /// Polish, when on, changes only the Dictate text that is inserted or copied.
     /// Dictation History keeps the transcript from before that pass. Voice to Scratchpad does not use it.
-    private func deliverTranscript(_ text: String, owner token: UUID) async {
+    private func deliverTranscript(_ text: String, spoken: String? = nil, owner token: UUID) async {
         guard owns(token) else { return }
         switch activeIntent {
         case .scratchpad:
@@ -1610,7 +1610,7 @@ final class VoiceCapture: ObservableObject {
             let polishTarget = dictatePolish ? currentTargetApplication() : nil
             switch dictationDelivery {
             case .clipboard:
-                guard let output = await dictateOutput(text, target: polishTarget, owner: token) else { return }
+                guard let output = await dictateOutput(text, spoken: spoken, target: polishTarget, owner: token) else { return }
                 if pasteboard.changeCount != initialPasteboardChangeCount {
                     holdClipboardTranscript(output, reason: .deliveryUnconfirmed)
                 } else {
@@ -1628,7 +1628,7 @@ final class VoiceCapture: ObservableObject {
                     transition(.issue(.secureInputBlocked))
                     return
                 }
-                guard let output = await dictateOutput(text, target: polishTarget, owner: token) else { return }
+                guard let output = await dictateOutput(text, spoken: spoken, target: polishTarget, owner: token) else { return }
                 if isSecureFieldOrInputActive() {
                     canRetryAudio = false
                     transition(.issue(.secureInputBlocked))
@@ -1676,10 +1676,16 @@ final class VoiceCapture: ObservableObject {
 
     /// Polished insertion text, or nil when delivery was cancelled or nothing remained to insert.
     /// An empty result still stores the raw transcript in Dictation History.
-    private func dictateOutput(_ transcript: String, target: NSRunningApplication?, owner token: UUID) async -> String? {
-        let output = await polishedDictateText(transcript, target: target)
+    private func dictateOutput(
+        _ transcript: String,
+        spoken: String?,
+        target: NSRunningApplication?,
+        owner token: UUID
+    ) async -> String? {
+        let output = await polishedDictateText(transcript, spoken: spoken, target: target)
         guard owns(token), !Task.isCancelled else { return nil }
-        if output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        // A spoken "new line" by itself is a newline. Scratch-that of the whole dictation is empty.
+        if !output.contains("\n"), output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             enqueueStandaloneHistoryIfNeeded(transcript)
             dismiss()
             return nil
@@ -1687,7 +1693,11 @@ final class VoiceCapture: ObservableObject {
         return output
     }
 
-    private func polishedDictateText(_ transcript: String, target: NSRunningApplication?) async -> String {
+    private func polishedDictateText(
+        _ transcript: String,
+        spoken: String?,
+        target: NSRunningApplication?
+    ) async -> String {
         guard dictatePolish else { return transcript }
         let destination = DictatePolishTarget.destination(
             bundleIdentifier: target?.bundleIdentifier,
@@ -1696,7 +1706,8 @@ final class VoiceCapture: ObservableObject {
         return await DictatePolish.insertionText(
             transcript: transcript,
             destination: destination,
-            client: destination == .standard ? DictatePolishOnDevice.client() : nil
+            client: destination == .standard ? DictatePolishOnDevice.client() : nil,
+            spoken: spoken
         )
     }
 
@@ -1930,7 +1941,7 @@ final class VoiceCapture: ObservableObject {
         clearCancelConfirmation()
         if let heldDelivery, owns(heldDelivery.token) {
             Task { [weak self] in
-                await self?.deliverTranscript(heldDelivery.text, owner: heldDelivery.token)
+                await self?.deliverTranscript(heldDelivery.text, spoken: heldDelivery.spoken, owner: heldDelivery.token)
             }
         }
     }

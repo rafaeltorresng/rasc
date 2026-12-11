@@ -57,9 +57,565 @@ struct DictatePolishTests {
         #expect(DictatePolishTarget.destination(bundleIdentifier: "com.jetbrains.toolbox", appName: nil) == .standard)
     }
 
+    @Test func spokenCommandsFireOnlyAsAWholePhrase() {
+        #expect(DictateSpokenCommands.apply("adicione uma nova linha no arquivo") == "adicione uma nova linha no arquivo")
+        #expect(DictateSpokenCommands.apply("apaga isso do código e refaz") == "apaga isso do código e refaz")
+        #expect(DictateSpokenCommands.apply("Deixa o parser. apaga isso do código e refaz") == "Deixa o parser. apaga isso do código e refaz")
+        #expect(DictateSpokenCommands.apply("add a new line in the file") == "add a new line in the file")
+        #expect(DictateSpokenCommands.apply("open the file new line") == "open the file new line")
+        #expect(DictateSpokenCommands.apply("Leave the helper. scratch that out of the code and rewrite it") == "Leave the helper. scratch that out of the code and rewrite it")
+        #expect(DictateSpokenCommands.apply("scratch that from the diff and redo the test") == "scratch that from the diff and redo the test")
+        #expect(DictateSpokenCommands.apply("keep the comment \"wait ... nova linha\" in the file") == "keep the comment \"wait ... nova linha\" in the file")
+
+        #expect(DictateSpokenCommands.apply("nova linha") == "\n")
+        #expect(DictateSpokenCommands.apply("new line") == "\n")
+        #expect(DictateSpokenCommands.apply("abre o arquivo. nova linha") == "abre o arquivo.\n")
+        #expect(DictateSpokenCommands.apply("abre o arquivo. nova linha.") == "abre o arquivo.\n")
+        #expect(DictateSpokenCommands.apply("open the file. new line") == "open the file.\n")
+        #expect(DictateSpokenCommands.apply("abre o arquivo ... nova linha") == "abre o arquivo\n")
+        #expect(DictateSpokenCommands.apply("open the file ... new line") == "open the file\n")
+        #expect(DictateSpokenCommands.apply("abre o arquivo … nova linha") == "abre o arquivo\n")
+        #expect(DictateSpokenCommands.apply("abre o arquivo. nova linha agora") == "abre o arquivo. nova linha agora")
+
+        #expect(DictateSpokenCommands.apply(
+            "abre o arquivo nova linha",
+            spoken: "abre o arquivo ... nova linha"
+        ) == "abre o arquivo\n")
+        #expect(DictateSpokenCommands.apply(
+            "check Pydantic nova linha",
+            spoken: "check Pyndanic ... nova linha"
+        ) == "check Pydantic\n")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog nova linha",
+            spoken: "use data dog ... nova linha"
+        ) == "use Datadog\n")
+        #expect(DictateSpokenCommands.apply(
+            "check Pydantic nova linha",
+            spoken: "check ... Pyndanic nova linha"
+        ) == "check Pydantic nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog nova linha",
+            spoken: "use data ... dog nova linha"
+        ) == "use Datadog nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open the file new line",
+            spoken: "open the file … new line"
+        ) == "open the file\n")
+        #expect(DictateSpokenCommands.apply(
+            "abre o arquivo nova linha",
+            spoken: "abre o arquivo ... uh nova linha"
+        ) == "abre o arquivo\n")
+        #expect(DictateSpokenCommands.apply(
+            "adicione uma nova linha no arquivo",
+            spoken: "adicione uma nova linha no arquivo"
+        ) == "adicione uma nova linha no arquivo")
+        #expect(DictatePolish.commandText(
+            transcript: "Deixa o parser. apaga isso do código e refaz",
+            destination: .standard,
+            spoken: "Deixa o parser ... apaga isso do código e refaz"
+        ) == "Deixa o parser. apaga isso do código e refaz")
+
+        #expect(DictateSpokenCommands.apply("refatora o parser ... nova linha ... cobre o caso vazio") == "refatora o parser\ncobre o caso vazio")
+        #expect(DictateSpokenCommands.apply("refactor the parser ... new line ... cover the empty case") == "refactor the parser\ncover the empty case")
+        #expect(DictateSpokenCommands.apply("escreve o teste. nova linha. chama o helper") == "escreve o teste.\nchama o helper")
+        #expect(DictateSpokenCommands.apply("write the test. new line. call the helper") == "write the test.\ncall the helper")
+        #expect(DictateSpokenCommands.apply("mantém o guard ... apaga isso ... e segue") == "e segue")
+        #expect(DictateSpokenCommands.apply("keep the guard ... scratch that ... and continue") == "and continue")
+        #expect(DictateSpokenCommands.apply(
+            "refactor the parser new line cover the empty case",
+            spoken: "refactor the parser ... new line ... cover the empty case"
+        ) == "refactor the parser\ncover the empty case")
+    }
+
+    @Test func customWordRewritesKeepThePauseOnTheNextCommand() {
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog nova linha check data",
+            spoken: "use data dog ... nova linha ... check data"
+        ) == "use Datadog\ncheck data")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog nova linha walk the dog",
+            spoken: "use data dog ... nova linha ... walk the dog"
+        ) == "use Datadog\nwalk the dog")
+        #expect(DictateSpokenCommands.apply(
+            "fix foobar nova linha check bar",
+            spoken: "fix foo<unk>bar ... nova linha ... check bar"
+        ) == "fix foobar\ncheck bar")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog and a b c d e data nova linha",
+            spoken: "use data dog and a b c d e data ... nova linha"
+        ) == "use Datadog and a b c d e data\n")
+        #expect(DictateSpokenCommands.apply(
+            "use VS Code nova linha",
+            spoken: "use vscode ... uh nova linha"
+        ) == "use VS Code\n")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog nova linha",
+            spoken: "use data ... uh dog nova linha"
+        ) == "use Datadog nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "abre um carro nova linha",
+            spoken: "abre um carro ... nova linha"
+        ) == "abre um carro\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello um nova linha",
+            spoken: "hello ... um nova linha"
+        ) == "hello um nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "hello um nova linha",
+            spoken: "hello ... uh um nova linha"
+        ) == "hello um nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "hello, um nova linha",
+            spoken: "hello, um ... um nova linha"
+        ) == "hello, um nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog um nova linha",
+            spoken: "use data dog ... um nova linha"
+        ) == "use Datadog um nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog há nova linha",
+            spoken: "use data dog ... há nova linha"
+        ) == "use Datadog há nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog oh new line",
+            spoken: "use data dog ... oh new line"
+        ) == "use Datadog oh new line")
+        #expect(DictateSpokenCommands.apply(
+            "use NewRelic new line",
+            spoken: "use new relic ... new line"
+        ) == "use NewRelic\n")
+        #expect(DictateSpokenCommands.apply(
+            "open Scratchpad scratch that",
+            spoken: "open scratch pad ... scratch that"
+        ) == "")
+        #expect(DictateSpokenCommands.apply(
+            "use NovaEra nova linha",
+            spoken: "use nova era ... nova linha"
+        ) == "use NovaEra\n")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog data nova linha",
+            spoken: "use data dog data ... uh nova linha"
+        ) == "use Datadog data\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello <unk> ... uh nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "check Pydantic Datadog nova linha",
+            spoken: "check Pyndanic data dog ... nova linha"
+        ) == "check Pydantic Datadog\n")
+        #expect(DictateSpokenCommands.apply(
+            "use Pydantic VS Code nova linha",
+            spoken: "use Pyndanic vscode ... uh nova linha"
+        ) == "use Pydantic VS Code\n")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog scratch that",
+            spoken: "use data dog ... scratch that"
+        ) == "")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog nova linha",
+            spoken: "use ... data dog ... nova linha"
+        ) == "use Datadog\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... uh um, nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... [silence] um, nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... [blank_audio] hm, nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... <unk> eh, nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... (silence) hã, nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... <|nospeech|> nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... <|en|> nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... <|0.00|> nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply("use uh/nova linha") == "use uh/nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use uh/nova linha",
+            spoken: "use ... uh/nova linha"
+        ) == "use uh/nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use uh@nova linha",
+            spoken: "use ... uh@nova linha"
+        ) == "use uh@nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use uh/scratch that",
+            spoken: "use ... uh/scratch that"
+        ) == "use uh/scratch that")
+        #expect(DictateSpokenCommands.apply(
+            "he said 'wait ... new line ... ok'"
+        ) == "he said 'wait ... new line ... ok'")
+        #expect(DictateSpokenCommands.apply(
+            "he said 'wait ... new line ... ok'",
+            spoken: "he said 'wait ... new line ... ok'"
+        ) == "he said 'wait ... new line ... ok'")
+        #expect(DictateSpokenCommands.apply(
+            "he said ‘wait ... new line ... ok’"
+        ) == "he said ‘wait ... new line ... ok’")
+        #expect(DictateSpokenCommands.apply(
+            "open /nova linha",
+            spoken: "open ... /nova linha"
+        ) == "open /nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open \"nova linha, ok\"",
+            spoken: "open ... \"nova linha, ok\""
+        ) == "open \"nova linha, ok\"")
+        #expect(DictateSpokenCommands.apply(
+            "open (nova linha, ok)",
+            spoken: "open ... (nova linha, ok)"
+        ) == "open (nova linha, ok)")
+        #expect(DictateSpokenCommands.apply(
+            "open -nova linha",
+            spoken: "open ... -nova linha"
+        ) == "open -nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "tag #nova linha",
+            spoken: "tag ... #nova linha"
+        ) == "tag #nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "cost $nova linha",
+            spoken: "cost ... $nova linha"
+        ) == "cost $nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "if x < y | z nova linha",
+            spoken: "if x < y | z ... nova linha"
+        ) == "if x<y|z\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello (a | b nova linha",
+            spoken: "hello (a | b ... nova linha"
+        ) == "hello(a|b\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello [a | b nova linha",
+            spoken: "hello [a | b ... nova linha"
+        ) == "hello[a|b\n")
+        #expect(DictateSpokenCommands.apply(
+            "open ... /nova linha",
+            spoken: "open ... <unk> /nova linha"
+        ) == "open ... /nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (nova linha, ok)",
+            spoken: "open ... [silence] (nova linha, ok)"
+        ) == "open ... (nova linha, ok)")
+        #expect(DictateSpokenCommands.apply(
+            "open .../nova linha",
+            spoken: "open ... uh /nova linha"
+        ) == "open .../nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (nova linha, ok)",
+            spoken: "open ... uh, (nova linha, ok)"
+        ) == "open ... (nova linha, ok)")
+        #expect(DictateSpokenCommands.apply(
+            "open ... \"nova linha, ok\"",
+            spoken: "open ... <unk> \"nova linha, ok\""
+        ) == "open ... \"nova linha, ok\"")
+        #expect(DictateSpokenCommands.apply(
+            "open ... -nova linha",
+            spoken: "open ... [silence] -nova linha"
+        ) == "open ... -nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "tag ... #nova linha",
+            spoken: "tag ... [silence] #nova linha"
+        ) == "tag ... #nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "cost ... $nova linha",
+            spoken: "cost ... [silence] $nova linha"
+        ) == "cost ... $nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... /nova linha",
+            spoken: "open ... /<unk>nova linha"
+        ) == "open ... /nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... ( nova linha, ok)",
+            spoken: "open ... (<unk> nova linha, ok)"
+        ) == "open ... ( nova linha, ok)")
+        #expect(DictateSpokenCommands.apply(
+            "a ... (| b) nova linha",
+            spoken: "a ... (| b) nova linha"
+        ) == "a ... (| b) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "hello (test) nova linha",
+            spoken: "hello (test) ... nova linha"
+        ) == "hello(test)\n")
+        #expect(DictateSpokenCommands.apply(
+            "he said \"hi\" nova linha",
+            spoken: "he said \"hi\" ... nova linha"
+        ) == "he said\"hi\"\n")
+        #expect(DictateSpokenCommands.apply(
+            "he said 'hi' nova linha",
+            spoken: "he said 'hi' ... nova linha"
+        ) == "he said'hi'\n")
+        #expect(DictateSpokenCommands.apply(
+            "done [v1] nova linha",
+            spoken: "done [v1] ... nova linha"
+        ) == "done[v1]\n")
+        #expect(DictateSpokenCommands.apply(
+            "50% nova linha",
+            spoken: "50% ... nova linha"
+        ) == "50%\n")
+        #expect(DictateSpokenCommands.apply(
+            "if x < (y | z) nova linha",
+            spoken: "if x < (y | z) ... nova linha"
+        ) == "if x<(y|z)\n")
+        #expect(DictateSpokenCommands.apply(
+            "open (a) nova linha",
+            spoken: "open (a) ... <unk> nova linha"
+        ) == "open(a)\n")
+        #expect(DictateSpokenCommands.apply(
+            "if x ... < y nova linha",
+            spoken: "if x ... < y ... nova linha"
+        ) == "if x<y\n")
+        #expect(DictateSpokenCommands.apply(
+            "if x ... < y then z nova linha",
+            spoken: "if x ... < y then z ... nova linha"
+        ) == "if x<y then z\n")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (a nova linha",
+            spoken: "open ... (a ... nova linha"
+        ) == "open(a\n")
+        #expect(DictateSpokenCommands.apply(
+            "open ... ((a)) nova linha",
+            spoken: "open ... <unk> ((a)) nova linha"
+        ) == "open ... ((a)) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... [(a)] nova linha",
+            spoken: "open ... <unk> [(a)] nova linha"
+        ) == "open ... [(a)] nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (<a>) nova linha",
+            spoken: "open ... <unk> (<a>) nova linha"
+        ) == "open ... (<a>) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open (a ... ) nova linha",
+            spoken: "open (a ... ) <unk> nova linha"
+        ) == "open (a ... ) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "if x ... > nova linha",
+            spoken: "if x ... > <unk> nova linha"
+        ) == "if x ... > nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... () nova linha",
+            spoken: "open ... (uh) nova linha"
+        ) == "open ... () nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "if x <| a nova linha",
+            spoken: "if x <| a ... nova linha"
+        ) == "if x<|a\n")
+        #expect(DictateSpokenCommands.apply(
+            "if x < | a nova linha",
+            spoken: "if x < | a ... nova linha"
+        ) == "if x<|a\n")
+        #expect(DictateSpokenCommands.apply(
+            "open ... <| a ) nova linha",
+            spoken: "open ... <| a ) uh nova linha"
+        ) == "open ... <| a ) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open (silence ... ) nova linha",
+            spoken: "open (silence ... ) <unk> nova linha"
+        ) == "open (silence ... ) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open (silence ... ) nova linha",
+            spoken: "open (silence ... ) uh nova linha"
+        ) == "open (silence ... ) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "if x <unk ... > nova linha",
+            spoken: "if x <unk ... > uh nova linha"
+        ) == "if x <unk ... > nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (unk) nova linha",
+            spoken: "open ... (unk) uh nova linha"
+        ) == "open ... (unk) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "she said \"wait ... here\nhello nova linha",
+            spoken: "she said \"wait ... here\nhello ... nova linha"
+        ) == "she said\"wait... here\nhello\n")
+        #expect(DictateSpokenCommands.apply(
+            "open ... <| a > nova linha",
+            spoken: "open ... <| a > uh nova linha"
+        ) == "open ... <| a > nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... <| a > nova linha",
+            spoken: "uh open ... <| a > nova linha"
+        ) == "open ... <| a > nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... < | a |> nova linha",
+            spoken: "open ... < | a |> uh nova linha"
+        ) == "open ... < | a |> nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (silence > nova linha",
+            spoken: "open ... (silence > uh nova linha"
+        ) == "open ... (silence > nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... <unk ) nova linha",
+            spoken: "open ... <unk ) uh nova linha"
+        ) == "open ... <unk ) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... (silence <unk>) nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (silence >) nova linha",
+            spoken: "open ... (silence >) uh nova linha"
+        ) == "open ... (silence >) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (silence /) nova linha",
+            spoken: "open ... (silence /) uh nova linha"
+        ) == "open ... (silence /) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (silence,) nova linha",
+            spoken: "open ... (silence,) uh nova linha"
+        ) == "open ... (silence,) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (\"silence\") nova linha",
+            spoken: "open ... (\"silence\") uh nova linha"
+        ) == "open ... (\"silence\") nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (silence ) nova linha",
+            spoken: "open ... (silence (silence)) nova linha"
+        ) == "open ... (silence ) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <| a + b |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <| -1 |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <| <unk> |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <|   |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (silence silence) nova linha",
+            spoken: "open ... (silence silence) uh nova linha"
+        ) == "open ... (silence silence) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... [silence unk] nova linha",
+            spoken: "open ... [silence unk] uh nova linha"
+        ) == "open ... [silence unk] nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... [blank_audio unk] nova linha",
+            spoken: "open ... [blank_audio unk] uh nova linha"
+        ) == "open ... [blank_audio unk] nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open <| a ... b |> nova linha"
+        ) == "open nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open <| a ... uh |> nova linha"
+        ) == "open nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <| ... |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <| (a) |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <| (silence) |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <| [silence] |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <| ( |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open hello nova linha",
+            spoken: "open <| \" |> hello ... nova linha"
+        ) == "open hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (silence >) nova linha",
+            spoken: "open ... (silence >) uh nova linha"
+        ) == "open ... (silence >) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... [silence ] nova linha",
+            spoken: "open ... [silence [silence]] nova linha"
+        ) == "open ... [silence ] nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... [blank_audio ] nova linha",
+            spoken: "open ... [blank_audio [blank_audio]] nova linha"
+        ) == "open ... [blank_audio ] nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... [unk ] nova linha",
+            spoken: "open ... [unk [unk]] nova linha"
+        ) == "open ... [unk ] nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... <unk > nova linha",
+            spoken: "open ... <unk <unk>> nova linha"
+        ) == "open ... <unk > nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... <||> nova linha",
+            spoken: "open ... <||> uh nova linha"
+        ) == "open ... <||> nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... <||> nova linha",
+            spoken: "open ... <|<unk>|> uh nova linha"
+        ) == "open ... <||> nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (sílence) nova linha",
+            spoken: "open ... (sílence) uh nova linha"
+        ) == "open ... (sílence) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... [sílence] nova linha",
+            spoken: "open ... [sílence] uh nova linha"
+        ) == "open ... [sílence] nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... <| a c |> nova linha",
+            spoken: "open ... <| a <| b |> c |> nova linha"
+        ) == "open ... <| a c |> nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... <|b|> nova linha",
+            spoken: "open ... <|<|a|>b|> nova linha"
+        ) == "open ... <|b|> nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... <| a |> nova linha",
+            spoken: "open ... <[silence]| a |> nova linha"
+        ) == "open ... <| a |> nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... <| a |> nova linha",
+            spoken: "open ... <| a |[blank_audio]> nova linha"
+        ) == "open ... <| a |> nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... <||> nova linha",
+            spoken: "open ... <||> uh nova linha"
+        ) == "open ... <||> nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open \"hello \" nova linha",
+            spoken: "open \"hello (silence\n) \" ... nova linha"
+        ) == "open\"hello\"\n")
+    }
+
     @Test func scratchThatStaysInsideTheCurrentDictation() {
         let olderNote = "Secret older note about project 88."
-        let dictation = "Keep the note from yesterday. Move it to Monday scratch that to Friday."
+        let dictation = "Keep the note from yesterday. Move it to Monday ... scratch that ... to Friday."
         let output = DictateSpokenCommands.apply(dictation)
         #expect(output == "Keep the note from yesterday. to Friday.")
         #expect(!output.contains("Monday"))
@@ -69,7 +625,7 @@ struct DictatePolishTests {
     }
 
     @Test func portugueseScratchThatKeepsTheEarlierSentence() {
-        let output = DictateSpokenCommands.apply("Guarda a nota de ontem. Move para segunda apaga isso para sexta.")
+        let output = DictateSpokenCommands.apply("Guarda a nota de ontem. Move para segunda ... apaga isso ... para sexta.")
         #expect(output == "Guarda a nota de ontem. para sexta.")
         #expect(!output.contains("segunda"))
     }
@@ -154,7 +710,7 @@ struct DictatePolishTests {
         )
         let start = ContinuousClock.now
         let output = await DictatePolish.insertionText(
-            transcript: "buy milk new line buy bread",
+            transcript: "buy milk ... new line ... buy bread",
             destination: .standard,
             client: client
         )
@@ -169,7 +725,7 @@ struct DictatePolishTests {
             cleanup: { _ in throw Boom() }
         )
         let output = await DictatePolish.insertionText(
-            transcript: "buy milk new line buy bread",
+            transcript: "buy milk ... new line ... buy bread",
             destination: .standard,
             client: client
         )
@@ -182,7 +738,7 @@ struct DictatePolishTests {
             cleanup: { _ in "Ship the build today and the notes" }
         )
         let numberOutput = await DictatePolish.insertionText(
-            transcript: "Ship build 42 today new line and the notes",
+            transcript: "Ship build 42 today ... new line ... and the notes",
             destination: .standard,
             client: numberClient
         )
