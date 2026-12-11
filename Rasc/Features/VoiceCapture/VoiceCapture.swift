@@ -274,6 +274,7 @@ final class VoiceCapture: ObservableObject {
     private let isCurrentAppFrontmost: @MainActor @Sendable () -> Bool
     private let frontmostApplicationProvider: @MainActor @Sendable () -> NSRunningApplication?
     private let systemFocusedApplicationProvider: @MainActor @Sendable (NSRunningApplication?) -> NSRunningApplication?
+    private let dictatePolishClient: @Sendable () -> DictatePolishClient
     private lazy var modifierMonitor = ModifierShortcutMonitor()
     private var repository: NoteRepository?
     private var glossary: VoiceGlossary?
@@ -384,7 +385,8 @@ final class VoiceCapture: ObservableObject {
         },
         systemFocusedApplicationProvider: @escaping @MainActor @Sendable (NSRunningApplication?) -> NSRunningApplication? = {
             VoiceTextInsertion.systemFocusedApplication(frontmost: $0)
-        }
+        },
+        dictatePolishClient: @escaping @Sendable () -> DictatePolishClient = { DictatePolishOnDevice.client() }
     ) {
         self.preferences = preferences
         support = supported
@@ -408,6 +410,7 @@ final class VoiceCapture: ObservableObject {
         self.isCurrentAppFrontmost = isCurrentAppFrontmost
         self.frontmostApplicationProvider = frontmostApplicationProvider
         self.systemFocusedApplicationProvider = systemFocusedApplicationProvider
+        self.dictatePolishClient = dictatePolishClient
         modifierShortcut = modifierStore.shortcut
         let trusted = accessibilityTrusted()
         modifierShortcutHasAccess = trusted
@@ -1684,6 +1687,12 @@ final class VoiceCapture: ObservableObject {
     ) async -> String? {
         let output = await polishedDictateText(transcript, spoken: spoken, target: target)
         guard owns(token), !Task.isCancelled else { return nil }
+        if isConfirmingCancel {
+            // Esc arrived during the Polish wait: hold delivery until Keep or Discard.
+            pendingTranscript = transcript
+            pendingConfirmedDelivery = (transcript, spoken ?? transcript, token)
+            return nil
+        }
         // A spoken "new line" by itself is a newline. Scratch-that of the whole dictation is empty.
         if !output.contains("\n"), output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             enqueueStandaloneHistoryIfNeeded(transcript)
@@ -1706,7 +1715,7 @@ final class VoiceCapture: ObservableObject {
         return await DictatePolish.insertionText(
             transcript: transcript,
             destination: destination,
-            client: destination == .standard ? DictatePolishOnDevice.client() : nil,
+            client: destination == .standard ? dictatePolishClient() : nil,
             spoken: spoken
         )
     }
