@@ -277,6 +277,9 @@ public enum DictateSpokenCommands {
     /// Removed only when set off: after a start or punctuation, and before a comma or a pause.
     private static let interjections: Set<String> = ["um", "hm", "eh", "hã", "ahn", "hum"]
     private static let artifactWords: Set<String> = ["unk", "silence", "blank_audio"]
+    /// `<|` and `|>` with nothing between them. A space, as in `< |` or `<| a >`, is not a tag.
+    private static let adjacentTagOpen: Character = "\u{E000}"
+    private static let adjacentTagClose: Character = "\u{E001}"
 
     /// Matching a removed filler to a kept word is worse than deleting it.
     private static let matchDroppedCost = 8
@@ -358,10 +361,6 @@ public enum DictateSpokenCommands {
         var glueAfterPause = false
         var boundaryBefore = true
         var quoteStack: [Character] = []
-        var bracketOpen = false
-        var angleOpen = false
-        var pipeBracket = false
-        var insideBracket: [Int] = []
         // A pause before "(note)" stops at the parenthesis. A pause before "(silence)" does not:
         // the sanitizer removes the artifact and the pause still bounds the next word.
         struct PauseFrame {
@@ -369,6 +368,10 @@ public enum DictateSpokenCommands {
             var pauseAtOpen: Bool
             var sawRealWord: Bool
             var pauseInside: Bool
+            var words: [Int]
+            /// True only for a source-adjacent `<|`, which can become a removed tag.
+            var tagOpen: Bool
+            var tagBroken: Bool
         }
         var pauseFrames: [PauseFrame] = []
 
@@ -383,10 +386,10 @@ public enum DictateSpokenCommands {
                 }
                 // `<unk>`, `[silence]`, and `(silence)` are removed. `(unk)` and a bare `<|` are not.
                 // A `<|tag|>` is marked only when its `>` arrives.
-                if let opener = pauseFrames.last?.mark, Self.removedWrapperWord(folded, opener: opener) {
+                if let opener = pauseFrames.last?.mark, !pauseFrames[pauseFrames.count - 1].tagOpen,
+                   Self.removedWrapperWord(folded, opener: opener) {
                     kind = .artifact
                 }
-                if bracketOpen { insideBracket.append(drafts.count) }
                 if kind == .content, let index = pauseFrames.indices.last, pauseFrames[index].pauseAtOpen {
                     pauseFrames[index].sawRealWord = true
                 }
@@ -408,6 +411,9 @@ public enum DictateSpokenCommands {
                     pauseBefore = false
                 }
                 if kind == .content { boundaryBefore = false }
+                if let index = pauseFrames.indices.last {
+                    pauseFrames[index].words.append(drafts.count - 1)
+                }
             case .pause:
                 pauseBefore = true
                 glueAfterPause = false
@@ -429,57 +435,88 @@ public enum DictateSpokenCommands {
             case .glue(let mark):
                 let opensBracket = "([<".contains(mark)
                 let closesBracket = ")]>".contains(mark)
-                let tagPipe = mark == "|" && angleOpen && insideBracket.isEmpty
+                let tagOpen = mark == Self.adjacentTagOpen
+                let tagClose = mark == Self.adjacentTagClose
                 // "/" "(" and "%" stay in the text. A pause before them is not a command boundary.
                 // "<unk>" and "(silence)" are removed, so a pause before them still bounds the next word.
-                if pauseBefore, !opensBracket, !closesBracket, !tagPipe {
+                if pauseBefore, !opensBracket, !closesBracket, !tagOpen, !tagClose {
                     glueAfterPause = true
                     pauseBefore = false
                 }
                 _ = noteQuote(mark, stack: &quoteStack)
-                if opensBracket {
+                if tagOpen {
+                    pauseFrames.append(PauseFrame(
+                        mark: "<",
+                        pauseAtOpen: pauseBefore,
+                        sawRealWord: false,
+                        pauseInside: false,
+                        words: [],
+                        tagOpen: true,
+                        tagBroken: false
+                    ))
+                } else if tagClose {
+                    let frame = pauseFrames.last
+                    let wellFormed = frame?.tagOpen == true && frame?.tagBroken == false
+                        && frame?.words.isEmpty == false
+                    if wellFormed, let frame {
+                        for index in frame.words { drafts[index].kind = .artifact }
+                        pauseFrames.removeLast()
+                        if frame.pauseAtOpen {
+                            pauseBefore = true
+                            glueAfterPause = false
+                        } else {
+                            pauseBefore = false
+                            glueAfterPause = false
+                        }
+                    } else if pauseBefore || frame?.pauseAtOpen == true {
+                        if frame?.tagOpen == true { pauseFrames.removeLast() }
+                        pauseBefore = false
+                        glueAfterPause = true
+                    }
+                } else if let top = pauseFrames.last, top.tagOpen, !opensBracket {
+                    pauseFrames[pauseFrames.count - 1].tagBroken = true
+                    if pauseBefore {
+                        glueAfterPause = true
+                        pauseBefore = false
+                    }
+                } else if opensBracket {
                     pauseFrames.append(PauseFrame(
                         mark: mark,
                         pauseAtOpen: pauseBefore,
                         sawRealWord: false,
-                        pauseInside: false
+                        pauseInside: false,
+                        words: [],
+                        tagOpen: false,
+                        tagBroken: false
                     ))
-                    bracketOpen = true
-                    angleOpen = mark == "<"
-                    pipeBracket = false
-                    insideBracket.removeAll(keepingCapacity: true)
-                } else if tagPipe {
-                    // Only `<|` starts a recognizer tag. `(|` and `y | z` stay prose.
-                    pipeBracket = true
                 } else if closesBracket {
-                    let closesAngle = mark == ">" && angleOpen
-                    let opener = pauseFrames.last?.mark
-                    for index in insideBracket {
-                        let word = drafts[index].folded
-                        if closesAngle && pipeBracket {
-                            drafts[index].kind = .artifact
-                        } else if let opener, Self.removedWrapperWord(word, opener: opener) {
-                            drafts[index].kind = .artifact
+                    let matches = pauseFrames.last.map { frame in
+                        (frame.mark == "(" && mark == ")") || (frame.mark == "[" && mark == "]")
+                            || (frame.mark == "<" && mark == ">" && !frame.tagOpen)
+                    } ?? false
+                    guard matches else {
+                        if pauseBefore {
+                            glueAfterPause = true
+                            pauseBefore = false
                         }
+                        continue
                     }
-                    // A pause inside "(silence ... )" means the sanitizer keeps the brackets.
-                    let transparent = !insideBracket.isEmpty && insideBracket.allSatisfy { drafts[$0].kind == .artifact }
-                    let frame = pauseFrames.popLast()
-                    if let frame, frame.sawRealWord, let outer = pauseFrames.indices.last {
+                    let frame = pauseFrames.removeLast()
+                    for index in frame.words where Self.removedWrapperWord(drafts[index].folded, opener: frame.mark) {
+                        drafts[index].kind = .artifact
+                    }
+                    if frame.sawRealWord, let outer = pauseFrames.indices.last {
                         pauseFrames[outer].sawRealWord = true
                     }
-                    let cleanWrapper = transparent && frame?.pauseInside != true
-                    if cleanWrapper, pauseBefore || frame?.pauseAtOpen == true {
+                    let transparent = !frame.words.isEmpty && frame.words.allSatisfy { drafts[$0].kind == .artifact }
+                    let cleanWrapper = transparent && !frame.pauseInside
+                    if cleanWrapper, pauseBefore || frame.pauseAtOpen {
                         pauseBefore = true
                         glueAfterPause = false
-                    } else if pauseBefore || frame?.pauseAtOpen == true || frame?.pauseInside == true {
+                    } else if pauseBefore || frame.pauseAtOpen || frame.pauseInside {
                         pauseBefore = false
                         glueAfterPause = true
                     }
-                    bracketOpen = false
-                    angleOpen = false
-                    pipeBracket = false
-                    insideBracket.removeAll(keepingCapacity: true)
                 }
             }
         }
@@ -690,6 +727,16 @@ public enum DictateSpokenCommands {
                 continue
             }
             flush()
+            if character == "<", next < text.endIndex, text[next] == "|" {
+                tokens.append(Token(kind: .glue(Self.adjacentTagOpen)))
+                index = text.index(after: next)
+                continue
+            }
+            if character == "|", next < text.endIndex, text[next] == ">" {
+                tokens.append(Token(kind: .glue(Self.adjacentTagClose)))
+                index = text.index(after: next)
+                continue
+            }
             if let length = pauseMarkLength(in: text, at: index),
                !pauseMarkIsKept(in: text, at: index, length: length) {
                 if quoteStack.isEmpty {
@@ -998,9 +1045,18 @@ public enum DictateSpokenCommands {
             case .word(let word):
                 writeBreak()
                 appendWord(word, to: &output)
-            case .sentence(let mark), .clause(let mark), .glue(let mark):
+            case .sentence(let mark), .clause(let mark):
                 writeBreak()
                 output += String(mark)
+            case .glue(let mark):
+                writeBreak()
+                if mark == Self.adjacentTagOpen {
+                    output += "<|"
+                } else if mark == Self.adjacentTagClose {
+                    output += "|>"
+                } else {
+                    output += String(mark)
+                }
             case .pause:
                 break
             case .newline:
