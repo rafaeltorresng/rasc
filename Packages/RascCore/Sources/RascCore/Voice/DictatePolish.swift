@@ -267,7 +267,9 @@ public enum DictateSpokenCommands {
     private static func tokens(for transcript: String, spoken: String?) -> [Token] {
         let cleaned = tokenize(transcript)
         guard let spoken, spoken != transcript else { return cleaned }
-        return mergingPauses(from: tokenize(spoken), into: cleaned)
+        // Same removals as VoiceTranscriptSanitizer, in the same order, so a tag that
+        // only matches after "<unk>" is gone is gone here too. Pauses outside the match stay.
+        return mergingPauses(from: tokenize(removingRecognizedArtifacts(spoken)), into: cleaned)
     }
 
     /// Same sounds `VoiceTranscriptSanitizer` drops outright. Compared on the original
@@ -476,7 +478,11 @@ public enum DictateSpokenCommands {
                     // `<|   |>` and `<| <unk> |>` have no words of their own. `<| a >` never reaches here.
                     let wellFormed = frame?.tagOpen == true && frame?.tagBroken == false && frame?.junk == false
                     if wellFormed, let frame {
-                        for index in frame.words { drafts[index].kind = .artifact }
+                        for index in frame.words {
+                            drafts[index].kind = .artifact
+                            drafts[index].pauseBefore = false
+                            drafts[index].glueBlocked = true
+                        }
                         pauseFrames.removeLast()
                         if let outer = pauseFrames.indices.last {
                             if Self.removalRank(tag: true, mark: "<", words: frame.words, drafts: drafts) < Self.removalCeiling(tagOpen: pauseFrames[outer].tagOpen, mark: pauseFrames[outer].mark) {
@@ -539,7 +545,7 @@ public enum DictateSpokenCommands {
                     if frame.sawRealWord, let outer = pauseFrames.indices.last {
                         pauseFrames[outer].sawRealWord = true
                     }
-                    let transparent = !frame.junk && frame.nests == 0 && !frame.words.isEmpty
+                    let transparent = !frame.junk && frame.nests == 0 && frame.words.count == 1
                         && frame.words.allSatisfy { drafts[$0].kind == .artifact }
                     let cleanWrapper = transparent && !frame.pauseInside
                     if let outer = pauseFrames.indices.last {
@@ -734,6 +740,29 @@ public enum DictateSpokenCommands {
         case "(": return 6
         default: return 0
         }
+    }
+
+    /// The same artifact patterns VoiceTranscriptSanitizer removes, in the same order.
+    private static func removingRecognizedArtifacts(_ text: String) -> String {
+        var stripped = text
+        // `(silence)` is not included. One pass of that pattern removes only the inner
+        // copy of `(silence (silence))`, and the frame walker must not treat the leftover
+        // as a second match.
+        let patterns = [
+            #"<\s*unk\s*>"#,
+            #"\[\s*unk\s*\]"#,
+            #"<\|[^|<>]+\|>"#,
+            #"\[\s*blank_audio\s*\]"#,
+            #"\[\s*silence\s*\]"#,
+        ]
+        for pattern in patterns {
+            stripped = stripped.replacingOccurrences(
+                of: pattern,
+                with: "",
+                options: [.regularExpression, .caseInsensitive]
+            )
+        }
+        return stripped
     }
 
     /// The sanitizer deletes `<unk>`, `[unk]`, `[silence]`, `[blank_audio]`, and `(silence)`.

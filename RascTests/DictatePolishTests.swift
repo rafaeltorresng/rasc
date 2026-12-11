@@ -507,6 +507,54 @@ struct DictatePolishTests {
             "open nova linha",
             spoken: "open ... <|   |> nova linha"
         ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (silence silence) nova linha",
+            spoken: "open ... (silence silence) uh nova linha"
+        ) == "open ... (silence silence) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... [silence unk] nova linha",
+            spoken: "open ... [silence unk] uh nova linha"
+        ) == "open ... [silence unk] nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... [blank_audio unk] nova linha",
+            spoken: "open ... [blank_audio unk] uh nova linha"
+        ) == "open ... [blank_audio unk] nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open <| a ... b |> nova linha"
+        ) == "open nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open <| a ... uh |> nova linha"
+        ) == "open nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <| ... |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <| (a) |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <| (silence) |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <| [silence] |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open nova linha",
+            spoken: "open ... <| ( |> nova linha"
+        ) == "open\n")
+        #expect(DictateSpokenCommands.apply(
+            "open hello nova linha",
+            spoken: "open <| \" |> hello ... nova linha"
+        ) == "open hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (silence >) nova linha",
+            spoken: "open ... (silence >) uh nova linha"
+        ) == "open ... (silence >) nova linha")
     }
 
     @Test func scratchThatStaysInsideTheCurrentDictation() {
