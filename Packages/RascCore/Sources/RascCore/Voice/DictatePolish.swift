@@ -296,6 +296,8 @@ public enum DictateSpokenCommands {
     private struct SpokenCue {
         var folded: String
         var pauseBefore: Bool
+        /// The pause sat before a mark that stays in the text ("/nova", "(note"), so it is not a command boundary.
+        var glueBlocked: Bool
         var kind: SpokenKind
     }
 
@@ -339,9 +341,9 @@ public enum DictateSpokenCommands {
                 result.append(token)
                 continue
             }
-            // A pause that the sanitizer kept sits before marks such as "/" and "(".
-            // Putting another pause after that mark would turn the mark into a command boundary.
-            if pauses[wordIndex], !isPause(result.last), !isGlue(result.last) {
+            // "hello (test) ... nova linha" keeps the pause after the ")".
+            // "open ... /nova" does not: that pause is before the slash, so the flag stays false.
+            if pauses[wordIndex], !isPause(result.last) {
                 result.append(Token(kind: .pause))
             }
             result.append(token)
@@ -360,6 +362,13 @@ public enum DictateSpokenCommands {
         var angleOpen = false
         var pipeBracket = false
         var insideBracket: [Int] = []
+        // A pause before "(note)" stops at the parenthesis. A pause before "(silence)" does not:
+        // the sanitizer removes the artifact and the pause still bounds the next word.
+        struct PauseFrame {
+            var pauseAtOpen: Bool
+            var sawRealWord: Bool
+        }
+        var pauseFrames: [PauseFrame] = []
 
         for token in tokens {
             switch token.kind {
@@ -373,22 +382,30 @@ public enum DictateSpokenCommands {
                 // `[silence]`, `(silence)`, and `<unk>` are not words. A `<|tag|>` is
                 // marked when its closing `>` arrives, so a bare `<` or `|` in prose
                 // does not swallow the words after it.
-                if bracketOpen, artifactWords.contains(folded) {
+                if bracketOpen, artifactWords.contains(folded) || (angleOpen && pipeBracket) {
                     kind = .artifact
                 }
                 if bracketOpen { insideBracket.append(drafts.count) }
+                if kind == .content, let index = pauseFrames.indices.last, pauseFrames[index].pauseAtOpen {
+                    pauseFrames[index].sawRealWord = true
+                }
+                let blocked = glueAfterPause || (kind == .content && pauseFrames.contains { $0.pauseAtOpen && $0.sawRealWord })
                 drafts.append(CueDraft(
                     folded: folded,
-                    pauseBefore: pauseBefore,
+                    pauseBefore: pauseBefore && !blocked,
                     key: key,
                     quoted: quoted,
                     boundaryBefore: boundaryBefore,
                     followedBySeparator: false,
-                    glueBlocked: glueAfterPause,
+                    glueBlocked: blocked,
                     kind: kind
                 ))
-                pauseBefore = false
                 glueAfterPause = false
+                if kind == .filler || kind == .artifact {
+                    if blocked { pauseBefore = false }
+                } else {
+                    pauseBefore = false
+                }
                 if kind == .content { boundaryBefore = false }
             case .pause:
                 pauseBefore = true
@@ -401,20 +418,38 @@ public enum DictateSpokenCommands {
             case .sentence, .newline:
                 boundaryBefore = true
             case .glue(let mark):
-                if pauseBefore { glueAfterPause = true }
+                let opensBracket = "([<".contains(mark)
+                let closesBracket = ")]>".contains(mark)
+                let tagPipe = mark == "|" && angleOpen && insideBracket.isEmpty
+                // "/" "(" and "%" stay in the text. A pause before them is not a command boundary.
+                // "<unk>" and "(silence)" are removed, so a pause before them still bounds the next word.
+                if pauseBefore, !opensBracket, !closesBracket, !tagPipe {
+                    glueAfterPause = true
+                    pauseBefore = false
+                }
                 _ = noteQuote(mark, stack: &quoteStack)
-                if "([<".contains(mark) {
+                if opensBracket {
+                    pauseFrames.append(PauseFrame(pauseAtOpen: pauseBefore, sawRealWord: false))
                     bracketOpen = true
                     angleOpen = mark == "<"
                     pipeBracket = false
                     insideBracket.removeAll(keepingCapacity: true)
-                } else if mark == "|", angleOpen, insideBracket.isEmpty {
+                } else if tagPipe {
                     // Only `<|` starts a recognizer tag. `(|` and `y | z` stay prose.
                     pipeBracket = true
-                } else if ")]>".contains(mark) {
+                } else if closesBracket {
                     let closesAngle = mark == ">" && angleOpen
                     for index in insideBracket where (closesAngle && pipeBracket) || artifactWords.contains(drafts[index].folded) {
                         drafts[index].kind = .artifact
+                    }
+                    if let frame = pauseFrames.popLast(), frame.pauseAtOpen {
+                        if frame.sawRealWord {
+                            pauseBefore = false
+                            glueAfterPause = true
+                        } else {
+                            pauseBefore = true
+                            glueAfterPause = false
+                        }
                     }
                     bracketOpen = false
                     angleOpen = false
@@ -438,7 +473,7 @@ public enum DictateSpokenCommands {
             case .content:
                 draft.pauseBefore && !draft.glueBlocked
             }
-            return SpokenCue(folded: draft.folded, pauseBefore: pause, kind: kind)
+            return SpokenCue(folded: draft.folded, pauseBefore: pause, glueBlocked: draft.glueBlocked, kind: kind)
         }
     }
 
@@ -452,14 +487,22 @@ public enum DictateSpokenCommands {
         for edit in edits {
             switch edit {
             case .match(let spokenIndex, let cleanedIndex), .substitute(let spokenIndex, let cleanedIndex):
-                flags[cleanedIndex] = spoken[spokenIndex].pauseBefore || carry
-                carry = false
-            case .delete(let spokenIndex):
-                switch spoken[spokenIndex].kind {
-                case .content:
+                if spoken[spokenIndex].glueBlocked {
                     carry = false
-                case .filler, .artifact:
-                    if spoken[spokenIndex].pauseBefore || carry { carry = true }
+                } else {
+                    flags[cleanedIndex] = spoken[spokenIndex].pauseBefore || carry
+                    carry = false
+                }
+            case .delete(let spokenIndex):
+                if spoken[spokenIndex].glueBlocked {
+                    carry = false
+                } else {
+                    switch spoken[spokenIndex].kind {
+                    case .content:
+                        carry = false
+                    case .filler, .artifact:
+                        if spoken[spokenIndex].pauseBefore || carry { carry = true }
+                    }
                 }
             case .insert:
                 break
@@ -563,11 +606,6 @@ public enum DictateSpokenCommands {
 
     private static func isPause(_ token: Token?) -> Bool {
         if case .pause = token?.kind { return true }
-        return false
-    }
-
-    private static func isGlue(_ token: Token?) -> Bool {
-        if case .glue = token?.kind { return true }
         return false
     }
 
