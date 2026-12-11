@@ -474,35 +474,16 @@ public enum DictateSpokenCommands {
                         nests: 0
                     ))
                 } else if tagClose {
+                    // A tag still present survived the one regex pass, so the sanitizer kept it.
                     let frame = pauseFrames.last
-                    // `<|   |>` and `<| <unk> |>` have no words of their own. `<| a >` never reaches here.
-                    // `<||>` has nothing between the marks. The sanitizer requires at least one character.
-                    let wellFormed = frame?.tagOpen == true && frame?.tagBroken == false && frame?.junk == false
-                        && frame?.words.isEmpty == false
-                    if wellFormed, let frame {
-                        for index in frame.words {
-                            drafts[index].kind = .artifact
-                            drafts[index].pauseBefore = false
-                            drafts[index].glueBlocked = true
-                        }
+                    if frame?.tagOpen == true {
                         pauseFrames.removeLast()
                         if let outer = pauseFrames.indices.last {
-                            if Self.removalRank(tag: true, mark: "<", words: frame.words, drafts: drafts) < Self.removalCeiling(tagOpen: pauseFrames[outer].tagOpen, mark: pauseFrames[outer].mark) {
-                                pauseFrames[outer].nests -= 1
-                            } else {
-                                pauseFrames[outer].junk = true
-                                pauseFrames[outer].nests = max(0, pauseFrames[outer].nests - 1)
-                            }
+                            pauseFrames[outer].junk = true
+                            pauseFrames[outer].nests = max(0, pauseFrames[outer].nests - 1)
                         }
-                        if frame.pauseAtOpen {
-                            pauseBefore = true
-                            glueAfterPause = false
-                        } else {
-                            pauseBefore = false
-                            glueAfterPause = false
-                        }
-                    } else if pauseBefore || frame?.pauseAtOpen == true {
-                        if frame?.tagOpen == true { pauseFrames.removeLast() }
+                    }
+                    if pauseBefore || frame?.pauseAtOpen == true {
                         pauseBefore = false
                         glueAfterPause = true
                     }
@@ -547,11 +528,8 @@ public enum DictateSpokenCommands {
                     if frame.sawRealWord, let outer = pauseFrames.indices.last {
                         pauseFrames[outer].sawRealWord = true
                     }
-                    // `<unk>` and `[silence]` are removed before this walk. A leftover such as
-                    // `[silence ]` after one nested match must stay. Only an exact `(silence)` remains.
-                    let onlySilence = frame.mark == "(" && frame.words.count == 1
-                        && drafts[frame.words[0]].key == "silence"
-                    let transparent = !frame.junk && frame.nests == 0 && onlySilence
+                    // Exact wrappers are removed before this walk. Anything still here was kept.
+                    let transparent = false
                     let cleanWrapper = transparent && !frame.pauseInside
                     if let outer = pauseFrames.indices.last {
                         let earlier = cleanWrapper && Self.removalRank(
@@ -750,15 +728,14 @@ public enum DictateSpokenCommands {
     /// The same artifact patterns VoiceTranscriptSanitizer removes, in the same order.
     private static func removingRecognizedArtifacts(_ text: String) -> String {
         var stripped = text
-        // `(silence)` is not included. One pass of that pattern removes only the inner
-        // copy of `(silence (silence))`, and the frame walker must not treat the leftover
-        // as a second match.
+        // One pass each, in sanitizer order. The frame walker does not remove a second match.
         let patterns = [
             #"<\s*unk\s*>"#,
             #"\[\s*unk\s*\]"#,
             #"<\|[^|<>]+\|>"#,
             #"\[\s*blank_audio\s*\]"#,
             #"\[\s*silence\s*\]"#,
+            #"\(\s*silence\s*\)"#,
         ]
         for pattern in patterns {
             stripped = stripped.replacingOccurrences(
