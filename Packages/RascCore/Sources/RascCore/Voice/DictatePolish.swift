@@ -372,6 +372,9 @@ public enum DictateSpokenCommands {
             /// True only for a source-adjacent `<|`, which can become a removed tag.
             var tagOpen: Bool
             var tagBroken: Bool
+            /// A comma, slash, quote, or nested wrapper the sanitizer does not remove first.
+            var junk: Bool
+            var nests: Int
         }
         var pauseFrames: [PauseFrame] = []
 
@@ -422,6 +425,7 @@ public enum DictateSpokenCommands {
                 for index in pauseFrames.indices {
                     pauseFrames[index].pauseAtOpen = false
                     pauseFrames[index].pauseInside = true
+                    if !pauseFrames[index].tagOpen { pauseFrames[index].junk = true }
                 }
                 if let last = drafts.indices.last { drafts[last].followedBySeparator = true }
             case .newline:
@@ -430,8 +434,14 @@ public enum DictateSpokenCommands {
             case .clause(let mark):
                 boundaryBefore = true
                 if mark == ",", let last = drafts.indices.last { drafts[last].followedBySeparator = true }
+                if let index = pauseFrames.indices.last, !pauseFrames[index].tagOpen {
+                    pauseFrames[index].junk = true
+                }
             case .sentence:
                 boundaryBefore = true
+                if let index = pauseFrames.indices.last, !pauseFrames[index].tagOpen {
+                    pauseFrames[index].junk = true
+                }
             case .glue(let mark):
                 let opensBracket = "([<".contains(mark)
                 let closesBracket = ")]>".contains(mark)
@@ -439,12 +449,17 @@ public enum DictateSpokenCommands {
                 let tagClose = mark == Self.adjacentTagClose
                 // "/" "(" and "%" stay in the text. A pause before them is not a command boundary.
                 // "<unk>" and "(silence)" are removed, so a pause before them still bounds the next word.
+                if let index = pauseFrames.indices.last, !pauseFrames[index].tagOpen,
+                   !opensBracket, !closesBracket, !tagOpen, !tagClose {
+                    pauseFrames[index].junk = true
+                }
                 if pauseBefore, !opensBracket, !closesBracket, !tagOpen, !tagClose {
                     glueAfterPause = true
                     pauseBefore = false
                 }
                 _ = noteQuote(mark, stack: &quoteStack)
                 if tagOpen {
+                    if let index = pauseFrames.indices.last { pauseFrames[index].nests += 1 }
                     pauseFrames.append(PauseFrame(
                         mark: "<",
                         pauseAtOpen: pauseBefore,
@@ -452,15 +467,25 @@ public enum DictateSpokenCommands {
                         pauseInside: false,
                         words: [],
                         tagOpen: true,
-                        tagBroken: false
+                        tagBroken: false,
+                        junk: false,
+                        nests: 0
                     ))
                 } else if tagClose {
                     let frame = pauseFrames.last
-                    let wellFormed = frame?.tagOpen == true && frame?.tagBroken == false
-                        && frame?.words.isEmpty == false
+                    // `<|   |>` and `<| <unk> |>` have no words of their own. `<| a >` never reaches here.
+                    let wellFormed = frame?.tagOpen == true && frame?.tagBroken == false && frame?.junk == false
                     if wellFormed, let frame {
                         for index in frame.words { drafts[index].kind = .artifact }
                         pauseFrames.removeLast()
+                        if let outer = pauseFrames.indices.last {
+                            if Self.removalRank(tag: true, mark: "<", words: frame.words, drafts: drafts) < Self.removalCeiling(tagOpen: pauseFrames[outer].tagOpen, mark: pauseFrames[outer].mark) {
+                                pauseFrames[outer].nests -= 1
+                            } else {
+                                pauseFrames[outer].junk = true
+                                pauseFrames[outer].nests = max(0, pauseFrames[outer].nests - 1)
+                            }
+                        }
                         if frame.pauseAtOpen {
                             pauseBefore = true
                             glueAfterPause = false
@@ -473,13 +498,14 @@ public enum DictateSpokenCommands {
                         pauseBefore = false
                         glueAfterPause = true
                     }
-                } else if let top = pauseFrames.last, top.tagOpen, !opensBracket {
+                } else if let top = pauseFrames.last, top.tagOpen, mark == "|" || mark == ">" {
                     pauseFrames[pauseFrames.count - 1].tagBroken = true
                     if pauseBefore {
                         glueAfterPause = true
                         pauseBefore = false
                     }
                 } else if opensBracket {
+                    if let index = pauseFrames.indices.last { pauseFrames[index].nests += 1 }
                     pauseFrames.append(PauseFrame(
                         mark: mark,
                         pauseAtOpen: pauseBefore,
@@ -487,7 +513,9 @@ public enum DictateSpokenCommands {
                         pauseInside: false,
                         words: [],
                         tagOpen: false,
-                        tagBroken: false
+                        tagBroken: false,
+                        junk: false,
+                        nests: 0
                     ))
                 } else if closesBracket {
                     let matches = pauseFrames.last.map { frame in
@@ -495,6 +523,9 @@ public enum DictateSpokenCommands {
                             || (frame.mark == "<" && mark == ">" && !frame.tagOpen)
                     } ?? false
                     guard matches else {
+                        if let index = pauseFrames.indices.last {
+                            pauseFrames[index].junk = true
+                        }
                         if pauseBefore {
                             glueAfterPause = true
                             pauseBefore = false
@@ -508,8 +539,20 @@ public enum DictateSpokenCommands {
                     if frame.sawRealWord, let outer = pauseFrames.indices.last {
                         pauseFrames[outer].sawRealWord = true
                     }
-                    let transparent = !frame.words.isEmpty && frame.words.allSatisfy { drafts[$0].kind == .artifact }
+                    let transparent = !frame.junk && frame.nests == 0 && !frame.words.isEmpty
+                        && frame.words.allSatisfy { drafts[$0].kind == .artifact }
                     let cleanWrapper = transparent && !frame.pauseInside
+                    if let outer = pauseFrames.indices.last {
+                        let earlier = cleanWrapper && Self.removalRank(
+                            tag: false, mark: frame.mark, words: frame.words, drafts: drafts
+                        ) < Self.removalCeiling(tagOpen: pauseFrames[outer].tagOpen, mark: pauseFrames[outer].mark)
+                        if earlier {
+                            pauseFrames[outer].nests -= 1
+                        } else {
+                            pauseFrames[outer].junk = true
+                            pauseFrames[outer].nests = max(0, pauseFrames[outer].nests - 1)
+                        }
+                    }
                     if cleanWrapper, pauseBefore || frame.pauseAtOpen {
                         pauseBefore = true
                         glueAfterPause = false
@@ -663,6 +706,33 @@ public enum DictateSpokenCommands {
             deleteLooseCost
         case .content:
             cue.pauseBefore ? deleteContentPauseCost : deleteContentCost
+        }
+    }
+
+    /// Earlier patterns are removed before later ones. A nested `(silence)` does not
+    /// make the outer `(silence ...)` match on the same pass.
+    private static func removalRank(tag: Bool, mark: Character, words: [Int], drafts: [CueDraft]) -> Int {
+        if tag { return 3 }
+        let folded = words.count == 1 ? drafts[words[0]].folded : ""
+        switch mark {
+        case "<": return folded == "unk" ? 1 : 99
+        case "[":
+            if folded == "unk" { return 2 }
+            if folded == "blank_audio" { return 4 }
+            if folded == "silence" { return 5 }
+            return 99
+        case "(": return folded == "silence" ? 6 : 99
+        default: return 99
+        }
+    }
+
+    private static func removalCeiling(tagOpen: Bool, mark: Character) -> Int {
+        if tagOpen { return 3 }
+        switch mark {
+        case "<": return 1
+        case "[": return 5
+        case "(": return 6
+        default: return 0
         }
     }
 
