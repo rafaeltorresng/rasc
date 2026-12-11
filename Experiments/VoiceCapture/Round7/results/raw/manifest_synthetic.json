@@ -1,0 +1,6294 @@
+[
+ {
+  "id": "pt01-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt01-luciana.wav",
+  "reference": "abre um PR com essa correção e pede review pro time",
+  "seconds": 3.846,
+  "sid": "pt01",
+  "kind": "item",
+  "terms": [
+   "PR"
+  ]
+ },
+ {
+  "id": "pt01-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt01-eddy.wav",
+  "reference": "abre um PR com essa correção e pede review pro time",
+  "seconds": 3.952,
+  "sid": "pt01",
+  "kind": "item",
+  "terms": [
+   "PR"
+  ]
+ },
+ {
+  "id": "pt01-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt01-flo.wav",
+  "reference": "abre um PR com essa correção e pede review pro time",
+  "seconds": 3.952,
+  "sid": "pt01",
+  "kind": "item",
+  "terms": [
+   "PR"
+  ]
+ },
+ {
+  "id": "pt01-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt01-reed.wav",
+  "reference": "abre um PR com essa correção e pede review pro time",
+  "seconds": 3.952,
+  "sid": "pt01",
+  "kind": "item",
+  "terms": [
+   "PR"
+  ]
+ },
+ {
+  "id": "pt02-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt02-luciana.wav",
+  "reference": "faz o merge da branch de feature depois que o CI passar",
+  "seconds": 4.061,
+  "sid": "pt02",
+  "kind": "item",
+  "terms": [
+   "merge",
+   "branch",
+   "CI"
+  ]
+ },
+ {
+  "id": "pt02-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt02-eddy.wav",
+  "reference": "faz o merge da branch de feature depois que o CI passar",
+  "seconds": 3.789,
+  "sid": "pt02",
+  "kind": "item",
+  "terms": [
+   "merge",
+   "branch",
+   "CI"
+  ]
+ },
+ {
+  "id": "pt02-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt02-flo.wav",
+  "reference": "faz o merge da branch de feature depois que o CI passar",
+  "seconds": 3.797,
+  "sid": "pt02",
+  "kind": "item",
+  "terms": [
+   "merge",
+   "branch",
+   "CI"
+  ]
+ },
+ {
+  "id": "pt02-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt02-reed.wav",
+  "reference": "faz o merge da branch de feature depois que o CI passar",
+  "seconds": 3.787,
+  "sid": "pt02",
+  "kind": "item",
+  "terms": [
+   "merge",
+   "branch",
+   "CI"
+  ]
+ },
+ {
+  "id": "pt03-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt03-luciana.wav",
+  "reference": "dá um rebase na branch antes de abrir o pull request",
+  "seconds": 3.909,
+  "sid": "pt03",
+  "kind": "item",
+  "terms": [
+   "rebase",
+   "branch",
+   "pull request"
+  ]
+ },
+ {
+  "id": "pt03-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt03-eddy.wav",
+  "reference": "dá um rebase na branch antes de abrir o pull request",
+  "seconds": 3.509,
+  "sid": "pt03",
+  "kind": "item",
+  "terms": [
+   "rebase",
+   "branch",
+   "pull request"
+  ]
+ },
+ {
+  "id": "pt03-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt03-flo.wav",
+  "reference": "dá um rebase na branch antes de abrir o pull request",
+  "seconds": 3.51,
+  "sid": "pt03",
+  "kind": "item",
+  "terms": [
+   "rebase",
+   "branch",
+   "pull request"
+  ]
+ },
+ {
+  "id": "pt03-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt03-reed.wav",
+  "reference": "dá um rebase na branch antes de abrir o pull request",
+  "seconds": 3.509,
+  "sid": "pt03",
+  "kind": "item",
+  "terms": [
+   "rebase",
+   "branch",
+   "pull request"
+  ]
+ },
+ {
+  "id": "pt04-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt04-luciana.wav",
+  "reference": "esse commit quebrou o build no GitHub",
+  "seconds": 3.077,
+  "sid": "pt04",
+  "kind": "item",
+  "terms": [
+   "commit",
+   "GitHub"
+  ]
+ },
+ {
+  "id": "pt04-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt04-eddy.wav",
+  "reference": "esse commit quebrou o build no GitHub",
+  "seconds": 2.683,
+  "sid": "pt04",
+  "kind": "item",
+  "terms": [
+   "commit",
+   "GitHub"
+  ]
+ },
+ {
+  "id": "pt04-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt04-flo.wav",
+  "reference": "esse commit quebrou o build no GitHub",
+  "seconds": 2.683,
+  "sid": "pt04",
+  "kind": "item",
+  "terms": [
+   "commit",
+   "GitHub"
+  ]
+ },
+ {
+  "id": "pt04-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt04-reed.wav",
+  "reference": "esse commit quebrou o build no GitHub",
+  "seconds": 2.683,
+  "sid": "pt04",
+  "kind": "item",
+  "terms": [
+   "commit",
+   "GitHub"
+  ]
+ },
+ {
+  "id": "pt05-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt05-luciana.wav",
+  "reference": "faz o deploy em staging e testa o fluxo de login",
+  "seconds": 3.98,
+  "sid": "pt05",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "staging"
+  ]
+ },
+ {
+  "id": "pt05-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt05-eddy.wav",
+  "reference": "faz o deploy em staging e testa o fluxo de login",
+  "seconds": 3.502,
+  "sid": "pt05",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "staging"
+  ]
+ },
+ {
+  "id": "pt05-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt05-flo.wav",
+  "reference": "faz o deploy em staging e testa o fluxo de login",
+  "seconds": 3.5,
+  "sid": "pt05",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "staging"
+  ]
+ },
+ {
+  "id": "pt05-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt05-reed.wav",
+  "reference": "faz o deploy em staging e testa o fluxo de login",
+  "seconds": 3.503,
+  "sid": "pt05",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "staging"
+  ]
+ },
+ {
+  "id": "pt06-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt06-luciana.wav",
+  "reference": "a API retorna um JSON vazio quando o token JWT expira",
+  "seconds": 5.475,
+  "sid": "pt06",
+  "kind": "item",
+  "terms": [
+   "API",
+   "JSON",
+   "JWT"
+  ]
+ },
+ {
+  "id": "pt06-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt06-eddy.wav",
+  "reference": "a API retorna um JSON vazio quando o token JWT expira",
+  "seconds": 5.503,
+  "sid": "pt06",
+  "kind": "item",
+  "terms": [
+   "API",
+   "JSON",
+   "JWT"
+  ]
+ },
+ {
+  "id": "pt06-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt06-flo.wav",
+  "reference": "a API retorna um JSON vazio quando o token JWT expira",
+  "seconds": 5.5,
+  "sid": "pt06",
+  "kind": "item",
+  "terms": [
+   "API",
+   "JSON",
+   "JWT"
+  ]
+ },
+ {
+  "id": "pt06-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt06-reed.wav",
+  "reference": "a API retorna um JSON vazio quando o token JWT expira",
+  "seconds": 5.502,
+  "sid": "pt06",
+  "kind": "item",
+  "terms": [
+   "API",
+   "JSON",
+   "JWT"
+  ]
+ },
+ {
+  "id": "pt07-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt07-luciana.wav",
+  "reference": "sobe um container Docker com Redis para os testes",
+  "seconds": 3.933,
+  "sid": "pt07",
+  "kind": "item",
+  "terms": [
+   "Docker",
+   "Redis"
+  ]
+ },
+ {
+  "id": "pt07-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt07-eddy.wav",
+  "reference": "sobe um container Docker com Redis para os testes",
+  "seconds": 3.362,
+  "sid": "pt07",
+  "kind": "item",
+  "terms": [
+   "Docker",
+   "Redis"
+  ]
+ },
+ {
+  "id": "pt07-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt07-flo.wav",
+  "reference": "sobe um container Docker com Redis para os testes",
+  "seconds": 3.358,
+  "sid": "pt07",
+  "kind": "item",
+  "terms": [
+   "Docker",
+   "Redis"
+  ]
+ },
+ {
+  "id": "pt07-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt07-reed.wav",
+  "reference": "sobe um container Docker com Redis para os testes",
+  "seconds": 3.362,
+  "sid": "pt07",
+  "kind": "item",
+  "terms": [
+   "Docker",
+   "Redis"
+  ]
+ },
+ {
+  "id": "pt08-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt08-luciana.wav",
+  "reference": "escreve um Dockerfile multi stage para essa aplicação Python",
+  "seconds": 4.578,
+  "sid": "pt08",
+  "kind": "item",
+  "terms": [
+   "Dockerfile",
+   "Python"
+  ]
+ },
+ {
+  "id": "pt08-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt08-eddy.wav",
+  "reference": "escreve um Dockerfile multi stage para essa aplicação Python",
+  "seconds": 4.207,
+  "sid": "pt08",
+  "kind": "item",
+  "terms": [
+   "Dockerfile",
+   "Python"
+  ]
+ },
+ {
+  "id": "pt08-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt08-flo.wav",
+  "reference": "escreve um Dockerfile multi stage para essa aplicação Python",
+  "seconds": 4.199,
+  "sid": "pt08",
+  "kind": "item",
+  "terms": [
+   "Dockerfile",
+   "Python"
+  ]
+ },
+ {
+  "id": "pt08-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt08-reed.wav",
+  "reference": "escreve um Dockerfile multi stage para essa aplicação Python",
+  "seconds": 4.205,
+  "sid": "pt08",
+  "kind": "item",
+  "terms": [
+   "Dockerfile",
+   "Python"
+  ]
+ },
+ {
+  "id": "pt09-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt09-luciana.wav",
+  "reference": "o pod no Kubernetes está reiniciando em loop",
+  "seconds": 3.753,
+  "sid": "pt09",
+  "kind": "item",
+  "terms": [
+   "pod",
+   "Kubernetes"
+  ]
+ },
+ {
+  "id": "pt09-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt09-eddy.wav",
+  "reference": "o pod no Kubernetes está reiniciando em loop",
+  "seconds": 3.348,
+  "sid": "pt09",
+  "kind": "item",
+  "terms": [
+   "pod",
+   "Kubernetes"
+  ]
+ },
+ {
+  "id": "pt09-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt09-flo.wav",
+  "reference": "o pod no Kubernetes está reiniciando em loop",
+  "seconds": 3.347,
+  "sid": "pt09",
+  "kind": "item",
+  "terms": [
+   "pod",
+   "Kubernetes"
+  ]
+ },
+ {
+  "id": "pt09-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt09-reed.wav",
+  "reference": "o pod no Kubernetes está reiniciando em loop",
+  "seconds": 3.348,
+  "sid": "pt09",
+  "kind": "item",
+  "terms": [
+   "pod",
+   "Kubernetes"
+  ]
+ },
+ {
+  "id": "pt10-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt10-luciana.wav",
+  "reference": "configura o Nginx como proxy reverso com HTTPS",
+  "seconds": 4.492,
+  "sid": "pt10",
+  "kind": "item",
+  "terms": [
+   "Nginx",
+   "HTTPS"
+  ]
+ },
+ {
+  "id": "pt10-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt10-eddy.wav",
+  "reference": "configura o Nginx como proxy reverso com HTTPS",
+  "seconds": 4.436,
+  "sid": "pt10",
+  "kind": "item",
+  "terms": [
+   "Nginx",
+   "HTTPS"
+  ]
+ },
+ {
+  "id": "pt10-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt10-flo.wav",
+  "reference": "configura o Nginx como proxy reverso com HTTPS",
+  "seconds": 4.436,
+  "sid": "pt10",
+  "kind": "item",
+  "terms": [
+   "Nginx",
+   "HTTPS"
+  ]
+ },
+ {
+  "id": "pt10-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt10-reed.wav",
+  "reference": "configura o Nginx como proxy reverso com HTTPS",
+  "seconds": 4.436,
+  "sid": "pt10",
+  "kind": "item",
+  "terms": [
+   "Nginx",
+   "HTTPS"
+  ]
+ },
+ {
+  "id": "pt11-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt11-luciana.wav",
+  "reference": "adiciona um teste com pytest para esse endpoint do FastAPI",
+  "seconds": 4.601,
+  "sid": "pt11",
+  "kind": "item",
+  "terms": [
+   "pytest",
+   "FastAPI"
+  ]
+ },
+ {
+  "id": "pt11-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt11-eddy.wav",
+  "reference": "adiciona um teste com pytest para esse endpoint do FastAPI",
+  "seconds": 4.327,
+  "sid": "pt11",
+  "kind": "item",
+  "terms": [
+   "pytest",
+   "FastAPI"
+  ]
+ },
+ {
+  "id": "pt11-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt11-flo.wav",
+  "reference": "adiciona um teste com pytest para esse endpoint do FastAPI",
+  "seconds": 4.328,
+  "sid": "pt11",
+  "kind": "item",
+  "terms": [
+   "pytest",
+   "FastAPI"
+  ]
+ },
+ {
+  "id": "pt11-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt11-reed.wav",
+  "reference": "adiciona um teste com pytest para esse endpoint do FastAPI",
+  "seconds": 4.327,
+  "sid": "pt11",
+  "kind": "item",
+  "terms": [
+   "pytest",
+   "FastAPI"
+  ]
+ },
+ {
+  "id": "pt12-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt12-luciana.wav",
+  "reference": "cria um modelo do Pydantic para validar o payload",
+  "seconds": 3.737,
+  "sid": "pt12",
+  "kind": "item",
+  "terms": [
+   "Pydantic",
+   "payload"
+  ]
+ },
+ {
+  "id": "pt12-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt12-eddy.wav",
+  "reference": "cria um modelo do Pydantic para validar o payload",
+  "seconds": 3.473,
+  "sid": "pt12",
+  "kind": "item",
+  "terms": [
+   "Pydantic",
+   "payload"
+  ]
+ },
+ {
+  "id": "pt12-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt12-flo.wav",
+  "reference": "cria um modelo do Pydantic para validar o payload",
+  "seconds": 3.474,
+  "sid": "pt12",
+  "kind": "item",
+  "terms": [
+   "Pydantic",
+   "payload"
+  ]
+ },
+ {
+  "id": "pt12-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt12-reed.wav",
+  "reference": "cria um modelo do Pydantic para validar o payload",
+  "seconds": 3.473,
+  "sid": "pt12",
+  "kind": "item",
+  "terms": [
+   "Pydantic",
+   "payload"
+  ]
+ },
+ {
+  "id": "pt13-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt13-luciana.wav",
+  "reference": "migra o banco de SQLite para PostgreSQL usando o Prisma",
+  "seconds": 5.001,
+  "sid": "pt13",
+  "kind": "item",
+  "terms": [
+   "SQLite",
+   "PostgreSQL",
+   "Prisma"
+  ]
+ },
+ {
+  "id": "pt13-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt13-eddy.wav",
+  "reference": "migra o banco de SQLite para PostgreSQL usando o Prisma",
+  "seconds": 4.0,
+  "sid": "pt13",
+  "kind": "item",
+  "terms": [
+   "SQLite",
+   "PostgreSQL",
+   "Prisma"
+  ]
+ },
+ {
+  "id": "pt13-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt13-flo.wav",
+  "reference": "migra o banco de SQLite para PostgreSQL usando o Prisma",
+  "seconds": 3.996,
+  "sid": "pt13",
+  "kind": "item",
+  "terms": [
+   "SQLite",
+   "PostgreSQL",
+   "Prisma"
+  ]
+ },
+ {
+  "id": "pt13-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt13-reed.wav",
+  "reference": "migra o banco de SQLite para PostgreSQL usando o Prisma",
+  "seconds": 3.998,
+  "sid": "pt13",
+  "kind": "item",
+  "terms": [
+   "SQLite",
+   "PostgreSQL",
+   "Prisma"
+  ]
+ },
+ {
+  "id": "pt14-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt14-luciana.wav",
+  "reference": "roda o ESLint e o Prettier antes de subir",
+  "seconds": 3.377,
+  "sid": "pt14",
+  "kind": "item",
+  "terms": [
+   "ESLint",
+   "Prettier"
+  ]
+ },
+ {
+  "id": "pt14-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt14-eddy.wav",
+  "reference": "roda o ESLint e o Prettier antes de subir",
+  "seconds": 2.911,
+  "sid": "pt14",
+  "kind": "item",
+  "terms": [
+   "ESLint",
+   "Prettier"
+  ]
+ },
+ {
+  "id": "pt14-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt14-flo.wav",
+  "reference": "roda o ESLint e o Prettier antes de subir",
+  "seconds": 2.916,
+  "sid": "pt14",
+  "kind": "item",
+  "terms": [
+   "ESLint",
+   "Prettier"
+  ]
+ },
+ {
+  "id": "pt14-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt14-reed.wav",
+  "reference": "roda o ESLint e o Prettier antes de subir",
+  "seconds": 2.907,
+  "sid": "pt14",
+  "kind": "item",
+  "terms": [
+   "ESLint",
+   "Prettier"
+  ]
+ },
+ {
+  "id": "pt15-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt15-luciana.wav",
+  "reference": "o TypeScript está reclamando do retorno dessa função async",
+  "seconds": 4.777,
+  "sid": "pt15",
+  "kind": "item",
+  "terms": [
+   "TypeScript",
+   "async"
+  ]
+ },
+ {
+  "id": "pt15-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt15-eddy.wav",
+  "reference": "o TypeScript está reclamando do retorno dessa função async",
+  "seconds": 4.348,
+  "sid": "pt15",
+  "kind": "item",
+  "terms": [
+   "TypeScript",
+   "async"
+  ]
+ },
+ {
+  "id": "pt15-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt15-flo.wav",
+  "reference": "o TypeScript está reclamando do retorno dessa função async",
+  "seconds": 4.349,
+  "sid": "pt15",
+  "kind": "item",
+  "terms": [
+   "TypeScript",
+   "async"
+  ]
+ },
+ {
+  "id": "pt15-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt15-reed.wav",
+  "reference": "o TypeScript está reclamando do retorno dessa função async",
+  "seconds": 4.347,
+  "sid": "pt15",
+  "kind": "item",
+  "terms": [
+   "TypeScript",
+   "async"
+  ]
+ },
+ {
+  "id": "pt16-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt16-luciana.wav",
+  "reference": "converte essa função para usar async e await",
+  "seconds": 3.66,
+  "sid": "pt16",
+  "kind": "item",
+  "terms": [
+   "async",
+   "await"
+  ]
+ },
+ {
+  "id": "pt16-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt16-eddy.wav",
+  "reference": "converte essa função para usar async e await",
+  "seconds": 3.247,
+  "sid": "pt16",
+  "kind": "item",
+  "terms": [
+   "async",
+   "await"
+  ]
+ },
+ {
+  "id": "pt16-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt16-flo.wav",
+  "reference": "converte essa função para usar async e await",
+  "seconds": 3.247,
+  "sid": "pt16",
+  "kind": "item",
+  "terms": [
+   "async",
+   "await"
+  ]
+ },
+ {
+  "id": "pt16-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt16-reed.wav",
+  "reference": "converte essa função para usar async e await",
+  "seconds": 3.247,
+  "sid": "pt16",
+  "kind": "item",
+  "terms": [
+   "async",
+   "await"
+  ]
+ },
+ {
+  "id": "pt17-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt17-luciana.wav",
+  "reference": "faz um refactor desse módulo sem mudar o comportamento",
+  "seconds": 4.189,
+  "sid": "pt17",
+  "kind": "item",
+  "terms": [
+   "refactor"
+  ]
+ },
+ {
+  "id": "pt17-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt17-eddy.wav",
+  "reference": "faz um refactor desse módulo sem mudar o comportamento",
+  "seconds": 3.731,
+  "sid": "pt17",
+  "kind": "item",
+  "terms": [
+   "refactor"
+  ]
+ },
+ {
+  "id": "pt17-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt17-flo.wav",
+  "reference": "faz um refactor desse módulo sem mudar o comportamento",
+  "seconds": 3.743,
+  "sid": "pt17",
+  "kind": "item",
+  "terms": [
+   "refactor"
+  ]
+ },
+ {
+  "id": "pt17-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt17-reed.wav",
+  "reference": "faz um refactor desse módulo sem mudar o comportamento",
+  "seconds": 3.737,
+  "sid": "pt17",
+  "kind": "item",
+  "terms": [
+   "refactor"
+  ]
+ },
+ {
+  "id": "pt18-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt18-luciana.wav",
+  "reference": "escreve uma regex que valida o formato do UUID",
+  "seconds": 3.798,
+  "sid": "pt18",
+  "kind": "item",
+  "terms": [
+   "regex",
+   "UUID"
+  ]
+ },
+ {
+  "id": "pt18-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt18-eddy.wav",
+  "reference": "escreve uma regex que valida o formato do UUID",
+  "seconds": 3.413,
+  "sid": "pt18",
+  "kind": "item",
+  "terms": [
+   "regex",
+   "UUID"
+  ]
+ },
+ {
+  "id": "pt18-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt18-flo.wav",
+  "reference": "escreve uma regex que valida o formato do UUID",
+  "seconds": 3.414,
+  "sid": "pt18",
+  "kind": "item",
+  "terms": [
+   "regex",
+   "UUID"
+  ]
+ },
+ {
+  "id": "pt18-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt18-reed.wav",
+  "reference": "escreve uma regex que valida o formato do UUID",
+  "seconds": 3.413,
+  "sid": "pt18",
+  "kind": "item",
+  "terms": [
+   "regex",
+   "UUID"
+  ]
+ },
+ {
+  "id": "pt19-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt19-luciana.wav",
+  "reference": "configura o CORS no middleware do servidor",
+  "seconds": 3.0,
+  "sid": "pt19",
+  "kind": "item",
+  "terms": [
+   "CORS",
+   "middleware"
+  ]
+ },
+ {
+  "id": "pt19-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt19-eddy.wav",
+  "reference": "configura o CORS no middleware do servidor",
+  "seconds": 3.461,
+  "sid": "pt19",
+  "kind": "item",
+  "terms": [
+   "CORS",
+   "middleware"
+  ]
+ },
+ {
+  "id": "pt19-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt19-flo.wav",
+  "reference": "configura o CORS no middleware do servidor",
+  "seconds": 3.462,
+  "sid": "pt19",
+  "kind": "item",
+  "terms": [
+   "CORS",
+   "middleware"
+  ]
+ },
+ {
+  "id": "pt19-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt19-reed.wav",
+  "reference": "configura o CORS no middleware do servidor",
+  "seconds": 3.458,
+  "sid": "pt19",
+  "kind": "item",
+  "terms": [
+   "CORS",
+   "middleware"
+  ]
+ },
+ {
+  "id": "pt20-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt20-luciana.wav",
+  "reference": "o login com OAuth do GitHub está falhando no localhost",
+  "seconds": 4.279,
+  "sid": "pt20",
+  "kind": "item",
+  "terms": [
+   "OAuth",
+   "GitHub",
+   "localhost"
+  ]
+ },
+ {
+  "id": "pt20-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt20-eddy.wav",
+  "reference": "o login com OAuth do GitHub está falhando no localhost",
+  "seconds": 3.673,
+  "sid": "pt20",
+  "kind": "item",
+  "terms": [
+   "OAuth",
+   "GitHub",
+   "localhost"
+  ]
+ },
+ {
+  "id": "pt20-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt20-flo.wav",
+  "reference": "o login com OAuth do GitHub está falhando no localhost",
+  "seconds": 3.675,
+  "sid": "pt20",
+  "kind": "item",
+  "terms": [
+   "OAuth",
+   "GitHub",
+   "localhost"
+  ]
+ },
+ {
+  "id": "pt20-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt20-reed.wav",
+  "reference": "o login com OAuth do GitHub está falhando no localhost",
+  "seconds": 3.673,
+  "sid": "pt20",
+  "kind": "item",
+  "terms": [
+   "OAuth",
+   "GitHub",
+   "localhost"
+  ]
+ },
+ {
+  "id": "pt21-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt21-luciana.wav",
+  "reference": "coloca um breakpoint nessa linha e vê o que chega",
+  "seconds": 3.675,
+  "sid": "pt21",
+  "kind": "item",
+  "terms": [
+   "breakpoint"
+  ]
+ },
+ {
+  "id": "pt21-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt21-eddy.wav",
+  "reference": "coloca um breakpoint nessa linha e vê o que chega",
+  "seconds": 3.477,
+  "sid": "pt21",
+  "kind": "item",
+  "terms": [
+   "breakpoint"
+  ]
+ },
+ {
+  "id": "pt21-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt21-flo.wav",
+  "reference": "coloca um breakpoint nessa linha e vê o que chega",
+  "seconds": 3.474,
+  "sid": "pt21",
+  "kind": "item",
+  "terms": [
+   "breakpoint"
+  ]
+ },
+ {
+  "id": "pt21-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt21-reed.wav",
+  "reference": "coloca um breakpoint nessa linha e vê o que chega",
+  "seconds": 3.477,
+  "sid": "pt21",
+  "kind": "item",
+  "terms": [
+   "breakpoint"
+  ]
+ },
+ {
+  "id": "pt22-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt22-luciana.wav",
+  "reference": "tem um deadlock quando duas threads acessam o banco",
+  "seconds": 3.764,
+  "sid": "pt22",
+  "kind": "item",
+  "terms": [
+   "deadlock"
+  ]
+ },
+ {
+  "id": "pt22-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt22-eddy.wav",
+  "reference": "tem um deadlock quando duas threads acessam o banco",
+  "seconds": 3.747,
+  "sid": "pt22",
+  "kind": "item",
+  "terms": [
+   "deadlock"
+  ]
+ },
+ {
+  "id": "pt22-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt22-flo.wav",
+  "reference": "tem um deadlock quando duas threads acessam o banco",
+  "seconds": 3.744,
+  "sid": "pt22",
+  "kind": "item",
+  "terms": [
+   "deadlock"
+  ]
+ },
+ {
+  "id": "pt22-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt22-reed.wav",
+  "reference": "tem um deadlock quando duas threads acessam o banco",
+  "seconds": 3.745,
+  "sid": "pt22",
+  "kind": "item",
+  "terms": [
+   "deadlock"
+  ]
+ },
+ {
+  "id": "pt23-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt23-luciana.wav",
+  "reference": "agenda um cron que roda todo dia às três da manhã",
+  "seconds": 3.547,
+  "sid": "pt23",
+  "kind": "item",
+  "terms": [
+   "cron"
+  ]
+ },
+ {
+  "id": "pt23-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt23-eddy.wav",
+  "reference": "agenda um cron que roda todo dia às três da manhã",
+  "seconds": 3.609,
+  "sid": "pt23",
+  "kind": "item",
+  "terms": [
+   "cron"
+  ]
+ },
+ {
+  "id": "pt23-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt23-flo.wav",
+  "reference": "agenda um cron que roda todo dia às três da manhã",
+  "seconds": 3.607,
+  "sid": "pt23",
+  "kind": "item",
+  "terms": [
+   "cron"
+  ]
+ },
+ {
+  "id": "pt23-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt23-reed.wav",
+  "reference": "agenda um cron que roda todo dia às três da manhã",
+  "seconds": 3.61,
+  "sid": "pt23",
+  "kind": "item",
+  "terms": [
+   "cron"
+  ]
+ },
+ {
+  "id": "pt24-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt24-luciana.wav",
+  "reference": "publica o pacote no npm e atualiza o semver",
+  "seconds": 3.897,
+  "sid": "pt24",
+  "kind": "item",
+  "terms": [
+   "npm",
+   "semver"
+  ]
+ },
+ {
+  "id": "pt24-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt24-eddy.wav",
+  "reference": "publica o pacote no npm e atualiza o semver",
+  "seconds": 3.596,
+  "sid": "pt24",
+  "kind": "item",
+  "terms": [
+   "npm",
+   "semver"
+  ]
+ },
+ {
+  "id": "pt24-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt24-flo.wav",
+  "reference": "publica o pacote no npm e atualiza o semver",
+  "seconds": 3.598,
+  "sid": "pt24",
+  "kind": "item",
+  "terms": [
+   "npm",
+   "semver"
+  ]
+ },
+ {
+  "id": "pt24-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt24-reed.wav",
+  "reference": "publica o pacote no npm e atualiza o semver",
+  "seconds": 3.595,
+  "sid": "pt24",
+  "kind": "item",
+  "terms": [
+   "npm",
+   "semver"
+  ]
+ },
+ {
+  "id": "pt25-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt25-luciana.wav",
+  "reference": "usa o pnpm no monorepo em vez do npm",
+  "seconds": 3.899,
+  "sid": "pt25",
+  "kind": "item",
+  "terms": [
+   "pnpm",
+   "monorepo",
+   "npm"
+  ]
+ },
+ {
+  "id": "pt25-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt25-eddy.wav",
+  "reference": "usa o pnpm no monorepo em vez do npm",
+  "seconds": 3.924,
+  "sid": "pt25",
+  "kind": "item",
+  "terms": [
+   "pnpm",
+   "monorepo",
+   "npm"
+  ]
+ },
+ {
+  "id": "pt25-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt25-flo.wav",
+  "reference": "usa o pnpm no monorepo em vez do npm",
+  "seconds": 3.924,
+  "sid": "pt25",
+  "kind": "item",
+  "terms": [
+   "pnpm",
+   "monorepo",
+   "npm"
+  ]
+ },
+ {
+  "id": "pt25-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt25-reed.wav",
+  "reference": "usa o pnpm no monorepo em vez do npm",
+  "seconds": 3.924,
+  "sid": "pt25",
+  "kind": "item",
+  "terms": [
+   "pnpm",
+   "monorepo",
+   "npm"
+  ]
+ },
+ {
+  "id": "pt26-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt26-luciana.wav",
+  "reference": "o pipeline do Jenkins falhou no passo de lint",
+  "seconds": 3.59,
+  "sid": "pt26",
+  "kind": "item",
+  "terms": [
+   "pipeline",
+   "Jenkins",
+   "lint"
+  ]
+ },
+ {
+  "id": "pt26-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt26-eddy.wav",
+  "reference": "o pipeline do Jenkins falhou no passo de lint",
+  "seconds": 3.121,
+  "sid": "pt26",
+  "kind": "item",
+  "terms": [
+   "pipeline",
+   "Jenkins",
+   "lint"
+  ]
+ },
+ {
+  "id": "pt26-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt26-flo.wav",
+  "reference": "o pipeline do Jenkins falhou no passo de lint",
+  "seconds": 3.12,
+  "sid": "pt26",
+  "kind": "item",
+  "terms": [
+   "pipeline",
+   "Jenkins",
+   "lint"
+  ]
+ },
+ {
+  "id": "pt26-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt26-reed.wav",
+  "reference": "o pipeline do Jenkins falhou no passo de lint",
+  "seconds": 3.121,
+  "sid": "pt26",
+  "kind": "item",
+  "terms": [
+   "pipeline",
+   "Jenkins",
+   "lint"
+  ]
+ },
+ {
+  "id": "pt27-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt27-luciana.wav",
+  "reference": "liga a feature flag só para os usuários internos",
+  "seconds": 3.977,
+  "sid": "pt27",
+  "kind": "item",
+  "terms": [
+   "feature flag"
+  ]
+ },
+ {
+  "id": "pt27-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt27-eddy.wav",
+  "reference": "liga a feature flag só para os usuários internos",
+  "seconds": 3.361,
+  "sid": "pt27",
+  "kind": "item",
+  "terms": [
+   "feature flag"
+  ]
+ },
+ {
+  "id": "pt27-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt27-flo.wav",
+  "reference": "liga a feature flag só para os usuários internos",
+  "seconds": 3.358,
+  "sid": "pt27",
+  "kind": "item",
+  "terms": [
+   "feature flag"
+  ]
+ },
+ {
+  "id": "pt27-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt27-reed.wav",
+  "reference": "liga a feature flag só para os usuários internos",
+  "seconds": 3.361,
+  "sid": "pt27",
+  "kind": "item",
+  "terms": [
+   "feature flag"
+  ]
+ },
+ {
+  "id": "pt28-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt28-luciana.wav",
+  "reference": "faz o upload do arquivo para o S3 e devolve a URL assinada",
+  "seconds": 5.038,
+  "sid": "pt28",
+  "kind": "item",
+  "terms": [
+   "S3",
+   "URL"
+  ]
+ },
+ {
+  "id": "pt28-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt28-eddy.wav",
+  "reference": "faz o upload do arquivo para o S3 e devolve a URL assinada",
+  "seconds": 4.96,
+  "sid": "pt28",
+  "kind": "item",
+  "terms": [
+   "S3",
+   "URL"
+  ]
+ },
+ {
+  "id": "pt28-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt28-flo.wav",
+  "reference": "faz o upload do arquivo para o S3 e devolve a URL assinada",
+  "seconds": 4.958,
+  "sid": "pt28",
+  "kind": "item",
+  "terms": [
+   "S3",
+   "URL"
+  ]
+ },
+ {
+  "id": "pt28-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt28-reed.wav",
+  "reference": "faz o upload do arquivo para o S3 e devolve a URL assinada",
+  "seconds": 4.961,
+  "sid": "pt28",
+  "kind": "item",
+  "terms": [
+   "S3",
+   "URL"
+  ]
+ },
+ {
+  "id": "pt29-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt29-luciana.wav",
+  "reference": "o certificado TLS expirou e o DNS ainda aponta pro servidor antigo",
+  "seconds": 5.57,
+  "sid": "pt29",
+  "kind": "item",
+  "terms": [
+   "TLS",
+   "DNS"
+  ]
+ },
+ {
+  "id": "pt29-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt29-eddy.wav",
+  "reference": "o certificado TLS expirou e o DNS ainda aponta pro servidor antigo",
+  "seconds": 5.753,
+  "sid": "pt29",
+  "kind": "item",
+  "terms": [
+   "TLS",
+   "DNS"
+  ]
+ },
+ {
+  "id": "pt29-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt29-flo.wav",
+  "reference": "o certificado TLS expirou e o DNS ainda aponta pro servidor antigo",
+  "seconds": 5.75,
+  "sid": "pt29",
+  "kind": "item",
+  "terms": [
+   "TLS",
+   "DNS"
+  ]
+ },
+ {
+  "id": "pt29-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt29-reed.wav",
+  "reference": "o certificado TLS expirou e o DNS ainda aponta pro servidor antigo",
+  "seconds": 5.752,
+  "sid": "pt29",
+  "kind": "item",
+  "terms": [
+   "TLS",
+   "DNS"
+  ]
+ },
+ {
+  "id": "pt30-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt30-luciana.wav",
+  "reference": "entra por SSH no servidor e olha o stderr do processo",
+  "seconds": 4.223,
+  "sid": "pt30",
+  "kind": "item",
+  "terms": [
+   "SSH",
+   "stderr"
+  ]
+ },
+ {
+  "id": "pt30-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt30-eddy.wav",
+  "reference": "entra por SSH no servidor e olha o stderr do processo",
+  "seconds": 4.173,
+  "sid": "pt30",
+  "kind": "item",
+  "terms": [
+   "SSH",
+   "stderr"
+  ]
+ },
+ {
+  "id": "pt30-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt30-flo.wav",
+  "reference": "entra por SSH no servidor e olha o stderr do processo",
+  "seconds": 4.166,
+  "sid": "pt30",
+  "kind": "item",
+  "terms": [
+   "SSH",
+   "stderr"
+  ]
+ },
+ {
+  "id": "pt30-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt30-reed.wav",
+  "reference": "entra por SSH no servidor e olha o stderr do processo",
+  "seconds": 4.17,
+  "sid": "pt30",
+  "kind": "item",
+  "terms": [
+   "SSH",
+   "stderr"
+  ]
+ },
+ {
+  "id": "pt31-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt31-luciana.wav",
+  "reference": "escreve um teste de ponta a ponta com Playwright",
+  "seconds": 3.735,
+  "sid": "pt31",
+  "kind": "item",
+  "terms": [
+   "Playwright"
+  ]
+ },
+ {
+  "id": "pt31-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt31-eddy.wav",
+  "reference": "escreve um teste de ponta a ponta com Playwright",
+  "seconds": 3.316,
+  "sid": "pt31",
+  "kind": "item",
+  "terms": [
+   "Playwright"
+  ]
+ },
+ {
+  "id": "pt31-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt31-flo.wav",
+  "reference": "escreve um teste de ponta a ponta com Playwright",
+  "seconds": 3.316,
+  "sid": "pt31",
+  "kind": "item",
+  "terms": [
+   "Playwright"
+  ]
+ },
+ {
+  "id": "pt31-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt31-reed.wav",
+  "reference": "escreve um teste de ponta a ponta com Playwright",
+  "seconds": 3.316,
+  "sid": "pt31",
+  "kind": "item",
+  "terms": [
+   "Playwright"
+  ]
+ },
+ {
+  "id": "pt32-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt32-luciana.wav",
+  "reference": "o Xcode não está mostrando o preview do SwiftUI",
+  "seconds": 4.215,
+  "sid": "pt32",
+  "kind": "item",
+  "terms": [
+   "Xcode",
+   "SwiftUI"
+  ]
+ },
+ {
+  "id": "pt32-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt32-eddy.wav",
+  "reference": "o Xcode não está mostrando o preview do SwiftUI",
+  "seconds": 3.394,
+  "sid": "pt32",
+  "kind": "item",
+  "terms": [
+   "Xcode",
+   "SwiftUI"
+  ]
+ },
+ {
+  "id": "pt32-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt32-flo.wav",
+  "reference": "o Xcode não está mostrando o preview do SwiftUI",
+  "seconds": 3.394,
+  "sid": "pt32",
+  "kind": "item",
+  "terms": [
+   "Xcode",
+   "SwiftUI"
+  ]
+ },
+ {
+  "id": "pt32-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt32-reed.wav",
+  "reference": "o Xcode não está mostrando o preview do SwiftUI",
+  "seconds": 3.394,
+  "sid": "pt32",
+  "kind": "item",
+  "terms": [
+   "Xcode",
+   "SwiftUI"
+  ]
+ },
+ {
+  "id": "pt33-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt33-luciana.wav",
+  "reference": "cria uma Lambda na AWS que lê as mensagens do Kafka",
+  "seconds": 4.288,
+  "sid": "pt33",
+  "kind": "item",
+  "terms": [
+   "Lambda",
+   "AWS",
+   "Kafka"
+  ]
+ },
+ {
+  "id": "pt33-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt33-eddy.wav",
+  "reference": "cria uma Lambda na AWS que lê as mensagens do Kafka",
+  "seconds": 4.355,
+  "sid": "pt33",
+  "kind": "item",
+  "terms": [
+   "Lambda",
+   "AWS",
+   "Kafka"
+  ]
+ },
+ {
+  "id": "pt33-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt33-flo.wav",
+  "reference": "cria uma Lambda na AWS que lê as mensagens do Kafka",
+  "seconds": 4.352,
+  "sid": "pt33",
+  "kind": "item",
+  "terms": [
+   "Lambda",
+   "AWS",
+   "Kafka"
+  ]
+ },
+ {
+  "id": "pt33-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt33-reed.wav",
+  "reference": "cria uma Lambda na AWS que lê as mensagens do Kafka",
+  "seconds": 4.354,
+  "sid": "pt33",
+  "kind": "item",
+  "terms": [
+   "Lambda",
+   "AWS",
+   "Kafka"
+  ]
+ },
+ {
+  "id": "pt34-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt34-luciana.wav",
+  "reference": "faz o deploy na Vercel e configura o domínio na Cloudflare",
+  "seconds": 4.363,
+  "sid": "pt34",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "Vercel",
+   "Cloudflare"
+  ]
+ },
+ {
+  "id": "pt34-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt34-eddy.wav",
+  "reference": "faz o deploy na Vercel e configura o domínio na Cloudflare",
+  "seconds": 3.943,
+  "sid": "pt34",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "Vercel",
+   "Cloudflare"
+  ]
+ },
+ {
+  "id": "pt34-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt34-flo.wav",
+  "reference": "faz o deploy na Vercel e configura o domínio na Cloudflare",
+  "seconds": 3.943,
+  "sid": "pt34",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "Vercel",
+   "Cloudflare"
+  ]
+ },
+ {
+  "id": "pt34-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt34-reed.wav",
+  "reference": "faz o deploy na Vercel e configura o domínio na Cloudflare",
+  "seconds": 3.942,
+  "sid": "pt34",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "Vercel",
+   "Cloudflare"
+  ]
+ },
+ {
+  "id": "pt35-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt35-luciana.wav",
+  "reference": "usa GraphQL em vez de REST nessa tela",
+  "seconds": 3.509,
+  "sid": "pt35",
+  "kind": "item",
+  "terms": [
+   "GraphQL",
+   "REST"
+  ]
+ },
+ {
+  "id": "pt35-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt35-eddy.wav",
+  "reference": "usa GraphQL em vez de REST nessa tela",
+  "seconds": 3.715,
+  "sid": "pt35",
+  "kind": "item",
+  "terms": [
+   "GraphQL",
+   "REST"
+  ]
+ },
+ {
+  "id": "pt35-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt35-flo.wav",
+  "reference": "usa GraphQL em vez de REST nessa tela",
+  "seconds": 3.713,
+  "sid": "pt35",
+  "kind": "item",
+  "terms": [
+   "GraphQL",
+   "REST"
+  ]
+ },
+ {
+  "id": "pt35-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt35-reed.wav",
+  "reference": "usa GraphQL em vez de REST nessa tela",
+  "seconds": 3.715,
+  "sid": "pt35",
+  "kind": "item",
+  "terms": [
+   "GraphQL",
+   "REST"
+  ]
+ },
+ {
+  "id": "pt36-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt36-luciana.wav",
+  "reference": "o serviço gRPC usa protobuf para serializar as mensagens",
+  "seconds": 5.12,
+  "sid": "pt36",
+  "kind": "item",
+  "terms": [
+   "gRPC",
+   "protobuf"
+  ]
+ },
+ {
+  "id": "pt36-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt36-eddy.wav",
+  "reference": "o serviço gRPC usa protobuf para serializar as mensagens",
+  "seconds": 4.772,
+  "sid": "pt36",
+  "kind": "item",
+  "terms": [
+   "gRPC",
+   "protobuf"
+  ]
+ },
+ {
+  "id": "pt36-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt36-flo.wav",
+  "reference": "o serviço gRPC usa protobuf para serializar as mensagens",
+  "seconds": 4.769,
+  "sid": "pt36",
+  "kind": "item",
+  "terms": [
+   "gRPC",
+   "protobuf"
+  ]
+ },
+ {
+  "id": "pt36-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt36-reed.wav",
+  "reference": "o serviço gRPC usa protobuf para serializar as mensagens",
+  "seconds": 4.772,
+  "sid": "pt36",
+  "kind": "item",
+  "terms": [
+   "gRPC",
+   "protobuf"
+  ]
+ },
+ {
+  "id": "pt37-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt37-luciana.wav",
+  "reference": "exporta o relatório em CSV e a configuração em YAML",
+  "seconds": 5.263,
+  "sid": "pt37",
+  "kind": "item",
+  "terms": [
+   "CSV",
+   "YAML"
+  ]
+ },
+ {
+  "id": "pt37-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt37-eddy.wav",
+  "reference": "exporta o relatório em CSV e a configuração em YAML",
+  "seconds": 5.087,
+  "sid": "pt37",
+  "kind": "item",
+  "terms": [
+   "CSV",
+   "YAML"
+  ]
+ },
+ {
+  "id": "pt37-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt37-flo.wav",
+  "reference": "exporta o relatório em CSV e a configuração em YAML",
+  "seconds": 5.086,
+  "sid": "pt37",
+  "kind": "item",
+  "terms": [
+   "CSV",
+   "YAML"
+  ]
+ },
+ {
+  "id": "pt37-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt37-reed.wav",
+  "reference": "exporta o relatório em CSV e a configuração em YAML",
+  "seconds": 5.086,
+  "sid": "pt37",
+  "kind": "item",
+  "terms": [
+   "CSV",
+   "YAML"
+  ]
+ },
+ {
+  "id": "pt38-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt38-luciana.wav",
+  "reference": "cria uma migration com o Alembic para a coluna nova",
+  "seconds": 3.831,
+  "sid": "pt38",
+  "kind": "item",
+  "terms": [
+   "Alembic"
+  ]
+ },
+ {
+  "id": "pt38-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt38-eddy.wav",
+  "reference": "cria uma migration com o Alembic para a coluna nova",
+  "seconds": 3.508,
+  "sid": "pt38",
+  "kind": "item",
+  "terms": [
+   "Alembic"
+  ]
+ },
+ {
+  "id": "pt38-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt38-flo.wav",
+  "reference": "cria uma migration com o Alembic para a coluna nova",
+  "seconds": 3.506,
+  "sid": "pt38",
+  "kind": "item",
+  "terms": [
+   "Alembic"
+  ]
+ },
+ {
+  "id": "pt38-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt38-reed.wav",
+  "reference": "cria uma migration com o Alembic para a coluna nova",
+  "seconds": 3.508,
+  "sid": "pt38",
+  "kind": "item",
+  "terms": [
+   "Alembic"
+  ]
+ },
+ {
+  "id": "pt39-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt39-luciana.wav",
+  "reference": "o Supabase está bloqueando a consulta por causa da policy",
+  "seconds": 4.338,
+  "sid": "pt39",
+  "kind": "item",
+  "terms": [
+   "Supabase"
+  ]
+ },
+ {
+  "id": "pt39-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt39-eddy.wav",
+  "reference": "o Supabase está bloqueando a consulta por causa da policy",
+  "seconds": 3.966,
+  "sid": "pt39",
+  "kind": "item",
+  "terms": [
+   "Supabase"
+  ]
+ },
+ {
+  "id": "pt39-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt39-flo.wav",
+  "reference": "o Supabase está bloqueando a consulta por causa da policy",
+  "seconds": 3.966,
+  "sid": "pt39",
+  "kind": "item",
+  "terms": [
+   "Supabase"
+  ]
+ },
+ {
+  "id": "pt39-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt39-reed.wav",
+  "reference": "o Supabase está bloqueando a consulta por causa da policy",
+  "seconds": 3.966,
+  "sid": "pt39",
+  "kind": "item",
+  "terms": [
+   "Supabase"
+  ]
+ },
+ {
+  "id": "pt40-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt40-luciana.wav",
+  "reference": "a busca com ILIKE está lenta, cria um índice",
+  "seconds": 3.482,
+  "sid": "pt40",
+  "kind": "item",
+  "terms": [
+   "ILIKE"
+  ]
+ },
+ {
+  "id": "pt40-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt40-eddy.wav",
+  "reference": "a busca com ILIKE está lenta, cria um índice",
+  "seconds": 3.429,
+  "sid": "pt40",
+  "kind": "item",
+  "terms": [
+   "ILIKE"
+  ]
+ },
+ {
+  "id": "pt40-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt40-flo.wav",
+  "reference": "a busca com ILIKE está lenta, cria um índice",
+  "seconds": 3.428,
+  "sid": "pt40",
+  "kind": "item",
+  "terms": [
+   "ILIKE"
+  ]
+ },
+ {
+  "id": "pt40-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt40-reed.wav",
+  "reference": "a busca com ILIKE está lenta, cria um índice",
+  "seconds": 3.428,
+  "sid": "pt40",
+  "kind": "item",
+  "terms": [
+   "ILIKE"
+  ]
+ },
+ {
+  "id": "pt41-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt41-luciana.wav",
+  "reference": "abre o diff do último commit e me explica",
+  "seconds": 3.114,
+  "sid": "pt41",
+  "kind": "item",
+  "terms": [
+   "diff",
+   "commit"
+  ]
+ },
+ {
+  "id": "pt41-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt41-eddy.wav",
+  "reference": "abre o diff do último commit e me explica",
+  "seconds": 2.873,
+  "sid": "pt41",
+  "kind": "item",
+  "terms": [
+   "diff",
+   "commit"
+  ]
+ },
+ {
+  "id": "pt41-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt41-flo.wav",
+  "reference": "abre o diff do último commit e me explica",
+  "seconds": 2.873,
+  "sid": "pt41",
+  "kind": "item",
+  "terms": [
+   "diff",
+   "commit"
+  ]
+ },
+ {
+  "id": "pt41-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt41-reed.wav",
+  "reference": "abre o diff do último commit e me explica",
+  "seconds": 2.874,
+  "sid": "pt41",
+  "kind": "item",
+  "terms": [
+   "diff",
+   "commit"
+  ]
+ },
+ {
+  "id": "pt42-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt42-luciana.wav",
+  "reference": "faz squash dos commits antes do merge",
+  "seconds": 2.812,
+  "sid": "pt42",
+  "kind": "item",
+  "terms": [
+   "squash",
+   "merge"
+  ]
+ },
+ {
+  "id": "pt42-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt42-eddy.wav",
+  "reference": "faz squash dos commits antes do merge",
+  "seconds": 2.889,
+  "sid": "pt42",
+  "kind": "item",
+  "terms": [
+   "squash",
+   "merge"
+  ]
+ },
+ {
+  "id": "pt42-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt42-flo.wav",
+  "reference": "faz squash dos commits antes do merge",
+  "seconds": 2.889,
+  "sid": "pt42",
+  "kind": "item",
+  "terms": [
+   "squash",
+   "merge"
+  ]
+ },
+ {
+  "id": "pt42-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt42-reed.wav",
+  "reference": "faz squash dos commits antes do merge",
+  "seconds": 2.889,
+  "sid": "pt42",
+  "kind": "item",
+  "terms": [
+   "squash",
+   "merge"
+  ]
+ },
+ {
+  "id": "pt43-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt43-luciana.wav",
+  "reference": "atualiza o submodule e faz checkout da versão nova",
+  "seconds": 4.186,
+  "sid": "pt43",
+  "kind": "item",
+  "terms": [
+   "submodule",
+   "checkout"
+  ]
+ },
+ {
+  "id": "pt43-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt43-eddy.wav",
+  "reference": "atualiza o submodule e faz checkout da versão nova",
+  "seconds": 3.721,
+  "sid": "pt43",
+  "kind": "item",
+  "terms": [
+   "submodule",
+   "checkout"
+  ]
+ },
+ {
+  "id": "pt43-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt43-flo.wav",
+  "reference": "atualiza o submodule e faz checkout da versão nova",
+  "seconds": 3.719,
+  "sid": "pt43",
+  "kind": "item",
+  "terms": [
+   "submodule",
+   "checkout"
+  ]
+ },
+ {
+  "id": "pt43-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt43-reed.wav",
+  "reference": "atualiza o submodule e faz checkout da versão nova",
+  "seconds": 3.72,
+  "sid": "pt43",
+  "kind": "item",
+  "terms": [
+   "submodule",
+   "checkout"
+  ]
+ },
+ {
+  "id": "pt44-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt44-luciana.wav",
+  "reference": "cria um worktree novo para essa branch",
+  "seconds": 3.079,
+  "sid": "pt44",
+  "kind": "item",
+  "terms": [
+   "worktree",
+   "branch"
+  ]
+ },
+ {
+  "id": "pt44-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt44-eddy.wav",
+  "reference": "cria um worktree novo para essa branch",
+  "seconds": 2.771,
+  "sid": "pt44",
+  "kind": "item",
+  "terms": [
+   "worktree",
+   "branch"
+  ]
+ },
+ {
+  "id": "pt44-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt44-flo.wav",
+  "reference": "cria um worktree novo para essa branch",
+  "seconds": 2.769,
+  "sid": "pt44",
+  "kind": "item",
+  "terms": [
+   "worktree",
+   "branch"
+  ]
+ },
+ {
+  "id": "pt44-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt44-reed.wav",
+  "reference": "cria um worktree novo para essa branch",
+  "seconds": 2.771,
+  "sid": "pt44",
+  "kind": "item",
+  "terms": [
+   "worktree",
+   "branch"
+  ]
+ },
+ {
+  "id": "pt45-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt45-luciana.wav",
+  "reference": "o Terraform vai recriar o cluster na GCP",
+  "seconds": 3.609,
+  "sid": "pt45",
+  "kind": "item",
+  "terms": [
+   "Terraform",
+   "GCP"
+  ]
+ },
+ {
+  "id": "pt45-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt45-eddy.wav",
+  "reference": "o Terraform vai recriar o cluster na GCP",
+  "seconds": 3.284,
+  "sid": "pt45",
+  "kind": "item",
+  "terms": [
+   "Terraform",
+   "GCP"
+  ]
+ },
+ {
+  "id": "pt45-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt45-flo.wav",
+  "reference": "o Terraform vai recriar o cluster na GCP",
+  "seconds": 3.283,
+  "sid": "pt45",
+  "kind": "item",
+  "terms": [
+   "Terraform",
+   "GCP"
+  ]
+ },
+ {
+  "id": "pt45-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt45-reed.wav",
+  "reference": "o Terraform vai recriar o cluster na GCP",
+  "seconds": 3.283,
+  "sid": "pt45",
+  "kind": "item",
+  "terms": [
+   "Terraform",
+   "GCP"
+  ]
+ },
+ {
+  "id": "pt46-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt46-luciana.wav",
+  "reference": "o deploy no Heroku falhou por causa da versão do Node.js",
+  "seconds": 4.557,
+  "sid": "pt46",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "Heroku",
+   "Node.js"
+  ]
+ },
+ {
+  "id": "pt46-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt46-eddy.wav",
+  "reference": "o deploy no Heroku falhou por causa da versão do Node.js",
+  "seconds": 4.935,
+  "sid": "pt46",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "Heroku",
+   "Node.js"
+  ]
+ },
+ {
+  "id": "pt46-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt46-flo.wav",
+  "reference": "o deploy no Heroku falhou por causa da versão do Node.js",
+  "seconds": 4.934,
+  "sid": "pt46",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "Heroku",
+   "Node.js"
+  ]
+ },
+ {
+  "id": "pt46-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt46-reed.wav",
+  "reference": "o deploy no Heroku falhou por causa da versão do Node.js",
+  "seconds": 4.934,
+  "sid": "pt46",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "Heroku",
+   "Node.js"
+  ]
+ },
+ {
+  "id": "pt47-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt47-luciana.wav",
+  "reference": "o Next.js está dando erro de hidratação na página",
+  "seconds": 4.227,
+  "sid": "pt47",
+  "kind": "item",
+  "terms": [
+   "Next.js"
+  ]
+ },
+ {
+  "id": "pt47-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt47-eddy.wav",
+  "reference": "o Next.js está dando erro de hidratação na página",
+  "seconds": 4.632,
+  "sid": "pt47",
+  "kind": "item",
+  "terms": [
+   "Next.js"
+  ]
+ },
+ {
+  "id": "pt47-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt47-flo.wav",
+  "reference": "o Next.js está dando erro de hidratação na página",
+  "seconds": 4.63,
+  "sid": "pt47",
+  "kind": "item",
+  "terms": [
+   "Next.js"
+  ]
+ },
+ {
+  "id": "pt47-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt47-reed.wav",
+  "reference": "o Next.js está dando erro de hidratação na página",
+  "seconds": 4.632,
+  "sid": "pt47",
+  "kind": "item",
+  "terms": [
+   "Next.js"
+  ]
+ },
+ {
+  "id": "pt48-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt48-luciana.wav",
+  "reference": "usa o Tailwind para estilizar esse componente",
+  "seconds": 3.555,
+  "sid": "pt48",
+  "kind": "item",
+  "terms": [
+   "Tailwind"
+  ]
+ },
+ {
+  "id": "pt48-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt48-eddy.wav",
+  "reference": "usa o Tailwind para estilizar esse componente",
+  "seconds": 3.284,
+  "sid": "pt48",
+  "kind": "item",
+  "terms": [
+   "Tailwind"
+  ]
+ },
+ {
+  "id": "pt48-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt48-flo.wav",
+  "reference": "usa o Tailwind para estilizar esse componente",
+  "seconds": 3.284,
+  "sid": "pt48",
+  "kind": "item",
+  "terms": [
+   "Tailwind"
+  ]
+ },
+ {
+  "id": "pt48-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt48-reed.wav",
+  "reference": "usa o Tailwind para estilizar esse componente",
+  "seconds": 3.285,
+  "sid": "pt48",
+  "kind": "item",
+  "terms": [
+   "Tailwind"
+  ]
+ },
+ {
+  "id": "pt49-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt49-luciana.wav",
+  "reference": "configura o Vite para gerar o source map",
+  "seconds": 3.291,
+  "sid": "pt49",
+  "kind": "item",
+  "terms": [
+   "Vite"
+  ]
+ },
+ {
+  "id": "pt49-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt49-eddy.wav",
+  "reference": "configura o Vite para gerar o source map",
+  "seconds": 2.884,
+  "sid": "pt49",
+  "kind": "item",
+  "terms": [
+   "Vite"
+  ]
+ },
+ {
+  "id": "pt49-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt49-flo.wav",
+  "reference": "configura o Vite para gerar o source map",
+  "seconds": 2.885,
+  "sid": "pt49",
+  "kind": "item",
+  "terms": [
+   "Vite"
+  ]
+ },
+ {
+  "id": "pt49-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt49-reed.wav",
+  "reference": "configura o Vite para gerar o source map",
+  "seconds": 2.883,
+  "sid": "pt49",
+  "kind": "item",
+  "terms": [
+   "Vite"
+  ]
+ },
+ {
+  "id": "pt50-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt50-luciana.wav",
+  "reference": "abre um merge request no GitLab",
+  "seconds": 2.607,
+  "sid": "pt50",
+  "kind": "item",
+  "terms": [
+   "merge request",
+   "GitLab"
+  ]
+ },
+ {
+  "id": "pt50-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt50-eddy.wav",
+  "reference": "abre um merge request no GitLab",
+  "seconds": 2.451,
+  "sid": "pt50",
+  "kind": "item",
+  "terms": [
+   "merge request",
+   "GitLab"
+  ]
+ },
+ {
+  "id": "pt50-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt50-flo.wav",
+  "reference": "abre um merge request no GitLab",
+  "seconds": 2.451,
+  "sid": "pt50",
+  "kind": "item",
+  "terms": [
+   "merge request",
+   "GitLab"
+  ]
+ },
+ {
+  "id": "pt50-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt50-reed.wav",
+  "reference": "abre um merge request no GitLab",
+  "seconds": 2.451,
+  "sid": "pt50",
+  "kind": "item",
+  "terms": [
+   "merge request",
+   "GitLab"
+  ]
+ },
+ {
+  "id": "pt51-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt51-luciana.wav",
+  "reference": "escreve o resultado no stdout e os erros no stderr",
+  "seconds": 3.678,
+  "sid": "pt51",
+  "kind": "item",
+  "terms": [
+   "stdout",
+   "stderr"
+  ]
+ },
+ {
+  "id": "pt51-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt51-eddy.wav",
+  "reference": "escreve o resultado no stdout e os erros no stderr",
+  "seconds": 3.329,
+  "sid": "pt51",
+  "kind": "item",
+  "terms": [
+   "stdout",
+   "stderr"
+  ]
+ },
+ {
+  "id": "pt51-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt51-flo.wav",
+  "reference": "escreve o resultado no stdout e os erros no stderr",
+  "seconds": 3.329,
+  "sid": "pt51",
+  "kind": "item",
+  "terms": [
+   "stdout",
+   "stderr"
+  ]
+ },
+ {
+  "id": "pt51-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt51-reed.wav",
+  "reference": "escreve o resultado no stdout e os erros no stderr",
+  "seconds": 3.327,
+  "sid": "pt51",
+  "kind": "item",
+  "terms": [
+   "stdout",
+   "stderr"
+  ]
+ },
+ {
+  "id": "pt52-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt52-luciana.wav",
+  "reference": "o SDK de Kotlin não suporta essa chamada",
+  "seconds": 3.613,
+  "sid": "pt52",
+  "kind": "item",
+  "terms": [
+   "SDK",
+   "Kotlin"
+  ]
+ },
+ {
+  "id": "pt52-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt52-eddy.wav",
+  "reference": "o SDK de Kotlin não suporta essa chamada",
+  "seconds": 3.579,
+  "sid": "pt52",
+  "kind": "item",
+  "terms": [
+   "SDK",
+   "Kotlin"
+  ]
+ },
+ {
+  "id": "pt52-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt52-flo.wav",
+  "reference": "o SDK de Kotlin não suporta essa chamada",
+  "seconds": 3.576,
+  "sid": "pt52",
+  "kind": "item",
+  "terms": [
+   "SDK",
+   "Kotlin"
+  ]
+ },
+ {
+  "id": "pt52-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt52-reed.wav",
+  "reference": "o SDK de Kotlin não suporta essa chamada",
+  "seconds": 3.579,
+  "sid": "pt52",
+  "kind": "item",
+  "terms": [
+   "SDK",
+   "Kotlin"
+  ]
+ },
+ {
+  "id": "pt53-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt53-luciana.wav",
+  "reference": "roda o Cypress no CI antes do merge",
+  "seconds": 2.924,
+  "sid": "pt53",
+  "kind": "item",
+  "terms": [
+   "Cypress",
+   "CI",
+   "merge"
+  ]
+ },
+ {
+  "id": "pt53-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt53-eddy.wav",
+  "reference": "roda o Cypress no CI antes do merge",
+  "seconds": 2.818,
+  "sid": "pt53",
+  "kind": "item",
+  "terms": [
+   "Cypress",
+   "CI",
+   "merge"
+  ]
+ },
+ {
+  "id": "pt53-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt53-flo.wav",
+  "reference": "roda o Cypress no CI antes do merge",
+  "seconds": 2.818,
+  "sid": "pt53",
+  "kind": "item",
+  "terms": [
+   "Cypress",
+   "CI",
+   "merge"
+  ]
+ },
+ {
+  "id": "pt53-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt53-reed.wav",
+  "reference": "roda o Cypress no CI antes do merge",
+  "seconds": 2.818,
+  "sid": "pt53",
+  "kind": "item",
+  "terms": [
+   "Cypress",
+   "CI",
+   "merge"
+  ]
+ },
+ {
+  "id": "pt54-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt54-luciana.wav",
+  "reference": "a CLI da Azure pede login de novo",
+  "seconds": 2.589,
+  "sid": "pt54",
+  "kind": "item",
+  "terms": [
+   "CLI",
+   "Azure"
+  ]
+ },
+ {
+  "id": "pt54-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt54-eddy.wav",
+  "reference": "a CLI da Azure pede login de novo",
+  "seconds": 2.579,
+  "sid": "pt54",
+  "kind": "item",
+  "terms": [
+   "CLI",
+   "Azure"
+  ]
+ },
+ {
+  "id": "pt54-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt54-flo.wav",
+  "reference": "a CLI da Azure pede login de novo",
+  "seconds": 2.577,
+  "sid": "pt54",
+  "kind": "item",
+  "terms": [
+   "CLI",
+   "Azure"
+  ]
+ },
+ {
+  "id": "pt54-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt54-reed.wav",
+  "reference": "a CLI da Azure pede login de novo",
+  "seconds": 2.576,
+  "sid": "pt54",
+  "kind": "item",
+  "terms": [
+   "CLI",
+   "Azure"
+  ]
+ },
+ {
+  "id": "pt55-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt55-luciana.wav",
+  "reference": "pega o upstream e faz o rebase de novo",
+  "seconds": 3.183,
+  "sid": "pt55",
+  "kind": "item",
+  "terms": [
+   "upstream",
+   "rebase"
+  ]
+ },
+ {
+  "id": "pt55-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt55-eddy.wav",
+  "reference": "pega o upstream e faz o rebase de novo",
+  "seconds": 2.795,
+  "sid": "pt55",
+  "kind": "item",
+  "terms": [
+   "upstream",
+   "rebase"
+  ]
+ },
+ {
+  "id": "pt55-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt55-flo.wav",
+  "reference": "pega o upstream e faz o rebase de novo",
+  "seconds": 2.8,
+  "sid": "pt55",
+  "kind": "item",
+  "terms": [
+   "upstream",
+   "rebase"
+  ]
+ },
+ {
+  "id": "pt55-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt55-reed.wav",
+  "reference": "pega o upstream e faz o rebase de novo",
+  "seconds": 2.799,
+  "sid": "pt55",
+  "kind": "item",
+  "terms": [
+   "upstream",
+   "rebase"
+  ]
+ },
+ {
+  "id": "pt56-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt56-luciana.wav",
+  "reference": "o Django e o Flask tratam isso de um jeito diferente",
+  "seconds": 4.069,
+  "sid": "pt56",
+  "kind": "item",
+  "terms": [
+   "Django",
+   "Flask"
+  ]
+ },
+ {
+  "id": "pt56-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt56-eddy.wav",
+  "reference": "o Django e o Flask tratam isso de um jeito diferente",
+  "seconds": 3.74,
+  "sid": "pt56",
+  "kind": "item",
+  "terms": [
+   "Django",
+   "Flask"
+  ]
+ },
+ {
+  "id": "pt56-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt56-flo.wav",
+  "reference": "o Django e o Flask tratam isso de um jeito diferente",
+  "seconds": 3.739,
+  "sid": "pt56",
+  "kind": "item",
+  "terms": [
+   "Django",
+   "Flask"
+  ]
+ },
+ {
+  "id": "pt56-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt56-reed.wav",
+  "reference": "o Django e o Flask tratam isso de um jeito diferente",
+  "seconds": 3.74,
+  "sid": "pt56",
+  "kind": "item",
+  "terms": [
+   "Django",
+   "Flask"
+  ]
+ },
+ {
+  "id": "pt57-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt57-luciana.wav",
+  "reference": "o MongoDB e o MySQL estão no mesmo servidor",
+  "seconds": 3.298,
+  "sid": "pt57",
+  "kind": "item",
+  "terms": [
+   "MongoDB",
+   "MySQL"
+  ]
+ },
+ {
+  "id": "pt57-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt57-eddy.wav",
+  "reference": "o MongoDB e o MySQL estão no mesmo servidor",
+  "seconds": 3.254,
+  "sid": "pt57",
+  "kind": "item",
+  "terms": [
+   "MongoDB",
+   "MySQL"
+  ]
+ },
+ {
+  "id": "pt57-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt57-flo.wav",
+  "reference": "o MongoDB e o MySQL estão no mesmo servidor",
+  "seconds": 3.264,
+  "sid": "pt57",
+  "kind": "item",
+  "terms": [
+   "MongoDB",
+   "MySQL"
+  ]
+ },
+ {
+  "id": "pt57-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt57-reed.wav",
+  "reference": "o MongoDB e o MySQL estão no mesmo servidor",
+  "seconds": 3.251,
+  "sid": "pt57",
+  "kind": "item",
+  "terms": [
+   "MongoDB",
+   "MySQL"
+  ]
+ },
+ {
+  "id": "pt58-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt58-luciana.wav",
+  "reference": "o JavaScript do front chama essa API",
+  "seconds": 3.299,
+  "sid": "pt58",
+  "kind": "item",
+  "terms": [
+   "JavaScript",
+   "API"
+  ]
+ },
+ {
+  "id": "pt58-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt58-eddy.wav",
+  "reference": "o JavaScript do front chama essa API",
+  "seconds": 2.979,
+  "sid": "pt58",
+  "kind": "item",
+  "terms": [
+   "JavaScript",
+   "API"
+  ]
+ },
+ {
+  "id": "pt58-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt58-flo.wav",
+  "reference": "o JavaScript do front chama essa API",
+  "seconds": 2.979,
+  "sid": "pt58",
+  "kind": "item",
+  "terms": [
+   "JavaScript",
+   "API"
+  ]
+ },
+ {
+  "id": "pt58-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt58-reed.wav",
+  "reference": "o JavaScript do front chama essa API",
+  "seconds": 2.979,
+  "sid": "pt58",
+  "kind": "item",
+  "terms": [
+   "JavaScript",
+   "API"
+  ]
+ },
+ {
+  "id": "pt59-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt59-luciana.wav",
+  "reference": "migra os repositórios do Bitbucket para o GitHub",
+  "seconds": 3.959,
+  "sid": "pt59",
+  "kind": "item",
+  "terms": [
+   "Bitbucket",
+   "GitHub"
+  ]
+ },
+ {
+  "id": "pt59-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt59-eddy.wav",
+  "reference": "migra os repositórios do Bitbucket para o GitHub",
+  "seconds": 3.488,
+  "sid": "pt59",
+  "kind": "item",
+  "terms": [
+   "Bitbucket",
+   "GitHub"
+  ]
+ },
+ {
+  "id": "pt59-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt59-flo.wav",
+  "reference": "migra os repositórios do Bitbucket para o GitHub",
+  "seconds": 3.49,
+  "sid": "pt59",
+  "kind": "item",
+  "terms": [
+   "Bitbucket",
+   "GitHub"
+  ]
+ },
+ {
+  "id": "pt59-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt59-reed.wav",
+  "reference": "migra os repositórios do Bitbucket para o GitHub",
+  "seconds": 3.488,
+  "sid": "pt59",
+  "kind": "item",
+  "terms": [
+   "Bitbucket",
+   "GitHub"
+  ]
+ },
+ {
+  "id": "pt60-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt60-luciana.wav",
+  "reference": "o Ansible configura os servidores novos",
+  "seconds": 3.144,
+  "sid": "pt60",
+  "kind": "item",
+  "terms": [
+   "Ansible"
+  ]
+ },
+ {
+  "id": "pt60-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt60-eddy.wav",
+  "reference": "o Ansible configura os servidores novos",
+  "seconds": 2.824,
+  "sid": "pt60",
+  "kind": "item",
+  "terms": [
+   "Ansible"
+  ]
+ },
+ {
+  "id": "pt60-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt60-flo.wav",
+  "reference": "o Ansible configura os servidores novos",
+  "seconds": 2.819,
+  "sid": "pt60",
+  "kind": "item",
+  "terms": [
+   "Ansible"
+  ]
+ },
+ {
+  "id": "pt60-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt60-reed.wav",
+  "reference": "o Ansible configura os servidores novos",
+  "seconds": 2.824,
+  "sid": "pt60",
+  "kind": "item",
+  "terms": [
+   "Ansible"
+  ]
+ },
+ {
+  "id": "pt61-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt61-luciana.wav",
+  "reference": "move o site do Netlify para a Vercel",
+  "seconds": 3.023,
+  "sid": "pt61",
+  "kind": "item",
+  "terms": [
+   "Netlify",
+   "Vercel"
+  ]
+ },
+ {
+  "id": "pt61-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt61-eddy.wav",
+  "reference": "move o site do Netlify para a Vercel",
+  "seconds": 2.749,
+  "sid": "pt61",
+  "kind": "item",
+  "terms": [
+   "Netlify",
+   "Vercel"
+  ]
+ },
+ {
+  "id": "pt61-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt61-flo.wav",
+  "reference": "move o site do Netlify para a Vercel",
+  "seconds": 2.74,
+  "sid": "pt61",
+  "kind": "item",
+  "terms": [
+   "Netlify",
+   "Vercel"
+  ]
+ },
+ {
+  "id": "pt61-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt61-reed.wav",
+  "reference": "move o site do Netlify para a Vercel",
+  "seconds": 2.747,
+  "sid": "pt61",
+  "kind": "item",
+  "terms": [
+   "Netlify",
+   "Vercel"
+  ]
+ },
+ {
+  "id": "pt62-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt62-luciana.wav",
+  "reference": "a migration da GRDB quebrou a janela do AppKit",
+  "seconds": 4.22,
+  "sid": "pt62",
+  "kind": "item",
+  "terms": [
+   "GRDB",
+   "AppKit"
+  ]
+ },
+ {
+  "id": "pt62-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt62-eddy.wav",
+  "reference": "a migration da GRDB quebrou a janela do AppKit",
+  "seconds": 3.98,
+  "sid": "pt62",
+  "kind": "item",
+  "terms": [
+   "GRDB",
+   "AppKit"
+  ]
+ },
+ {
+  "id": "pt62-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt62-flo.wav",
+  "reference": "a migration da GRDB quebrou a janela do AppKit",
+  "seconds": 3.982,
+  "sid": "pt62",
+  "kind": "item",
+  "terms": [
+   "GRDB",
+   "AppKit"
+  ]
+ },
+ {
+  "id": "pt62-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt62-reed.wav",
+  "reference": "a migration da GRDB quebrou a janela do AppKit",
+  "seconds": 3.98,
+  "sid": "pt62",
+  "kind": "item",
+  "terms": [
+   "GRDB",
+   "AppKit"
+  ]
+ },
+ {
+  "id": "pt63-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt63-luciana.wav",
+  "reference": "lê da stdin linha por linha",
+  "seconds": 2.19,
+  "sid": "pt63",
+  "kind": "item",
+  "terms": [
+   "stdin"
+  ]
+ },
+ {
+  "id": "pt63-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt63-eddy.wav",
+  "reference": "lê da stdin linha por linha",
+  "seconds": 2.132,
+  "sid": "pt63",
+  "kind": "item",
+  "terms": [
+   "stdin"
+  ]
+ },
+ {
+  "id": "pt63-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt63-flo.wav",
+  "reference": "lê da stdin linha por linha",
+  "seconds": 2.133,
+  "sid": "pt63",
+  "kind": "item",
+  "terms": [
+   "stdin"
+  ]
+ },
+ {
+  "id": "pt63-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt63-reed.wav",
+  "reference": "lê da stdin linha por linha",
+  "seconds": 2.132,
+  "sid": "pt63",
+  "kind": "item",
+  "terms": [
+   "stdin"
+  ]
+ },
+ {
+  "id": "pt64-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt64-luciana.wav",
+  "reference": "escreve o SQL dessa consulta e explica o plano",
+  "seconds": 4.192,
+  "sid": "pt64",
+  "kind": "item",
+  "terms": [
+   "SQL"
+  ]
+ },
+ {
+  "id": "pt64-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt64-eddy.wav",
+  "reference": "escreve o SQL dessa consulta e explica o plano",
+  "seconds": 3.809,
+  "sid": "pt64",
+  "kind": "item",
+  "terms": [
+   "SQL"
+  ]
+ },
+ {
+  "id": "pt64-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt64-flo.wav",
+  "reference": "escreve o SQL dessa consulta e explica o plano",
+  "seconds": 3.808,
+  "sid": "pt64",
+  "kind": "item",
+  "terms": [
+   "SQL"
+  ]
+ },
+ {
+  "id": "pt64-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt64-reed.wav",
+  "reference": "escreve o SQL dessa consulta e explica o plano",
+  "seconds": 3.821,
+  "sid": "pt64",
+  "kind": "item",
+  "terms": [
+   "SQL"
+  ]
+ },
+ {
+  "id": "pt65-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt65-luciana.wav",
+  "reference": "o linter não pegou esse erro de tipo",
+  "seconds": 2.687,
+  "sid": "pt65",
+  "kind": "item",
+  "terms": [
+   "linter"
+  ]
+ },
+ {
+  "id": "pt65-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt65-eddy.wav",
+  "reference": "o linter não pegou esse erro de tipo",
+  "seconds": 2.467,
+  "sid": "pt65",
+  "kind": "item",
+  "terms": [
+   "linter"
+  ]
+ },
+ {
+  "id": "pt65-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt65-flo.wav",
+  "reference": "o linter não pegou esse erro de tipo",
+  "seconds": 2.475,
+  "sid": "pt65",
+  "kind": "item",
+  "terms": [
+   "linter"
+  ]
+ },
+ {
+  "id": "pt65-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt65-reed.wav",
+  "reference": "o linter não pegou esse erro de tipo",
+  "seconds": 2.473,
+  "sid": "pt65",
+  "kind": "item",
+  "terms": [
+   "linter"
+  ]
+ },
+ {
+  "id": "pt66-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt66-luciana.wav",
+  "reference": "a requisição HTTP volta com erro de CORS",
+  "seconds": 3.66,
+  "sid": "pt66",
+  "kind": "item",
+  "terms": [
+   "HTTP",
+   "CORS"
+  ]
+ },
+ {
+  "id": "pt66-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt66-eddy.wav",
+  "reference": "a requisição HTTP volta com erro de CORS",
+  "seconds": 4.627,
+  "sid": "pt66",
+  "kind": "item",
+  "terms": [
+   "HTTP",
+   "CORS"
+  ]
+ },
+ {
+  "id": "pt66-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt66-flo.wav",
+  "reference": "a requisição HTTP volta com erro de CORS",
+  "seconds": 4.627,
+  "sid": "pt66",
+  "kind": "item",
+  "terms": [
+   "HTTP",
+   "CORS"
+  ]
+ },
+ {
+  "id": "pt66-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt66-reed.wav",
+  "reference": "a requisição HTTP volta com erro de CORS",
+  "seconds": 4.627,
+  "sid": "pt66",
+  "kind": "item",
+  "terms": [
+   "HTTP",
+   "CORS"
+  ]
+ },
+ {
+  "id": "pt67-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt67-luciana.wav",
+  "reference": "o artifact do build sumiu do pipeline",
+  "seconds": 3.235,
+  "sid": "pt67",
+  "kind": "item",
+  "terms": [
+   "artifact",
+   "pipeline"
+  ]
+ },
+ {
+  "id": "pt67-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt67-eddy.wav",
+  "reference": "o artifact do build sumiu do pipeline",
+  "seconds": 2.984,
+  "sid": "pt67",
+  "kind": "item",
+  "terms": [
+   "artifact",
+   "pipeline"
+  ]
+ },
+ {
+  "id": "pt67-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt67-flo.wav",
+  "reference": "o artifact do build sumiu do pipeline",
+  "seconds": 2.984,
+  "sid": "pt67",
+  "kind": "item",
+  "terms": [
+   "artifact",
+   "pipeline"
+  ]
+ },
+ {
+  "id": "pt67-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt67-reed.wav",
+  "reference": "o artifact do build sumiu do pipeline",
+  "seconds": 2.984,
+  "sid": "pt67",
+  "kind": "item",
+  "terms": [
+   "artifact",
+   "pipeline"
+  ]
+ },
+ {
+  "id": "pt68-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt68-luciana.wav",
+  "reference": "a integração antiga ainda manda XML",
+  "seconds": 3.528,
+  "sid": "pt68",
+  "kind": "item",
+  "terms": [
+   "XML"
+  ]
+ },
+ {
+  "id": "pt68-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt68-eddy.wav",
+  "reference": "a integração antiga ainda manda XML",
+  "seconds": 3.35,
+  "sid": "pt68",
+  "kind": "item",
+  "terms": [
+   "XML"
+  ]
+ },
+ {
+  "id": "pt68-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt68-flo.wav",
+  "reference": "a integração antiga ainda manda XML",
+  "seconds": 3.351,
+  "sid": "pt68",
+  "kind": "item",
+  "terms": [
+   "XML"
+  ]
+ },
+ {
+  "id": "pt68-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt68-reed.wav",
+  "reference": "a integração antiga ainda manda XML",
+  "seconds": 3.349,
+  "sid": "pt68",
+  "kind": "item",
+  "terms": [
+   "XML"
+  ]
+ },
+ {
+  "id": "pt69-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt69-luciana.wav",
+  "reference": "o Rails gera esse arquivo automaticamente",
+  "seconds": 3.261,
+  "sid": "pt69",
+  "kind": "item",
+  "terms": [
+   "Rails"
+  ]
+ },
+ {
+  "id": "pt69-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt69-eddy.wav",
+  "reference": "o Rails gera esse arquivo automaticamente",
+  "seconds": 3.045,
+  "sid": "pt69",
+  "kind": "item",
+  "terms": [
+   "Rails"
+  ]
+ },
+ {
+  "id": "pt69-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt69-flo.wav",
+  "reference": "o Rails gera esse arquivo automaticamente",
+  "seconds": 3.045,
+  "sid": "pt69",
+  "kind": "item",
+  "terms": [
+   "Rails"
+  ]
+ },
+ {
+  "id": "pt69-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt69-reed.wav",
+  "reference": "o Rails gera esse arquivo automaticamente",
+  "seconds": 3.045,
+  "sid": "pt69",
+  "kind": "item",
+  "terms": [
+   "Rails"
+  ]
+ },
+ {
+  "id": "pt70-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt70-luciana.wav",
+  "reference": "usa o CDN para servir as imagens",
+  "seconds": 3.27,
+  "sid": "pt70",
+  "kind": "item",
+  "terms": [
+   "CDN"
+  ]
+ },
+ {
+  "id": "pt70-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt70-eddy.wav",
+  "reference": "usa o CDN para servir as imagens",
+  "seconds": 2.979,
+  "sid": "pt70",
+  "kind": "item",
+  "terms": [
+   "CDN"
+  ]
+ },
+ {
+  "id": "pt70-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt70-flo.wav",
+  "reference": "usa o CDN para servir as imagens",
+  "seconds": 2.977,
+  "sid": "pt70",
+  "kind": "item",
+  "terms": [
+   "CDN"
+  ]
+ },
+ {
+  "id": "pt70-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/pt70-reed.wav",
+  "reference": "usa o CDN para servir as imagens",
+  "seconds": 2.979,
+  "sid": "pt70",
+  "kind": "item",
+  "terms": [
+   "CDN"
+  ]
+ },
+ {
+  "id": "en01-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en01-samantha.wav",
+  "reference": "open a PR and ask the team for a review",
+  "seconds": 2.664,
+  "sid": "en01",
+  "kind": "item",
+  "terms": [
+   "PR"
+  ]
+ },
+ {
+  "id": "en01-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en01-eddy.wav",
+  "reference": "open a PR and ask the team for a review",
+  "seconds": 2.922,
+  "sid": "en01",
+  "kind": "item",
+  "terms": [
+   "PR"
+  ]
+ },
+ {
+  "id": "en02-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en02-samantha.wav",
+  "reference": "rebase the branch before you merge it",
+  "seconds": 2.304,
+  "sid": "en02",
+  "kind": "item",
+  "terms": [
+   "rebase",
+   "branch",
+   "merge"
+  ]
+ },
+ {
+  "id": "en02-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en02-eddy.wav",
+  "reference": "rebase the branch before you merge it",
+  "seconds": 2.631,
+  "sid": "en02",
+  "kind": "item",
+  "terms": [
+   "rebase",
+   "branch",
+   "merge"
+  ]
+ },
+ {
+  "id": "en03-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en03-samantha.wav",
+  "reference": "the deploy to staging failed again",
+  "seconds": 2.298,
+  "sid": "en03",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "staging"
+  ]
+ },
+ {
+  "id": "en03-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en03-eddy.wav",
+  "reference": "the deploy to staging failed again",
+  "seconds": 2.544,
+  "sid": "en03",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "staging"
+  ]
+ },
+ {
+  "id": "en04-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en04-samantha.wav",
+  "reference": "add a pytest for the FastAPI endpoint",
+  "seconds": 2.567,
+  "sid": "en04",
+  "kind": "item",
+  "terms": [
+   "pytest",
+   "FastAPI"
+  ]
+ },
+ {
+  "id": "en04-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en04-eddy.wav",
+  "reference": "add a pytest for the FastAPI endpoint",
+  "seconds": 2.818,
+  "sid": "en04",
+  "kind": "item",
+  "terms": [
+   "pytest",
+   "FastAPI"
+  ]
+ },
+ {
+  "id": "en05-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en05-samantha.wav",
+  "reference": "the Kubernetes pod keeps restarting",
+  "seconds": 2.236,
+  "sid": "en05",
+  "kind": "item",
+  "terms": [
+   "Kubernetes",
+   "pod"
+  ]
+ },
+ {
+  "id": "en05-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en05-eddy.wav",
+  "reference": "the Kubernetes pod keeps restarting",
+  "seconds": 2.627,
+  "sid": "en05",
+  "kind": "item",
+  "terms": [
+   "Kubernetes",
+   "pod"
+  ]
+ },
+ {
+  "id": "en06-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en06-samantha.wav",
+  "reference": "configure CORS in the middleware",
+  "seconds": 2.05,
+  "sid": "en06",
+  "kind": "item",
+  "terms": [
+   "CORS",
+   "middleware"
+  ]
+ },
+ {
+  "id": "en06-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en06-eddy.wav",
+  "reference": "configure CORS in the middleware",
+  "seconds": 2.328,
+  "sid": "en06",
+  "kind": "item",
+  "terms": [
+   "CORS",
+   "middleware"
+  ]
+ },
+ {
+  "id": "en07-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en07-samantha.wav",
+  "reference": "write a regex that matches a UUID",
+  "seconds": 2.726,
+  "sid": "en07",
+  "kind": "item",
+  "terms": [
+   "regex",
+   "UUID"
+  ]
+ },
+ {
+  "id": "en07-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en07-eddy.wav",
+  "reference": "write a regex that matches a UUID",
+  "seconds": 2.575,
+  "sid": "en07",
+  "kind": "item",
+  "terms": [
+   "regex",
+   "UUID"
+  ]
+ },
+ {
+  "id": "en08-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en08-samantha.wav",
+  "reference": "the GraphQL API returns null for this field",
+  "seconds": 3.084,
+  "sid": "en08",
+  "kind": "item",
+  "terms": [
+   "GraphQL",
+   "API"
+  ]
+ },
+ {
+  "id": "en08-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en08-eddy.wav",
+  "reference": "the GraphQL API returns null for this field",
+  "seconds": 3.207,
+  "sid": "en08",
+  "kind": "item",
+  "terms": [
+   "GraphQL",
+   "API"
+  ]
+ },
+ {
+  "id": "en09-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en09-samantha.wav",
+  "reference": "push the Docker image to AWS",
+  "seconds": 2.422,
+  "sid": "en09",
+  "kind": "item",
+  "terms": [
+   "Docker",
+   "AWS"
+  ]
+ },
+ {
+  "id": "en09-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en09-eddy.wav",
+  "reference": "push the Docker image to AWS",
+  "seconds": 2.106,
+  "sid": "en09",
+  "kind": "item",
+  "terms": [
+   "Docker",
+   "AWS"
+  ]
+ },
+ {
+  "id": "en10-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en10-samantha.wav",
+  "reference": "the JWT expires too early on localhost",
+  "seconds": 3.408,
+  "sid": "en10",
+  "kind": "item",
+  "terms": [
+   "JWT",
+   "localhost"
+  ]
+ },
+ {
+  "id": "en10-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en10-eddy.wav",
+  "reference": "the JWT expires too early on localhost",
+  "seconds": 3.886,
+  "sid": "en10",
+  "kind": "item",
+  "terms": [
+   "JWT",
+   "localhost"
+  ]
+ },
+ {
+  "id": "en11-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en11-samantha.wav",
+  "reference": "run ESLint and Prettier before committing",
+  "seconds": 2.619,
+  "sid": "en11",
+  "kind": "item",
+  "terms": [
+   "ESLint",
+   "Prettier"
+  ]
+ },
+ {
+  "id": "en11-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en11-eddy.wav",
+  "reference": "run ESLint and Prettier before committing",
+  "seconds": 2.693,
+  "sid": "en11",
+  "kind": "item",
+  "terms": [
+   "ESLint",
+   "Prettier"
+  ]
+ },
+ {
+  "id": "en12-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en12-samantha.wav",
+  "reference": "use async and await in this handler",
+  "seconds": 2.285,
+  "sid": "en12",
+  "kind": "item",
+  "terms": [
+   "async",
+   "await"
+  ]
+ },
+ {
+  "id": "en12-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en12-eddy.wav",
+  "reference": "use async and await in this handler",
+  "seconds": 2.41,
+  "sid": "en12",
+  "kind": "item",
+  "terms": [
+   "async",
+   "await"
+  ]
+ },
+ {
+  "id": "en13-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en13-samantha.wav",
+  "reference": "set up a cron job that runs every night",
+  "seconds": 2.479,
+  "sid": "en13",
+  "kind": "item",
+  "terms": [
+   "cron"
+  ]
+ },
+ {
+  "id": "en13-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en13-eddy.wav",
+  "reference": "set up a cron job that runs every night",
+  "seconds": 2.989,
+  "sid": "en13",
+  "kind": "item",
+  "terms": [
+   "cron"
+  ]
+ },
+ {
+  "id": "en14-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en14-samantha.wav",
+  "reference": "the Next.js build fails on Vercel",
+  "seconds": 2.415,
+  "sid": "en14",
+  "kind": "item",
+  "terms": [
+   "Next.js",
+   "Vercel"
+  ]
+ },
+ {
+  "id": "en14-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en14-eddy.wav",
+  "reference": "the Next.js build fails on Vercel",
+  "seconds": 3.245,
+  "sid": "en14",
+  "kind": "item",
+  "terms": [
+   "Next.js",
+   "Vercel"
+  ]
+ },
+ {
+  "id": "en15-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en15-samantha.wav",
+  "reference": "move the TypeScript types into the monorepo package",
+  "seconds": 3.332,
+  "sid": "en15",
+  "kind": "item",
+  "terms": [
+   "TypeScript",
+   "monorepo"
+  ]
+ },
+ {
+  "id": "en15-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/en15-eddy.wav",
+  "reference": "move the TypeScript types into the monorepo package",
+  "seconds": 3.643,
+  "sid": "en15",
+  "kind": "item",
+  "terms": [
+   "TypeScript",
+   "monorepo"
+  ]
+ },
+ {
+  "id": "es01-eddy",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Eddy (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es01-eddy.wav",
+  "reference": "abre un PR con este cambio",
+  "seconds": 1.997,
+  "sid": "es01",
+  "kind": "item",
+  "terms": [
+   "PR"
+  ]
+ },
+ {
+  "id": "es01-flo",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Flo (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es01-flo.wav",
+  "reference": "abre un PR con este cambio",
+  "seconds": 1.996,
+  "sid": "es01",
+  "kind": "item",
+  "terms": [
+   "PR"
+  ]
+ },
+ {
+  "id": "es02-eddy",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Eddy (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es02-eddy.wav",
+  "reference": "haz el merge de la branch cuando pase el CI",
+  "seconds": 2.418,
+  "sid": "es02",
+  "kind": "item",
+  "terms": [
+   "merge",
+   "branch",
+   "CI"
+  ]
+ },
+ {
+  "id": "es02-flo",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Flo (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es02-flo.wav",
+  "reference": "haz el merge de la branch cuando pase el CI",
+  "seconds": 2.418,
+  "sid": "es02",
+  "kind": "item",
+  "terms": [
+   "merge",
+   "branch",
+   "CI"
+  ]
+ },
+ {
+  "id": "es03-eddy",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Eddy (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es03-eddy.wav",
+  "reference": "el deploy a staging falló otra vez",
+  "seconds": 2.103,
+  "sid": "es03",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "staging"
+  ]
+ },
+ {
+  "id": "es03-flo",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Flo (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es03-flo.wav",
+  "reference": "el deploy a staging falló otra vez",
+  "seconds": 2.1,
+  "sid": "es03",
+  "kind": "item",
+  "terms": [
+   "deploy",
+   "staging"
+  ]
+ },
+ {
+  "id": "es04-eddy",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Eddy (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es04-eddy.wav",
+  "reference": "la API devuelve un JSON vacío",
+  "seconds": 2.485,
+  "sid": "es04",
+  "kind": "item",
+  "terms": [
+   "API",
+   "JSON"
+  ]
+ },
+ {
+  "id": "es04-flo",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Flo (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es04-flo.wav",
+  "reference": "la API devuelve un JSON vacío",
+  "seconds": 2.485,
+  "sid": "es04",
+  "kind": "item",
+  "terms": [
+   "API",
+   "JSON"
+  ]
+ },
+ {
+  "id": "es05-eddy",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Eddy (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es05-eddy.wav",
+  "reference": "el pod de Kubernetes se reinicia todo el tiempo",
+  "seconds": 2.745,
+  "sid": "es05",
+  "kind": "item",
+  "terms": [
+   "pod",
+   "Kubernetes"
+  ]
+ },
+ {
+  "id": "es05-flo",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Flo (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es05-flo.wav",
+  "reference": "el pod de Kubernetes se reinicia todo el tiempo",
+  "seconds": 2.745,
+  "sid": "es05",
+  "kind": "item",
+  "terms": [
+   "pod",
+   "Kubernetes"
+  ]
+ },
+ {
+  "id": "es06-eddy",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Eddy (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es06-eddy.wav",
+  "reference": "configura el CORS en el middleware",
+  "seconds": 2.577,
+  "sid": "es06",
+  "kind": "item",
+  "terms": [
+   "CORS",
+   "middleware"
+  ]
+ },
+ {
+  "id": "es06-flo",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Flo (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es06-flo.wav",
+  "reference": "configura el CORS en el middleware",
+  "seconds": 2.576,
+  "sid": "es06",
+  "kind": "item",
+  "terms": [
+   "CORS",
+   "middleware"
+  ]
+ },
+ {
+  "id": "es07-eddy",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Eddy (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es07-eddy.wav",
+  "reference": "usa async y await en esta función",
+  "seconds": 2.13,
+  "sid": "es07",
+  "kind": "item",
+  "terms": [
+   "async",
+   "await"
+  ]
+ },
+ {
+  "id": "es07-flo",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Flo (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es07-flo.wav",
+  "reference": "usa async y await en esta función",
+  "seconds": 2.127,
+  "sid": "es07",
+  "kind": "item",
+  "terms": [
+   "async",
+   "await"
+  ]
+ },
+ {
+  "id": "es08-eddy",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Eddy (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es08-eddy.wav",
+  "reference": "ese commit rompió el build en GitHub",
+  "seconds": 2.181,
+  "sid": "es08",
+  "kind": "item",
+  "terms": [
+   "commit",
+   "GitHub"
+  ]
+ },
+ {
+  "id": "es08-flo",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Flo (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/es08-flo.wav",
+  "reference": "ese commit rompió el build en GitHub",
+  "seconds": 2.179,
+  "sid": "es08",
+  "kind": "item",
+  "terms": [
+   "commit",
+   "GitHub"
+  ]
+ },
+ {
+  "id": "cpt01-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt01-luciana.wav",
+  "reference": "vou passar no mercado depois do almoço",
+  "seconds": 2.913,
+  "sid": "cpt01",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt01-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt01-eddy.wav",
+  "reference": "vou passar no mercado depois do almoço",
+  "seconds": 2.825,
+  "sid": "cpt01",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt01-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt01-flo.wav",
+  "reference": "vou passar no mercado depois do almoço",
+  "seconds": 2.828,
+  "sid": "cpt01",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt01-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt01-reed.wav",
+  "reference": "vou passar no mercado depois do almoço",
+  "seconds": 2.83,
+  "sid": "cpt01",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt02-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt02-luciana.wav",
+  "reference": "a reunião de amanhã foi remarcada para quinta",
+  "seconds": 3.549,
+  "sid": "cpt02",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt02-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt02-eddy.wav",
+  "reference": "a reunião de amanhã foi remarcada para quinta",
+  "seconds": 3.195,
+  "sid": "cpt02",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt02-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt02-flo.wav",
+  "reference": "a reunião de amanhã foi remarcada para quinta",
+  "seconds": 3.194,
+  "sid": "cpt02",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt02-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt02-reed.wav",
+  "reference": "a reunião de amanhã foi remarcada para quinta",
+  "seconds": 3.195,
+  "sid": "cpt02",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt03-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt03-luciana.wav",
+  "reference": "o comitê aprovou a proposta ontem à noite",
+  "seconds": 3.211,
+  "sid": "cpt03",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt03-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt03-eddy.wav",
+  "reference": "o comitê aprovou a proposta ontem à noite",
+  "seconds": 3.081,
+  "sid": "cpt03",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt03-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt03-flo.wav",
+  "reference": "o comitê aprovou a proposta ontem à noite",
+  "seconds": 3.082,
+  "sid": "cpt03",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt03-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt03-reed.wav",
+  "reference": "o comitê aprovou a proposta ontem à noite",
+  "seconds": 3.082,
+  "sid": "cpt03",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt04-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt04-luciana.wav",
+  "reference": "fiz um depósito no banco antes de viajar",
+  "seconds": 3.054,
+  "sid": "cpt04",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt04-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt04-eddy.wav",
+  "reference": "fiz um depósito no banco antes de viajar",
+  "seconds": 3.041,
+  "sid": "cpt04",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt04-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt04-flo.wav",
+  "reference": "fiz um depósito no banco antes de viajar",
+  "seconds": 3.048,
+  "sid": "cpt04",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt04-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt04-reed.wav",
+  "reference": "fiz um depósito no banco antes de viajar",
+  "seconds": 3.047,
+  "sid": "cpt04",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt05-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt05-luciana.wav",
+  "reference": "ela subiu no pódio depois da corrida",
+  "seconds": 2.763,
+  "sid": "cpt05",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt05-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt05-eddy.wav",
+  "reference": "ela subiu no pódio depois da corrida",
+  "seconds": 2.729,
+  "sid": "cpt05",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt05-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt05-flo.wav",
+  "reference": "ela subiu no pódio depois da corrida",
+  "seconds": 2.727,
+  "sid": "cpt05",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt05-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt05-reed.wav",
+  "reference": "ela subiu no pódio depois da corrida",
+  "seconds": 2.729,
+  "sid": "cpt05",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt06-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt06-luciana.wav",
+  "reference": "a regra do jogo mudou esse ano",
+  "seconds": 2.307,
+  "sid": "cpt06",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt06-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt06-eddy.wav",
+  "reference": "a regra do jogo mudou esse ano",
+  "seconds": 2.335,
+  "sid": "cpt06",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt06-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt06-flo.wav",
+  "reference": "a regra do jogo mudou esse ano",
+  "seconds": 2.332,
+  "sid": "cpt06",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt06-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt06-reed.wav",
+  "reference": "a regra do jogo mudou esse ano",
+  "seconds": 2.334,
+  "sid": "cpt06",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt07-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt07-luciana.wav",
+  "reference": "deixa o carro na garagem que vai chover",
+  "seconds": 3.017,
+  "sid": "cpt07",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt07-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt07-eddy.wav",
+  "reference": "deixa o carro na garagem que vai chover",
+  "seconds": 2.66,
+  "sid": "cpt07",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt07-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt07-flo.wav",
+  "reference": "deixa o carro na garagem que vai chover",
+  "seconds": 2.662,
+  "sid": "cpt07",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt07-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt07-reed.wav",
+  "reference": "deixa o carro na garagem que vai chover",
+  "seconds": 2.658,
+  "sid": "cpt07",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt08-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt08-luciana.wav",
+  "reference": "meu irmão vai viajar para Lisboa em março",
+  "seconds": 3.359,
+  "sid": "cpt08",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt08-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt08-eddy.wav",
+  "reference": "meu irmão vai viajar para Lisboa em março",
+  "seconds": 2.958,
+  "sid": "cpt08",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt08-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt08-flo.wav",
+  "reference": "meu irmão vai viajar para Lisboa em março",
+  "seconds": 2.954,
+  "sid": "cpt08",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt08-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt08-reed.wav",
+  "reference": "meu irmão vai viajar para Lisboa em março",
+  "seconds": 2.962,
+  "sid": "cpt08",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt09-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt09-luciana.wav",
+  "reference": "anota que o boleto vence na sexta",
+  "seconds": 2.876,
+  "sid": "cpt09",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt09-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt09-eddy.wav",
+  "reference": "anota que o boleto vence na sexta",
+  "seconds": 2.594,
+  "sid": "cpt09",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt09-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt09-flo.wav",
+  "reference": "anota que o boleto vence na sexta",
+  "seconds": 2.594,
+  "sid": "cpt09",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt09-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt09-reed.wav",
+  "reference": "anota que o boleto vence na sexta",
+  "seconds": 2.594,
+  "sid": "cpt09",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt10-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt10-luciana.wav",
+  "reference": "o post no blog ficou ótimo",
+  "seconds": 2.42,
+  "sid": "cpt10",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt10-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt10-eddy.wav",
+  "reference": "o post no blog ficou ótimo",
+  "seconds": 2.302,
+  "sid": "cpt10",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt10-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt10-flo.wav",
+  "reference": "o post no blog ficou ótimo",
+  "seconds": 2.297,
+  "sid": "cpt10",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt10-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt10-reed.wav",
+  "reference": "o post no blog ficou ótimo",
+  "seconds": 2.307,
+  "sid": "cpt10",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt11-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt11-luciana.wav",
+  "reference": "comprei pão de queijo e café para o lanche",
+  "seconds": 3.151,
+  "sid": "cpt11",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt11-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt11-eddy.wav",
+  "reference": "comprei pão de queijo e café para o lanche",
+  "seconds": 3.006,
+  "sid": "cpt11",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt11-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt11-flo.wav",
+  "reference": "comprei pão de queijo e café para o lanche",
+  "seconds": 3.006,
+  "sid": "cpt11",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt11-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt11-reed.wav",
+  "reference": "comprei pão de queijo e café para o lanche",
+  "seconds": 3.006,
+  "sid": "cpt11",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt12-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt12-luciana.wav",
+  "reference": "a pipoca acabou no meio do filme",
+  "seconds": 2.622,
+  "sid": "cpt12",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt12-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt12-eddy.wav",
+  "reference": "a pipoca acabou no meio do filme",
+  "seconds": 2.46,
+  "sid": "cpt12",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt12-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt12-flo.wav",
+  "reference": "a pipoca acabou no meio do filme",
+  "seconds": 2.461,
+  "sid": "cpt12",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt12-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt12-reed.wav",
+  "reference": "a pipoca acabou no meio do filme",
+  "seconds": 2.46,
+  "sid": "cpt12",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt13-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt13-luciana.wav",
+  "reference": "o cachorro latiu a noite inteira",
+  "seconds": 2.533,
+  "sid": "cpt13",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt13-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt13-eddy.wav",
+  "reference": "o cachorro latiu a noite inteira",
+  "seconds": 2.424,
+  "sid": "cpt13",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt13-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt13-flo.wav",
+  "reference": "o cachorro latiu a noite inteira",
+  "seconds": 2.42,
+  "sid": "cpt13",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt13-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt13-reed.wav",
+  "reference": "o cachorro latiu a noite inteira",
+  "seconds": 2.421,
+  "sid": "cpt13",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt14-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt14-luciana.wav",
+  "reference": "chegou o pacote que eu pedi semana passada",
+  "seconds": 3.447,
+  "sid": "cpt14",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt14-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt14-eddy.wav",
+  "reference": "chegou o pacote que eu pedi semana passada",
+  "seconds": 3.264,
+  "sid": "cpt14",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt14-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt14-flo.wav",
+  "reference": "chegou o pacote que eu pedi semana passada",
+  "seconds": 3.263,
+  "sid": "cpt14",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt14-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt14-reed.wav",
+  "reference": "chegou o pacote que eu pedi semana passada",
+  "seconds": 3.264,
+  "sid": "cpt14",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt15-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt15-luciana.wav",
+  "reference": "preciso remarcar o dentista para outro dia",
+  "seconds": 3.317,
+  "sid": "cpt15",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt15-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt15-eddy.wav",
+  "reference": "preciso remarcar o dentista para outro dia",
+  "seconds": 3.169,
+  "sid": "cpt15",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt15-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt15-flo.wav",
+  "reference": "preciso remarcar o dentista para outro dia",
+  "seconds": 3.168,
+  "sid": "cpt15",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt15-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt15-reed.wav",
+  "reference": "preciso remarcar o dentista para outro dia",
+  "seconds": 3.169,
+  "sid": "cpt15",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt16-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt16-luciana.wav",
+  "reference": "o rio transbordou depois da tempestade",
+  "seconds": 2.96,
+  "sid": "cpt16",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt16-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt16-eddy.wav",
+  "reference": "o rio transbordou depois da tempestade",
+  "seconds": 2.933,
+  "sid": "cpt16",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt16-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt16-flo.wav",
+  "reference": "o rio transbordou depois da tempestade",
+  "seconds": 2.932,
+  "sid": "cpt16",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt16-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt16-reed.wav",
+  "reference": "o rio transbordou depois da tempestade",
+  "seconds": 2.933,
+  "sid": "cpt16",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt17-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt17-luciana.wav",
+  "reference": "liga para a minha mãe quando chegar",
+  "seconds": 2.5,
+  "sid": "cpt17",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt17-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt17-eddy.wav",
+  "reference": "liga para a minha mãe quando chegar",
+  "seconds": 2.515,
+  "sid": "cpt17",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt17-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt17-flo.wav",
+  "reference": "liga para a minha mãe quando chegar",
+  "seconds": 2.52,
+  "sid": "cpt17",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt17-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt17-reed.wav",
+  "reference": "liga para a minha mãe quando chegar",
+  "seconds": 2.514,
+  "sid": "cpt17",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt18-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt18-luciana.wav",
+  "reference": "a palestra sobre história foi muito boa",
+  "seconds": 3.019,
+  "sid": "cpt18",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt18-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt18-eddy.wav",
+  "reference": "a palestra sobre história foi muito boa",
+  "seconds": 2.923,
+  "sid": "cpt18",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt18-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt18-flo.wav",
+  "reference": "a palestra sobre história foi muito boa",
+  "seconds": 2.921,
+  "sid": "cpt18",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt18-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt18-reed.wav",
+  "reference": "a palestra sobre história foi muito boa",
+  "seconds": 2.923,
+  "sid": "cpt18",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt19-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt19-luciana.wav",
+  "reference": "o time ganhou de virada no final",
+  "seconds": 2.59,
+  "sid": "cpt19",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt19-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt19-eddy.wav",
+  "reference": "o time ganhou de virada no final",
+  "seconds": 2.419,
+  "sid": "cpt19",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt19-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt19-flo.wav",
+  "reference": "o time ganhou de virada no final",
+  "seconds": 2.417,
+  "sid": "cpt19",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt19-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt19-reed.wav",
+  "reference": "o time ganhou de virada no final",
+  "seconds": 2.423,
+  "sid": "cpt19",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt20-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt20-luciana.wav",
+  "reference": "o resto da equipe chega amanhã cedo",
+  "seconds": 2.899,
+  "sid": "cpt20",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt20-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt20-eddy.wav",
+  "reference": "o resto da equipe chega amanhã cedo",
+  "seconds": 2.731,
+  "sid": "cpt20",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt20-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt20-flo.wav",
+  "reference": "o resto da equipe chega amanhã cedo",
+  "seconds": 2.734,
+  "sid": "cpt20",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt20-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt20-reed.wav",
+  "reference": "o resto da equipe chega amanhã cedo",
+  "seconds": 2.731,
+  "sid": "cpt20",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt21-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt21-luciana.wav",
+  "reference": "vamos tomar um café e conversar sobre o projeto",
+  "seconds": 3.624,
+  "sid": "cpt21",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt21-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt21-eddy.wav",
+  "reference": "vamos tomar um café e conversar sobre o projeto",
+  "seconds": 3.38,
+  "sid": "cpt21",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt21-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt21-flo.wav",
+  "reference": "vamos tomar um café e conversar sobre o projeto",
+  "seconds": 3.375,
+  "sid": "cpt21",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt21-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt21-reed.wav",
+  "reference": "vamos tomar um café e conversar sobre o projeto",
+  "seconds": 3.375,
+  "sid": "cpt21",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt22-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt22-luciana.wav",
+  "reference": "a ponte ficou fechada a manhã toda",
+  "seconds": 2.772,
+  "sid": "cpt22",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt22-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt22-eddy.wav",
+  "reference": "a ponte ficou fechada a manhã toda",
+  "seconds": 2.771,
+  "sid": "cpt22",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt22-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt22-flo.wav",
+  "reference": "a ponte ficou fechada a manhã toda",
+  "seconds": 2.77,
+  "sid": "cpt22",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt22-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt22-reed.wav",
+  "reference": "a ponte ficou fechada a manhã toda",
+  "seconds": 2.772,
+  "sid": "cpt22",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt23-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt23-luciana.wav",
+  "reference": "ela mergulhou no lago gelado",
+  "seconds": 2.266,
+  "sid": "cpt23",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt23-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt23-eddy.wav",
+  "reference": "ela mergulhou no lago gelado",
+  "seconds": 2.12,
+  "sid": "cpt23",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt23-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt23-flo.wav",
+  "reference": "ela mergulhou no lago gelado",
+  "seconds": 2.121,
+  "sid": "cpt23",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt23-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt23-reed.wav",
+  "reference": "ela mergulhou no lago gelado",
+  "seconds": 2.119,
+  "sid": "cpt23",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt24-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt24-luciana.wav",
+  "reference": "o comércio do bairro fecha cedo no domingo",
+  "seconds": 3.205,
+  "sid": "cpt24",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt24-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt24-eddy.wav",
+  "reference": "o comércio do bairro fecha cedo no domingo",
+  "seconds": 2.991,
+  "sid": "cpt24",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt24-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt24-flo.wav",
+  "reference": "o comércio do bairro fecha cedo no domingo",
+  "seconds": 2.986,
+  "sid": "cpt24",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt24-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt24-reed.wav",
+  "reference": "o comércio do bairro fecha cedo no domingo",
+  "seconds": 2.986,
+  "sid": "cpt24",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt25-luciana",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Luciana",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt25-luciana.wav",
+  "reference": "vou deixar a chave com o porteiro",
+  "seconds": 2.561,
+  "sid": "cpt25",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt25-eddy",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Eddy (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt25-eddy.wav",
+  "reference": "vou deixar a chave com o porteiro",
+  "seconds": 2.396,
+  "sid": "cpt25",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt25-flo",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Flo (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt25-flo.wav",
+  "reference": "vou deixar a chave com o porteiro",
+  "seconds": 2.389,
+  "sid": "cpt25",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cpt25-reed",
+  "set": "synthetic",
+  "group": "pt",
+  "voice": "Reed (Portuguese (Brazil))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cpt25-reed.wav",
+  "reference": "vou deixar a chave com o porteiro",
+  "seconds": 2.396,
+  "sid": "cpt25",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen01-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen01-samantha.wav",
+  "reference": "the merger was announced this morning",
+  "seconds": 2.058,
+  "sid": "cen01",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen01-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen01-eddy.wav",
+  "reference": "the merger was announced this morning",
+  "seconds": 2.281,
+  "sid": "cen01",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen02-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen02-samantha.wav",
+  "reference": "she committed to finishing the report today",
+  "seconds": 2.547,
+  "sid": "cen02",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen02-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen02-eddy.wav",
+  "reference": "she committed to finishing the report today",
+  "seconds": 2.773,
+  "sid": "cen02",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen03-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen03-samantha.wav",
+  "reference": "we spent the rest of the day at the beach",
+  "seconds": 2.321,
+  "sid": "cen03",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen03-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen03-eddy.wav",
+  "reference": "we spent the rest of the day at the beach",
+  "seconds": 2.449,
+  "sid": "cen03",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen04-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen04-samantha.wav",
+  "reference": "I need to pick up groceries on the way home",
+  "seconds": 2.663,
+  "sid": "cen04",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen04-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen04-eddy.wav",
+  "reference": "I need to pick up groceries on the way home",
+  "seconds": 2.985,
+  "sid": "cen04",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen05-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen05-samantha.wav",
+  "reference": "a pod of whales swam past the boat",
+  "seconds": 2.197,
+  "sid": "cen05",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen05-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen05-eddy.wav",
+  "reference": "a pod of whales swam past the boat",
+  "seconds": 2.586,
+  "sid": "cen05",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen06-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen06-samantha.wav",
+  "reference": "the flight was delayed by two hours",
+  "seconds": 2.21,
+  "sid": "cen06",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen06-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen06-eddy.wav",
+  "reference": "the flight was delayed by two hours",
+  "seconds": 2.351,
+  "sid": "cen06",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen07-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen07-samantha.wav",
+  "reference": "let's grab a coffee after the meeting",
+  "seconds": 2.309,
+  "sid": "cen07",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen07-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen07-eddy.wav",
+  "reference": "let's grab a coffee after the meeting",
+  "seconds": 2.622,
+  "sid": "cen07",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen08-samantha",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Samantha",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen08-samantha.wav",
+  "reference": "the garden needs more sunlight",
+  "seconds": 1.923,
+  "sid": "cen08",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "cen08-eddy",
+  "set": "synthetic",
+  "group": "en",
+  "voice": "Eddy (English (US))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/cen08-eddy.wav",
+  "reference": "the garden needs more sunlight",
+  "seconds": 2.149,
+  "sid": "cen08",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "ces01-eddy",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Eddy (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/ces01-eddy.wav",
+  "reference": "vamos al mercado después de comer",
+  "seconds": 2.164,
+  "sid": "ces01",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "ces01-flo",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Flo (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/ces01-flo.wav",
+  "reference": "vamos al mercado después de comer",
+  "seconds": 2.158,
+  "sid": "ces01",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "ces02-eddy",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Eddy (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/ces02-eddy.wav",
+  "reference": "el comité aprobó el presupuesto",
+  "seconds": 2.087,
+  "sid": "ces02",
+  "kind": "control",
+  "terms": []
+ },
+ {
+  "id": "ces02-flo",
+  "set": "synthetic",
+  "group": "es",
+  "voice": "Flo (Spanish (Mexico))",
+  "audio": "/private/tmp/claude-501/s/960612203036/scratchpad/r7/fx/synthetic/ces02-flo.wav",
+  "reference": "el comité aprobó el presupuesto",
+  "seconds": 2.087,
+  "sid": "ces02",
+  "kind": "control",
+  "terms": []
+ }
+]

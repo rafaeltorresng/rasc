@@ -214,8 +214,11 @@ can import that same directory through **Choose Model Folder…**.
   artifacts and removes standalone hesitation fillers, together with the pause
   commas or ellipses attached to them, recapitalizing a sentence that started
   with one. Sounds that are never words (EN "um"/"uh"/"uhm"/"erm"/"hmm",
-  PT "éé", DE "äh"/"ähm", FR "euh", IT "ehm", elongated "ehh") are removed
-  anywhere. "um", "hm", "eh", "hã", "ahn" and "hum" are also real words or
+  PT "éé"/"ã"/"ãh", DE "äh"/"ähm", FR "euh", IT "ehm", elongated "ehh") are removed
+  anywhere. A short function word said twice in a row ("o o problema", "the the
+  bug", "eu eu acho") keeps one copy; only words never doubled on purpose count,
+  so "o que que é", "no no", "la la" and "that that" stay, as does any repeat
+  with punctuation between. "um", "hm", "eh", "hã", "ahn" and "hum" are also real words or
   questions ("um carro", "um 5 Uhr", "I hum", "¿eh?", "hã?"), so they are
   removed only when set off by punctuation, as in "Um, so…". Discourse and
   uncertainty words ("like", "so", "tipo", "bueno", "maybe", "talvez",
@@ -248,12 +251,39 @@ can import that same directory through **Choose Model Folder…**.
   `v12_voice_custom_words`), never in preferences or logs.
 
 A built-in developer vocabulary (`VoiceDeveloperVocabulary`, 115 programming terms,
-no aliases) can be merged into that same pass for Voice to Scratchpad and Dictate.
-Ordinary English words were removed. It is still off until recorded speech is
-measured in Portuguese, English, and Spanish. While it is off, only the user's
-Custom Words run. When it is on, a user term with the same letters replaces the
-built-in spelling. The list is compiled into the app: no network, no extra model,
+no aliases) runs in that same pass for Voice to Scratchpad and Dictate, on by
+default. Ordinary English words were removed. Built-in terms are matched more
+strictly than Custom Words: letters must be close on their own (no sound-alike
+match), a longer word that starts with a term is a Portuguese or Spanish verb form
+or plural ("deploya", "commitar", "commits") and stays as spoken, as does a plural
+of a two-word term ("pull requests"), and a short term (PR, Git, gRPC) takes at
+most one extra letter. A user term with the same letters
+replaces the built-in spelling. [Round 7](../Experiments/VoiceCapture/Round7/REPORT.md)
+measured it: on recorded Portuguese speech, term recall went from 64% to 85% with no
+false insertion; on synthetic pt/en/es voices, 34% to 47% with 0 of 120 control
+sentences changed. Terms Parakeet hears as other real words (async → sync,
+Redis → heads, GitHub → YouTube) are not fixed, by design. The list is compiled into the app: no network, no extra model,
 and it is not written to the notes database, Settings, or logs.
+
+## Dictate at the cursor
+
+When the focused field exposes its text (`AXValue` and `AXSelectedTextRange`, or
+an in-app editor), Dictate fits the transcript to the cursor. The recognizer
+writes every dictation as a sentence, with a capital and a closing period.
+
+- After a word, a digit or `, ; : (` on the same line, the first word loses its
+  capital ("Eu acho que |" + "Devemos ir." → "devemos ir."). It keeps it when it
+  is "I", has more capitals (PR, GitHub), is a capitalized developer term
+  (Docker) or a product named like a word (Slack, Notion), when the macOS name
+  tagger reads it as a person, place or organization (Maria, Paris), or when the
+  system dictionaries do not know the lowercase word.
+- Before a word or a digit later on the same line, the closing period is dropped
+  and a space added when none is there. Before `. , ; : ! ?` the closing period
+  is dropped.
+- At the start of a field or line, or after `. ! ?`, nothing changes. Fields that
+  do not expose their text get the transcript as before.
+
+The clipboard copy and Dictation History keep the transcript unchanged.
 
 ## Release gates
 

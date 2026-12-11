@@ -1,0 +1,13 @@
+[
+ {"term": "branch", "alias": "branche"},
+ {"term": "branch", "alias": "brancha"},
+ {"term": "AppKit", "alias": "apliquete"},
+ {"term": "FastAPI", "alias": "Fastup"},
+ {"term": "GraphQL", "alias": "grapic"},
+ {"term": "Kotlin", "alias": "cotlin"},
+ {"term": "MongoDB", "alias": "Mugim"},
+ {"term": "MySQL", "alias": "Miskill"},
+ {"term": "upstream", "alias": "estreão"},
+ {"term": "middleware", "alias": "midware"},
+ {"term": "Vercel", "alias": "Versal"}
+]

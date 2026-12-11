@@ -28,7 +28,7 @@ struct RascIncremental {
             let range = start..<cut
             let result = try await manager.transcribe(Array(samples[range]), source: .microphone)
             let text = try await VoiceRecordingTranscription.recoveringGap(
-                in: samples, range: range, result: result, using: manager)
+                in: samples, range: range, result: result, decode: VoiceRecordingTranscription.decoder(manager))
             finalized.append(text)
             start = cut
         }
@@ -58,7 +58,7 @@ struct RascIncremental {
             }
             let result = try await manager.transcribe(Array(samples[range]), source: .microphone)
             let text = try await VoiceRecordingTranscription.recoveringGap(
-                in: samples, range: range, result: result, using: manager)
+                in: samples, range: range, result: result, decode: VoiceRecordingTranscription.decoder(manager))
             if !text.isEmpty { components.append(text) }
             if range.upperBound == samples.count { break }
             start = range.upperBound

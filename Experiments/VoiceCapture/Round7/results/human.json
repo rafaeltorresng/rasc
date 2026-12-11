@@ -1,0 +1,493 @@
+{
+ "clips": 40,
+ "vocabTerms": 115,
+ "summary": [
+  {
+   "set": "human",
+   "lang": "pt",
+   "term_clips": 30,
+   "control_clips": 10,
+   "expected": 53,
+   "exact": {
+    "sanitized": 34,
+    "corrected": 45
+   },
+   "loose": {
+    "sanitized": 39,
+    "corrected": 46
+   },
+   "wer": {
+    "sanitized": 13.793103448275861,
+    "corrected": 11.494252873563218
+   },
+   "false_controls": [
+    0,
+    0,
+    0
+   ],
+   "false_terms": [
+    0,
+    0,
+    0
+   ],
+   "better": 6,
+   "worse": 0
+  },
+  {
+   "set": "all",
+   "lang": "all",
+   "term_clips": 30,
+   "control_clips": 10,
+   "expected": 53,
+   "exact": {
+    "sanitized": 34,
+    "corrected": 45
+   },
+   "loose": {
+    "sanitized": 39,
+    "corrected": 46
+   },
+   "wer": {
+    "sanitized": 13.793103448275861,
+    "corrected": 11.494252873563218
+   },
+   "false_controls": [
+    0,
+    0,
+    0
+   ],
+   "false_terms": [
+    0,
+    0,
+    0
+   ],
+   "better": 6,
+   "worse": 0
+  }
+ ],
+ "false_insertions": [],
+ "clips_changed": [
+  {
+   "id": "pt25",
+   "d_edits": -1,
+   "d_hits": 3,
+   "off": "Usa o PNPM do MonoREPL em vez do NPM.",
+   "on": "Usa o pnpm do monorepo em vez do npm."
+  },
+  {
+   "id": "pt24",
+   "d_edits": -1,
+   "d_hits": 2,
+   "off": "Publica o pacote no NPM e atualiza o Senver.",
+   "on": "Publica o pacote no npm e atualiza o semver."
+  },
+  {
+   "id": "pt18",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Escreve um rejex que valida o formato do UUID.",
+   "on": "Escreve um regex que valida o formato do UUID."
+  },
+  {
+   "id": "pt12",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Criou um modelo do Pydentic para validar o payload.",
+   "on": "Criou um modelo do Pydantic para validar o payload."
+  },
+  {
+   "id": "pt14",
+   "d_edits": -2,
+   "d_hits": 2,
+   "off": "Roda o Aslint e o Preter antes de subir.",
+   "on": "Roda o ESLint e o Prettier antes de subir."
+  },
+  {
+   "id": "pt11",
+   "d_edits": -2,
+   "d_hits": 2,
+   "off": "Adicione um teste com PyTest para esse endpoint do Fast API.",
+   "on": "Adicione um teste com pytest para esse endpoint do FastAPI."
+  }
+ ],
+ "clips_worse": [],
+ "missed_off": [
+  {
+   "lang": "pt",
+   "term": "async",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "sync",
+     "n": 2,
+     "clips": [
+      "pt15",
+      "pt16"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "npm",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "NPM  [case only]",
+     "n": 2,
+     "clips": [
+      "pt24",
+      "pt25"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "CORS",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "core",
+     "n": 1,
+     "clips": [
+      "pt19"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Docker",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "docker  [case only]",
+     "n": 1,
+     "clips": [
+      "pt07"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "ESLint",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "Aslint",
+     "n": 1,
+     "clips": [
+      "pt14"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "FastAPI",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "API",
+     "n": 1,
+     "clips": [
+      "pt11"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "OAuth",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "Alf",
+     "n": 1,
+     "clips": [
+      "pt20"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Prettier",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "Preter",
+     "n": 1,
+     "clips": [
+      "pt14"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Pydantic",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "Pydentic",
+     "n": 1,
+     "clips": [
+      "pt12"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Redis",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "heads",
+     "n": 1,
+     "clips": [
+      "pt07"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "await",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "wait",
+     "n": 1,
+     "clips": [
+      "pt16"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "branch",
+   "missed": 1,
+   "expected": 3,
+   "written": [
+    {
+     "text": "Brent",
+     "n": 1,
+     "clips": [
+      "pt72"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "monorepo",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "MonoREPL",
+     "n": 1,
+     "clips": [
+      "pt25"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "pnpm",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "PNPM  [case only]",
+     "n": 1,
+     "clips": [
+      "pt25"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "pytest",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "PyTest  [case only]",
+     "n": 1,
+     "clips": [
+      "pt11"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "regex",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "rejex",
+     "n": 1,
+     "clips": [
+      "pt18"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "semver",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "Senver",
+     "n": 1,
+     "clips": [
+      "pt24"
+     ]
+    }
+   ]
+  }
+ ],
+ "missed_on": [
+  {
+   "lang": "pt",
+   "term": "async",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "sync",
+     "n": 2,
+     "clips": [
+      "pt15",
+      "pt16"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "CORS",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "core",
+     "n": 1,
+     "clips": [
+      "pt19"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Docker",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "docker  [case only]",
+     "n": 1,
+     "clips": [
+      "pt07"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "OAuth",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "Alf",
+     "n": 1,
+     "clips": [
+      "pt20"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Redis",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "heads",
+     "n": 1,
+     "clips": [
+      "pt07"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "await",
+   "missed": 1,
+   "expected": 1,
+   "written": [
+    {
+     "text": "wait",
+     "n": 1,
+     "clips": [
+      "pt16"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "branch",
+   "missed": 1,
+   "expected": 3,
+   "written": [
+    {
+     "text": "Brent",
+     "n": 1,
+     "clips": [
+      "pt72"
+     ]
+    }
+   ]
+  }
+ ],
+ "inflected_forms": {
+  "sanitized": {
+   "comitê": 1,
+   "push": 1,
+   "Deploya": 1
+  },
+  "corrected": {
+   "comitê": 1,
+   "push": 1,
+   "Deploya": 1
+  }
+ }
+}

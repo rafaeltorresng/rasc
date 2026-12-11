@@ -382,8 +382,9 @@ do {
     case "batch": try await runBatch()
     case "stream": try await runStream()
     case "pronunciation": try await runPronunciation()
+    case "vocab": try await runVocab()
     default:
-        print("usage: round6 batch|stream|pronunciation --manifest M --models DIR --out OUT.jsonl [...]")
+        print("usage: round6 batch|stream|pronunciation|vocab --manifest M --models DIR --out OUT.jsonl [...]")
     }
 } catch {
     FileHandle.standardError.write("error: \(error)\n".data(using: .utf8)!)

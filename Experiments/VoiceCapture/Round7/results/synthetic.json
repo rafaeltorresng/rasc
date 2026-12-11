@@ -1,0 +1,6522 @@
+{
+ "clips": 446,
+ "vocabTerms": 115,
+ "summary": [
+  {
+   "set": "synthetic",
+   "lang": "en",
+   "term_clips": 30,
+   "control_clips": 16,
+   "expected": 58,
+   "exact": {
+    "sanitized": 29,
+    "corrected": 36
+   },
+   "loose": {
+    "sanitized": 35,
+    "corrected": 40
+   },
+   "wer": {
+    "sanitized": 8.484848484848484,
+    "corrected": 7.2727272727272725
+   },
+   "false_controls": [
+    0,
+    0,
+    0
+   ],
+   "false_terms": [
+    0,
+    0,
+    0
+   ],
+   "better": 3,
+   "worse": 0
+  },
+  {
+   "set": "synthetic",
+   "lang": "es",
+   "term_clips": 16,
+   "control_clips": 4,
+   "expected": 32,
+   "exact": {
+    "sanitized": 10,
+    "corrected": 10
+   },
+   "loose": {
+    "sanitized": 10,
+    "corrected": 10
+   },
+   "wer": {
+    "sanitized": 44.20289855072464,
+    "corrected": 44.20289855072464
+   },
+   "false_controls": [
+    0,
+    0,
+    0
+   ],
+   "false_terms": [
+    0,
+    0,
+    0
+   ],
+   "better": 0,
+   "worse": 0
+  },
+  {
+   "set": "synthetic",
+   "lang": "pt",
+   "term_clips": 280,
+   "control_clips": 100,
+   "expected": 524,
+   "exact": {
+    "sanitized": 168,
+    "corrected": 243
+   },
+   "loose": {
+    "sanitized": 196,
+    "corrected": 252
+   },
+   "wer": {
+    "sanitized": 22.397769516728623,
+    "corrected": 20.384138785625776
+   },
+   "false_controls": [
+    0,
+    0,
+    0
+   ],
+   "false_terms": [
+    1,
+    1,
+    1
+   ],
+   "better": 50,
+   "worse": 0
+  },
+  {
+   "set": "all",
+   "lang": "all",
+   "term_clips": 326,
+   "control_clips": 120,
+   "expected": 614,
+   "exact": {
+    "sanitized": 207,
+    "corrected": 289
+   },
+   "loose": {
+    "sanitized": 241,
+    "corrected": 302
+   },
+   "wer": {
+    "sanitized": 21.96969696969697,
+    "corrected": 20.102813852813853
+   },
+   "false_controls": [
+    0,
+    0,
+    0
+   ],
+   "false_terms": [
+    1,
+    1,
+    1
+   ],
+   "better": 53,
+   "worse": 0
+  }
+ ],
+ "false_insertions": [
+  {
+   "id": "pt50-luciana",
+   "kind": "item",
+   "voice": "Luciana",
+   "was": "jit",
+   "became": "Git",
+   "terms": [
+    "Git"
+   ],
+   "sentence": "abre um merge request no GitLab"
+  }
+ ],
+ "clips_changed": [
+  {
+   "id": "pt60-eddy",
+   "d_edits": 0,
+   "d_hits": 1,
+   "off": "O ansible configura os servidores novos.",
+   "on": "O Ansible configura os servidores novos."
+  },
+  {
+   "id": "pt47-luciana",
+   "d_edits": 0,
+   "d_hits": 1,
+   "off": "O Next JS está dando erro de hidratação na página.",
+   "on": "O Next.js está dando erro de hidratação na página."
+  },
+  {
+   "id": "pt46-luciana",
+   "d_edits": 0,
+   "d_hits": 1,
+   "off": "O deploy no Heroku falhou por causa da versão do Node JS.",
+   "on": "O deploy no Heroku falhou por causa da versão do Node.js."
+  },
+  {
+   "id": "pt39-reed",
+   "d_edits": 0,
+   "d_hits": 1,
+   "off": "O supabase está bloqueado à consulta por causa da poliquia.",
+   "on": "O Supabase está bloqueado à consulta por causa da poliquia."
+  },
+  {
+   "id": "pt39-eddy",
+   "d_edits": 0,
+   "d_hits": 1,
+   "off": "O supabase está bloqueado a consulta por causa da poliquia.",
+   "on": "O Supabase está bloqueado a consulta por causa da poliquia."
+  },
+  {
+   "id": "pt36-luciana",
+   "d_edits": 0,
+   "d_hits": 1,
+   "off": "O serviço GRPC usa Protobuff para serializar as mensagens.",
+   "on": "O serviço gRPC usa Protobuff para serializar as mensagens."
+  },
+  {
+   "id": "pt25-luciana",
+   "d_edits": 0,
+   "d_hits": 2,
+   "off": "Usa o PNPM no monorepo em vez do NPM.",
+   "on": "Usa o pnpm no monorepo em vez do npm."
+  },
+  {
+   "id": "pt25-flo",
+   "d_edits": 0,
+   "d_hits": 2,
+   "off": "Usa o PNPM no repo em vez do NPM.",
+   "on": "Usa o pnpm no repo em vez do npm."
+  },
+  {
+   "id": "pt25-eddy",
+   "d_edits": 0,
+   "d_hits": 2,
+   "off": "Usa o PNPM no monorepo em vez do NPM.",
+   "on": "Usa o pnpm no monorepo em vez do npm."
+  },
+  {
+   "id": "pt24-reed",
+   "d_edits": 0,
+   "d_hits": 1,
+   "off": "Publica o pacote no NPM e atualiza o servir.",
+   "on": "Publica o pacote no npm e atualiza o servir."
+  },
+  {
+   "id": "pt24-eddy",
+   "d_edits": 0,
+   "d_hits": 1,
+   "off": "Publica o pacote no NPM e atualiza o servir.",
+   "on": "Publica o pacote no npm e atualiza o servir."
+  },
+  {
+   "id": "en15-samantha",
+   "d_edits": 0,
+   "d_hits": 1,
+   "off": "Move the TypeScript types into the Monorepo package.",
+   "on": "Move the TypeScript types into the monorepo package."
+  },
+  {
+   "id": "en15-eddy",
+   "d_edits": 0,
+   "d_hits": 1,
+   "off": "Move the TypeScript types into the Monorepo package.",
+   "on": "Move the TypeScript types into the monorepo package."
+  },
+  {
+   "id": "en14-samantha",
+   "d_edits": 0,
+   "d_hits": 1,
+   "off": "The next JS build fails on Versal.",
+   "on": "The Next.js build fails on Versal."
+  },
+  {
+   "id": "en14-eddy",
+   "d_edits": 0,
+   "d_hits": 1,
+   "off": "The next JS build fails on Versal.",
+   "on": "The Next.js build fails on Versal."
+  },
+  {
+   "id": "pt67-luciana",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "O artefact do build sumiu do pipeline.",
+   "on": "O artifact do build sumiu do pipeline."
+  },
+  {
+   "id": "pt67-eddy",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "O artifac te dublis sumiu do peperene.",
+   "on": "O artifact dublis sumiu do peperene."
+  },
+  {
+   "id": "pt59-reed",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Migra os repositórios do Bitbooket para o Gitume.",
+   "on": "Migra os repositórios do Bitbucket para o Gitume."
+  },
+  {
+   "id": "pt57-luciana",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "O MongoDebe e o Misco estão no mesmo servidor.",
+   "on": "O MongoDB e o Misco estão no mesmo servidor."
+  },
+  {
+   "id": "pt56-luciana",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "O Bjango e o Flask tratam isso de um jeito diferente.",
+   "on": "O Django e o Flask tratam isso de um jeito diferente."
+  },
+  {
+   "id": "pt52-reed",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "O SDK de cotlin não suporta essa chamada.",
+   "on": "O SDK de Kotlin não suporta essa chamada."
+  },
+  {
+   "id": "pt52-luciana",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "O SDK de Cotlin não o suporta essa chamada.",
+   "on": "O SDK de Kotlin não o suporta essa chamada."
+  },
+  {
+   "id": "pt52-eddy",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "O SDK de cotlin não suporta essa chamada.",
+   "on": "O SDK de Kotlin não suporta essa chamada."
+  },
+  {
+   "id": "pt50-luciana",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Abre merge recuesti no jit leb.",
+   "on": "Abre merge request no Git leb."
+  },
+  {
+   "id": "pt50-flo",
+   "d_edits": -1,
+   "d_hits": 0,
+   "off": "Abreu mergy casting ojitlami.",
+   "on": "Abreu merge casting ojitlami."
+  },
+  {
+   "id": "pt49-reed",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Configura o VIT para gerar o source map.",
+   "on": "Configura o Vite para gerar o source map."
+  },
+  {
+   "id": "pt49-luciana",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Configura o VIT para gerar o source map.",
+   "on": "Configura o Vite para gerar o source map."
+  },
+  {
+   "id": "pt49-eddy",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Configura o VIT para gerar o source map.",
+   "on": "Configura o Vite para gerar o source map."
+  },
+  {
+   "id": "pt43-reed",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Atualiza o submodulo e faça coach da versão nova.",
+   "on": "Atualiza o submodule e faça coach da versão nova."
+  },
+  {
+   "id": "pt43-flo",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Atualiza o submodulo e fácil coaching da versão nova.",
+   "on": "Atualiza o submodule e fácil coaching da versão nova."
+  },
+  {
+   "id": "pt43-eddy",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Atualiza o submodulo e faça coach da versão nova.",
+   "on": "Atualiza o submodule e faça coach da versão nova."
+  },
+  {
+   "id": "pt36-reed",
+   "d_edits": -1,
+   "d_hits": 2,
+   "off": "O serviço GRPC usa protobull para serializar as mensagens.",
+   "on": "O serviço gRPC usa protobuf para serializar as mensagens."
+  },
+  {
+   "id": "pt36-flo",
+   "d_edits": -1,
+   "d_hits": 2,
+   "off": "O serviço GRPC usa protobull para serializar as mensagens.",
+   "on": "O serviço gRPC usa protobuf para serializar as mensagens."
+  },
+  {
+   "id": "pt36-eddy",
+   "d_edits": -1,
+   "d_hits": 2,
+   "off": "O serviço GRPC usa protobu para serializar as mensagens.",
+   "on": "O serviço gRPC usa protobuf para serializar as mensagens."
+  },
+  {
+   "id": "pt32-luciana",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "O excode Now está mostrando o preview do Swift Chiri Uai.",
+   "on": "O Xcode Now está mostrando o preview do Swift Chiri Uai."
+  },
+  {
+   "id": "pt27-reed",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Liga Friaturi flag só para os usuários internos.",
+   "on": "Liga feature flag só para os usuários internos."
+  },
+  {
+   "id": "pt27-luciana",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Liga a Fiaturi flag só para os usuários internos.",
+   "on": "Liga a feature flag só para os usuários internos."
+  },
+  {
+   "id": "pt27-eddy",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Liga a Friaturi flag só para os usuários internos.",
+   "on": "Liga a feature flag só para os usuários internos."
+  },
+  {
+   "id": "pt25-reed",
+   "d_edits": -1,
+   "d_hits": 3,
+   "off": "Usa o PNPM no monorempo em vez do NPM.",
+   "on": "Usa o pnpm no monorepo em vez do npm."
+  },
+  {
+   "id": "pt24-flo",
+   "d_edits": -1,
+   "d_hits": 2,
+   "off": "Publica o pacote no NPM e atualiza o semer.",
+   "on": "Publica o pacote no npm e atualiza o semver."
+  },
+  {
+   "id": "pt18-reed",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Escreve uma rejex que valida o formato do ídolo.",
+   "on": "Escreve uma regex que valida o formato do ídolo."
+  },
+  {
+   "id": "pt18-eddy",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Escreve uma rejex que valida o formato do widged.",
+   "on": "Escreve uma regex que valida o formato do widged."
+  },
+  {
+   "id": "pt17-flo",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Faz um reflactor desse valor sem mudar o comportamento.",
+   "on": "Faz um refactor desse valor sem mudar o comportamento."
+  },
+  {
+   "id": "pt14-luciana",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Roda o S. Lint e o Pretier antes de subir.",
+   "on": "Roda o S. Lint e o Prettier antes de subir."
+  },
+  {
+   "id": "pt14-flo",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Holga is linked e o precier chis de subire.",
+   "on": "Holga is linked e o Prettier chis de subire."
+  },
+  {
+   "id": "pt12-reed",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Cria o modelo do Pidatic para validar o pailoagem.",
+   "on": "Cria o modelo do Pydantic para validar o pailoagem."
+  },
+  {
+   "id": "pt12-eddy",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Cria o modelo do Pidatic para validar o pailage.",
+   "on": "Cria o modelo do Pydantic para validar o pailage."
+  },
+  {
+   "id": "pt08-luciana",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Escreve um Docker Fill Multistage para essa aplicação ou Python.",
+   "on": "Escreve um Dockerfile Multistage para essa aplicação ou Python."
+  },
+  {
+   "id": "pt03-luciana",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Dá um rebase na brancha antes de abrir o pulo request.",
+   "on": "Dá um rebase na brancha antes de abrir o pull request."
+  },
+  {
+   "id": "pt03-eddy",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Dá rebase na brancha X de abrir o pull request.",
+   "on": "Dá rebase na branch de abrir o pull request."
+  },
+  {
+   "id": "en11-samantha",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "Runny Slint and prettier before committing.",
+   "on": "Runny ESLint and prettier before committing."
+  },
+  {
+   "id": "en10-samantha",
+   "d_edits": -1,
+   "d_hits": 1,
+   "off": "The JWT expires too early on localhist.",
+   "on": "The JWT expires too early on localhost."
+  },
+  {
+   "id": "pt67-flo",
+   "d_edits": -2,
+   "d_hits": 2,
+   "off": "O artifacito building sumil do pepelini.",
+   "on": "O artifact building sumil do pipeline."
+  },
+  {
+   "id": "pt62-luciana",
+   "d_edits": -2,
+   "d_hits": 1,
+   "off": "A migração da GRDB quebrou a janela do APP kit.",
+   "on": "A migração da GRDB quebrou a janela do AppKit."
+  },
+  {
+   "id": "pt45-flo",
+   "d_edits": -2,
+   "d_hits": 1,
+   "off": "O terra forma vai recriar o moster na GCP.",
+   "on": "O Terraform vai recriar o moster na GCP."
+  },
+  {
+   "id": "pt34-luciana",
+   "d_edits": -2,
+   "d_hits": 1,
+   "off": "Faz o deploy na Vercel e configura o domínio na Cloud Flare.",
+   "on": "Faz o deploy na Vercel e configura o domínio na Cloudflare."
+  },
+  {
+   "id": "pt34-flo",
+   "d_edits": -2,
+   "d_hits": 1,
+   "off": "Faz o deploy na versão e configura o domínio na Cloud Flare.",
+   "on": "Faz o deploy na versão e configura o domínio na Cloudflare."
+  },
+  {
+   "id": "pt27-flo",
+   "d_edits": -2,
+   "d_hits": 1,
+   "off": "Liga Freature Flags só para os usuários internos.",
+   "on": "Liga feature flag só para os usuários internos."
+  },
+  {
+   "id": "pt26-flo",
+   "d_edits": -2,
+   "d_hits": 2,
+   "off": "O pepeline do Jenquins falhou no passo de lente.",
+   "on": "O pipeline do Jenkins falhou no passo de lente."
+  },
+  {
+   "id": "pt24-luciana",
+   "d_edits": -2,
+   "d_hits": 2,
+   "off": "Publica o pacote no NPM e atualiza-o sem ver.",
+   "on": "Publica o pacote no npm e atualiza-o semver."
+  },
+  {
+   "id": "pt20-reed",
+   "d_edits": -2,
+   "d_hits": 1,
+   "off": "O Lojin com Alt do YouTube está falhando no local hoste.",
+   "on": "O Lojin com Alt do YouTube está falhando no localhost."
+  },
+  {
+   "id": "pt20-eddy",
+   "d_edits": -2,
+   "d_hits": 1,
+   "off": "O Lojin com o Alt do YouTube está falhando no local hoste.",
+   "on": "O Lojin com o Alt do YouTube está falhando no localhost."
+  },
+  {
+   "id": "pt19-luciana",
+   "d_edits": -2,
+   "d_hits": 1,
+   "off": "Configura o cores no middle are do servidor.",
+   "on": "Configura o cores no middleware do servidor."
+  },
+  {
+   "id": "pt18-luciana",
+   "d_edits": -2,
+   "d_hits": 2,
+   "off": "Escreve uma rejex que valida o formato do UID.",
+   "on": "Escreve uma regex que valida o formato do UUID."
+  },
+  {
+   "id": "pt13-luciana",
+   "d_edits": -2,
+   "d_hits": 1,
+   "off": "Migra o banco de SQLite para Postgre SQL usando o Prisma.",
+   "on": "Migra o banco de SQLite para PostgreSQL usando o Prisma."
+  },
+  {
+   "id": "pt12-luciana",
+   "d_edits": -2,
+   "d_hits": 2,
+   "off": "Cria o modelo do Pidantic para validar o pailoade.",
+   "on": "Cria o modelo do Pydantic para validar o payload."
+  },
+  {
+   "id": "pt03-reed",
+   "d_edits": -2,
+   "d_hits": 2,
+   "off": "Dá revase na brancha X de abrir o puro request.",
+   "on": "Dá rebase na branch de abrir o puro request."
+  },
+  {
+   "id": "en04-samantha",
+   "d_edits": -2,
+   "d_hits": 1,
+   "off": "Add a Py test for the fast happy endpoint.",
+   "on": "Add a pytest for the fast happy endpoint."
+  }
+ ],
+ "clips_worse": [],
+ "missed_off": [
+  {
+   "lang": "pt",
+   "term": "branch",
+   "missed": 11,
+   "expected": 12,
+   "written": [
+    {
+     "text": "branche",
+     "n": 4,
+     "clips": [
+      "pt02-eddy",
+      "pt02-flo",
+      "pt02-reed",
+      "pt44-eddy"
+     ]
+    },
+    {
+     "text": "brancha",
+     "n": 3,
+     "clips": [
+      "pt03-luciana",
+      "pt03-eddy",
+      "pt03-reed"
+     ]
+    },
+    {
+     "text": "branja",
+     "n": 1,
+     "clips": [
+      "pt02-luciana"
+     ]
+    },
+    {
+     "text": "Down",
+     "n": 1,
+     "clips": [
+      "pt03-flo"
+     ]
+    },
+    {
+     "text": "saber",
+     "n": 1,
+     "clips": [
+      "pt44-flo"
+     ]
+    },
+    {
+     "text": "marcha",
+     "n": 1,
+     "clips": [
+      "pt44-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "GitHub",
+   "missed": 10,
+   "expected": 12,
+   "written": [
+    {
+     "text": "YouTube",
+     "n": 3,
+     "clips": [
+      "pt20-eddy",
+      "pt20-flo",
+      "pt20-reed"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 2,
+     "clips": [
+      "pt04-eddy",
+      "pt04-flo"
+     ]
+    },
+    {
+     "text": "Rabbi",
+     "n": 1,
+     "clips": [
+      "pt04-luciana"
+     ]
+    },
+    {
+     "text": "tubi",
+     "n": 1,
+     "clips": [
+      "pt04-reed"
+     ]
+    },
+    {
+     "text": "Gitube",
+     "n": 1,
+     "clips": [
+      "pt59-eddy"
+     ]
+    },
+    {
+     "text": "Gitune",
+     "n": 1,
+     "clips": [
+      "pt59-flo"
+     ]
+    },
+    {
+     "text": "Gitume",
+     "n": 1,
+     "clips": [
+      "pt59-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "CI",
+   "missed": 8,
+   "expected": 8,
+   "written": [
+    {
+     "text": "sei",
+     "n": 5,
+     "clips": [
+      "pt02-luciana",
+      "pt02-eddy",
+      "pt02-flo",
+      "pt02-reed",
+      "pt53-luciana"
+     ]
+    },
+    {
+     "text": "C",
+     "n": 2,
+     "clips": [
+      "pt53-eddy",
+      "pt53-reed"
+     ]
+    },
+    {
+     "text": "impress",
+     "n": 1,
+     "clips": [
+      "pt53-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "async",
+   "missed": 8,
+   "expected": 8,
+   "written": [
+    {
+     "text": "asinq",
+     "n": 1,
+     "clips": [
+      "pt15-luciana"
+     ]
+    },
+    {
+     "text": "SNC",
+     "n": 1,
+     "clips": [
+      "pt15-eddy"
+     ]
+    },
+    {
+     "text": "Senke",
+     "n": 1,
+     "clips": [
+      "pt15-flo"
+     ]
+    },
+    {
+     "text": "assinc",
+     "n": 1,
+     "clips": [
+      "pt15-reed"
+     ]
+    },
+    {
+     "text": "zinc",
+     "n": 1,
+     "clips": [
+      "pt16-luciana"
+     ]
+    },
+    {
+     "text": "SINC",
+     "n": 1,
+     "clips": [
+      "pt16-eddy"
+     ]
+    },
+    {
+     "text": "пора",
+     "n": 1,
+     "clips": [
+      "pt16-flo"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt16-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "commit",
+   "missed": 8,
+   "expected": 8,
+   "written": [
+    {
+     "text": "comitê",
+     "n": 3,
+     "clips": [
+      "pt41-eddy",
+      "pt41-flo",
+      "pt41-reed"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 2,
+     "clips": [
+      "pt04-eddy",
+      "pt04-flo"
+     ]
+    },
+    {
+     "text": "cômite",
+     "n": 1,
+     "clips": [
+      "pt04-luciana"
+     ]
+    },
+    {
+     "text": "committe",
+     "n": 1,
+     "clips": [
+      "pt04-reed"
+     ]
+    },
+    {
+     "text": "comite",
+     "n": 1,
+     "clips": [
+      "pt41-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "npm",
+   "missed": 8,
+   "expected": 8,
+   "written": [
+    {
+     "text": "NPM  [case only]",
+     "n": 8,
+     "clips": [
+      "pt24-luciana",
+      "pt24-eddy",
+      "pt24-flo",
+      "pt24-reed",
+      "pt25-luciana",
+      "pt25-eddy",
+      "pt25-flo",
+      "pt25-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "stderr",
+   "missed": 8,
+   "expected": 8,
+   "written": [
+    {
+     "text": "D",
+     "n": 2,
+     "clips": [
+      "pt51-eddy",
+      "pt51-reed"
+     ]
+    },
+    {
+     "text": "xider",
+     "n": 1,
+     "clips": [
+      "pt30-luciana"
+     ]
+    },
+    {
+     "text": "os",
+     "n": 1,
+     "clips": [
+      "pt30-eddy"
+     ]
+    },
+    {
+     "text": "céu",
+     "n": 1,
+     "clips": [
+      "pt30-flo"
+     ]
+    },
+    {
+     "text": "der",
+     "n": 1,
+     "clips": [
+      "pt30-reed"
+     ]
+    },
+    {
+     "text": "nustider",
+     "n": 1,
+     "clips": [
+      "pt51-luciana"
+     ]
+    },
+    {
+     "text": "técnicos",
+     "n": 1,
+     "clips": [
+      "pt51-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Vercel",
+   "missed": 7,
+   "expected": 8,
+   "written": [
+    {
+     "text": "versão",
+     "n": 3,
+     "clips": [
+      "pt34-eddy",
+      "pt34-flo",
+      "pt34-reed"
+     ]
+    },
+    {
+     "text": "cell",
+     "n": 2,
+     "clips": [
+      "pt61-eddy",
+      "pt61-reed"
+     ]
+    },
+    {
+     "text": "cellul",
+     "n": 1,
+     "clips": [
+      "pt61-luciana"
+     ]
+    },
+    {
+     "text": "ourselves",
+     "n": 1,
+     "clips": [
+      "pt61-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "API",
+   "missed": 6,
+   "expected": 8,
+   "written": [
+    {
+     "text": "P",
+     "n": 3,
+     "clips": [
+      "pt06-eddy",
+      "pt06-flo",
+      "pt06-reed"
+     ]
+    },
+    {
+     "text": "SAP",
+     "n": 2,
+     "clips": [
+      "pt58-eddy",
+      "pt58-reed"
+     ]
+    },
+    {
+     "text": "САП",
+     "n": 1,
+     "clips": [
+      "pt58-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Alembic",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "limite",
+     "n": 2,
+     "clips": [
+      "pt38-eddy",
+      "pt38-reed"
+     ]
+    },
+    {
+     "text": "alembic  [case only]",
+     "n": 1,
+     "clips": [
+      "pt38-luciana"
+     ]
+    },
+    {
+     "text": "Alimic",
+     "n": 1,
+     "clips": [
+      "pt38-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "AppKit",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "apliquete",
+     "n": 3,
+     "clips": [
+      "pt62-eddy",
+      "pt62-flo",
+      "pt62-reed"
+     ]
+    },
+    {
+     "text": "kit",
+     "n": 1,
+     "clips": [
+      "pt62-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "CLI",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt54-luciana"
+     ]
+    },
+    {
+     "text": "clima",
+     "n": 1,
+     "clips": [
+      "pt54-eddy"
+     ]
+    },
+    {
+     "text": "azul",
+     "n": 1,
+     "clips": [
+      "pt54-flo"
+     ]
+    },
+    {
+     "text": "clina",
+     "n": 1,
+     "clips": [
+      "pt54-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Cloudflare",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Flare",
+     "n": 2,
+     "clips": [
+      "pt34-luciana",
+      "pt34-flo"
+     ]
+    },
+    {
+     "text": "Fly",
+     "n": 2,
+     "clips": [
+      "pt34-eddy",
+      "pt34-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Cypress",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "presses",
+     "n": 2,
+     "clips": [
+      "pt53-eddy",
+      "pt53-reed"
+     ]
+    },
+    {
+     "text": "saipras",
+     "n": 1,
+     "clips": [
+      "pt53-luciana"
+     ]
+    },
+    {
+     "text": "the",
+     "n": 1,
+     "clips": [
+      "pt53-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Docker",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "blocker",
+     "n": 2,
+     "clips": [
+      "pt07-eddy",
+      "pt07-reed"
+     ]
+    },
+    {
+     "text": "docker  [case only]",
+     "n": 1,
+     "clips": [
+      "pt07-luciana"
+     ]
+    },
+    {
+     "text": "locker",
+     "n": 1,
+     "clips": [
+      "pt07-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Dockerfile",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "bloqueio",
+     "n": 2,
+     "clips": [
+      "pt08-eddy",
+      "pt08-reed"
+     ]
+    },
+    {
+     "text": "Docker",
+     "n": 1,
+     "clips": [
+      "pt08-luciana"
+     ]
+    },
+    {
+     "text": "filho",
+     "n": 1,
+     "clips": [
+      "pt08-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "ESLint",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Lint",
+     "n": 1,
+     "clips": [
+      "pt14-luciana"
+     ]
+    },
+    {
+     "text": "zinch",
+     "n": 1,
+     "clips": [
+      "pt14-eddy"
+     ]
+    },
+    {
+     "text": "linked",
+     "n": 1,
+     "clips": [
+      "pt14-flo"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt14-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "FastAPI",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Fastup",
+     "n": 3,
+     "clips": [
+      "pt11-eddy",
+      "pt11-flo",
+      "pt11-reed"
+     ]
+    },
+    {
+     "text": "AP",
+     "n": 1,
+     "clips": [
+      "pt11-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "GraphQL",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "grapic",
+     "n": 3,
+     "clips": [
+      "pt35-eddy",
+      "pt35-flo",
+      "pt35-reed"
+     ]
+    },
+    {
+     "text": "L",
+     "n": 1,
+     "clips": [
+      "pt35-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "ILIKE",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "que",
+     "n": 2,
+     "clips": [
+      "pt40-luciana",
+      "pt40-eddy"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt40-flo"
+     ]
+    },
+    {
+     "text": "elíquia",
+     "n": 1,
+     "clips": [
+      "pt40-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Kotlin",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "cotlin",
+     "n": 2,
+     "clips": [
+      "pt52-eddy",
+      "pt52-reed"
+     ]
+    },
+    {
+     "text": "Cotlin",
+     "n": 1,
+     "clips": [
+      "pt52-luciana"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt52-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Lambda",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "lambda  [case only]",
+     "n": 2,
+     "clips": [
+      "pt33-luciana",
+      "pt33-reed"
+     ]
+    },
+    {
+     "text": "lâmina",
+     "n": 2,
+     "clips": [
+      "pt33-eddy",
+      "pt33-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "MongoDB",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Mugim",
+     "n": 2,
+     "clips": [
+      "pt57-eddy",
+      "pt57-flo"
+     ]
+    },
+    {
+     "text": "MongoDebe",
+     "n": 1,
+     "clips": [
+      "pt57-luciana"
+     ]
+    },
+    {
+     "text": "Mugodim",
+     "n": 1,
+     "clips": [
+      "pt57-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "MySQL",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Miskill",
+     "n": 2,
+     "clips": [
+      "pt57-eddy",
+      "pt57-flo"
+     ]
+    },
+    {
+     "text": "Misco",
+     "n": 1,
+     "clips": [
+      "pt57-luciana"
+     ]
+    },
+    {
+     "text": "Míski",
+     "n": 1,
+     "clips": [
+      "pt57-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Next.js",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Neste. JS",
+     "n": 2,
+     "clips": [
+      "pt47-eddy",
+      "pt47-reed"
+     ]
+    },
+    {
+     "text": "Next JS",
+     "n": 1,
+     "clips": [
+      "pt47-luciana"
+     ]
+    },
+    {
+     "text": "mestre, JS",
+     "n": 1,
+     "clips": [
+      "pt47-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Nginx",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Jinx",
+     "n": 2,
+     "clips": [
+      "pt10-eddy",
+      "pt10-reed"
+     ]
+    },
+    {
+     "text": "GIMPs",
+     "n": 1,
+     "clips": [
+      "pt10-luciana"
+     ]
+    },
+    {
+     "text": "GIX",
+     "n": 1,
+     "clips": [
+      "pt10-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Node.js",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "log JS",
+     "n": 2,
+     "clips": [
+      "pt46-eddy",
+      "pt46-reed"
+     ]
+    },
+    {
+     "text": "Node JS",
+     "n": 1,
+     "clips": [
+      "pt46-luciana"
+     ]
+    },
+    {
+     "text": "Lodge JS",
+     "n": 1,
+     "clips": [
+      "pt46-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "OAuth",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Alt",
+     "n": 2,
+     "clips": [
+      "pt20-eddy",
+      "pt20-reed"
+     ]
+    },
+    {
+     "text": "lout",
+     "n": 1,
+     "clips": [
+      "pt20-luciana"
+     ]
+    },
+    {
+     "text": "aute",
+     "n": 1,
+     "clips": [
+      "pt20-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Playwright",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "complete",
+     "n": 3,
+     "clips": [
+      "pt31-eddy",
+      "pt31-flo",
+      "pt31-reed"
+     ]
+    },
+    {
+     "text": "Playurity",
+     "n": 1,
+     "clips": [
+      "pt31-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "PostgreSQL",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "grasp",
+     "n": 2,
+     "clips": [
+      "pt13-eddy",
+      "pt13-reed"
+     ]
+    },
+    {
+     "text": "SQL",
+     "n": 1,
+     "clips": [
+      "pt13-luciana"
+     ]
+    },
+    {
+     "text": "grasque",
+     "n": 1,
+     "clips": [
+      "pt13-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Prettier",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Pretier",
+     "n": 1,
+     "clips": [
+      "pt14-luciana"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt14-eddy"
+     ]
+    },
+    {
+     "text": "precier",
+     "n": 1,
+     "clips": [
+      "pt14-flo"
+     ]
+    },
+    {
+     "text": "zinchio",
+     "n": 1,
+     "clips": [
+      "pt14-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Pydantic",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Pidatic",
+     "n": 2,
+     "clips": [
+      "pt12-eddy",
+      "pt12-reed"
+     ]
+    },
+    {
+     "text": "Pidantic",
+     "n": 1,
+     "clips": [
+      "pt12-luciana"
+     ]
+    },
+    {
+     "text": "Pinachic",
+     "n": 1,
+     "clips": [
+      "pt12-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Rails",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "raios",
+     "n": 2,
+     "clips": [
+      "pt69-luciana",
+      "pt69-reed"
+     ]
+    },
+    {
+     "text": "raio",
+     "n": 2,
+     "clips": [
+      "pt69-eddy",
+      "pt69-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Redis",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "registro",
+     "n": 2,
+     "clips": [
+      "pt07-eddy",
+      "pt07-reed"
+     ]
+    },
+    {
+     "text": "redes",
+     "n": 1,
+     "clips": [
+      "pt07-luciana"
+     ]
+    },
+    {
+     "text": "lendis",
+     "n": 1,
+     "clips": [
+      "pt07-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "SwiftUI",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Uai",
+     "n": 1,
+     "clips": [
+      "pt32-luciana"
+     ]
+    },
+    {
+     "text": "i",
+     "n": 1,
+     "clips": [
+      "pt32-eddy"
+     ]
+    },
+    {
+     "text": "Swiftway",
+     "n": 1,
+     "clips": [
+      "pt32-flo"
+     ]
+    },
+    {
+     "text": "2",
+     "n": 1,
+     "clips": [
+      "pt32-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Tailwind",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Taiwan",
+     "n": 3,
+     "clips": [
+      "pt48-eddy",
+      "pt48-flo",
+      "pt48-reed"
+     ]
+    },
+    {
+     "text": "Indy",
+     "n": 1,
+     "clips": [
+      "pt48-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "UUID",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "UID",
+     "n": 1,
+     "clips": [
+      "pt18-luciana"
+     ]
+    },
+    {
+     "text": "widged",
+     "n": 1,
+     "clips": [
+      "pt18-eddy"
+     ]
+    },
+    {
+     "text": "IG",
+     "n": 1,
+     "clips": [
+      "pt18-flo"
+     ]
+    },
+    {
+     "text": "ídolo",
+     "n": 1,
+     "clips": [
+      "pt18-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Vite",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "VIT",
+     "n": 3,
+     "clips": [
+      "pt49-luciana",
+      "pt49-eddy",
+      "pt49-reed"
+     ]
+    },
+    {
+     "text": "VIX",
+     "n": 1,
+     "clips": [
+      "pt49-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Xcode",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Scott",
+     "n": 2,
+     "clips": [
+      "pt32-eddy",
+      "pt32-reed"
+     ]
+    },
+    {
+     "text": "excode",
+     "n": 1,
+     "clips": [
+      "pt32-luciana"
+     ]
+    },
+    {
+     "text": "códigos",
+     "n": 1,
+     "clips": [
+      "pt32-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "artifact",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "artefact",
+     "n": 1,
+     "clips": [
+      "pt67-luciana"
+     ]
+    },
+    {
+     "text": "artifac",
+     "n": 1,
+     "clips": [
+      "pt67-eddy"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt67-flo"
+     ]
+    },
+    {
+     "text": "artifacti",
+     "n": 1,
+     "clips": [
+      "pt67-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "await",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "white",
+     "n": 1,
+     "clips": [
+      "pt16-luciana"
+     ]
+    },
+    {
+     "text": "alight",
+     "n": 1,
+     "clips": [
+      "pt16-eddy"
+     ]
+    },
+    {
+     "text": "оленщи",
+     "n": 1,
+     "clips": [
+      "pt16-flo"
+     ]
+    },
+    {
+     "text": "Sinclair",
+     "n": 1,
+     "clips": [
+      "pt16-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "deadlock",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "aqui",
+     "n": 1,
+     "clips": [
+      "pt22-luciana"
+     ]
+    },
+    {
+     "text": "diadloque",
+     "n": 1,
+     "clips": [
+      "pt22-eddy"
+     ]
+    },
+    {
+     "text": "badloque",
+     "n": 1,
+     "clips": [
+      "pt22-flo"
+     ]
+    },
+    {
+     "text": "diálogo",
+     "n": 1,
+     "clips": [
+      "pt22-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "diff",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "dia",
+     "n": 3,
+     "clips": [
+      "pt41-eddy",
+      "pt41-flo",
+      "pt41-reed"
+     ]
+    },
+    {
+     "text": "GIF",
+     "n": 1,
+     "clips": [
+      "pt41-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "feature flag",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Friaturi flag",
+     "n": 2,
+     "clips": [
+      "pt27-eddy",
+      "pt27-reed"
+     ]
+    },
+    {
+     "text": "Fiaturi flag",
+     "n": 1,
+     "clips": [
+      "pt27-luciana"
+     ]
+    },
+    {
+     "text": "Freature Flags",
+     "n": 1,
+     "clips": [
+      "pt27-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "gRPC",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "GRPC  [case only]",
+     "n": 4,
+     "clips": [
+      "pt36-luciana",
+      "pt36-eddy",
+      "pt36-flo",
+      "pt36-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "lint",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "lente",
+     "n": 3,
+     "clips": [
+      "pt26-eddy",
+      "pt26-flo",
+      "pt26-reed"
+     ]
+    },
+    {
+     "text": "Lynch",
+     "n": 1,
+     "clips": [
+      "pt26-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "linter",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 3,
+     "clips": [
+      "pt65-eddy",
+      "pt65-flo",
+      "pt65-reed"
+     ]
+    },
+    {
+     "text": "Linter  [case only]",
+     "n": 1,
+     "clips": [
+      "pt65-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "middleware",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "midware",
+     "n": 2,
+     "clips": [
+      "pt19-eddy",
+      "pt19-reed"
+     ]
+    },
+    {
+     "text": "are",
+     "n": 1,
+     "clips": [
+      "pt19-luciana"
+     ]
+    },
+    {
+     "text": "e",
+     "n": 1,
+     "clips": [
+      "pt19-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "payload",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "pailoade",
+     "n": 1,
+     "clips": [
+      "pt12-luciana"
+     ]
+    },
+    {
+     "text": "pailage",
+     "n": 1,
+     "clips": [
+      "pt12-eddy"
+     ]
+    },
+    {
+     "text": "pailoge",
+     "n": 1,
+     "clips": [
+      "pt12-flo"
+     ]
+    },
+    {
+     "text": "pailoagem",
+     "n": 1,
+     "clips": [
+      "pt12-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "pipeline",
+   "missed": 4,
+   "expected": 8,
+   "written": [
+    {
+     "text": "pepeline",
+     "n": 1,
+     "clips": [
+      "pt26-flo"
+     ]
+    },
+    {
+     "text": "peperene",
+     "n": 1,
+     "clips": [
+      "pt67-eddy"
+     ]
+    },
+    {
+     "text": "pepelini",
+     "n": 1,
+     "clips": [
+      "pt67-flo"
+     ]
+    },
+    {
+     "text": "Pelene",
+     "n": 1,
+     "clips": [
+      "pt67-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "pnpm",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "PNPM  [case only]",
+     "n": 4,
+     "clips": [
+      "pt25-luciana",
+      "pt25-eddy",
+      "pt25-flo",
+      "pt25-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "pod",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "pódio",
+     "n": 3,
+     "clips": [
+      "pt09-eddy",
+      "pt09-flo",
+      "pt09-reed"
+     ]
+    },
+    {
+     "text": "D",
+     "n": 1,
+     "clips": [
+      "pt09-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "protobuf",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "protobull",
+     "n": 2,
+     "clips": [
+      "pt36-flo",
+      "pt36-reed"
+     ]
+    },
+    {
+     "text": "Protobuff",
+     "n": 1,
+     "clips": [
+      "pt36-luciana"
+     ]
+    },
+    {
+     "text": "protobu",
+     "n": 1,
+     "clips": [
+      "pt36-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "pytest",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "teste",
+     "n": 3,
+     "clips": [
+      "pt11-eddy",
+      "pt11-flo",
+      "pt11-reed"
+     ]
+    },
+    {
+     "text": "test",
+     "n": 1,
+     "clips": [
+      "pt11-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "regex",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "rejex",
+     "n": 3,
+     "clips": [
+      "pt18-luciana",
+      "pt18-eddy",
+      "pt18-reed"
+     ]
+    },
+    {
+     "text": "BGEX",
+     "n": 1,
+     "clips": [
+      "pt18-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "semver",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "servir",
+     "n": 2,
+     "clips": [
+      "pt24-eddy",
+      "pt24-reed"
+     ]
+    },
+    {
+     "text": "ver",
+     "n": 1,
+     "clips": [
+      "pt24-luciana"
+     ]
+    },
+    {
+     "text": "semer",
+     "n": 1,
+     "clips": [
+      "pt24-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "squash",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "quase",
+     "n": 3,
+     "clips": [
+      "pt42-eddy",
+      "pt42-flo",
+      "pt42-reed"
+     ]
+    },
+    {
+     "text": "Fascoas",
+     "n": 1,
+     "clips": [
+      "pt42-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "stdin",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "in",
+     "n": 1,
+     "clips": [
+      "pt63-luciana"
+     ]
+    },
+    {
+     "text": "string",
+     "n": 1,
+     "clips": [
+      "pt63-eddy"
+     ]
+    },
+    {
+     "text": "Legas",
+     "n": 1,
+     "clips": [
+      "pt63-flo"
+     ]
+    },
+    {
+     "text": "G",
+     "n": 1,
+     "clips": [
+      "pt63-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "stdout",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "doce",
+     "n": 1,
+     "clips": [
+      "pt51-luciana"
+     ]
+    },
+    {
+     "text": "douche",
+     "n": 1,
+     "clips": [
+      "pt51-eddy"
+     ]
+    },
+    {
+     "text": "bote",
+     "n": 1,
+     "clips": [
+      "pt51-flo"
+     ]
+    },
+    {
+     "text": "doute",
+     "n": 1,
+     "clips": [
+      "pt51-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "upstream",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "estreão",
+     "n": 2,
+     "clips": [
+      "pt55-eddy",
+      "pt55-reed"
+     ]
+    },
+    {
+     "text": "pistreu",
+     "n": 1,
+     "clips": [
+      "pt55-luciana"
+     ]
+    },
+    {
+     "text": "estreno",
+     "n": 1,
+     "clips": [
+      "pt55-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "worktree",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Osc3",
+     "n": 1,
+     "clips": [
+      "pt44-luciana"
+     ]
+    },
+    {
+     "text": "orquitray",
+     "n": 1,
+     "clips": [
+      "pt44-eddy"
+     ]
+    },
+    {
+     "text": "orquidra",
+     "n": 1,
+     "clips": [
+      "pt44-flo"
+     ]
+    },
+    {
+     "text": "orquitrei",
+     "n": 1,
+     "clips": [
+      "pt44-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Ansible",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "ansible  [case only]",
+     "n": 1,
+     "clips": [
+      "pt60-eddy"
+     ]
+    },
+    {
+     "text": "me",
+     "n": 1,
+     "clips": [
+      "pt60-flo"
+     ]
+    },
+    {
+     "text": "ancibly",
+     "n": 1,
+     "clips": [
+      "pt60-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Azure",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "e",
+     "n": 2,
+     "clips": [
+      "pt54-eddy",
+      "pt54-reed"
+     ]
+    },
+    {
+     "text": "pé",
+     "n": 1,
+     "clips": [
+      "pt54-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Bitbucket",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Meetbooket",
+     "n": 1,
+     "clips": [
+      "pt59-eddy"
+     ]
+    },
+    {
+     "text": "Metimokichi",
+     "n": 1,
+     "clips": [
+      "pt59-flo"
+     ]
+    },
+    {
+     "text": "Bitbooket",
+     "n": 1,
+     "clips": [
+      "pt59-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "CORS",
+   "missed": 3,
+   "expected": 8,
+   "written": [
+    {
+     "text": "cores",
+     "n": 2,
+     "clips": [
+      "pt19-luciana",
+      "pt66-luciana"
+     ]
+    },
+    {
+     "text": "ORS",
+     "n": 1,
+     "clips": [
+      "pt19-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "GitLab",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "leb",
+     "n": 1,
+     "clips": [
+      "pt50-luciana"
+     ]
+    },
+    {
+     "text": "ojitlami",
+     "n": 1,
+     "clips": [
+      "pt50-flo"
+     ]
+    },
+    {
+     "text": "jetlab",
+     "n": 1,
+     "clips": [
+      "pt50-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Heroku",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "cu",
+     "n": 1,
+     "clips": [
+      "pt46-eddy"
+     ]
+    },
+    {
+     "text": "loco",
+     "n": 1,
+     "clips": [
+      "pt46-flo"
+     ]
+    },
+    {
+     "text": "locu",
+     "n": 1,
+     "clips": [
+      "pt46-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Netlify",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "free",
+     "n": 2,
+     "clips": [
+      "pt61-eddy",
+      "pt61-flo"
+     ]
+    },
+    {
+     "text": "seachonitrifi",
+     "n": 1,
+     "clips": [
+      "pt61-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "SQLite",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Sclitch",
+     "n": 1,
+     "clips": [
+      "pt13-eddy"
+     ]
+    },
+    {
+     "text": "script",
+     "n": 1,
+     "clips": [
+      "pt13-flo"
+     ]
+    },
+    {
+     "text": "sclitch",
+     "n": 1,
+     "clips": [
+      "pt13-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Supabase",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "supabase  [case only]",
+     "n": 2,
+     "clips": [
+      "pt39-eddy",
+      "pt39-reed"
+     ]
+    },
+    {
+     "text": "base",
+     "n": 1,
+     "clips": [
+      "pt39-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Terraform",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "terraforme",
+     "n": 2,
+     "clips": [
+      "pt45-eddy",
+      "pt45-reed"
+     ]
+    },
+    {
+     "text": "forma",
+     "n": 1,
+     "clips": [
+      "pt45-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "TypeScript",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "script",
+     "n": 3,
+     "clips": [
+      "pt15-eddy",
+      "pt15-flo",
+      "pt15-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "checkout",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "coach",
+     "n": 2,
+     "clips": [
+      "pt43-eddy",
+      "pt43-reed"
+     ]
+    },
+    {
+     "text": "coaching",
+     "n": 1,
+     "clips": [
+      "pt43-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "cron",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Macron",
+     "n": 1,
+     "clips": [
+      "pt23-eddy"
+     ]
+    },
+    {
+     "text": "cronco",
+     "n": 1,
+     "clips": [
+      "pt23-flo"
+     ]
+    },
+    {
+     "text": "pronto",
+     "n": 1,
+     "clips": [
+      "pt23-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "localhost",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "hoste",
+     "n": 2,
+     "clips": [
+      "pt20-eddy",
+      "pt20-reed"
+     ]
+    },
+    {
+     "text": "noxy",
+     "n": 1,
+     "clips": [
+      "pt20-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "merge",
+   "missed": 3,
+   "expected": 12,
+   "written": [
+    {
+     "text": "Merge  [case only]",
+     "n": 2,
+     "clips": [
+      "pt53-eddy",
+      "pt53-reed"
+     ]
+    },
+    {
+     "text": "bummergy",
+     "n": 1,
+     "clips": [
+      "pt53-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "pull request",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "pulo request",
+     "n": 1,
+     "clips": [
+      "pt03-luciana"
+     ]
+    },
+    {
+     "text": "diabriu pożypkę",
+     "n": 1,
+     "clips": [
+      "pt03-flo"
+     ]
+    },
+    {
+     "text": "puro request",
+     "n": 1,
+     "clips": [
+      "pt03-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "refactor",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "refractor",
+     "n": 1,
+     "clips": [
+      "pt17-eddy"
+     ]
+    },
+    {
+     "text": "reflactor",
+     "n": 1,
+     "clips": [
+      "pt17-flo"
+     ]
+    },
+    {
+     "text": "reflector",
+     "n": 1,
+     "clips": [
+      "pt17-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "submodule",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "submodulo",
+     "n": 3,
+     "clips": [
+      "pt43-eddy",
+      "pt43-flo",
+      "pt43-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "API",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "QLAPI",
+     "n": 1,
+     "clips": [
+      "en08-samantha"
+     ]
+    },
+    {
+     "text": "PI",
+     "n": 1,
+     "clips": [
+      "en08-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "API",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "es04-eddy"
+     ]
+    },
+    {
+     "text": "website",
+     "n": 1,
+     "clips": [
+      "es04-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "CI",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "C",
+     "n": 2,
+     "clips": [
+      "es02-eddy",
+      "es02-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "CORS",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "cores",
+     "n": 2,
+     "clips": [
+      "en06-samantha",
+      "en06-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Django",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Bjango",
+     "n": 1,
+     "clips": [
+      "pt56-luciana"
+     ]
+    },
+    {
+     "text": "Diabo",
+     "n": 1,
+     "clips": [
+      "pt56-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "ESLint",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "Slint",
+     "n": 1,
+     "clips": [
+      "en11-samantha"
+     ]
+    },
+    {
+     "text": "excellent",
+     "n": 1,
+     "clips": [
+      "en11-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "FastAPI",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "happy",
+     "n": 1,
+     "clips": [
+      "en04-samantha"
+     ]
+    },
+    {
+     "text": "Fistopi",
+     "n": 1,
+     "clips": [
+      "en04-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "GitHub",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "too",
+     "n": 1,
+     "clips": [
+      "es08-eddy"
+     ]
+    },
+    {
+     "text": "two",
+     "n": 1,
+     "clips": [
+      "es08-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "GraphQL",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "graph",
+     "n": 1,
+     "clips": [
+      "en08-samantha"
+     ]
+    },
+    {
+     "text": "graphically",
+     "n": 1,
+     "clips": [
+      "en08-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "Next.js",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "next JS",
+     "n": 2,
+     "clips": [
+      "en14-samantha",
+      "en14-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "PR",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "verre",
+     "n": 1,
+     "clips": [
+      "es01-eddy"
+     ]
+    },
+    {
+     "text": "may",
+     "n": 1,
+     "clips": [
+      "es01-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "Prettier",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "prettier  [case only]",
+     "n": 2,
+     "clips": [
+      "en11-samantha",
+      "en11-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Prisma",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "prisma  [case only]",
+     "n": 2,
+     "clips": [
+      "pt13-flo",
+      "pt13-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "Vercel",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "Versal",
+     "n": 2,
+     "clips": [
+      "en14-samantha",
+      "en14-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "async",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 2,
+     "clips": [
+      "es07-eddy",
+      "es07-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "await",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "que",
+     "n": 2,
+     "clips": [
+      "es07-eddy",
+      "es07-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "branch",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "branche",
+     "n": 2,
+     "clips": [
+      "es02-eddy",
+      "es02-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "localhost",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "localhist",
+     "n": 1,
+     "clips": [
+      "en10-samantha"
+     ]
+    },
+    {
+     "text": "localist",
+     "n": 1,
+     "clips": [
+      "en10-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "merge",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "verge",
+     "n": 2,
+     "clips": [
+      "es02-eddy",
+      "es02-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "merge request",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "merge recuesti",
+     "n": 1,
+     "clips": [
+      "pt50-luciana"
+     ]
+    },
+    {
+     "text": "Abreu mergy",
+     "n": 1,
+     "clips": [
+      "pt50-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "monorepo",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "repo",
+     "n": 1,
+     "clips": [
+      "pt25-flo"
+     ]
+    },
+    {
+     "text": "monorempo",
+     "n": 1,
+     "clips": [
+      "pt25-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "monorepo",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "Monorepo  [case only]",
+     "n": 2,
+     "clips": [
+      "en15-samantha",
+      "en15-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "pytest",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "test",
+     "n": 1,
+     "clips": [
+      "en04-samantha"
+     ]
+    },
+    {
+     "text": "python",
+     "n": 1,
+     "clips": [
+      "en04-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "rebase",
+   "missed": 2,
+   "expected": 8,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt03-flo"
+     ]
+    },
+    {
+     "text": "revase",
+     "n": 1,
+     "clips": [
+      "pt03-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "rebase",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "Rebase  [case only]",
+     "n": 2,
+     "clips": [
+      "en02-samantha",
+      "en02-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "staging",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "Starting",
+     "n": 1,
+     "clips": [
+      "es03-eddy"
+     ]
+    },
+    {
+     "text": "in",
+     "n": 1,
+     "clips": [
+      "es03-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "AWS",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "Oz",
+     "n": 1,
+     "clips": [
+      "en09-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "CSV",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "ECSV",
+     "n": 1,
+     "clips": [
+      "pt37-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "GRDB",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "GRDM",
+     "n": 1,
+     "clips": [
+      "pt62-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "HTTP",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "OHTTP",
+     "n": 1,
+     "clips": [
+      "pt66-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "JSON",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "a",
+     "n": 1,
+     "clips": [
+      "es04-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "JavaScript",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "в",
+     "n": 1,
+     "clips": [
+      "pt58-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Jenkins",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Jenquins",
+     "n": 1,
+     "clips": [
+      "pt26-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "PR",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "perry",
+     "n": 1,
+     "clips": [
+      "pt01-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "S3",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "LS3",
+     "n": 1,
+     "clips": [
+      "pt28-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "UUID",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "wood",
+     "n": 1,
+     "clips": [
+      "en07-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "YAML",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "EYAML",
+     "n": 1,
+     "clips": [
+      "pt37-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "async",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "a",
+     "n": 1,
+     "clips": [
+      "en12-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "await",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "and",
+     "n": 1,
+     "clips": [
+      "en12-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "breakpoint",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "arquip",
+     "n": 1,
+     "clips": [
+      "pt21-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "commit",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "committee",
+     "n": 1,
+     "clips": [
+      "es08-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "middleware",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "lugar",
+     "n": 1,
+     "clips": [
+      "es06-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "pod",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "pop",
+     "n": 1,
+     "clips": [
+      "es05-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "regex",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "rejects",
+     "n": 1,
+     "clips": [
+      "en07-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "staging",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt05-flo"
+     ]
+    }
+   ]
+  }
+ ],
+ "missed_on": [
+  {
+   "lang": "pt",
+   "term": "GitHub",
+   "missed": 10,
+   "expected": 12,
+   "written": [
+    {
+     "text": "YouTube",
+     "n": 3,
+     "clips": [
+      "pt20-eddy",
+      "pt20-flo",
+      "pt20-reed"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 2,
+     "clips": [
+      "pt04-eddy",
+      "pt04-flo"
+     ]
+    },
+    {
+     "text": "Rabbi",
+     "n": 1,
+     "clips": [
+      "pt04-luciana"
+     ]
+    },
+    {
+     "text": "tubi",
+     "n": 1,
+     "clips": [
+      "pt04-reed"
+     ]
+    },
+    {
+     "text": "Gitube",
+     "n": 1,
+     "clips": [
+      "pt59-eddy"
+     ]
+    },
+    {
+     "text": "Gitune",
+     "n": 1,
+     "clips": [
+      "pt59-flo"
+     ]
+    },
+    {
+     "text": "Gitume",
+     "n": 1,
+     "clips": [
+      "pt59-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "branch",
+   "missed": 9,
+   "expected": 12,
+   "written": [
+    {
+     "text": "branche",
+     "n": 4,
+     "clips": [
+      "pt02-eddy",
+      "pt02-flo",
+      "pt02-reed",
+      "pt44-eddy"
+     ]
+    },
+    {
+     "text": "branja",
+     "n": 1,
+     "clips": [
+      "pt02-luciana"
+     ]
+    },
+    {
+     "text": "brancha",
+     "n": 1,
+     "clips": [
+      "pt03-luciana"
+     ]
+    },
+    {
+     "text": "Down",
+     "n": 1,
+     "clips": [
+      "pt03-flo"
+     ]
+    },
+    {
+     "text": "saber",
+     "n": 1,
+     "clips": [
+      "pt44-flo"
+     ]
+    },
+    {
+     "text": "marcha",
+     "n": 1,
+     "clips": [
+      "pt44-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "CI",
+   "missed": 8,
+   "expected": 8,
+   "written": [
+    {
+     "text": "sei",
+     "n": 5,
+     "clips": [
+      "pt02-luciana",
+      "pt02-eddy",
+      "pt02-flo",
+      "pt02-reed",
+      "pt53-luciana"
+     ]
+    },
+    {
+     "text": "C",
+     "n": 2,
+     "clips": [
+      "pt53-eddy",
+      "pt53-reed"
+     ]
+    },
+    {
+     "text": "impress",
+     "n": 1,
+     "clips": [
+      "pt53-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "async",
+   "missed": 8,
+   "expected": 8,
+   "written": [
+    {
+     "text": "asinq",
+     "n": 1,
+     "clips": [
+      "pt15-luciana"
+     ]
+    },
+    {
+     "text": "SNC",
+     "n": 1,
+     "clips": [
+      "pt15-eddy"
+     ]
+    },
+    {
+     "text": "Senke",
+     "n": 1,
+     "clips": [
+      "pt15-flo"
+     ]
+    },
+    {
+     "text": "assinc",
+     "n": 1,
+     "clips": [
+      "pt15-reed"
+     ]
+    },
+    {
+     "text": "zinc",
+     "n": 1,
+     "clips": [
+      "pt16-luciana"
+     ]
+    },
+    {
+     "text": "SINC",
+     "n": 1,
+     "clips": [
+      "pt16-eddy"
+     ]
+    },
+    {
+     "text": "пора",
+     "n": 1,
+     "clips": [
+      "pt16-flo"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt16-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "commit",
+   "missed": 8,
+   "expected": 8,
+   "written": [
+    {
+     "text": "comitê",
+     "n": 3,
+     "clips": [
+      "pt41-eddy",
+      "pt41-flo",
+      "pt41-reed"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 2,
+     "clips": [
+      "pt04-eddy",
+      "pt04-flo"
+     ]
+    },
+    {
+     "text": "cômite",
+     "n": 1,
+     "clips": [
+      "pt04-luciana"
+     ]
+    },
+    {
+     "text": "committe",
+     "n": 1,
+     "clips": [
+      "pt04-reed"
+     ]
+    },
+    {
+     "text": "comite",
+     "n": 1,
+     "clips": [
+      "pt41-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "stderr",
+   "missed": 8,
+   "expected": 8,
+   "written": [
+    {
+     "text": "D",
+     "n": 2,
+     "clips": [
+      "pt51-eddy",
+      "pt51-reed"
+     ]
+    },
+    {
+     "text": "xider",
+     "n": 1,
+     "clips": [
+      "pt30-luciana"
+     ]
+    },
+    {
+     "text": "os",
+     "n": 1,
+     "clips": [
+      "pt30-eddy"
+     ]
+    },
+    {
+     "text": "céu",
+     "n": 1,
+     "clips": [
+      "pt30-flo"
+     ]
+    },
+    {
+     "text": "der",
+     "n": 1,
+     "clips": [
+      "pt30-reed"
+     ]
+    },
+    {
+     "text": "nustider",
+     "n": 1,
+     "clips": [
+      "pt51-luciana"
+     ]
+    },
+    {
+     "text": "técnicos",
+     "n": 1,
+     "clips": [
+      "pt51-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Vercel",
+   "missed": 7,
+   "expected": 8,
+   "written": [
+    {
+     "text": "versão",
+     "n": 3,
+     "clips": [
+      "pt34-eddy",
+      "pt34-flo",
+      "pt34-reed"
+     ]
+    },
+    {
+     "text": "cell",
+     "n": 2,
+     "clips": [
+      "pt61-eddy",
+      "pt61-reed"
+     ]
+    },
+    {
+     "text": "cellul",
+     "n": 1,
+     "clips": [
+      "pt61-luciana"
+     ]
+    },
+    {
+     "text": "ourselves",
+     "n": 1,
+     "clips": [
+      "pt61-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "API",
+   "missed": 6,
+   "expected": 8,
+   "written": [
+    {
+     "text": "P",
+     "n": 3,
+     "clips": [
+      "pt06-eddy",
+      "pt06-flo",
+      "pt06-reed"
+     ]
+    },
+    {
+     "text": "SAP",
+     "n": 2,
+     "clips": [
+      "pt58-eddy",
+      "pt58-reed"
+     ]
+    },
+    {
+     "text": "САП",
+     "n": 1,
+     "clips": [
+      "pt58-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Alembic",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "limite",
+     "n": 2,
+     "clips": [
+      "pt38-eddy",
+      "pt38-reed"
+     ]
+    },
+    {
+     "text": "alembic  [case only]",
+     "n": 1,
+     "clips": [
+      "pt38-luciana"
+     ]
+    },
+    {
+     "text": "Alimic",
+     "n": 1,
+     "clips": [
+      "pt38-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "CLI",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt54-luciana"
+     ]
+    },
+    {
+     "text": "clima",
+     "n": 1,
+     "clips": [
+      "pt54-eddy"
+     ]
+    },
+    {
+     "text": "azul",
+     "n": 1,
+     "clips": [
+      "pt54-flo"
+     ]
+    },
+    {
+     "text": "clina",
+     "n": 1,
+     "clips": [
+      "pt54-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Cypress",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "presses",
+     "n": 2,
+     "clips": [
+      "pt53-eddy",
+      "pt53-reed"
+     ]
+    },
+    {
+     "text": "saipras",
+     "n": 1,
+     "clips": [
+      "pt53-luciana"
+     ]
+    },
+    {
+     "text": "the",
+     "n": 1,
+     "clips": [
+      "pt53-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Docker",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "blocker",
+     "n": 2,
+     "clips": [
+      "pt07-eddy",
+      "pt07-reed"
+     ]
+    },
+    {
+     "text": "docker  [case only]",
+     "n": 1,
+     "clips": [
+      "pt07-luciana"
+     ]
+    },
+    {
+     "text": "locker",
+     "n": 1,
+     "clips": [
+      "pt07-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "ESLint",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Lint",
+     "n": 1,
+     "clips": [
+      "pt14-luciana"
+     ]
+    },
+    {
+     "text": "zinch",
+     "n": 1,
+     "clips": [
+      "pt14-eddy"
+     ]
+    },
+    {
+     "text": "linked",
+     "n": 1,
+     "clips": [
+      "pt14-flo"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt14-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "FastAPI",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Fastup",
+     "n": 3,
+     "clips": [
+      "pt11-eddy",
+      "pt11-flo",
+      "pt11-reed"
+     ]
+    },
+    {
+     "text": "AP",
+     "n": 1,
+     "clips": [
+      "pt11-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "GraphQL",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "grapic",
+     "n": 3,
+     "clips": [
+      "pt35-eddy",
+      "pt35-flo",
+      "pt35-reed"
+     ]
+    },
+    {
+     "text": "L",
+     "n": 1,
+     "clips": [
+      "pt35-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "ILIKE",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "que",
+     "n": 2,
+     "clips": [
+      "pt40-luciana",
+      "pt40-eddy"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt40-flo"
+     ]
+    },
+    {
+     "text": "elíquia",
+     "n": 1,
+     "clips": [
+      "pt40-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Lambda",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "lambda  [case only]",
+     "n": 2,
+     "clips": [
+      "pt33-luciana",
+      "pt33-reed"
+     ]
+    },
+    {
+     "text": "lâmina",
+     "n": 2,
+     "clips": [
+      "pt33-eddy",
+      "pt33-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "MySQL",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Miskill",
+     "n": 2,
+     "clips": [
+      "pt57-eddy",
+      "pt57-flo"
+     ]
+    },
+    {
+     "text": "Misco",
+     "n": 1,
+     "clips": [
+      "pt57-luciana"
+     ]
+    },
+    {
+     "text": "Míski",
+     "n": 1,
+     "clips": [
+      "pt57-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Nginx",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Jinx",
+     "n": 2,
+     "clips": [
+      "pt10-eddy",
+      "pt10-reed"
+     ]
+    },
+    {
+     "text": "GIMPs",
+     "n": 1,
+     "clips": [
+      "pt10-luciana"
+     ]
+    },
+    {
+     "text": "GIX",
+     "n": 1,
+     "clips": [
+      "pt10-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "OAuth",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Alt",
+     "n": 2,
+     "clips": [
+      "pt20-eddy",
+      "pt20-reed"
+     ]
+    },
+    {
+     "text": "lout",
+     "n": 1,
+     "clips": [
+      "pt20-luciana"
+     ]
+    },
+    {
+     "text": "aute",
+     "n": 1,
+     "clips": [
+      "pt20-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Playwright",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "complete",
+     "n": 3,
+     "clips": [
+      "pt31-eddy",
+      "pt31-flo",
+      "pt31-reed"
+     ]
+    },
+    {
+     "text": "Playurity",
+     "n": 1,
+     "clips": [
+      "pt31-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Rails",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "raios",
+     "n": 2,
+     "clips": [
+      "pt69-luciana",
+      "pt69-reed"
+     ]
+    },
+    {
+     "text": "raio",
+     "n": 2,
+     "clips": [
+      "pt69-eddy",
+      "pt69-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Redis",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "registro",
+     "n": 2,
+     "clips": [
+      "pt07-eddy",
+      "pt07-reed"
+     ]
+    },
+    {
+     "text": "redes",
+     "n": 1,
+     "clips": [
+      "pt07-luciana"
+     ]
+    },
+    {
+     "text": "lendis",
+     "n": 1,
+     "clips": [
+      "pt07-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "SwiftUI",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Uai",
+     "n": 1,
+     "clips": [
+      "pt32-luciana"
+     ]
+    },
+    {
+     "text": "i",
+     "n": 1,
+     "clips": [
+      "pt32-eddy"
+     ]
+    },
+    {
+     "text": "Swiftway",
+     "n": 1,
+     "clips": [
+      "pt32-flo"
+     ]
+    },
+    {
+     "text": "2",
+     "n": 1,
+     "clips": [
+      "pt32-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Tailwind",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Taiwan",
+     "n": 3,
+     "clips": [
+      "pt48-eddy",
+      "pt48-flo",
+      "pt48-reed"
+     ]
+    },
+    {
+     "text": "Indy",
+     "n": 1,
+     "clips": [
+      "pt48-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "await",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "white",
+     "n": 1,
+     "clips": [
+      "pt16-luciana"
+     ]
+    },
+    {
+     "text": "alight",
+     "n": 1,
+     "clips": [
+      "pt16-eddy"
+     ]
+    },
+    {
+     "text": "оленщи",
+     "n": 1,
+     "clips": [
+      "pt16-flo"
+     ]
+    },
+    {
+     "text": "Sinclair",
+     "n": 1,
+     "clips": [
+      "pt16-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "deadlock",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "aqui",
+     "n": 1,
+     "clips": [
+      "pt22-luciana"
+     ]
+    },
+    {
+     "text": "diadloque",
+     "n": 1,
+     "clips": [
+      "pt22-eddy"
+     ]
+    },
+    {
+     "text": "badloque",
+     "n": 1,
+     "clips": [
+      "pt22-flo"
+     ]
+    },
+    {
+     "text": "diálogo",
+     "n": 1,
+     "clips": [
+      "pt22-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "diff",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "dia",
+     "n": 3,
+     "clips": [
+      "pt41-eddy",
+      "pt41-flo",
+      "pt41-reed"
+     ]
+    },
+    {
+     "text": "GIF",
+     "n": 1,
+     "clips": [
+      "pt41-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "lint",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "lente",
+     "n": 3,
+     "clips": [
+      "pt26-eddy",
+      "pt26-flo",
+      "pt26-reed"
+     ]
+    },
+    {
+     "text": "Lynch",
+     "n": 1,
+     "clips": [
+      "pt26-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "linter",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 3,
+     "clips": [
+      "pt65-eddy",
+      "pt65-flo",
+      "pt65-reed"
+     ]
+    },
+    {
+     "text": "Linter  [case only]",
+     "n": 1,
+     "clips": [
+      "pt65-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "pod",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "pódio",
+     "n": 3,
+     "clips": [
+      "pt09-eddy",
+      "pt09-flo",
+      "pt09-reed"
+     ]
+    },
+    {
+     "text": "D",
+     "n": 1,
+     "clips": [
+      "pt09-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "pytest",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "teste",
+     "n": 3,
+     "clips": [
+      "pt11-eddy",
+      "pt11-flo",
+      "pt11-reed"
+     ]
+    },
+    {
+     "text": "test",
+     "n": 1,
+     "clips": [
+      "pt11-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "squash",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "quase",
+     "n": 3,
+     "clips": [
+      "pt42-eddy",
+      "pt42-flo",
+      "pt42-reed"
+     ]
+    },
+    {
+     "text": "Fascoas",
+     "n": 1,
+     "clips": [
+      "pt42-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "stdin",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "in",
+     "n": 1,
+     "clips": [
+      "pt63-luciana"
+     ]
+    },
+    {
+     "text": "string",
+     "n": 1,
+     "clips": [
+      "pt63-eddy"
+     ]
+    },
+    {
+     "text": "Legas",
+     "n": 1,
+     "clips": [
+      "pt63-flo"
+     ]
+    },
+    {
+     "text": "G",
+     "n": 1,
+     "clips": [
+      "pt63-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "stdout",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "doce",
+     "n": 1,
+     "clips": [
+      "pt51-luciana"
+     ]
+    },
+    {
+     "text": "douche",
+     "n": 1,
+     "clips": [
+      "pt51-eddy"
+     ]
+    },
+    {
+     "text": "bote",
+     "n": 1,
+     "clips": [
+      "pt51-flo"
+     ]
+    },
+    {
+     "text": "doute",
+     "n": 1,
+     "clips": [
+      "pt51-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "upstream",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "estreão",
+     "n": 2,
+     "clips": [
+      "pt55-eddy",
+      "pt55-reed"
+     ]
+    },
+    {
+     "text": "pistreu",
+     "n": 1,
+     "clips": [
+      "pt55-luciana"
+     ]
+    },
+    {
+     "text": "estreno",
+     "n": 1,
+     "clips": [
+      "pt55-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "worktree",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Osc3",
+     "n": 1,
+     "clips": [
+      "pt44-luciana"
+     ]
+    },
+    {
+     "text": "orquitray",
+     "n": 1,
+     "clips": [
+      "pt44-eddy"
+     ]
+    },
+    {
+     "text": "orquidra",
+     "n": 1,
+     "clips": [
+      "pt44-flo"
+     ]
+    },
+    {
+     "text": "orquitrei",
+     "n": 1,
+     "clips": [
+      "pt44-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "AppKit",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "apliquete",
+     "n": 3,
+     "clips": [
+      "pt62-eddy",
+      "pt62-flo",
+      "pt62-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Azure",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "e",
+     "n": 2,
+     "clips": [
+      "pt54-eddy",
+      "pt54-reed"
+     ]
+    },
+    {
+     "text": "pé",
+     "n": 1,
+     "clips": [
+      "pt54-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "CORS",
+   "missed": 3,
+   "expected": 8,
+   "written": [
+    {
+     "text": "cores",
+     "n": 2,
+     "clips": [
+      "pt19-luciana",
+      "pt66-luciana"
+     ]
+    },
+    {
+     "text": "ORS",
+     "n": 1,
+     "clips": [
+      "pt19-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Dockerfile",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "bloqueio",
+     "n": 2,
+     "clips": [
+      "pt08-eddy",
+      "pt08-reed"
+     ]
+    },
+    {
+     "text": "filho",
+     "n": 1,
+     "clips": [
+      "pt08-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "GitLab",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "leb",
+     "n": 1,
+     "clips": [
+      "pt50-luciana"
+     ]
+    },
+    {
+     "text": "ojitlami",
+     "n": 1,
+     "clips": [
+      "pt50-flo"
+     ]
+    },
+    {
+     "text": "jetlab",
+     "n": 1,
+     "clips": [
+      "pt50-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Heroku",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "cu",
+     "n": 1,
+     "clips": [
+      "pt46-eddy"
+     ]
+    },
+    {
+     "text": "loco",
+     "n": 1,
+     "clips": [
+      "pt46-flo"
+     ]
+    },
+    {
+     "text": "locu",
+     "n": 1,
+     "clips": [
+      "pt46-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "MongoDB",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Mugim",
+     "n": 2,
+     "clips": [
+      "pt57-eddy",
+      "pt57-flo"
+     ]
+    },
+    {
+     "text": "Mugodim",
+     "n": 1,
+     "clips": [
+      "pt57-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Netlify",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "free",
+     "n": 2,
+     "clips": [
+      "pt61-eddy",
+      "pt61-flo"
+     ]
+    },
+    {
+     "text": "seachonitrifi",
+     "n": 1,
+     "clips": [
+      "pt61-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Next.js",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Neste. JS",
+     "n": 2,
+     "clips": [
+      "pt47-eddy",
+      "pt47-reed"
+     ]
+    },
+    {
+     "text": "mestre, JS",
+     "n": 1,
+     "clips": [
+      "pt47-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Node.js",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "log JS",
+     "n": 2,
+     "clips": [
+      "pt46-eddy",
+      "pt46-reed"
+     ]
+    },
+    {
+     "text": "Lodge JS",
+     "n": 1,
+     "clips": [
+      "pt46-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "PostgreSQL",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "grasp",
+     "n": 2,
+     "clips": [
+      "pt13-eddy",
+      "pt13-reed"
+     ]
+    },
+    {
+     "text": "grasque",
+     "n": 1,
+     "clips": [
+      "pt13-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "SQLite",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Sclitch",
+     "n": 1,
+     "clips": [
+      "pt13-eddy"
+     ]
+    },
+    {
+     "text": "script",
+     "n": 1,
+     "clips": [
+      "pt13-flo"
+     ]
+    },
+    {
+     "text": "sclitch",
+     "n": 1,
+     "clips": [
+      "pt13-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "TypeScript",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "script",
+     "n": 3,
+     "clips": [
+      "pt15-eddy",
+      "pt15-flo",
+      "pt15-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "UUID",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "widged",
+     "n": 1,
+     "clips": [
+      "pt18-eddy"
+     ]
+    },
+    {
+     "text": "IG",
+     "n": 1,
+     "clips": [
+      "pt18-flo"
+     ]
+    },
+    {
+     "text": "ídolo",
+     "n": 1,
+     "clips": [
+      "pt18-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Xcode",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Scott",
+     "n": 2,
+     "clips": [
+      "pt32-eddy",
+      "pt32-reed"
+     ]
+    },
+    {
+     "text": "códigos",
+     "n": 1,
+     "clips": [
+      "pt32-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "checkout",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "coach",
+     "n": 2,
+     "clips": [
+      "pt43-eddy",
+      "pt43-reed"
+     ]
+    },
+    {
+     "text": "coaching",
+     "n": 1,
+     "clips": [
+      "pt43-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "cron",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Macron",
+     "n": 1,
+     "clips": [
+      "pt23-eddy"
+     ]
+    },
+    {
+     "text": "cronco",
+     "n": 1,
+     "clips": [
+      "pt23-flo"
+     ]
+    },
+    {
+     "text": "pronto",
+     "n": 1,
+     "clips": [
+      "pt23-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "merge",
+   "missed": 3,
+   "expected": 12,
+   "written": [
+    {
+     "text": "Merge  [case only]",
+     "n": 2,
+     "clips": [
+      "pt53-eddy",
+      "pt53-reed"
+     ]
+    },
+    {
+     "text": "bummergy",
+     "n": 1,
+     "clips": [
+      "pt53-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "middleware",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "midware",
+     "n": 2,
+     "clips": [
+      "pt19-eddy",
+      "pt19-reed"
+     ]
+    },
+    {
+     "text": "e",
+     "n": 1,
+     "clips": [
+      "pt19-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "payload",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "pailage",
+     "n": 1,
+     "clips": [
+      "pt12-eddy"
+     ]
+    },
+    {
+     "text": "pailoge",
+     "n": 1,
+     "clips": [
+      "pt12-flo"
+     ]
+    },
+    {
+     "text": "pailoagem",
+     "n": 1,
+     "clips": [
+      "pt12-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "API",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "QLAPI",
+     "n": 1,
+     "clips": [
+      "en08-samantha"
+     ]
+    },
+    {
+     "text": "PI",
+     "n": 1,
+     "clips": [
+      "en08-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "API",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "es04-eddy"
+     ]
+    },
+    {
+     "text": "website",
+     "n": 1,
+     "clips": [
+      "es04-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Ansible",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "me",
+     "n": 1,
+     "clips": [
+      "pt60-flo"
+     ]
+    },
+    {
+     "text": "ancibly",
+     "n": 1,
+     "clips": [
+      "pt60-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Bitbucket",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Meetbooket",
+     "n": 1,
+     "clips": [
+      "pt59-eddy"
+     ]
+    },
+    {
+     "text": "Metimokichi",
+     "n": 1,
+     "clips": [
+      "pt59-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "CI",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "C",
+     "n": 2,
+     "clips": [
+      "es02-eddy",
+      "es02-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "CORS",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "cores",
+     "n": 2,
+     "clips": [
+      "en06-samantha",
+      "en06-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Cloudflare",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Fly",
+     "n": 2,
+     "clips": [
+      "pt34-eddy",
+      "pt34-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "FastAPI",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "happy",
+     "n": 1,
+     "clips": [
+      "en04-samantha"
+     ]
+    },
+    {
+     "text": "Fistopi",
+     "n": 1,
+     "clips": [
+      "en04-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "GitHub",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "too",
+     "n": 1,
+     "clips": [
+      "es08-eddy"
+     ]
+    },
+    {
+     "text": "two",
+     "n": 1,
+     "clips": [
+      "es08-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "GraphQL",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "graph",
+     "n": 1,
+     "clips": [
+      "en08-samantha"
+     ]
+    },
+    {
+     "text": "graphically",
+     "n": 1,
+     "clips": [
+      "en08-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "PR",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "verre",
+     "n": 1,
+     "clips": [
+      "es01-eddy"
+     ]
+    },
+    {
+     "text": "may",
+     "n": 1,
+     "clips": [
+      "es01-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Prettier",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt14-eddy"
+     ]
+    },
+    {
+     "text": "zinchio",
+     "n": 1,
+     "clips": [
+      "pt14-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "Prettier",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "prettier  [case only]",
+     "n": 2,
+     "clips": [
+      "en11-samantha",
+      "en11-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Prisma",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "prisma  [case only]",
+     "n": 2,
+     "clips": [
+      "pt13-flo",
+      "pt13-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Terraform",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "terraforme",
+     "n": 2,
+     "clips": [
+      "pt45-eddy",
+      "pt45-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "Vercel",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "Versal",
+     "n": 2,
+     "clips": [
+      "en14-samantha",
+      "en14-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "async",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 2,
+     "clips": [
+      "es07-eddy",
+      "es07-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "await",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "que",
+     "n": 2,
+     "clips": [
+      "es07-eddy",
+      "es07-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "branch",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "branche",
+     "n": 2,
+     "clips": [
+      "es02-eddy",
+      "es02-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "merge",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "verge",
+     "n": 2,
+     "clips": [
+      "es02-eddy",
+      "es02-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "pipeline",
+   "missed": 2,
+   "expected": 8,
+   "written": [
+    {
+     "text": "peperene",
+     "n": 1,
+     "clips": [
+      "pt67-eddy"
+     ]
+    },
+    {
+     "text": "Pelene",
+     "n": 1,
+     "clips": [
+      "pt67-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "pull request",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "diabriu pożypkę",
+     "n": 1,
+     "clips": [
+      "pt03-flo"
+     ]
+    },
+    {
+     "text": "puro request",
+     "n": 1,
+     "clips": [
+      "pt03-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "rebase",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "Rebase  [case only]",
+     "n": 2,
+     "clips": [
+      "en02-samantha",
+      "en02-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "refactor",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "refractor",
+     "n": 1,
+     "clips": [
+      "pt17-eddy"
+     ]
+    },
+    {
+     "text": "reflector",
+     "n": 1,
+     "clips": [
+      "pt17-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "semver",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "servir",
+     "n": 2,
+     "clips": [
+      "pt24-eddy",
+      "pt24-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "staging",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "Starting",
+     "n": 1,
+     "clips": [
+      "es03-eddy"
+     ]
+    },
+    {
+     "text": "in",
+     "n": 1,
+     "clips": [
+      "es03-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "AWS",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "Oz",
+     "n": 1,
+     "clips": [
+      "en09-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "CSV",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "ECSV",
+     "n": 1,
+     "clips": [
+      "pt37-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Django",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Diabo",
+     "n": 1,
+     "clips": [
+      "pt56-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "ESLint",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "excellent",
+     "n": 1,
+     "clips": [
+      "en11-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "GRDB",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "GRDM",
+     "n": 1,
+     "clips": [
+      "pt62-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "HTTP",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "OHTTP",
+     "n": 1,
+     "clips": [
+      "pt66-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "JSON",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "a",
+     "n": 1,
+     "clips": [
+      "es04-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "JavaScript",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "в",
+     "n": 1,
+     "clips": [
+      "pt58-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Kotlin",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt52-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "PR",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "perry",
+     "n": 1,
+     "clips": [
+      "pt01-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Pydantic",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Pinachic",
+     "n": 1,
+     "clips": [
+      "pt12-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "S3",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "LS3",
+     "n": 1,
+     "clips": [
+      "pt28-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Supabase",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "base",
+     "n": 1,
+     "clips": [
+      "pt39-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "UUID",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "wood",
+     "n": 1,
+     "clips": [
+      "en07-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "Vite",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "VIX",
+     "n": 1,
+     "clips": [
+      "pt49-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "YAML",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "EYAML",
+     "n": 1,
+     "clips": [
+      "pt37-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "artifact",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "artifacti",
+     "n": 1,
+     "clips": [
+      "pt67-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "async",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "a",
+     "n": 1,
+     "clips": [
+      "en12-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "await",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "and",
+     "n": 1,
+     "clips": [
+      "en12-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "breakpoint",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "arquip",
+     "n": 1,
+     "clips": [
+      "pt21-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "commit",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "committee",
+     "n": 1,
+     "clips": [
+      "es08-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "localhost",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "noxy",
+     "n": 1,
+     "clips": [
+      "pt20-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "localhost",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "localist",
+     "n": 1,
+     "clips": [
+      "en10-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "merge request",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "merge",
+     "n": 1,
+     "clips": [
+      "pt50-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "middleware",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "lugar",
+     "n": 1,
+     "clips": [
+      "es06-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "monorepo",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "repo",
+     "n": 1,
+     "clips": [
+      "pt25-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
+   "term": "pod",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "pop",
+     "n": 1,
+     "clips": [
+      "es05-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "protobuf",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Protobuff",
+     "n": 1,
+     "clips": [
+      "pt36-luciana"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "pytest",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "python",
+     "n": 1,
+     "clips": [
+      "en04-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "rebase",
+   "missed": 1,
+   "expected": 8,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt03-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "regex",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "BGEX",
+     "n": 1,
+     "clips": [
+      "pt18-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "regex",
+   "missed": 1,
+   "expected": 2,
+   "written": [
+    {
+     "text": "rejects",
+     "n": 1,
+     "clips": [
+      "en07-eddy"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "staging",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt05-flo"
+     ]
+    }
+   ]
+  }
+ ],
+ "inflected_forms": {
+  "sanitized": {
+   "committe": 1,
+   "comite": 1,
+   "comitê": 7,
+   "comites": 2,
+   "comitizantes": 1,
+   "Push": 2,
+   "committing": 2,
+   "committee": 1,
+   "merger": 2,
+   "committed": 2,
+   "comité": 2
+  },
+  "corrected": {
+   "committe": 1,
+   "comite": 1,
+   "comitê": 7,
+   "comites": 2,
+   "comitizantes": 1,
+   "Push": 2,
+   "committing": 2,
+   "committee": 1,
+   "merger": 2,
+   "committed": 2,
+   "comité": 2
+  }
+ }
+}

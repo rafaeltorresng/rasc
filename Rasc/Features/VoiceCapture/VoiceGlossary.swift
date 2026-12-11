@@ -40,6 +40,8 @@ struct VoiceGlossary: Sendable {
         let letters: [UInt32]
         let phonetic: [UInt32]
         let words: Int
+        /// Built-in vocabulary: letters must be close on their own, and an inflected form stays.
+        let strict: Bool
     }
 
     private struct Word {
@@ -59,6 +61,7 @@ struct VoiceGlossary: Sendable {
         let score: Double
     }
 
+    private static let pluralEndings: Set<[UInt32]> = [Self.scalars("s"), Self.scalars("es")]
     private static let minimumLetterSimilarity = 0.75
     /// A span made only of dictionary words needs near-identical letters (v2).
     private static let dictionaryLetterSimilarity = 0.9
@@ -69,20 +72,27 @@ struct VoiceGlossary: Sendable {
     private let keys: [Key]
     private let longestSpan: Int
 
-    init(words: [VoiceCustomWord]) {
-        keys = words.flatMap { word in
-            ([word.term] + (word.alias.map { [$0] } ?? [])).compactMap { spelling -> Key? in
+    /// `builtIn` terms are matched more strictly than Custom Words: no sound-alike match without
+    /// close letters ("rodus" stays, not Redis), and a longer span that starts with the term is a
+    /// verb form or plural ("deploya", "commitar", "pull requests") and stays as spoken.
+    init(words: [VoiceCustomWord], builtIn: [VoiceCustomWord] = []) {
+        keys = words.map { ($0, false) }.flatMap(Self.keys) + builtIn.map { ($0, true) }.flatMap(Self.keys)
+        longestSpan = (keys.map(\.words).max() ?? 0) + 2
+    }
+
+    private static func keys(_ entry: (word: VoiceCustomWord, strict: Bool)) -> [Key] {
+        let word = entry.word
+        return ([word.term] + (word.alias.map { [$0] } ?? [])).compactMap { spelling -> Key? in
                 let letters = Self.letters(spelling)
                 guard !letters.isEmpty else { return nil }
                 return Key(
                     term: word.term,
                     letters: Self.scalars(letters),
                     phonetic: Self.scalars(Self.phonetic(letters)),
-                    words: spelling.split(whereSeparator: { $0 == " " || $0 == "-" }).count
+                    words: spelling.split(whereSeparator: { $0 == " " || $0 == "-" }).count,
+                    strict: entry.strict
                 )
             }
-        }
-        longestSpan = (keys.map(\.words).max() ?? 0) + 2
     }
 
     var isEmpty: Bool { keys.isEmpty }
@@ -160,6 +170,12 @@ struct VoiceGlossary: Sendable {
         key: Key,
         isDictionary: (Int) -> Bool
     ) -> Double? {
+        // A longer word that starts with the term is an inflection ("deploya", "commits"). Across
+        // words only a plural counts ("pull requests"): "local hoste" is still localhost.
+        if key.strict, letters.count > key.letters.count, letters.starts(with: key.letters),
+           span.count == 1 || Self.pluralEndings.contains(Array(letters.dropFirst(key.letters.count))) {
+            return nil
+        }
         let edgeStopword = span.count > 1 && (words[span.lowerBound].isStopword || words[span.upperBound - 1].isStopword)
         if letters == key.letters {
             // Same letters: only spacing, hyphenation, case or accents differ.
@@ -178,7 +194,8 @@ struct VoiceGlossary: Sendable {
         let dictionary = span.allSatisfy(isDictionary)
         if key.letters.count <= 4 {
             // Never turn a dictionary word into a short term ("bar" → "Bear").
-            guard !dictionary,
+            // A built-in short term takes at most one extra letter ("grapic" is not gRPC).
+            guard !dictionary, !key.strict || letters.count <= key.letters.count + 1,
                   let letterSimilarity = Self.similarity(letters, key.letters, atLeast: Self.shortTermLetterSimilarity),
                   Self.phonetic(letters, cache: &phonetic) == key.phonetic
             else { return nil }
@@ -189,7 +206,7 @@ struct VoiceGlossary: Sendable {
         if letterSimilarity >= (dictionary ? Self.dictionaryLetterSimilarity : Self.minimumLetterSimilarity) {
             return letterSimilarity
         }
-        guard !dictionary,
+        guard !dictionary, !key.strict,
               let phoneticSimilarity = Self.similarity(
                 Self.phonetic(letters, cache: &phonetic), key.phonetic, atLeast: Self.minimumPhoneticSimilarity
               )

@@ -1016,7 +1016,7 @@ enum VoiceTranscriptSanitizer {
             .replacingOccurrences(of: "\r", with: "\n")
 
         let lines = normalizedNewlines.split(separator: "\n", omittingEmptySubsequences: false).map { line in
-            removingPauseMarks(from: removingHesitations(from: String(line)))
+            removingStutters(from: removingPauseMarks(from: removingHesitations(from: String(line))))
                 .replacingOccurrences(of: #"[ \t]{2,}"#, with: " ", options: .regularExpression)
                 .trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
         }
@@ -1033,10 +1033,24 @@ enum VoiceTranscriptSanitizer {
         return collapsed.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// A short function word said twice in a row ("o o problema", "the the bug", "eu eu acho")
+    /// keeps one copy. Only words that are never doubled on purpose; punctuation between the
+    /// two ("o, o") keeps both. "que que", "no no", "la la", "is is" and "that that" stay.
+    private static let stutterPattern = try! NSRegularExpression(
+        pattern: #"(?<![\p{L}\p{N}'’_-])(o|a|os|as|um|uma|de|do|da|dos|das|em|e|eu|the|an|to|of|and|i|el|los|las|un|una|del|en|y|yo)(?:[ \t]+\1)+(?![\p{L}\p{N}'’_-])"#,
+        options: [.caseInsensitive]
+    )
+
+    static func removingStutters(from line: String) -> String {
+        let range = NSRange(line.startIndex..., in: line)
+        guard stutterPattern.firstMatch(in: line, range: range) != nil else { return line }
+        return stutterPattern.stringByReplacingMatches(in: line, range: range, withTemplate: "$1")
+    }
+
     /// Hesitation sounds that are not words in a supported language: "uh", "uhm",
-    /// "umm", "erm", "hmm", "ehm", "äh(m)", "öhm", "euh", "éé", "ehh".
+    /// "umm", "erm", "hmm", "ehm", "äh(m)", "öhm", "euh", "éé", "ehh", "ã", "ãh", "ããh".
     private static let hesitationPattern =
-        #"^(?:u+h+m*|u+m{2,}|e+r+m+|h+m{2,}|e+h+m+|ä+h+m*|ö+h+m+|e+u+h+|é{2,}|e{2,}h+|e+h{2,})$"#
+        #"^(?:u+h+m*|u+m{2,}|e+r+m+|h+m{2,}|e+h+m+|ä+h+m*|ö+h+m+|e+u+h+|é{2,}|e{2,}h+|e+h{2,}|ã+h*)$"#
     /// Also real words or questions ("um carro", "um zu", "I hum", "eh?", "hã?").
     /// Removed only when set off as an interjection: after a sentence start or
     /// punctuation, and followed by a comma or an ellipsis.
