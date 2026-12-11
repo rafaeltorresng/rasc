@@ -690,8 +690,8 @@ final class VoiceCapture: ObservableObject {
         customWords = words
         // The user's list is what Settings shows. The built-in vocabulary, when on,
         // is only extra input to the same corrector and is not stored.
-        let combined = VoiceDeveloperVocabulary.merged(with: words)
-        glossary = combined.isEmpty ? nil : VoiceGlossary(words: combined)
+        let builtIn = VoiceDeveloperVocabulary.builtIn(excluding: words)
+        glossary = words.isEmpty && builtIn.isEmpty ? nil : VoiceGlossary(words: words, builtIn: builtIn)
     }
 
     /// True when Accessibility is required for legacy `.output` insertion mode.

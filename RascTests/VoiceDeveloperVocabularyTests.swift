@@ -165,11 +165,15 @@ struct VoiceDeveloperVocabularyTests {
     ]
 
     private static func builtInWords(enabled: Bool) -> [VoiceCustomWord] {
-        VoiceDeveloperVocabulary.merged(with: [], enabled: enabled)
+        VoiceDeveloperVocabulary.builtIn(excluding: [], enabled: enabled)
     }
 
-    @Test func vocabularyIsOffAndCarriesNoAliases() {
-        #expect(VoiceDeveloperVocabulary.isEnabled == false)
+    private static func builtInGlossary() -> VoiceGlossary {
+        VoiceGlossary(words: [], builtIn: builtInWords(enabled: true))
+    }
+
+    @Test func vocabularyIsOnAndCarriesNoAliases() {
+        #expect(VoiceDeveloperVocabulary.isEnabled)
         #expect(VoiceDeveloperVocabulary.terms.count == 115)
         let keys = VoiceDeveloperVocabulary.terms.map { VoiceGlossary.letters($0) }
         #expect(Set(keys).count == keys.count)
@@ -183,7 +187,8 @@ struct VoiceDeveloperVocabularyTests {
 
     @Test func userTermWinsWhenTheVocabularyIsOn() {
         let user = VoiceCustomWord(id: UUID(), term: "Github", alias: "get hub", createdAt: Date())
-        #expect(VoiceDeveloperVocabulary.merged(with: [user]).map(\.term) == ["Github"])
+        #expect(VoiceDeveloperVocabulary.merged(with: [user], enabled: false).map(\.term) == ["Github"])
+        #expect(VoiceDeveloperVocabulary.builtIn(excluding: [user]).count == 114)
         let enabled = VoiceDeveloperVocabulary.merged(with: [user], enabled: true)
         #expect(enabled.first?.term == "Github")
         #expect(enabled.first?.alias == "get hub")
@@ -193,20 +198,59 @@ struct VoiceDeveloperVocabularyTests {
     }
 
     @Test func joinsSplitProperNounsWithoutTouchingOrdinaryCase() async {
-        let glossary = VoiceGlossary(words: Self.builtInWords(enabled: true))
+        let glossary = Self.builtInGlossary()
         let check: @MainActor (String) -> String = { text in
             glossary.correct(text, isDictionaryWord: VoiceGlossary.dictionaryLookup(for: text))
         }
         #expect(await check("Check Github and git hub, then re base.") == "Check GitHub and GitHub, then rebase.")
         #expect(await check("The FAST API service runs.") == "The FastAPI service runs.")
-        #expect(await check("Run alumbic before the deploy.") == "Run Alembic before the deploy.")
+        #expect(await check("Run alembic before the deploy.") == "Run alembic before the deploy.")
         #expect(await check("Check postgres tomorrow.") == "Check PostgreSQL tomorrow.")
         #expect(await check("Merge the piles of paper.") == "Merge the piles of paper.")
         #expect(await check("I like this.") == "I like this.")
     }
 
+    /// Spellings Parakeet wrote for the maintainer's recorded Portuguese (Round 7).
+    @Test func fixesRecordedPortugueseMisspellings() async {
+        let glossary = Self.builtInGlossary()
+        let check: @MainActor (String) -> String = { text in
+            glossary.correct(text, isDictionaryWord: VoiceGlossary.dictionaryLookup(for: text))
+        }
+        #expect(await check("Roda o Aslint e o Preter antes de subir.") == "Roda o ESLint e o Prettier antes de subir.")
+        #expect(await check("Escreve um rejex que valida o formato do UUID.") == "Escreve um regex que valida o formato do UUID.")
+        #expect(await check("Criou um modelo do Pydentic para validar o payload.") == "Criou um modelo do Pydantic para validar o payload.")
+        #expect(await check("Publica o pacote no NPM e atualiza o Senver.") == "Publica o pacote no npm e atualiza o semver.")
+    }
+
+    /// Before the strict rule these became deploy, rebase and Redis on recorded speech.
+    @Test func keepsVerbFormsAndSoundAlikesAsSpoken() async {
+        let glossary = Self.builtInGlossary()
+        let check: @MainActor (String) -> String = { text in
+            glossary.correct(text, isDictionaryWord: VoiceGlossary.dictionaryLookup(for: text))
+        }
+        for sentence in [
+            "Deploya de novo um staging que eu teste.",
+            "Rebazia em cima da main e resolve os conflitos.",
+            "Build projet rodus test.",
+            "Commitei ontem e deployei hoje.",
+            "Pode mergear quando aprovar.",
+        ] {
+            #expect(await check(sentence) == sentence)
+        }
+    }
+
+    @Test func customWordsKeepTheSoundAlikeMatch() async {
+        let redis = VoiceCustomWord(id: UUID(), term: "Redis", alias: nil, createdAt: Date())
+        let text = "Build projet rodus test."
+        let user = VoiceGlossary(words: [redis])
+        let builtIn = VoiceGlossary(words: [], builtIn: [redis])
+        let lookup = await VoiceGlossary.dictionaryLookup(for: text)
+        #expect(user.correct(text, isDictionaryWord: lookup) == "Build projet Redis test.")
+        #expect(builtIn.correct(text, isDictionaryWord: lookup) == text)
+    }
+
     @Test func ordinarySentencesGainNoTerms() async {
-        let glossary = VoiceGlossary(words: Self.builtInWords(enabled: true))
+        let glossary = Self.builtInGlossary()
         let check: @MainActor (String) -> String = { text in
             glossary.correct(text, isDictionaryWord: VoiceGlossary.dictionaryLookup(for: text))
         }

@@ -23,8 +23,9 @@ func runVocab() async throws {
         let rows = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path))) as? [[String: String]] ?? []
         userWords = rows.map { VoiceCustomWord(id: UUID(), term: $0["term"]!, alias: $0["alias"], createdAt: Date(timeIntervalSince1970: 1)) }
     }
-    let words = VoiceDeveloperVocabulary.merged(with: userWords, enabled: true)
-    let glossary = VoiceGlossary(words: words)
+    let builtIn = VoiceDeveloperVocabulary.builtIn(excluding: userWords, enabled: true)
+    let words = userWords + builtIn
+    let glossary = VoiceGlossary(words: userWords, builtIn: builtIn)
 
     var models: AsrModels?
     var loadMs = 0.0

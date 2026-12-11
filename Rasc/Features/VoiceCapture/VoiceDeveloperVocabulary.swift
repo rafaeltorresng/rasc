@@ -7,7 +7,11 @@ import RascCore
 /// There is no model, no network, and the transcript is not logged. The list is not
 /// stored and does not appear in Settings.
 ///
-/// Off until recall is measured on real speech in Portuguese, English, and Spanish.
+/// On since Round 7: on recorded Portuguese speech, term recall went from 64% to 85%
+/// with no change to ordinary sentences (synthetic pt/en/es: 34% to 47%, 0 of 120
+/// controls touched). These terms are matched more strictly than Custom Words
+/// (`VoiceGlossary(words:builtIn:)`): close letters are required, and a Portuguese or
+/// Spanish verb form ("deploya", "commitar") stays as spoken.
 /// No aliases: a heard-as spelling is included only when a transcript cites it, and
 /// none of these terms has one. A wrong alias inserts the term by itself.
 /// Terms that rewrite an ordinary word were left out ("end point", "producto",
@@ -15,8 +19,8 @@ import RascCore
 /// sentence can use without meaning the tool (push, pull, main, build, Go, Swift,
 /// and the rest of that kind).
 enum VoiceDeveloperVocabulary {
-    /// Flip only after the false-insertion set stays clean and Parakeet recall is measured.
-    static let isEnabled = false
+    /// Measured in Experiments/VoiceCapture/Round7. Turn off if a false insertion shows up.
+    static let isEnabled = true
 
     /// Usual written forms. 115 terms a person would dictate in a prompt.
     static let terms: [String] = [
@@ -52,7 +56,12 @@ enum VoiceDeveloperVocabulary {
     /// User terms first. A user term with the same letters replaces the built-in spelling.
     /// When `enabled` is false, only `userWords` are returned.
     static func merged(with userWords: [VoiceCustomWord], enabled: Bool = isEnabled) -> [VoiceCustomWord] {
-        guard enabled else { return userWords }
+        userWords + builtIn(excluding: userWords, enabled: enabled)
+    }
+
+    /// The built-in terms a user term does not already claim, for `VoiceGlossary(words:builtIn:)`.
+    static func builtIn(excluding userWords: [VoiceCustomWord], enabled: Bool = isEnabled) -> [VoiceCustomWord] {
+        guard enabled else { return [] }
         let claimed = Set(userWords.map { VoiceGlossary.letters($0.term) })
         let builtIn = terms.compactMap { term -> VoiceCustomWord? in
             let key = VoiceGlossary.letters(term)
@@ -64,7 +73,7 @@ enum VoiceDeveloperVocabulary {
                 createdAt: Date(timeIntervalSince1970: 0)
             )
         }
-        return userWords + builtIn
+        return builtIn
     }
 
     /// Stable for tests. Not stored.

@@ -10,15 +10,15 @@
    "expected": 58,
    "exact": {
     "sanitized": 29,
-    "corrected": 37
+    "corrected": 36
    },
    "loose": {
     "sanitized": 35,
-    "corrected": 41
+    "corrected": 40
    },
    "wer": {
     "sanitized": 8.484848484848484,
-    "corrected": 6.96969696969697
+    "corrected": 7.2727272727272725
    },
    "false_controls": [
     0,
@@ -30,7 +30,7 @@
     0,
     0
    ],
-   "better": 4,
+   "better": 3,
    "worse": 0
   },
   {
@@ -41,15 +41,15 @@
    "expected": 32,
    "exact": {
     "sanitized": 10,
-    "corrected": 12
+    "corrected": 10
    },
    "loose": {
     "sanitized": 10,
-    "corrected": 12
+    "corrected": 10
    },
    "wer": {
     "sanitized": 44.20289855072464,
-    "corrected": 42.7536231884058
+    "corrected": 44.20289855072464
    },
    "false_controls": [
     0,
@@ -61,7 +61,7 @@
     0,
     0
    ],
-   "better": 2,
+   "better": 0,
    "worse": 0
   },
   {
@@ -72,15 +72,15 @@
    "expected": 524,
    "exact": {
     "sanitized": 168,
-    "corrected": 267
+    "corrected": 243
    },
    "loose": {
     "sanitized": 196,
-    "corrected": 276
+    "corrected": 252
    },
    "wer": {
     "sanitized": 22.397769516728623,
-    "corrected": 19.609665427509295
+    "corrected": 20.384138785625776
    },
    "false_controls": [
     0,
@@ -88,11 +88,11 @@
     0
    ],
    "false_terms": [
-    3,
-    3,
-    3
+    4,
+    4,
+    4
    ],
-   "better": 71,
+   "better": 50,
    "worse": 0
   },
   {
@@ -103,15 +103,15 @@
    "expected": 614,
    "exact": {
     "sanitized": 207,
-    "corrected": 316
+    "corrected": 289
    },
    "loose": {
     "sanitized": 241,
-    "corrected": 329
+    "corrected": 302
    },
    "wer": {
     "sanitized": 21.96969696969697,
-    "corrected": 19.345238095238095
+    "corrected": 20.102813852813853
    },
    "false_controls": [
     0,
@@ -119,11 +119,11 @@
     0
    ],
    "false_terms": [
-    3,
-    3,
-    3
+    4,
+    4,
+    4
    ],
-   "better": 77,
+   "better": 53,
    "worse": 0
   }
  ],
@@ -160,6 +160,17 @@
     "gRPC"
    ],
    "sentence": "usa GraphQL em vez de REST nessa tela"
+  },
+  {
+   "id": "pt50-luciana",
+   "kind": "item",
+   "voice": "Luciana",
+   "was": "jit",
+   "became": "Git",
+   "terms": [
+    "Git"
+   ],
+   "sentence": "abre um merge request no GitLab"
   }
  ],
  "clips_changed": [
@@ -197,6 +208,13 @@
    "d_hits": 1,
    "off": "O supabase está bloqueado a consulta por causa da poliquia.",
    "on": "O Supabase está bloqueado a consulta por causa da poliquia."
+  },
+  {
+   "id": "pt36-luciana",
+   "d_edits": 0,
+   "d_hits": 1,
+   "off": "O serviço GRPC usa Protobuff para serializar as mensagens.",
+   "on": "O serviço gRPC usa Protobuff para serializar as mensagens."
   },
   {
    "id": "pt25-luciana",
@@ -276,25 +294,11 @@
    "on": "O artifact dublis sumiu do peperene."
   },
   {
-   "id": "pt60-reed",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "O ancibly configura os servidores novos.",
-   "on": "O Ansible configura os servidores novos."
-  },
-  {
    "id": "pt59-reed",
    "d_edits": -1,
    "d_hits": 1,
    "off": "Migra os repositórios do Bitbooket para o Gitume.",
    "on": "Migra os repositórios do Bitbucket para o Gitume."
-  },
-  {
-   "id": "pt59-eddy",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Migra os repositórios do Meetbooket para o Gitube.",
-   "on": "Migra os repositórios do Meetbooket para o GitHub."
   },
   {
    "id": "pt57-luciana",
@@ -332,11 +336,11 @@
    "on": "O SDK de Kotlin não suporta essa chamada."
   },
   {
-   "id": "pt50-reed",
+   "id": "pt50-luciana",
    "d_edits": -1,
    "d_hits": 1,
-   "off": "Abre o merge request no jetlab.",
-   "on": "Abre o merge request no GitLab."
+   "off": "Abre merge recuesti no jit leb.",
+   "on": "Abre merge request no Git leb."
   },
   {
    "id": "pt50-flo",
@@ -367,27 +371,6 @@
    "on": "Configura o Vite para gerar o source map."
   },
   {
-   "id": "pt45-reed",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "O terraforme vai recriar o custer na GCP.",
-   "on": "O Terraform vai recriar o custer na GCP."
-  },
-  {
-   "id": "pt45-eddy",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "O terraforme vai criar o custer na GCP.",
-   "on": "O Terraform vai criar o custer na GCP."
-  },
-  {
-   "id": "pt44-eddy",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Cria um orquitray novo para essa branche.",
-   "on": "Cria um orquitray novo para essa branch."
-  },
-  {
    "id": "pt43-reed",
    "d_edits": -1,
    "d_hits": 1,
@@ -409,24 +392,10 @@
    "on": "Atualiza o submodule e faça coach da versão nova."
   },
   {
-   "id": "pt41-luciana",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Abre o GIF do último comite e me explica.",
-   "on": "Abre o GIF do último commit e me explica."
-  },
-  {
    "id": "pt36-reed",
    "d_edits": -1,
    "d_hits": 2,
    "off": "O serviço GRPC usa protobull para serializar as mensagens.",
-   "on": "O serviço gRPC usa protobuf para serializar as mensagens."
-  },
-  {
-   "id": "pt36-luciana",
-   "d_edits": -1,
-   "d_hits": 2,
-   "off": "O serviço GRPC usa Protobuff para serializar as mensagens.",
    "on": "O serviço gRPC usa protobuf para serializar as mensagens."
   },
   {
@@ -449,13 +418,6 @@
    "d_hits": 1,
    "off": "O excode Now está mostrando o preview do Swift Chiri Uai.",
    "on": "O Xcode Now está mostrando o preview do Swift Chiri Uai."
-  },
-  {
-   "id": "pt32-flo",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Os códigos não estão mostrando o preview do Swiftway.",
-   "on": "Os códigos não estão mostrando o preview do SwiftUI."
   },
   {
    "id": "pt27-reed",
@@ -493,13 +455,6 @@
    "on": "Publica o pacote no npm e atualiza o semver."
   },
   {
-   "id": "pt22-eddy",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Tem um diadloque quando duas triades acessam o banco.",
-   "on": "Tem um deadlock quando duas triades acessam o banco."
-  },
-  {
    "id": "pt18-reed",
    "d_edits": -1,
    "d_hits": 1,
@@ -519,20 +474,6 @@
    "d_hits": 1,
    "off": "Faz um reflactor desse valor sem mudar o comportamento.",
    "on": "Faz um refactor desse valor sem mudar o comportamento."
-  },
-  {
-   "id": "pt15-reed",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "O chip script está reclamando do retorno dessa função assinc.",
-   "on": "O chip script está reclamando do retorno dessa função async."
-  },
-  {
-   "id": "pt15-luciana",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "O TypeScript está reclamando do retorno dessa função asinq.",
-   "on": "O TypeScript está reclamando do retorno dessa função async."
   },
   {
    "id": "pt14-luciana",
@@ -563,27 +504,6 @@
    "on": "Cria o modelo do Pydantic para validar o pailage."
   },
   {
-   "id": "pt11-reed",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Adicionam teste com teste para esse endpoint do Fastup.",
-   "on": "Adicionam teste com teste para esse endpoint do FastAPI."
-  },
-  {
-   "id": "pt11-flo",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Adesso é um teste com teste para esse depointe do Fastup.",
-   "on": "Adesso é um teste com teste para esse depointe do FastAPI."
-  },
-  {
-   "id": "pt11-eddy",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Adicionam teste com teste para esse endpoint do Fastup.",
-   "on": "Adicionam teste com teste para esse endpoint do FastAPI."
-  },
-  {
    "id": "pt08-luciana",
    "d_edits": -1,
    "d_hits": 1,
@@ -591,60 +511,18 @@
    "on": "Escreve um Dockerfile Multistage para essa aplicação ou Python."
   },
   {
-   "id": "pt04-reed",
+   "id": "pt03-luciana",
    "d_edits": -1,
    "d_hits": 1,
-   "off": "Esse committe quebrou o build de noji tubi.",
-   "on": "Esse commit quebrou o build de noji tubi."
-  },
-  {
-   "id": "pt04-luciana",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Esse cômite quebrou o build Nugit Rabbi.",
-   "on": "Esse commit quebrou o build Nugit Rabbi."
+   "off": "Dá um rebase na brancha antes de abrir o pulo request.",
+   "on": "Dá um rebase na brancha antes de abrir o pull request."
   },
   {
    "id": "pt03-eddy",
    "d_edits": -1,
    "d_hits": 1,
    "off": "Dá rebase na brancha X de abrir o pull request.",
-   "on": "Dá rebase na branch X de abrir o pull request."
-  },
-  {
-   "id": "pt02-reed",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Faz o merge da branche de viatura depois que eu sei passar.",
-   "on": "Faz o merge da branch de viatura depois que eu sei passar."
-  },
-  {
-   "id": "pt02-flo",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Faz o merge da branche de feature depois que eu sei passar.",
-   "on": "Faz o merge da branch de feature depois que eu sei passar."
-  },
-  {
-   "id": "pt02-eddy",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Faz o merge da branche de viatura e depois que eu sei passar.",
-   "on": "Faz o merge da branch de viatura e depois que eu sei passar."
-  },
-  {
-   "id": "es02-flo",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Pasa el verge de la branche cuando pasa el C.",
-   "on": "Pasa el verge de la branch cuando pasa el C."
-  },
-  {
-   "id": "es02-eddy",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Haz el verge de la branche cuando pase el C.",
-   "on": "Haz el verge de la branch cuando pase el C."
+   "on": "Dá rebase na branch de abrir o pull request."
   },
   {
    "id": "en11-samantha",
@@ -659,20 +537,6 @@
    "d_hits": 1,
    "off": "The JWT expires too early on localhist.",
    "on": "The JWT expires too early on localhost."
-  },
-  {
-   "id": "en04-eddy",
-   "d_edits": -1,
-   "d_hits": 1,
-   "off": "Add a python for the Fistopi endpoint.",
-   "on": "Add a python for the FastAPI endpoint."
-  },
-  {
-   "id": "pt67-reed",
-   "d_edits": -2,
-   "d_hits": 2,
-   "off": "O artifacti do meu de sumiu do Pelene.",
-   "on": "O artifact do meu de sumiu do pipeline."
   },
   {
    "id": "pt67-flo",
@@ -777,14 +641,7 @@
    "d_edits": -2,
    "d_hits": 2,
    "off": "Dá revase na brancha X de abrir o puro request.",
-   "on": "Dá rebase na branch X de abrir o puro request."
-  },
-  {
-   "id": "pt03-luciana",
-   "d_edits": -2,
-   "d_hits": 2,
-   "off": "Dá um rebase na brancha antes de abrir o pulo request.",
-   "on": "Dá um rebase na branch antes de abrir o pull request."
+   "on": "Dá rebase na branch de abrir o puro request."
   },
   {
    "id": "en04-samantha",
@@ -792,13 +649,6 @@
    "d_hits": 1,
    "off": "Add a Py test for the fast happy endpoint.",
    "on": "Add a pytest for the fast happy endpoint."
-  },
-  {
-   "id": "pt50-luciana",
-   "d_edits": -3,
-   "d_hits": 2,
-   "off": "Abre merge recuesti no jit leb.",
-   "on": "Abre merge request no GitLab."
   }
  ],
  "clips_worse": [],
@@ -3971,7 +3821,7 @@
   {
    "lang": "pt",
    "term": "GitHub",
-   "missed": 9,
+   "missed": 10,
    "expected": 12,
    "written": [
     {
@@ -4006,6 +3856,13 @@
      ]
     },
     {
+     "text": "Gitube",
+     "n": 1,
+     "clips": [
+      "pt59-eddy"
+     ]
+    },
+    {
      "text": "Gitune",
      "n": 1,
      "clips": [
@@ -4017,6 +3874,59 @@
      "n": 1,
      "clips": [
       "pt59-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "branch",
+   "missed": 9,
+   "expected": 12,
+   "written": [
+    {
+     "text": "branche",
+     "n": 4,
+     "clips": [
+      "pt02-eddy",
+      "pt02-flo",
+      "pt02-reed",
+      "pt44-eddy"
+     ]
+    },
+    {
+     "text": "branja",
+     "n": 1,
+     "clips": [
+      "pt02-luciana"
+     ]
+    },
+    {
+     "text": "brancha",
+     "n": 1,
+     "clips": [
+      "pt03-luciana"
+     ]
+    },
+    {
+     "text": "Down",
+     "n": 1,
+     "clips": [
+      "pt03-flo"
+     ]
+    },
+    {
+     "text": "saber",
+     "n": 1,
+     "clips": [
+      "pt44-flo"
+     ]
+    },
+    {
+     "text": "marcha",
+     "n": 1,
+     "clips": [
+      "pt44-reed"
      ]
     }
    ]
@@ -4051,6 +3961,116 @@
      "n": 1,
      "clips": [
       "pt53-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "async",
+   "missed": 8,
+   "expected": 8,
+   "written": [
+    {
+     "text": "asinq",
+     "n": 1,
+     "clips": [
+      "pt15-luciana"
+     ]
+    },
+    {
+     "text": "SNC",
+     "n": 1,
+     "clips": [
+      "pt15-eddy"
+     ]
+    },
+    {
+     "text": "Senke",
+     "n": 1,
+     "clips": [
+      "pt15-flo"
+     ]
+    },
+    {
+     "text": "assinc",
+     "n": 1,
+     "clips": [
+      "pt15-reed"
+     ]
+    },
+    {
+     "text": "zinc",
+     "n": 1,
+     "clips": [
+      "pt16-luciana"
+     ]
+    },
+    {
+     "text": "SINC",
+     "n": 1,
+     "clips": [
+      "pt16-eddy"
+     ]
+    },
+    {
+     "text": "пора",
+     "n": 1,
+     "clips": [
+      "pt16-flo"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 1,
+     "clips": [
+      "pt16-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "commit",
+   "missed": 8,
+   "expected": 8,
+   "written": [
+    {
+     "text": "comitê",
+     "n": 3,
+     "clips": [
+      "pt41-eddy",
+      "pt41-flo",
+      "pt41-reed"
+     ]
+    },
+    {
+     "text": "(dropped)",
+     "n": 2,
+     "clips": [
+      "pt04-eddy",
+      "pt04-flo"
+     ]
+    },
+    {
+     "text": "cômite",
+     "n": 1,
+     "clips": [
+      "pt04-luciana"
+     ]
+    },
+    {
+     "text": "committe",
+     "n": 1,
+     "clips": [
+      "pt04-reed"
+     ]
+    },
+    {
+     "text": "comite",
+     "n": 1,
+     "clips": [
+      "pt41-luciana"
      ]
     }
    ]
@@ -4180,81 +4200,6 @@
      "n": 1,
      "clips": [
       "pt58-flo"
-     ]
-    }
-   ]
-  },
-  {
-   "lang": "pt",
-   "term": "async",
-   "missed": 6,
-   "expected": 8,
-   "written": [
-    {
-     "text": "SNC",
-     "n": 1,
-     "clips": [
-      "pt15-eddy"
-     ]
-    },
-    {
-     "text": "Senke",
-     "n": 1,
-     "clips": [
-      "pt15-flo"
-     ]
-    },
-    {
-     "text": "zinc",
-     "n": 1,
-     "clips": [
-      "pt16-luciana"
-     ]
-    },
-    {
-     "text": "SINC",
-     "n": 1,
-     "clips": [
-      "pt16-eddy"
-     ]
-    },
-    {
-     "text": "пора",
-     "n": 1,
-     "clips": [
-      "pt16-flo"
-     ]
-    },
-    {
-     "text": "(dropped)",
-     "n": 1,
-     "clips": [
-      "pt16-reed"
-     ]
-    }
-   ]
-  },
-  {
-   "lang": "pt",
-   "term": "commit",
-   "missed": 5,
-   "expected": 8,
-   "written": [
-    {
-     "text": "comitê",
-     "n": 3,
-     "clips": [
-      "pt41-eddy",
-      "pt41-flo",
-      "pt41-reed"
-     ]
-    },
-    {
-     "text": "(dropped)",
-     "n": 2,
-     "clips": [
-      "pt04-eddy",
-      "pt04-flo"
      ]
     }
    ]
@@ -4417,6 +4362,30 @@
      "n": 1,
      "clips": [
       "pt14-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "FastAPI",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Fastup",
+     "n": 3,
+     "clips": [
+      "pt11-eddy",
+      "pt11-flo",
+      "pt11-reed"
+     ]
+    },
+    {
+     "text": "AP",
+     "n": 1,
+     "clips": [
+      "pt11-luciana"
      ]
     }
    ]
@@ -4669,6 +4638,42 @@
   },
   {
    "lang": "pt",
+   "term": "SwiftUI",
+   "missed": 4,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Uai",
+     "n": 1,
+     "clips": [
+      "pt32-luciana"
+     ]
+    },
+    {
+     "text": "i",
+     "n": 1,
+     "clips": [
+      "pt32-eddy"
+     ]
+    },
+    {
+     "text": "Swiftway",
+     "n": 1,
+     "clips": [
+      "pt32-flo"
+     ]
+    },
+    {
+     "text": "2",
+     "n": 1,
+     "clips": [
+      "pt32-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
    "term": "Tailwind",
    "missed": 4,
    "expected": 4,
@@ -4729,36 +4734,36 @@
   },
   {
    "lang": "pt",
-   "term": "branch",
+   "term": "deadlock",
    "missed": 4,
-   "expected": 12,
+   "expected": 4,
    "written": [
     {
-     "text": "branja",
+     "text": "aqui",
      "n": 1,
      "clips": [
-      "pt02-luciana"
+      "pt22-luciana"
      ]
     },
     {
-     "text": "Down",
+     "text": "diadloque",
      "n": 1,
      "clips": [
-      "pt03-flo"
+      "pt22-eddy"
      ]
     },
     {
-     "text": "saber",
+     "text": "badloque",
      "n": 1,
      "clips": [
-      "pt44-flo"
+      "pt22-flo"
      ]
     },
     {
-     "text": "marcha",
+     "text": "diálogo",
      "n": 1,
      "clips": [
-      "pt44-reed"
+      "pt22-reed"
      ]
     }
    ]
@@ -5133,6 +5138,35 @@
   },
   {
    "lang": "pt",
+   "term": "GitLab",
+   "missed": 3,
+   "expected": 4,
+   "written": [
+    {
+     "text": "leb",
+     "n": 1,
+     "clips": [
+      "pt50-luciana"
+     ]
+    },
+    {
+     "text": "ojitlami",
+     "n": 1,
+     "clips": [
+      "pt50-flo"
+     ]
+    },
+    {
+     "text": "jetlab",
+     "n": 1,
+     "clips": [
+      "pt50-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
    "term": "Heroku",
    "missed": 3,
    "expected": 4,
@@ -5306,35 +5340,6 @@
   },
   {
    "lang": "pt",
-   "term": "SwiftUI",
-   "missed": 3,
-   "expected": 4,
-   "written": [
-    {
-     "text": "Uai",
-     "n": 1,
-     "clips": [
-      "pt32-luciana"
-     ]
-    },
-    {
-     "text": "i",
-     "n": 1,
-     "clips": [
-      "pt32-eddy"
-     ]
-    },
-    {
-     "text": "2",
-     "n": 1,
-     "clips": [
-      "pt32-reed"
-     ]
-    }
-   ]
-  },
-  {
-   "lang": "pt",
    "term": "TypeScript",
    "missed": 3,
    "expected": 4,
@@ -5450,35 +5455,6 @@
      "n": 1,
      "clips": [
       "pt23-reed"
-     ]
-    }
-   ]
-  },
-  {
-   "lang": "pt",
-   "term": "deadlock",
-   "missed": 3,
-   "expected": 4,
-   "written": [
-    {
-     "text": "aqui",
-     "n": 1,
-     "clips": [
-      "pt22-luciana"
-     ]
-    },
-    {
-     "text": "badloque",
-     "n": 1,
-     "clips": [
-      "pt22-flo"
-     ]
-    },
-    {
-     "text": "diálogo",
-     "n": 1,
-     "clips": [
-      "pt22-reed"
      ]
     }
    ]
@@ -5604,6 +5580,28 @@
   },
   {
    "lang": "pt",
+   "term": "Ansible",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "me",
+     "n": 1,
+     "clips": [
+      "pt60-flo"
+     ]
+    },
+    {
+     "text": "ancibly",
+     "n": 1,
+     "clips": [
+      "pt60-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
    "term": "Bitbucket",
    "missed": 2,
    "expected": 4,
@@ -5668,6 +5666,28 @@
      "clips": [
       "pt34-eddy",
       "pt34-reed"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "en",
+   "term": "FastAPI",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "happy",
+     "n": 1,
+     "clips": [
+      "en04-samantha"
+     ]
+    },
+    {
+     "text": "Fistopi",
+     "n": 1,
+     "clips": [
+      "en04-eddy"
      ]
     }
    ]
@@ -5793,6 +5813,22 @@
    ]
   },
   {
+   "lang": "pt",
+   "term": "Terraform",
+   "missed": 2,
+   "expected": 4,
+   "written": [
+    {
+     "text": "terraforme",
+     "n": 2,
+     "clips": [
+      "pt45-eddy",
+      "pt45-reed"
+     ]
+    }
+   ]
+  },
+  {
    "lang": "en",
    "term": "Vercel",
    "missed": 2,
@@ -5842,6 +5878,22 @@
   },
   {
    "lang": "es",
+   "term": "branch",
+   "missed": 2,
+   "expected": 2,
+   "written": [
+    {
+     "text": "branche",
+     "n": 2,
+     "clips": [
+      "es02-eddy",
+      "es02-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "es",
    "term": "merge",
    "missed": 2,
    "expected": 2,
@@ -5852,6 +5904,28 @@
      "clips": [
       "es02-eddy",
       "es02-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "pipeline",
+   "missed": 2,
+   "expected": 8,
+   "written": [
+    {
+     "text": "peperene",
+     "n": 1,
+     "clips": [
+      "pt67-eddy"
+     ]
+    },
+    {
+     "text": "Pelene",
+     "n": 1,
+     "clips": [
+      "pt67-reed"
      ]
     }
    ]
@@ -5971,21 +6045,6 @@
   },
   {
    "lang": "pt",
-   "term": "Ansible",
-   "missed": 1,
-   "expected": 4,
-   "written": [
-    {
-     "text": "me",
-     "n": 1,
-     "clips": [
-      "pt60-flo"
-     ]
-    }
-   ]
-  },
-  {
-   "lang": "pt",
    "term": "CSV",
    "missed": 1,
    "expected": 4,
@@ -6031,36 +6090,6 @@
   },
   {
    "lang": "pt",
-   "term": "FastAPI",
-   "missed": 1,
-   "expected": 4,
-   "written": [
-    {
-     "text": "AP",
-     "n": 1,
-     "clips": [
-      "pt11-luciana"
-     ]
-    }
-   ]
-  },
-  {
-   "lang": "en",
-   "term": "FastAPI",
-   "missed": 1,
-   "expected": 2,
-   "written": [
-    {
-     "text": "happy",
-     "n": 1,
-     "clips": [
-      "en04-samantha"
-     ]
-    }
-   ]
-  },
-  {
-   "lang": "pt",
    "term": "GRDB",
    "missed": 1,
    "expected": 4,
@@ -6070,21 +6099,6 @@
      "n": 1,
      "clips": [
       "pt62-flo"
-     ]
-    }
-   ]
-  },
-  {
-   "lang": "pt",
-   "term": "GitLab",
-   "missed": 1,
-   "expected": 4,
-   "written": [
-    {
-     "text": "ojitlami",
-     "n": 1,
-     "clips": [
-      "pt50-flo"
      ]
     }
    ]
@@ -6255,6 +6269,21 @@
    ]
   },
   {
+   "lang": "pt",
+   "term": "artifact",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "artifacti",
+     "n": 1,
+     "clips": [
+      "pt67-reed"
+     ]
+    }
+   ]
+  },
+  {
    "lang": "en",
    "term": "async",
    "missed": 1,
@@ -6390,21 +6419,6 @@
    ]
   },
   {
-   "lang": "pt",
-   "term": "pipeline",
-   "missed": 1,
-   "expected": 8,
-   "written": [
-    {
-     "text": "peperene",
-     "n": 1,
-     "clips": [
-      "pt67-eddy"
-     ]
-    }
-   ]
-  },
-  {
    "lang": "es",
    "term": "pod",
    "missed": 1,
@@ -6415,6 +6429,21 @@
      "n": 1,
      "clips": [
       "es05-flo"
+     ]
+    }
+   ]
+  },
+  {
+   "lang": "pt",
+   "term": "protobuf",
+   "missed": 1,
+   "expected": 4,
+   "written": [
+    {
+     "text": "Protobuff",
+     "n": 1,
+     "clips": [
+      "pt36-luciana"
      ]
     }
    ]
@@ -6510,6 +6539,8 @@
    "comité": 2
   },
   "corrected": {
+   "committe": 1,
+   "comite": 1,
    "comitê": 7,
    "comites": 2,
    "comitizantes": 1,

@@ -12,7 +12,7 @@
 - **Voices:** pt: Luciana, Eddy, Flo, Reed (pt-BR); en: Samantha, Eddy (en-US); es: Eddy, Flo (es-MX). 446 clips (326 term, 120 control), 16 kHz mono.
 - **Scoring** (`scripts/score_round7.py`): recall exact = case-sensitive whole token/phrase, loose = case/accent folded; false insertion = a built-in term in the output beyond its count in the reference; WER = Round 6 tokenizer, corpus level.
 
-## Results (synthetic, 446 clips)
+## Results (synthetic, 446 clips, first rule; strict numbers in results/synthetic.md)
 
 | Lang | Term clips / controls | Recall exact off → **on** | Recall loose off → on | WER off → on | False insertions, controls | False insertions, term sentences | Clips better / worse |
 |---|---|---|---|---|---|---|---|
@@ -81,11 +81,32 @@ Result with these 11 aliases: recall 51.5% → **53.9%** all (pt 53.8%), WER 19.
 
 The corpus has no Portuguese verb forms (commitar, mergear, deployar, rebasear, pushar), so nothing measured there. In the transcripts the only inflected neighbours were English ones in controls (`committed` ×2, `committing` ×2, `merger` ×2, `Push` ×2) and all came back unchanged, which is the wanted behaviour. Parakeet wrote the PT noun `commit` as `comitê` ×3, `comite`, `cômite`, `committe` (6 of 8 occurrences; 2 dropped), so a spoken `commitei`/`commitar` would likely come out as `comitei`/`comitar`. The glossary has no stem or verb rule, and adding aliases for them is the only lever. Recommendation: add 10–15 verb sentences (commitei, commitar, mergeei, deployar, rebaseei, pushar) to the human recording script before deciding.
 
-## Recommendation
+## Recommendation before human recordings (superseded below)
 
 1. **Do not enable on this evidence alone.** Synthetic recall nearly doubles in pt (32% → 51%) with no loss and no control insertion, but half of the terms are still missed and the missed spellings are mostly different real words; real speech needs confirmation (Round 6 saw synthetic and real recall move differently).
 2. The one false insertion (`grapic → gRPC`) shows the risk pattern for this list: two built-in terms that are close in letters (GraphQL/gRPC, Redis/registro). A safe ship list may need the confusable pairs checked once on human recordings.
 3. Next measurement: run `scripts/run_all.sh human` on the same 93+35 sentences read aloud by a developer (pt/en/es), then re-derive aliases from those spellings only.
+
+## Human recordings (maintainer, pt, 30 term + 10 control sentences, MacBook Pro microphone)
+
+Parakeet alone already got 64% of the terms right (34/53). With the vocabulary on as first written, recall rose to **84.9%** (45/53), 0 of 10 controls changed, but 3 term sentences gained a wrong term: `Deploya → deploy`, `Rebazia → rebase`, `rodus → Redis` (from "roda os"). All three came from the sound-alike path (consonant skeleton) or from a verb form that starts with the term.
+
+Fix, built-in terms only (`VoiceGlossary(words:builtIn:)`; Custom Words unchanged):
+- no sound-alike match without close letters (letter similarity ≥ 0.75), and
+- a single word longer than a term that starts with it is a verb form and stays ("deploya", "commitar", "mergear", "rebaseia").
+
+| Run | Recall exact off → on | WER off → on | False ins. controls | False ins. term sentences | Better / worse |
+|---|---|---|---|---|---|
+| Human pt, first rule | 64.2% → 84.9% | 13.79% → 11.78% | 0/10 | 3 | 6 / 1 |
+| **Human pt, strict built-in** | 64.2% → **84.9%** | 13.79% → **11.49%** | **0/10** | **0** | **6 / 0** |
+| Synthetic all, first rule | 33.7% → 51.5% | 21.97% → 19.35% | 0/120 | 3 | 77 / 0 |
+| Synthetic all, strict built-in | 33.7% → 47.1% | 21.97% → 20.10% | 0/120 | 4 (`grapic → gRPC` ×3, `jit leb → Git leb`) | 53 / 0 |
+
+Strict matching costs 4 points on synthetic voices (TTS spellings that only the sound-alike path reached) and nothing on the human recording. Fixed on human speech: Aslint → ESLint, Preter → Prettier, Pydentic → Pydantic, rejex → regex, Senver → semver, Fast API → FastAPI, MonoREPL → monorepo, NPM/PNPM/PyTest case. Still missed, all real words or case of a dictionary word, so left alone: async → `sync` ×2, await → `wait`, CORS → `core`, Redis → `heads`, OAuth → `Alf`, branch → `Brent`, `docker`.
+
+Verb forms (pt71–pt75) came out as `Cometa`, `emergiar Brent`, `Deploya`, `Rebazia`, `Build projet rodus test`: Parakeet itself mangles most of them, and the vocabulary now leaves them as heard instead of making them worse. The synthetic aliases (`results/synthetic_aliases.md`) were not produced by the human speaker and are not shipped.
+
+Decision: **on by default** with the strict built-in rule (`VoiceDeveloperVocabulary.isEnabled = true`). Results: `results/human.md`, `results/synthetic.md`. One speaker and Portuguese only; English and Spanish rest on synthetic voices.
 
 ## Reproduce
 

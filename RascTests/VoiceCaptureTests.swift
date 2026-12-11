@@ -60,7 +60,7 @@ struct VoiceCaptureTests {
         defer { fixture.cleanUp() }
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
-        let capture = fixture.capture(pasteboard: pasteboard, decode: { _ in "Uh, we validate it with Pyndanic models." })
+        let capture = fixture.capture(pasteboard: pasteboard, decode: { _ in "Uh, we schedule it with Kubeflo jobs." })
         capture.setOutput(.clipboard)
         capture.setStandaloneKeepsHistory(false)
 
@@ -76,21 +76,21 @@ struct VoiceCaptureTests {
         }
 
         // No custom words: the transcript is unchanged apart from filler removal.
-        #expect(try await dictate() == "We validate it with Pyndanic models.")
+        #expect(try await dictate() == "We schedule it with Kubeflo jobs.")
 
-        #expect(await capture.addCustomWord(term: "Pydantic", alias: "") == nil)
-        #expect(await capture.addCustomWord(term: "pydantic", alias: "") == "“Pydantic” is already in your list.")
-        #expect(try await dictate() == "We validate it with Pydantic models.")
-        #expect(try await fixture.repository.voiceCustomWords().map(\.term) == ["Pydantic"])
+        #expect(await capture.addCustomWord(term: "Kubeflow", alias: "") == nil)
+        #expect(await capture.addCustomWord(term: "kubeflow", alias: "") == "“Kubeflow” is already in your list.")
+        #expect(try await dictate() == "We schedule it with Kubeflow jobs.")
+        #expect(try await fixture.repository.voiceCustomWords().map(\.term) == ["Kubeflow"])
 
         // A fresh capture loads the saved list from the database.
         let reloaded = fixture.capture(pasteboard: pasteboard)
-        try await wait { reloaded.customWords.map(\.term) == ["Pydantic"] }
+        try await wait { reloaded.customWords.map(\.term) == ["Kubeflow"] }
 
         let id = try #require(capture.customWords.first?.id)
         #expect(await capture.removeCustomWord(id: id) == nil)
         #expect(capture.customWords.isEmpty)
-        #expect(try await dictate() == "We validate it with Pyndanic models.")
+        #expect(try await dictate() == "We schedule it with Kubeflo jobs.")
     }
 
     @Test func clipboardModeSavesStandaloneHistoryOnlyWhenEnabled() async throws {
