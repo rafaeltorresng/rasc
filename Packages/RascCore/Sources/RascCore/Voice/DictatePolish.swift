@@ -365,8 +365,10 @@ public enum DictateSpokenCommands {
         // A pause before "(note)" stops at the parenthesis. A pause before "(silence)" does not:
         // the sanitizer removes the artifact and the pause still bounds the next word.
         struct PauseFrame {
+            var mark: Character
             var pauseAtOpen: Bool
             var sawRealWord: Bool
+            var pauseInside: Bool
         }
         var pauseFrames: [PauseFrame] = []
 
@@ -379,10 +381,9 @@ public enum DictateSpokenCommands {
                 if !quoted, key.range(of: hesitationPattern, options: .regularExpression) != nil {
                     kind = .filler
                 }
-                // `[silence]`, `(silence)`, and `<unk>` are not words. A `<|tag|>` is
-                // marked when its closing `>` arrives, so a bare `<` or `|` in prose
-                // does not swallow the words after it.
-                if bracketOpen, artifactWords.contains(folded) || (angleOpen && pipeBracket) {
+                // `<unk>`, `[silence]`, and `(silence)` are removed. `(unk)` and a bare `<|` are not.
+                // A `<|tag|>` is marked only when its `>` arrives.
+                if let opener = pauseFrames.last?.mark, Self.removedWrapperWord(folded, opener: opener) {
                     kind = .artifact
                 }
                 if bracketOpen { insideBracket.append(drafts.count) }
@@ -414,12 +415,16 @@ public enum DictateSpokenCommands {
                 // A new pause is not blocked by an earlier unclosed "<" or "(".
                 for index in pauseFrames.indices {
                     pauseFrames[index].pauseAtOpen = false
+                    pauseFrames[index].pauseInside = true
                 }
                 if let last = drafts.indices.last { drafts[last].followedBySeparator = true }
+            case .newline:
+                boundaryBefore = true
+                quoteStack.removeAll()
             case .clause(let mark):
                 boundaryBefore = true
                 if mark == ",", let last = drafts.indices.last { drafts[last].followedBySeparator = true }
-            case .sentence, .newline:
+            case .sentence:
                 boundaryBefore = true
             case .glue(let mark):
                 let opensBracket = "([<".contains(mark)
@@ -433,7 +438,12 @@ public enum DictateSpokenCommands {
                 }
                 _ = noteQuote(mark, stack: &quoteStack)
                 if opensBracket {
-                    pauseFrames.append(PauseFrame(pauseAtOpen: pauseBefore, sawRealWord: false))
+                    pauseFrames.append(PauseFrame(
+                        mark: mark,
+                        pauseAtOpen: pauseBefore,
+                        sawRealWord: false,
+                        pauseInside: false
+                    ))
                     bracketOpen = true
                     angleOpen = mark == "<"
                     pipeBracket = false
@@ -443,20 +453,26 @@ public enum DictateSpokenCommands {
                     pipeBracket = true
                 } else if closesBracket {
                     let closesAngle = mark == ">" && angleOpen
-                    for index in insideBracket where (closesAngle && pipeBracket) || artifactWords.contains(drafts[index].folded) {
-                        drafts[index].kind = .artifact
+                    let opener = pauseFrames.last?.mark
+                    for index in insideBracket {
+                        let word = drafts[index].folded
+                        if closesAngle && pipeBracket {
+                            drafts[index].kind = .artifact
+                        } else if let opener, Self.removedWrapperWord(word, opener: opener) {
+                            drafts[index].kind = .artifact
+                        }
                     }
-                    // Only a wrapper the sanitizer removes entirely, such as "<unk>" or "(silence)",
-                    // lets a pause through. ")", ">", "(uh)", and "((a))" stay in the text.
+                    // A pause inside "(silence ... )" means the sanitizer keeps the brackets.
                     let transparent = !insideBracket.isEmpty && insideBracket.allSatisfy { drafts[$0].kind == .artifact }
                     let frame = pauseFrames.popLast()
                     if let frame, frame.sawRealWord, let outer = pauseFrames.indices.last {
                         pauseFrames[outer].sawRealWord = true
                     }
-                    if transparent, pauseBefore || frame?.pauseAtOpen == true {
+                    let cleanWrapper = transparent && frame?.pauseInside != true
+                    if cleanWrapper, pauseBefore || frame?.pauseAtOpen == true {
                         pauseBefore = true
                         glueAfterPause = false
-                    } else if pauseBefore || frame?.pauseAtOpen == true {
+                    } else if pauseBefore || frame?.pauseAtOpen == true || frame?.pauseInside == true {
                         pauseBefore = false
                         glueAfterPause = true
                     }
@@ -613,6 +629,20 @@ public enum DictateSpokenCommands {
         }
     }
 
+    /// The sanitizer deletes `<unk>`, `[unk]`, `[silence]`, `[blank_audio]`, and `(silence)`.
+    /// `(unk)` stays.
+    private static func removedWrapperWord(_ word: String, opener: Character) -> Bool {
+        switch opener {
+        case "<", "[":
+            if word == "unk" { return true }
+            return opener == "[" && (word == "silence" || word == "blank_audio")
+        case "(":
+            return word == "silence"
+        default:
+            return false
+        }
+    }
+
     private static func isPause(_ token: Token?) -> Bool {
         if case .pause = token?.kind { return true }
         return false
@@ -677,6 +707,7 @@ public enum DictateSpokenCommands {
             if noteQuote(character, stack: &quoteStack) {
                 tokens.append(Token(kind: .glue(character)))
             } else if character == "\n" {
+                quoteStack.removeAll()
                 tokens.append(Token(kind: .newline))
             } else if ".!?".contains(character) {
                 tokens.append(Token(kind: .sentence(character)))

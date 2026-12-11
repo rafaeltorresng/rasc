@@ -415,6 +415,38 @@ struct DictatePolishTests {
             "open ... () nova linha",
             spoken: "open ... (uh) nova linha"
         ) == "open ... () nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "if x <| a nova linha",
+            spoken: "if x <| a ... nova linha"
+        ) == "if x<|a\n")
+        #expect(DictateSpokenCommands.apply(
+            "if x < | a nova linha",
+            spoken: "if x < | a ... nova linha"
+        ) == "if x<|a\n")
+        #expect(DictateSpokenCommands.apply(
+            "open ... <| a ) nova linha",
+            spoken: "open ... <| a ) uh nova linha"
+        ) == "open ... <| a ) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open (silence ... ) nova linha",
+            spoken: "open (silence ... ) <unk> nova linha"
+        ) == "open (silence ... ) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open (silence ... ) nova linha",
+            spoken: "open (silence ... ) uh nova linha"
+        ) == "open (silence ... ) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "if x <unk ... > nova linha",
+            spoken: "if x <unk ... > uh nova linha"
+        ) == "if x <unk ... > nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (unk) nova linha",
+            spoken: "open ... (unk) uh nova linha"
+        ) == "open ... (unk) nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "she said \"wait ... here\nhello nova linha",
+            spoken: "she said \"wait ... here\nhello ... nova linha"
+        ) == "she said\"wait... here\nhello\n")
     }
 
     @Test func scratchThatStaysInsideTheCurrentDictation() {
