@@ -1189,62 +1189,6 @@ struct VoiceCaptureTests {
         #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
     }
 
-    @Test func escapeDuringPolishWaitHoldsDeliveryUntilKeepAndDiscardDropsIt() async throws {
-        for keep in [false, true] {
-            let fixture = try Fixture()
-            defer { fixture.cleanUp() }
-            let pasteboard = NSPasteboard.withUniqueName()
-            defer { pasteboard.releaseGlobally() }
-            let gate = SpeechGate()
-            let started = PolishStartFlag()
-            let polish = DictatePolishClient(
-                isAvailable: { true },
-                cleanup: { text in
-                    started.mark()
-                    return try await gate.waitResult(text)
-                }
-            )
-            let capture = fixture.capture(
-                presentWindows: false,
-                cancelConfirmationThreshold: .milliseconds(25),
-                escapeConfirmGuard: .milliseconds(20),
-                cancelConfirmationTimeout: .seconds(30),
-                pasteboard: pasteboard,
-                isCurrentAppFrontmost: false,
-                frontmostApplicationProvider: { nil },
-                decode: { _ in "Texto polido." },
-                polishClient: polish
-            )
-            capture.setDictationDelivery(.clipboard)
-            capture.setDictatePolish(true)
-
-            capture.activate(intent: .dictate)
-            try await wait { capture.phase == .listening }
-            try await Task.sleep(for: .milliseconds(40))
-            capture.finish()
-            try await wait { started.isMarked }
-
-            // Esc while Polish is still running (recording is past the threshold).
-            capture.requestCancel(fromEscape: true)
-            #expect(capture.isConfirmingCancel)
-            await gate.finish(with: "Texto polido.")
-            try await Task.sleep(for: .milliseconds(150))
-            #expect(pasteboard.string(forType: .string) == nil)
-            #expect(capture.phase != .copied)
-
-            if keep {
-                capture.keepRecording()
-                try await wait { capture.phase == .copied }
-                #expect(pasteboard.string(forType: .string) == "Texto polido.")
-            } else {
-                capture.confirmDiscard()
-                try await wait { capture.phase == .idle }
-                try await Task.sleep(for: .milliseconds(150))
-                #expect(pasteboard.string(forType: .string) == nil)
-            }
-        }
-    }
-
     @Test func confirmationTimeoutDefaultsSafelyToKeep() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -2644,8 +2588,7 @@ struct VoiceCaptureTests {
             frontmostApplicationProvider: @escaping @MainActor @Sendable () -> NSRunningApplication? = {
                 NSWorkspace.shared.frontmostApplication
             },
-            decode: @escaping @Sendable (VoiceAudio) async throws -> String = { _ in "Talvez não fazer o deploy ainda." },
-            polishClient: DictatePolishClient? = nil
+            decode: @escaping @Sendable (VoiceAudio) async throws -> String = { _ in "Talvez não fazer o deploy ainda." }
         ) -> VoiceCapture {
             defaults.set(enabled, forKey: VoiceCapture.preferenceKey)
             let resolvedAccessibilityTrusted: @Sendable () -> Bool = { accessibilityTrusted }
@@ -2677,8 +2620,7 @@ struct VoiceCaptureTests {
                 insertInCurrentApp: { _, _, _ in insertInCurrentApp },
                 isCurrentAppFrontmost: { isCurrentAppFrontmost },
                 frontmostApplicationProvider: frontmostApplicationProvider,
-                systemFocusedApplicationProvider: { $0 },
-                dictatePolishClient: { polishClient ?? DictatePolishClient(isAvailable: { false }, cleanup: { $0 }) }
+                systemFocusedApplicationProvider: { $0 }
             )
             capture.connect(repository: repository)
             return capture
@@ -2817,11 +2759,6 @@ private final class DownloadStateProbe: @unchecked Sendable {
 
     func recordPrepare() { lock.withLock { _prepares += 1 } }
     func recordRelease() { lock.withLock { _releases += 1 } }
-}
-
-private final class PolishStartFlag: @unchecked Sendable {
-    nonisolated(unsafe) var isMarked = false
-    func mark() { isMarked = true }
 }
 
 private actor SpeechGate {

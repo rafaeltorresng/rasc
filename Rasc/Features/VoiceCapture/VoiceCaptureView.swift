@@ -974,21 +974,6 @@ struct VoiceCaptureSettings: View {
                             .toggleStyle(.switch)
                             .accessibilityHint("Keep dictated transcripts as unfinished thoughts inside Rasc.")
                         }
-
-                        SettingsRowDivider()
-
-                        SettingsRow(
-                            title: "Polish",
-                            subtitle: "Spoken commands for Dictate, and a short on-device cleanup on macOS 26. Voice to Scratchpad stays unchanged."
-                        ) {
-                            Toggle("Polish", isOn: Binding(
-                                get: { capture.dictatePolish },
-                                set: { capture.setDictatePolish($0) }
-                            ))
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                            .accessibilityHint("Spoken commands for Dictate, and a short on-device cleanup on macOS 26. Voice to Scratchpad stays unchanged.")
-                        }
                     }
 
                     VoiceCustomWordsSection(capture: capture)

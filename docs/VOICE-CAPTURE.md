@@ -255,40 +255,6 @@ Custom Words run. When it is on, a user term with the same letters replaces the
 built-in spelling. The list is compiled into the app: no network, no extra model,
 and it is not written to the notes database, Settings, or logs.
 
-## Dictate Polish
-
-Settings → Voice → Dictate → **Polish** is off by default and stored in UserDefaults
-(`voiceDictatePolish`). It applies only to Dictate, and only after filler removal and
-Custom Words. Voice to Scratchpad is unchanged. There is no database migration.
-
-When Polish is on, Rasc runs local spoken commands on macOS 15 and later, in English
-and Portuguese, before insertion. "new line" / "nova linha" and "new paragraph" /
-"novo parágrafo" insert breaks. "scratch that" / "apaga isso" deletes only the previous
-phrase inside this dictation: not an older note, the clipboard, or text already in the
-target app. It needs a spoken pause right before it (or the start of the dictation);
-recognizer punctuation alone is not enough, so "Apaga isso." as a sentence stays text.
-When a command fires, the rest of the text keeps its original spacing. "number one" / "número um" (and the numbers that follow, through twenty or
-a digit) become a list when more than one item is spoken, or when a single item starts
-the dictation. Mid-sentence markers ("fix issue number 12 and issue number 13") stay as
-words. "a new line of products" and "the number one priority" stay as words.
-
-The app that is frontmost when the transcript is ready — not when recording started —
-chooses the result. Terminal and code editors receive the raw transcript: no commands
-and no model. Mail receives the command pass formatted as paragraphs (sentences and
-line breaks separated by a blank line; spoken lists stay lists). Every other app
-receives the command pass. On macOS 26, if the on-device Foundation Models model is
-available, that pass may then remove repetitions and self-corrections and format lists.
-The result has to pass the same Refine guards used for suggestions, plus an exact check
-that dates and sentence-initial capitals survive, so a name, number, date, or technical
-identifier cannot be dropped. The pass times out at about 1.5 seconds. If the model is
-unavailable, fails, violates a guard, or times out, Rasc inserts the command-processed
-text and does not wait longer. Nothing is sent off the Mac. There is no cloud fallback.
-
-Dictation History stores the raw transcript (after filler removal and Custom Words, before
-Polish). The text inserted or copied may be polished. Existing Dictate rules are unchanged:
-insertion goes to the field focused when the transcript is ready, Rasc does not activate
-another app, Secure Input is refused, and the clipboard fallback restores the previous clipboard.
-
 ## Release gates
 
 - **macOS 15 on real hardware** *(passed, 2026-12-09)*. The maintainer installed the
