@@ -22,7 +22,6 @@ struct ScratchpadView: View {
     let onOpenHome: () -> Void
     let onKeep: () -> Void
     let onUnkeep: () -> Void
-    var onSendKeptThought: (KeptThoughtDestination) -> Void = { _ in }
 
     var body: some View {
         let _ = globalShortcutRevision
@@ -61,15 +60,7 @@ struct ScratchpadView: View {
                     }
                 } else if let failure = session.completionFailure {
                     feedbackRow(failure.text) {
-                        if failure.allowsRetry {
-                            Button("Retry") {
-                                if case .send(let destination, _) = failure {
-                                    onSendKeptThought(destination)
-                                } else {
-                                    onPaletteCommand(failure.command)
-                                }
-                            }
-                        }
+                        Button("Retry") { onPaletteCommand(failure.command) }
                         Button("Dismiss") { session.dismissCompletionFailure() }
                     }
                 } else if session.scratchpadGuidance.unavailablePresentation != nil {
