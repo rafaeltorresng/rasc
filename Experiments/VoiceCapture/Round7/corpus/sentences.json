@@ -1,137 +1,1059 @@
 {
-  "note": "Round 7: developer vocabulary. 'terms' lists the expected written forms (must match VoiceDeveloperVocabulary spellings). 'control' sentences contain no vocabulary term; any term inserted there is a false insertion. Sentences are invented prompts; nothing personal.",
-  "items": [
-    {"id": "pt01", "lang": "pt", "text": "abre um PR com essa correção e pede review pro time", "terms": ["PR"]},
-    {"id": "pt02", "lang": "pt", "text": "faz o merge da branch de feature depois que o CI passar", "terms": ["merge", "branch", "CI"]},
-    {"id": "pt03", "lang": "pt", "text": "dá um rebase na branch antes de abrir o pull request", "terms": ["rebase", "branch", "pull request"]},
-    {"id": "pt04", "lang": "pt", "text": "esse commit quebrou o build no GitHub", "terms": ["commit", "GitHub"]},
-    {"id": "pt05", "lang": "pt", "text": "faz o deploy em staging e testa o fluxo de login", "terms": ["deploy", "staging"]},
-    {"id": "pt06", "lang": "pt", "text": "a API retorna um JSON vazio quando o token JWT expira", "terms": ["API", "JSON", "JWT"]},
-    {"id": "pt07", "lang": "pt", "text": "sobe um container Docker com Redis para os testes", "terms": ["Docker", "Redis"]},
-    {"id": "pt08", "lang": "pt", "text": "escreve um Dockerfile multi stage para essa aplicação Python", "terms": ["Dockerfile", "Python"]},
-    {"id": "pt09", "lang": "pt", "text": "o pod no Kubernetes está reiniciando em loop", "terms": ["pod", "Kubernetes"]},
-    {"id": "pt10", "lang": "pt", "text": "configura o Nginx como proxy reverso com HTTPS", "terms": ["Nginx", "HTTPS"]},
-    {"id": "pt11", "lang": "pt", "text": "adiciona um teste com pytest para esse endpoint do FastAPI", "terms": ["pytest", "FastAPI"]},
-    {"id": "pt12", "lang": "pt", "text": "cria um modelo do Pydantic para validar o payload", "terms": ["Pydantic", "payload"]},
-    {"id": "pt13", "lang": "pt", "text": "migra o banco de SQLite para PostgreSQL usando o Prisma", "terms": ["SQLite", "PostgreSQL", "Prisma"]},
-    {"id": "pt14", "lang": "pt", "text": "roda o ESLint e o Prettier antes de subir", "terms": ["ESLint", "Prettier"]},
-    {"id": "pt15", "lang": "pt", "text": "o TypeScript está reclamando do retorno dessa função async", "terms": ["TypeScript", "async"]},
-    {"id": "pt16", "lang": "pt", "text": "converte essa função para usar async e await", "terms": ["async", "await"]},
-    {"id": "pt17", "lang": "pt", "text": "faz um refactor desse módulo sem mudar o comportamento", "terms": ["refactor"]},
-    {"id": "pt18", "lang": "pt", "text": "escreve uma regex que valida o formato do UUID", "terms": ["regex", "UUID"]},
-    {"id": "pt19", "lang": "pt", "text": "configura o CORS no middleware do servidor", "terms": ["CORS", "middleware"]},
-    {"id": "pt20", "lang": "pt", "text": "o login com OAuth do GitHub está falhando no localhost", "terms": ["OAuth", "GitHub", "localhost"]},
-    {"id": "pt21", "lang": "pt", "text": "coloca um breakpoint nessa linha e vê o que chega", "terms": ["breakpoint"]},
-    {"id": "pt22", "lang": "pt", "text": "tem um deadlock quando duas threads acessam o banco", "terms": ["deadlock"]},
-    {"id": "pt23", "lang": "pt", "text": "agenda um cron que roda todo dia às três da manhã", "terms": ["cron"]},
-    {"id": "pt24", "lang": "pt", "text": "publica o pacote no npm e atualiza o semver", "terms": ["npm", "semver"]},
-    {"id": "pt25", "lang": "pt", "text": "usa o pnpm no monorepo em vez do npm", "terms": ["pnpm", "monorepo", "npm"]},
-    {"id": "pt26", "lang": "pt", "text": "o pipeline do Jenkins falhou no passo de lint", "terms": ["pipeline", "Jenkins", "lint"]},
-    {"id": "pt27", "lang": "pt", "text": "liga a feature flag só para os usuários internos", "terms": ["feature flag"]},
-    {"id": "pt28", "lang": "pt", "text": "faz o upload do arquivo para o S3 e devolve a URL assinada", "terms": ["S3", "URL"]},
-    {"id": "pt29", "lang": "pt", "text": "o certificado TLS expirou e o DNS ainda aponta pro servidor antigo", "terms": ["TLS", "DNS"]},
-    {"id": "pt30", "lang": "pt", "text": "entra por SSH no servidor e olha o stderr do processo", "terms": ["SSH", "stderr"]},
-    {"id": "pt31", "lang": "pt", "text": "escreve um teste de ponta a ponta com Playwright", "terms": ["Playwright"]},
-    {"id": "pt32", "lang": "pt", "text": "o Xcode não está mostrando o preview do SwiftUI", "terms": ["Xcode", "SwiftUI"]},
-    {"id": "pt33", "lang": "pt", "text": "cria uma Lambda na AWS que lê as mensagens do Kafka", "terms": ["Lambda", "AWS", "Kafka"]},
-    {"id": "pt34", "lang": "pt", "text": "faz o deploy na Vercel e configura o domínio na Cloudflare", "terms": ["deploy", "Vercel", "Cloudflare"]},
-    {"id": "pt35", "lang": "pt", "text": "usa GraphQL em vez de REST nessa tela", "terms": ["GraphQL", "REST"]},
-    {"id": "pt36", "lang": "pt", "text": "o serviço gRPC usa protobuf para serializar as mensagens", "terms": ["gRPC", "protobuf"]},
-    {"id": "pt37", "lang": "pt", "text": "exporta o relatório em CSV e a configuração em YAML", "terms": ["CSV", "YAML"]},
-    {"id": "pt38", "lang": "pt", "text": "cria uma migration com o Alembic para a coluna nova", "terms": ["Alembic"]},
-    {"id": "pt39", "lang": "pt", "text": "o Supabase está bloqueando a consulta por causa da policy", "terms": ["Supabase"]},
-    {"id": "pt40", "lang": "pt", "text": "a busca com ILIKE está lenta, cria um índice", "terms": ["ILIKE"]},
-    {"id": "pt41", "lang": "pt", "text": "abre o diff do último commit e me explica", "terms": ["diff", "commit"]},
-    {"id": "pt42", "lang": "pt", "text": "faz squash dos commits antes do merge", "terms": ["squash", "merge"]},
-    {"id": "pt43", "lang": "pt", "text": "atualiza o submodule e faz checkout da versão nova", "terms": ["submodule", "checkout"]},
-    {"id": "pt44", "lang": "pt", "text": "cria um worktree novo para essa branch", "terms": ["worktree", "branch"]},
-    {"id": "pt45", "lang": "pt", "text": "o Terraform vai recriar o cluster na GCP", "terms": ["Terraform", "GCP"]},
-    {"id": "pt46", "lang": "pt", "text": "o deploy no Heroku falhou por causa da versão do Node.js", "terms": ["deploy", "Heroku", "Node.js"]},
-    {"id": "pt47", "lang": "pt", "text": "o Next.js está dando erro de hidratação na página", "terms": ["Next.js"]},
-    {"id": "pt48", "lang": "pt", "text": "usa o Tailwind para estilizar esse componente", "terms": ["Tailwind"]},
-    {"id": "pt49", "lang": "pt", "text": "configura o Vite para gerar o source map", "terms": ["Vite"]},
-    {"id": "pt50", "lang": "pt", "text": "abre um merge request no GitLab", "terms": ["merge request", "GitLab"]},
-    {"id": "pt51", "lang": "pt", "text": "escreve o resultado no stdout e os erros no stderr", "terms": ["stdout", "stderr"]},
-    {"id": "pt52", "lang": "pt", "text": "o SDK de Kotlin não suporta essa chamada", "terms": ["SDK", "Kotlin"]},
-    {"id": "pt53", "lang": "pt", "text": "roda o Cypress no CI antes do merge", "terms": ["Cypress", "CI", "merge"]},
-    {"id": "pt54", "lang": "pt", "text": "a CLI da Azure pede login de novo", "terms": ["CLI", "Azure"]},
-    {"id": "pt55", "lang": "pt", "text": "pega o upstream e faz o rebase de novo", "terms": ["upstream", "rebase"]},
-    {"id": "pt56", "lang": "pt", "text": "o Django e o Flask tratam isso de um jeito diferente", "terms": ["Django", "Flask"]},
-    {"id": "pt57", "lang": "pt", "text": "o MongoDB e o MySQL estão no mesmo servidor", "terms": ["MongoDB", "MySQL"]},
-    {"id": "pt58", "lang": "pt", "text": "o JavaScript do front chama essa API", "terms": ["JavaScript", "API"]},
-    {"id": "pt59", "lang": "pt", "text": "migra os repositórios do Bitbucket para o GitHub", "terms": ["Bitbucket", "GitHub"]},
-    {"id": "pt60", "lang": "pt", "text": "o Ansible configura os servidores novos", "terms": ["Ansible"]},
-    {"id": "pt61", "lang": "pt", "text": "move o site do Netlify para a Vercel", "terms": ["Netlify", "Vercel"]},
-    {"id": "pt62", "lang": "pt", "text": "a migration da GRDB quebrou a janela do AppKit", "terms": ["GRDB", "AppKit"]},
-    {"id": "pt63", "lang": "pt", "text": "lê da stdin linha por linha", "terms": ["stdin"]},
-    {"id": "pt64", "lang": "pt", "text": "escreve o SQL dessa consulta e explica o plano", "terms": ["SQL"]},
-    {"id": "pt65", "lang": "pt", "text": "o linter não pegou esse erro de tipo", "terms": ["linter"]},
-    {"id": "pt66", "lang": "pt", "text": "a requisição HTTP volta com erro de CORS", "terms": ["HTTP", "CORS"]},
-    {"id": "pt67", "lang": "pt", "text": "o artifact do build sumiu do pipeline", "terms": ["artifact", "pipeline"]},
-    {"id": "pt68", "lang": "pt", "text": "a integração antiga ainda manda XML", "terms": ["XML"]},
-    {"id": "pt69", "lang": "pt", "text": "o Rails gera esse arquivo automaticamente", "terms": ["Rails"]},
-    {"id": "pt70", "lang": "pt", "text": "usa o CDN para servir as imagens", "terms": ["CDN"]},
-
-    {"id": "en01", "lang": "en", "text": "open a PR and ask the team for a review", "terms": ["PR"]},
-    {"id": "en02", "lang": "en", "text": "rebase the branch before you merge it", "terms": ["rebase", "branch", "merge"]},
-    {"id": "en03", "lang": "en", "text": "the deploy to staging failed again", "terms": ["deploy", "staging"]},
-    {"id": "en04", "lang": "en", "text": "add a pytest for the FastAPI endpoint", "terms": ["pytest", "FastAPI"]},
-    {"id": "en05", "lang": "en", "text": "the Kubernetes pod keeps restarting", "terms": ["Kubernetes", "pod"]},
-    {"id": "en06", "lang": "en", "text": "configure CORS in the middleware", "terms": ["CORS", "middleware"]},
-    {"id": "en07", "lang": "en", "text": "write a regex that matches a UUID", "terms": ["regex", "UUID"]},
-    {"id": "en08", "lang": "en", "text": "the GraphQL API returns null for this field", "terms": ["GraphQL", "API"]},
-    {"id": "en09", "lang": "en", "text": "push the Docker image to AWS", "terms": ["Docker", "AWS"]},
-    {"id": "en10", "lang": "en", "text": "the JWT expires too early on localhost", "terms": ["JWT", "localhost"]},
-    {"id": "en11", "lang": "en", "text": "run ESLint and Prettier before committing", "terms": ["ESLint", "Prettier"]},
-    {"id": "en12", "lang": "en", "text": "use async and await in this handler", "terms": ["async", "await"]},
-    {"id": "en13", "lang": "en", "text": "set up a cron job that runs every night", "terms": ["cron"]},
-    {"id": "en14", "lang": "en", "text": "the Next.js build fails on Vercel", "terms": ["Next.js", "Vercel"]},
-    {"id": "en15", "lang": "en", "text": "move the TypeScript types into the monorepo package", "terms": ["TypeScript", "monorepo"]},
-
-    {"id": "es01", "lang": "es", "text": "abre un PR con este cambio", "terms": ["PR"]},
-    {"id": "es02", "lang": "es", "text": "haz el merge de la branch cuando pase el CI", "terms": ["merge", "branch", "CI"]},
-    {"id": "es03", "lang": "es", "text": "el deploy a staging falló otra vez", "terms": ["deploy", "staging"]},
-    {"id": "es04", "lang": "es", "text": "la API devuelve un JSON vacío", "terms": ["API", "JSON"]},
-    {"id": "es05", "lang": "es", "text": "el pod de Kubernetes se reinicia todo el tiempo", "terms": ["pod", "Kubernetes"]},
-    {"id": "es06", "lang": "es", "text": "configura el CORS en el middleware", "terms": ["CORS", "middleware"]},
-    {"id": "es07", "lang": "es", "text": "usa async y await en esta función", "terms": ["async", "await"]},
-    {"id": "es08", "lang": "es", "text": "ese commit rompió el build en GitHub", "terms": ["commit", "GitHub"]}
-  ],
-  "controls": [
-    {"id": "cpt01", "lang": "pt", "text": "vou passar no mercado depois do almoço"},
-    {"id": "cpt02", "lang": "pt", "text": "a reunião de amanhã foi remarcada para quinta"},
-    {"id": "cpt03", "lang": "pt", "text": "o comitê aprovou a proposta ontem à noite"},
-    {"id": "cpt04", "lang": "pt", "text": "fiz um depósito no banco antes de viajar"},
-    {"id": "cpt05", "lang": "pt", "text": "ela subiu no pódio depois da corrida"},
-    {"id": "cpt06", "lang": "pt", "text": "a regra do jogo mudou esse ano"},
-    {"id": "cpt07", "lang": "pt", "text": "deixa o carro na garagem que vai chover"},
-    {"id": "cpt08", "lang": "pt", "text": "meu irmão vai viajar para Lisboa em março"},
-    {"id": "cpt09", "lang": "pt", "text": "anota que o boleto vence na sexta"},
-    {"id": "cpt10", "lang": "pt", "text": "o post no blog ficou ótimo"},
-    {"id": "cpt11", "lang": "pt", "text": "comprei pão de queijo e café para o lanche"},
-    {"id": "cpt12", "lang": "pt", "text": "a pipoca acabou no meio do filme"},
-    {"id": "cpt13", "lang": "pt", "text": "o cachorro latiu a noite inteira"},
-    {"id": "cpt14", "lang": "pt", "text": "chegou o pacote que eu pedi semana passada"},
-    {"id": "cpt15", "lang": "pt", "text": "preciso remarcar o dentista para outro dia"},
-    {"id": "cpt16", "lang": "pt", "text": "o rio transbordou depois da tempestade"},
-    {"id": "cpt17", "lang": "pt", "text": "liga para a minha mãe quando chegar"},
-    {"id": "cpt18", "lang": "pt", "text": "a palestra sobre história foi muito boa"},
-    {"id": "cpt19", "lang": "pt", "text": "o time ganhou de virada no final"},
-    {"id": "cpt20", "lang": "pt", "text": "o resto da equipe chega amanhã cedo"},
-    {"id": "cpt21", "lang": "pt", "text": "vamos tomar um café e conversar sobre o projeto"},
-    {"id": "cpt22", "lang": "pt", "text": "a ponte ficou fechada a manhã toda"},
-    {"id": "cpt23", "lang": "pt", "text": "ela mergulhou no lago gelado"},
-    {"id": "cpt24", "lang": "pt", "text": "o comércio do bairro fecha cedo no domingo"},
-    {"id": "cpt25", "lang": "pt", "text": "vou deixar a chave com o porteiro"},
-    {"id": "cen01", "lang": "en", "text": "the merger was announced this morning"},
-    {"id": "cen02", "lang": "en", "text": "she committed to finishing the report today"},
-    {"id": "cen03", "lang": "en", "text": "we spent the rest of the day at the beach"},
-    {"id": "cen04", "lang": "en", "text": "I need to pick up groceries on the way home"},
-    {"id": "cen05", "lang": "en", "text": "a pod of whales swam past the boat"},
-    {"id": "cen06", "lang": "en", "text": "the flight was delayed by two hours"},
-    {"id": "cen07", "lang": "en", "text": "let's grab a coffee after the meeting"},
-    {"id": "cen08", "lang": "en", "text": "the garden needs more sunlight"},
-    {"id": "ces01", "lang": "es", "text": "vamos al mercado después de comer"},
-    {"id": "ces02", "lang": "es", "text": "el comité aprobó el presupuesto"}
-  ]
+ "note": "Round 7: developer vocabulary. 'terms' lists the expected written forms (must match VoiceDeveloperVocabulary spellings). 'control' sentences contain no vocabulary term; any term inserted there is a false insertion. Sentences are invented prompts; nothing personal.",
+ "items": [
+  {
+   "id": "pt01",
+   "lang": "pt",
+   "text": "abre um PR com essa correção e pede review pro time",
+   "terms": [
+    "PR"
+   ]
+  },
+  {
+   "id": "pt02",
+   "lang": "pt",
+   "text": "faz o merge da branch de feature depois que o CI passar",
+   "terms": [
+    "merge",
+    "branch",
+    "CI"
+   ]
+  },
+  {
+   "id": "pt03",
+   "lang": "pt",
+   "text": "dá um rebase na branch antes de abrir o pull request",
+   "terms": [
+    "rebase",
+    "branch",
+    "pull request"
+   ]
+  },
+  {
+   "id": "pt04",
+   "lang": "pt",
+   "text": "esse commit quebrou o build no GitHub",
+   "terms": [
+    "commit",
+    "GitHub"
+   ]
+  },
+  {
+   "id": "pt05",
+   "lang": "pt",
+   "text": "faz o deploy em staging e testa o fluxo de login",
+   "terms": [
+    "deploy",
+    "staging"
+   ]
+  },
+  {
+   "id": "pt06",
+   "lang": "pt",
+   "text": "a API retorna um JSON vazio quando o token JWT expira",
+   "terms": [
+    "API",
+    "JSON",
+    "JWT"
+   ]
+  },
+  {
+   "id": "pt07",
+   "lang": "pt",
+   "text": "sobe um container Docker com Redis para os testes",
+   "terms": [
+    "Docker",
+    "Redis"
+   ]
+  },
+  {
+   "id": "pt08",
+   "lang": "pt",
+   "text": "escreve um Dockerfile multi stage para essa aplicação Python",
+   "terms": [
+    "Dockerfile",
+    "Python"
+   ]
+  },
+  {
+   "id": "pt09",
+   "lang": "pt",
+   "text": "o pod no Kubernetes está reiniciando em loop",
+   "terms": [
+    "pod",
+    "Kubernetes"
+   ]
+  },
+  {
+   "id": "pt10",
+   "lang": "pt",
+   "text": "configura o Nginx como proxy reverso com HTTPS",
+   "terms": [
+    "Nginx",
+    "HTTPS"
+   ]
+  },
+  {
+   "id": "pt11",
+   "lang": "pt",
+   "text": "adiciona um teste com pytest para esse endpoint do FastAPI",
+   "terms": [
+    "pytest",
+    "FastAPI"
+   ]
+  },
+  {
+   "id": "pt12",
+   "lang": "pt",
+   "text": "cria um modelo do Pydantic para validar o payload",
+   "terms": [
+    "Pydantic",
+    "payload"
+   ]
+  },
+  {
+   "id": "pt13",
+   "lang": "pt",
+   "text": "migra o banco de SQLite para PostgreSQL usando o Prisma",
+   "terms": [
+    "SQLite",
+    "PostgreSQL",
+    "Prisma"
+   ]
+  },
+  {
+   "id": "pt14",
+   "lang": "pt",
+   "text": "roda o ESLint e o Prettier antes de subir",
+   "terms": [
+    "ESLint",
+    "Prettier"
+   ]
+  },
+  {
+   "id": "pt15",
+   "lang": "pt",
+   "text": "o TypeScript está reclamando do retorno dessa função async",
+   "terms": [
+    "TypeScript",
+    "async"
+   ]
+  },
+  {
+   "id": "pt16",
+   "lang": "pt",
+   "text": "converte essa função para usar async e await",
+   "terms": [
+    "async",
+    "await"
+   ]
+  },
+  {
+   "id": "pt17",
+   "lang": "pt",
+   "text": "faz um refactor desse módulo sem mudar o comportamento",
+   "terms": [
+    "refactor"
+   ]
+  },
+  {
+   "id": "pt18",
+   "lang": "pt",
+   "text": "escreve uma regex que valida o formato do UUID",
+   "terms": [
+    "regex",
+    "UUID"
+   ]
+  },
+  {
+   "id": "pt19",
+   "lang": "pt",
+   "text": "configura o CORS no middleware do servidor",
+   "terms": [
+    "CORS",
+    "middleware"
+   ]
+  },
+  {
+   "id": "pt20",
+   "lang": "pt",
+   "text": "o login com OAuth do GitHub está falhando no localhost",
+   "terms": [
+    "OAuth",
+    "GitHub",
+    "localhost"
+   ]
+  },
+  {
+   "id": "pt21",
+   "lang": "pt",
+   "text": "coloca um breakpoint nessa linha e vê o que chega",
+   "terms": [
+    "breakpoint"
+   ]
+  },
+  {
+   "id": "pt22",
+   "lang": "pt",
+   "text": "tem um deadlock quando duas threads acessam o banco",
+   "terms": [
+    "deadlock"
+   ]
+  },
+  {
+   "id": "pt23",
+   "lang": "pt",
+   "text": "agenda um cron que roda todo dia às três da manhã",
+   "terms": [
+    "cron"
+   ]
+  },
+  {
+   "id": "pt24",
+   "lang": "pt",
+   "text": "publica o pacote no npm e atualiza o semver",
+   "terms": [
+    "npm",
+    "semver"
+   ]
+  },
+  {
+   "id": "pt25",
+   "lang": "pt",
+   "text": "usa o pnpm no monorepo em vez do npm",
+   "terms": [
+    "pnpm",
+    "monorepo",
+    "npm"
+   ]
+  },
+  {
+   "id": "pt71",
+   "lang": "pt",
+   "text": "commita essas mudanças e faz o push",
+   "terms": [],
+   "verbs": [
+    "commita",
+    "push"
+   ]
+  },
+  {
+   "id": "pt72",
+   "lang": "pt",
+   "text": "pode mergear a branch quando o review aprovar",
+   "terms": [
+    "branch"
+   ],
+   "verbs": [
+    "mergear"
+   ]
+  },
+  {
+   "id": "pt73",
+   "lang": "pt",
+   "text": "deploya de novo em staging que eu testo",
+   "terms": [
+    "staging"
+   ],
+   "verbs": [
+    "deploya"
+   ]
+  },
+  {
+   "id": "pt74",
+   "lang": "pt",
+   "text": "rebaseia em cima da main e resolve os conflitos",
+   "terms": [],
+   "verbs": [
+    "rebaseia"
+   ]
+  },
+  {
+   "id": "pt75",
+   "lang": "pt",
+   "text": "builda o projeto e roda os testes",
+   "terms": [],
+   "verbs": [
+    "builda"
+   ]
+  },
+  {
+   "id": "pt26",
+   "lang": "pt",
+   "text": "o pipeline do Jenkins falhou no passo de lint",
+   "terms": [
+    "pipeline",
+    "Jenkins",
+    "lint"
+   ]
+  },
+  {
+   "id": "pt27",
+   "lang": "pt",
+   "text": "liga a feature flag só para os usuários internos",
+   "terms": [
+    "feature flag"
+   ]
+  },
+  {
+   "id": "pt28",
+   "lang": "pt",
+   "text": "faz o upload do arquivo para o S3 e devolve a URL assinada",
+   "terms": [
+    "S3",
+    "URL"
+   ]
+  },
+  {
+   "id": "pt29",
+   "lang": "pt",
+   "text": "o certificado TLS expirou e o DNS ainda aponta pro servidor antigo",
+   "terms": [
+    "TLS",
+    "DNS"
+   ]
+  },
+  {
+   "id": "pt30",
+   "lang": "pt",
+   "text": "entra por SSH no servidor e olha o stderr do processo",
+   "terms": [
+    "SSH",
+    "stderr"
+   ]
+  },
+  {
+   "id": "pt31",
+   "lang": "pt",
+   "text": "escreve um teste de ponta a ponta com Playwright",
+   "terms": [
+    "Playwright"
+   ]
+  },
+  {
+   "id": "pt32",
+   "lang": "pt",
+   "text": "o Xcode não está mostrando o preview do SwiftUI",
+   "terms": [
+    "Xcode",
+    "SwiftUI"
+   ]
+  },
+  {
+   "id": "pt33",
+   "lang": "pt",
+   "text": "cria uma Lambda na AWS que lê as mensagens do Kafka",
+   "terms": [
+    "Lambda",
+    "AWS",
+    "Kafka"
+   ]
+  },
+  {
+   "id": "pt34",
+   "lang": "pt",
+   "text": "faz o deploy na Vercel e configura o domínio na Cloudflare",
+   "terms": [
+    "deploy",
+    "Vercel",
+    "Cloudflare"
+   ]
+  },
+  {
+   "id": "pt35",
+   "lang": "pt",
+   "text": "usa GraphQL em vez de REST nessa tela",
+   "terms": [
+    "GraphQL",
+    "REST"
+   ]
+  },
+  {
+   "id": "pt36",
+   "lang": "pt",
+   "text": "o serviço gRPC usa protobuf para serializar as mensagens",
+   "terms": [
+    "gRPC",
+    "protobuf"
+   ]
+  },
+  {
+   "id": "pt37",
+   "lang": "pt",
+   "text": "exporta o relatório em CSV e a configuração em YAML",
+   "terms": [
+    "CSV",
+    "YAML"
+   ]
+  },
+  {
+   "id": "pt38",
+   "lang": "pt",
+   "text": "cria uma migration com o Alembic para a coluna nova",
+   "terms": [
+    "Alembic"
+   ]
+  },
+  {
+   "id": "pt39",
+   "lang": "pt",
+   "text": "o Supabase está bloqueando a consulta por causa da policy",
+   "terms": [
+    "Supabase"
+   ]
+  },
+  {
+   "id": "pt40",
+   "lang": "pt",
+   "text": "a busca com ILIKE está lenta, cria um índice",
+   "terms": [
+    "ILIKE"
+   ]
+  },
+  {
+   "id": "pt41",
+   "lang": "pt",
+   "text": "abre o diff do último commit e me explica",
+   "terms": [
+    "diff",
+    "commit"
+   ]
+  },
+  {
+   "id": "pt42",
+   "lang": "pt",
+   "text": "faz squash dos commits antes do merge",
+   "terms": [
+    "squash",
+    "merge"
+   ]
+  },
+  {
+   "id": "pt43",
+   "lang": "pt",
+   "text": "atualiza o submodule e faz checkout da versão nova",
+   "terms": [
+    "submodule",
+    "checkout"
+   ]
+  },
+  {
+   "id": "pt44",
+   "lang": "pt",
+   "text": "cria um worktree novo para essa branch",
+   "terms": [
+    "worktree",
+    "branch"
+   ]
+  },
+  {
+   "id": "pt45",
+   "lang": "pt",
+   "text": "o Terraform vai recriar o cluster na GCP",
+   "terms": [
+    "Terraform",
+    "GCP"
+   ]
+  },
+  {
+   "id": "pt46",
+   "lang": "pt",
+   "text": "o deploy no Heroku falhou por causa da versão do Node.js",
+   "terms": [
+    "deploy",
+    "Heroku",
+    "Node.js"
+   ]
+  },
+  {
+   "id": "pt47",
+   "lang": "pt",
+   "text": "o Next.js está dando erro de hidratação na página",
+   "terms": [
+    "Next.js"
+   ]
+  },
+  {
+   "id": "pt48",
+   "lang": "pt",
+   "text": "usa o Tailwind para estilizar esse componente",
+   "terms": [
+    "Tailwind"
+   ]
+  },
+  {
+   "id": "pt49",
+   "lang": "pt",
+   "text": "configura o Vite para gerar o source map",
+   "terms": [
+    "Vite"
+   ]
+  },
+  {
+   "id": "pt50",
+   "lang": "pt",
+   "text": "abre um merge request no GitLab",
+   "terms": [
+    "merge request",
+    "GitLab"
+   ]
+  },
+  {
+   "id": "pt51",
+   "lang": "pt",
+   "text": "escreve o resultado no stdout e os erros no stderr",
+   "terms": [
+    "stdout",
+    "stderr"
+   ]
+  },
+  {
+   "id": "pt52",
+   "lang": "pt",
+   "text": "o SDK de Kotlin não suporta essa chamada",
+   "terms": [
+    "SDK",
+    "Kotlin"
+   ]
+  },
+  {
+   "id": "pt53",
+   "lang": "pt",
+   "text": "roda o Cypress no CI antes do merge",
+   "terms": [
+    "Cypress",
+    "CI",
+    "merge"
+   ]
+  },
+  {
+   "id": "pt54",
+   "lang": "pt",
+   "text": "a CLI da Azure pede login de novo",
+   "terms": [
+    "CLI",
+    "Azure"
+   ]
+  },
+  {
+   "id": "pt55",
+   "lang": "pt",
+   "text": "pega o upstream e faz o rebase de novo",
+   "terms": [
+    "upstream",
+    "rebase"
+   ]
+  },
+  {
+   "id": "pt56",
+   "lang": "pt",
+   "text": "o Django e o Flask tratam isso de um jeito diferente",
+   "terms": [
+    "Django",
+    "Flask"
+   ]
+  },
+  {
+   "id": "pt57",
+   "lang": "pt",
+   "text": "o MongoDB e o MySQL estão no mesmo servidor",
+   "terms": [
+    "MongoDB",
+    "MySQL"
+   ]
+  },
+  {
+   "id": "pt58",
+   "lang": "pt",
+   "text": "o JavaScript do front chama essa API",
+   "terms": [
+    "JavaScript",
+    "API"
+   ]
+  },
+  {
+   "id": "pt59",
+   "lang": "pt",
+   "text": "migra os repositórios do Bitbucket para o GitHub",
+   "terms": [
+    "Bitbucket",
+    "GitHub"
+   ]
+  },
+  {
+   "id": "pt60",
+   "lang": "pt",
+   "text": "o Ansible configura os servidores novos",
+   "terms": [
+    "Ansible"
+   ]
+  },
+  {
+   "id": "pt61",
+   "lang": "pt",
+   "text": "move o site do Netlify para a Vercel",
+   "terms": [
+    "Netlify",
+    "Vercel"
+   ]
+  },
+  {
+   "id": "pt62",
+   "lang": "pt",
+   "text": "a migration da GRDB quebrou a janela do AppKit",
+   "terms": [
+    "GRDB",
+    "AppKit"
+   ]
+  },
+  {
+   "id": "pt63",
+   "lang": "pt",
+   "text": "lê da stdin linha por linha",
+   "terms": [
+    "stdin"
+   ]
+  },
+  {
+   "id": "pt64",
+   "lang": "pt",
+   "text": "escreve o SQL dessa consulta e explica o plano",
+   "terms": [
+    "SQL"
+   ]
+  },
+  {
+   "id": "pt65",
+   "lang": "pt",
+   "text": "o linter não pegou esse erro de tipo",
+   "terms": [
+    "linter"
+   ]
+  },
+  {
+   "id": "pt66",
+   "lang": "pt",
+   "text": "a requisição HTTP volta com erro de CORS",
+   "terms": [
+    "HTTP",
+    "CORS"
+   ]
+  },
+  {
+   "id": "pt67",
+   "lang": "pt",
+   "text": "o artifact do build sumiu do pipeline",
+   "terms": [
+    "artifact",
+    "pipeline"
+   ]
+  },
+  {
+   "id": "pt68",
+   "lang": "pt",
+   "text": "a integração antiga ainda manda XML",
+   "terms": [
+    "XML"
+   ]
+  },
+  {
+   "id": "pt69",
+   "lang": "pt",
+   "text": "o Rails gera esse arquivo automaticamente",
+   "terms": [
+    "Rails"
+   ]
+  },
+  {
+   "id": "pt70",
+   "lang": "pt",
+   "text": "usa o CDN para servir as imagens",
+   "terms": [
+    "CDN"
+   ]
+  },
+  {
+   "id": "en01",
+   "lang": "en",
+   "text": "open a PR and ask the team for a review",
+   "terms": [
+    "PR"
+   ]
+  },
+  {
+   "id": "en02",
+   "lang": "en",
+   "text": "rebase the branch before you merge it",
+   "terms": [
+    "rebase",
+    "branch",
+    "merge"
+   ]
+  },
+  {
+   "id": "en03",
+   "lang": "en",
+   "text": "the deploy to staging failed again",
+   "terms": [
+    "deploy",
+    "staging"
+   ]
+  },
+  {
+   "id": "en04",
+   "lang": "en",
+   "text": "add a pytest for the FastAPI endpoint",
+   "terms": [
+    "pytest",
+    "FastAPI"
+   ]
+  },
+  {
+   "id": "en05",
+   "lang": "en",
+   "text": "the Kubernetes pod keeps restarting",
+   "terms": [
+    "Kubernetes",
+    "pod"
+   ]
+  },
+  {
+   "id": "en06",
+   "lang": "en",
+   "text": "configure CORS in the middleware",
+   "terms": [
+    "CORS",
+    "middleware"
+   ]
+  },
+  {
+   "id": "en07",
+   "lang": "en",
+   "text": "write a regex that matches a UUID",
+   "terms": [
+    "regex",
+    "UUID"
+   ]
+  },
+  {
+   "id": "en08",
+   "lang": "en",
+   "text": "the GraphQL API returns null for this field",
+   "terms": [
+    "GraphQL",
+    "API"
+   ]
+  },
+  {
+   "id": "en09",
+   "lang": "en",
+   "text": "push the Docker image to AWS",
+   "terms": [
+    "Docker",
+    "AWS"
+   ]
+  },
+  {
+   "id": "en10",
+   "lang": "en",
+   "text": "the JWT expires too early on localhost",
+   "terms": [
+    "JWT",
+    "localhost"
+   ]
+  },
+  {
+   "id": "en11",
+   "lang": "en",
+   "text": "run ESLint and Prettier before committing",
+   "terms": [
+    "ESLint",
+    "Prettier"
+   ]
+  },
+  {
+   "id": "en12",
+   "lang": "en",
+   "text": "use async and await in this handler",
+   "terms": [
+    "async",
+    "await"
+   ]
+  },
+  {
+   "id": "en13",
+   "lang": "en",
+   "text": "set up a cron job that runs every night",
+   "terms": [
+    "cron"
+   ]
+  },
+  {
+   "id": "en14",
+   "lang": "en",
+   "text": "the Next.js build fails on Vercel",
+   "terms": [
+    "Next.js",
+    "Vercel"
+   ]
+  },
+  {
+   "id": "en15",
+   "lang": "en",
+   "text": "move the TypeScript types into the monorepo package",
+   "terms": [
+    "TypeScript",
+    "monorepo"
+   ]
+  },
+  {
+   "id": "es01",
+   "lang": "es",
+   "text": "abre un PR con este cambio",
+   "terms": [
+    "PR"
+   ]
+  },
+  {
+   "id": "es02",
+   "lang": "es",
+   "text": "haz el merge de la branch cuando pase el CI",
+   "terms": [
+    "merge",
+    "branch",
+    "CI"
+   ]
+  },
+  {
+   "id": "es03",
+   "lang": "es",
+   "text": "el deploy a staging falló otra vez",
+   "terms": [
+    "deploy",
+    "staging"
+   ]
+  },
+  {
+   "id": "es04",
+   "lang": "es",
+   "text": "la API devuelve un JSON vacío",
+   "terms": [
+    "API",
+    "JSON"
+   ]
+  },
+  {
+   "id": "es05",
+   "lang": "es",
+   "text": "el pod de Kubernetes se reinicia todo el tiempo",
+   "terms": [
+    "pod",
+    "Kubernetes"
+   ]
+  },
+  {
+   "id": "es06",
+   "lang": "es",
+   "text": "configura el CORS en el middleware",
+   "terms": [
+    "CORS",
+    "middleware"
+   ]
+  },
+  {
+   "id": "es07",
+   "lang": "es",
+   "text": "usa async y await en esta función",
+   "terms": [
+    "async",
+    "await"
+   ]
+  },
+  {
+   "id": "es08",
+   "lang": "es",
+   "text": "ese commit rompió el build en GitHub",
+   "terms": [
+    "commit",
+    "GitHub"
+   ]
+  }
+ ],
+ "controls": [
+  {
+   "id": "cpt01",
+   "lang": "pt",
+   "text": "vou passar no mercado depois do almoço"
+  },
+  {
+   "id": "cpt02",
+   "lang": "pt",
+   "text": "a reunião de amanhã foi remarcada para quinta"
+  },
+  {
+   "id": "cpt03",
+   "lang": "pt",
+   "text": "o comitê aprovou a proposta ontem à noite"
+  },
+  {
+   "id": "cpt04",
+   "lang": "pt",
+   "text": "fiz um depósito no banco antes de viajar"
+  },
+  {
+   "id": "cpt05",
+   "lang": "pt",
+   "text": "ela subiu no pódio depois da corrida"
+  },
+  {
+   "id": "cpt06",
+   "lang": "pt",
+   "text": "a regra do jogo mudou esse ano"
+  },
+  {
+   "id": "cpt07",
+   "lang": "pt",
+   "text": "deixa o carro na garagem que vai chover"
+  },
+  {
+   "id": "cpt08",
+   "lang": "pt",
+   "text": "meu irmão vai viajar para Lisboa em março"
+  },
+  {
+   "id": "cpt09",
+   "lang": "pt",
+   "text": "anota que o boleto vence na sexta"
+  },
+  {
+   "id": "cpt10",
+   "lang": "pt",
+   "text": "o post no blog ficou ótimo"
+  },
+  {
+   "id": "cpt11",
+   "lang": "pt",
+   "text": "comprei pão de queijo e café para o lanche"
+  },
+  {
+   "id": "cpt12",
+   "lang": "pt",
+   "text": "a pipoca acabou no meio do filme"
+  },
+  {
+   "id": "cpt13",
+   "lang": "pt",
+   "text": "o cachorro latiu a noite inteira"
+  },
+  {
+   "id": "cpt14",
+   "lang": "pt",
+   "text": "chegou o pacote que eu pedi semana passada"
+  },
+  {
+   "id": "cpt15",
+   "lang": "pt",
+   "text": "preciso remarcar o dentista para outro dia"
+  },
+  {
+   "id": "cpt16",
+   "lang": "pt",
+   "text": "o rio transbordou depois da tempestade"
+  },
+  {
+   "id": "cpt17",
+   "lang": "pt",
+   "text": "liga para a minha mãe quando chegar"
+  },
+  {
+   "id": "cpt18",
+   "lang": "pt",
+   "text": "a palestra sobre história foi muito boa"
+  },
+  {
+   "id": "cpt19",
+   "lang": "pt",
+   "text": "o time ganhou de virada no final"
+  },
+  {
+   "id": "cpt20",
+   "lang": "pt",
+   "text": "o resto da equipe chega amanhã cedo"
+  },
+  {
+   "id": "cpt21",
+   "lang": "pt",
+   "text": "vamos tomar um café e conversar sobre o projeto"
+  },
+  {
+   "id": "cpt22",
+   "lang": "pt",
+   "text": "a ponte ficou fechada a manhã toda"
+  },
+  {
+   "id": "cpt23",
+   "lang": "pt",
+   "text": "ela mergulhou no lago gelado"
+  },
+  {
+   "id": "cpt24",
+   "lang": "pt",
+   "text": "o comércio do bairro fecha cedo no domingo"
+  },
+  {
+   "id": "cpt25",
+   "lang": "pt",
+   "text": "vou deixar a chave com o porteiro"
+  },
+  {
+   "id": "cen01",
+   "lang": "en",
+   "text": "the merger was announced this morning"
+  },
+  {
+   "id": "cen02",
+   "lang": "en",
+   "text": "she committed to finishing the report today"
+  },
+  {
+   "id": "cen03",
+   "lang": "en",
+   "text": "we spent the rest of the day at the beach"
+  },
+  {
+   "id": "cen04",
+   "lang": "en",
+   "text": "I need to pick up groceries on the way home"
+  },
+  {
+   "id": "cen05",
+   "lang": "en",
+   "text": "a pod of whales swam past the boat"
+  },
+  {
+   "id": "cen06",
+   "lang": "en",
+   "text": "the flight was delayed by two hours"
+  },
+  {
+   "id": "cen07",
+   "lang": "en",
+   "text": "let's grab a coffee after the meeting"
+  },
+  {
+   "id": "cen08",
+   "lang": "en",
+   "text": "the garden needs more sunlight"
+  },
+  {
+   "id": "ces01",
+   "lang": "es",
+   "text": "vamos al mercado después de comer"
+  },
+  {
+   "id": "ces02",
+   "lang": "es",
+   "text": "el comité aprobó el presupuesto"
+  }
+ ]
 }
