@@ -306,6 +306,7 @@ public enum DictateSpokenCommands {
         var quoted: Bool
         var boundaryBefore: Bool
         var followedBySeparator: Bool
+        var glueBlocked: Bool
         var kind: SpokenKind
     }
 
@@ -350,6 +351,7 @@ public enum DictateSpokenCommands {
     private static func spokenCues(from tokens: [Token]) -> [SpokenCue] {
         var drafts: [CueDraft] = []
         var pauseBefore = false
+        var glueAfterPause = false
         var boundaryBefore = true
         var quoteStack: [Character] = []
         var bracketOpen = false
@@ -365,9 +367,10 @@ public enum DictateSpokenCommands {
                 if !quoted, key.range(of: hesitationPattern, options: .regularExpression) != nil {
                     kind = .filler
                 }
-                // `<|nospeech|>` and `[silence]` are not words. They must not hide the
-                // punctuation in front of a following "um,".
-                if bracketOpen, pipeBracket || artifactWords.contains(folded) {
+                // `[silence]`, `(silence)`, and `<unk>` are not words. A `<|tag|>` is
+                // marked when its closing `>` arrives, so a bare `<` or `|` in prose
+                // does not swallow the words after it.
+                if bracketOpen, artifactWords.contains(folded) {
                     kind = .artifact
                 }
                 if bracketOpen { insideBracket.append(drafts.count) }
@@ -378,12 +381,15 @@ public enum DictateSpokenCommands {
                     quoted: quoted,
                     boundaryBefore: boundaryBefore,
                     followedBySeparator: false,
+                    glueBlocked: glueAfterPause,
                     kind: kind
                 ))
                 pauseBefore = false
+                glueAfterPause = false
                 if kind == .content { boundaryBefore = false }
             case .pause:
                 pauseBefore = true
+                glueAfterPause = false
                 boundaryBefore = true
                 if let last = drafts.indices.last { drafts[last].followedBySeparator = true }
             case .clause(let mark):
@@ -392,12 +398,14 @@ public enum DictateSpokenCommands {
             case .sentence, .newline:
                 boundaryBefore = true
             case .glue(let mark):
+                if pauseBefore { glueAfterPause = true }
                 _ = noteQuote(mark, stack: &quoteStack)
                 if "([<".contains(mark) {
                     bracketOpen = true
                     pipeBracket = false
                     insideBracket.removeAll(keepingCapacity: true)
-                } else if mark == "|", bracketOpen {
+                } else if mark == "|", bracketOpen, insideBracket.isEmpty {
+                    // Only `<|` starts a recognizer tag. `y | z` is a pipe in the sentence.
                     pipeBracket = true
                 } else if ")]>".contains(mark) {
                     for index in insideBracket where pipeBracket || artifactWords.contains(drafts[index].folded) {
@@ -416,7 +424,15 @@ public enum DictateSpokenCommands {
                interjections.contains(draft.key), draft.boundaryBefore, draft.followedBySeparator {
                 kind = .filler
             }
-            return SpokenCue(folded: draft.folded, pauseBefore: draft.pauseBefore, kind: kind)
+            // A pause before "/nova" or "(nova" belongs to the mark, not to the command.
+            // A pause before `<unk>` still rides on the artifact so the next word can use it.
+            let pause = switch kind {
+            case .filler, .artifact:
+                draft.pauseBefore
+            case .content:
+                draft.pauseBefore && !draft.glueBlocked
+            }
+            return SpokenCue(folded: draft.folded, pauseBefore: pause, kind: kind)
         }
     }
 
@@ -559,7 +575,19 @@ public enum DictateSpokenCommands {
         while index < text.endIndex {
             let character = text[index]
             let next = text.index(after: index)
-            if character.isLetter || character.isNumber || character == "'" || character == "’" || character == "_"
+            if character == "'" || character == "’" || character == "‘" {
+                if isApostrophe(in: text, at: index, stack: quoteStack) {
+                    word.append(character)
+                    index = next
+                    continue
+                }
+                flush()
+                _ = noteQuote(character, stack: &quoteStack)
+                tokens.append(Token(kind: .glue(character)))
+                index = next
+                continue
+            }
+            if character.isLetter || character.isNumber || character == "_"
                 || (character == "-" && !word.isEmpty) {
                 word.append(character)
                 index = next
@@ -641,6 +669,20 @@ public enum DictateSpokenCommands {
         return false
     }
 
+    /// `don't` and `boys'` stay one word. A paired `'` or `‘…’` is a quote, so the
+    /// ellipsis inside it is not a command boundary.
+    private static func isApostrophe(in text: String, at index: String.Index, stack: [Character]) -> Bool {
+        let character = text[index]
+        if character == "‘" { return false }
+        let precededByLetter = index > text.startIndex && text[text.index(before: index)].isLetter
+        let next = text.index(after: index)
+        let followedByLetter = next < text.endIndex && text[next].isLetter
+        if precededByLetter, followedByLetter { return true }
+        if character == "'", stack.last == "'" { return false }
+        if character == "’", stack.last == "‘" || stack.last == "’" { return false }
+        return precededByLetter
+    }
+
     private static func noteQuote(_ character: Character, stack: inout [Character]) -> Bool {
         switch character {
         case "\"", "`":
@@ -653,6 +695,12 @@ public enum DictateSpokenCommands {
             stack.append("«")
         case "»":
             if stack.last == "«" { stack.removeLast() }
+        case "‘":
+            stack.append("‘")
+        case "’":
+            if stack.last == "‘" || stack.last == "’" { stack.removeLast() } else { stack.append("’") }
+        case "'":
+            if stack.last == "'" { stack.removeLast() } else { stack.append("'") }
         default:
             return false
         }
