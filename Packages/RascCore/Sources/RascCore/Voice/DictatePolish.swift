@@ -411,6 +411,10 @@ public enum DictateSpokenCommands {
                 pauseBefore = true
                 glueAfterPause = false
                 boundaryBefore = true
+                // A new pause is not blocked by an earlier unclosed "<" or "(".
+                for index in pauseFrames.indices {
+                    pauseFrames[index].pauseAtOpen = false
+                }
                 if let last = drafts.indices.last { drafts[last].followedBySeparator = true }
             case .clause(let mark):
                 boundaryBefore = true
@@ -442,14 +446,19 @@ public enum DictateSpokenCommands {
                     for index in insideBracket where (closesAngle && pipeBracket) || artifactWords.contains(drafts[index].folded) {
                         drafts[index].kind = .artifact
                     }
-                    if let frame = pauseFrames.popLast(), frame.pauseAtOpen {
-                        if frame.sawRealWord {
-                            pauseBefore = false
-                            glueAfterPause = true
-                        } else {
-                            pauseBefore = true
-                            glueAfterPause = false
-                        }
+                    // Only a wrapper the sanitizer removes entirely, such as "<unk>" or "(silence)",
+                    // lets a pause through. ")", ">", "(uh)", and "((a))" stay in the text.
+                    let transparent = !insideBracket.isEmpty && insideBracket.allSatisfy { drafts[$0].kind == .artifact }
+                    let frame = pauseFrames.popLast()
+                    if let frame, frame.sawRealWord, let outer = pauseFrames.indices.last {
+                        pauseFrames[outer].sawRealWord = true
+                    }
+                    if transparent, pauseBefore || frame?.pauseAtOpen == true {
+                        pauseBefore = true
+                        glueAfterPause = false
+                    } else if pauseBefore || frame?.pauseAtOpen == true {
+                        pauseBefore = false
+                        glueAfterPause = true
                     }
                     bracketOpen = false
                     angleOpen = false
