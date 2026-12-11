@@ -392,7 +392,7 @@ public enum DictateSpokenCommands {
                 // `<unk>`, `[silence]`, and `(silence)` are removed. `(unk)` and a bare `<|` are not.
                 // A `<|tag|>` is marked only when its `>` arrives.
                 if let opener = pauseFrames.last?.mark, !pauseFrames[pauseFrames.count - 1].tagOpen,
-                   Self.removedWrapperWord(folded, opener: opener) {
+                   Self.removedWrapperWord(key, opener: opener) {
                     kind = .artifact
                 }
                 if kind == .content, let index = pauseFrames.indices.last, pauseFrames[index].pauseAtOpen {
@@ -476,7 +476,9 @@ public enum DictateSpokenCommands {
                 } else if tagClose {
                     let frame = pauseFrames.last
                     // `<|   |>` and `<| <unk> |>` have no words of their own. `<| a >` never reaches here.
+                    // `<||>` has nothing between the marks. The sanitizer requires at least one character.
                     let wellFormed = frame?.tagOpen == true && frame?.tagBroken == false && frame?.junk == false
+                        && frame?.words.isEmpty == false
                     if wellFormed, let frame {
                         for index in frame.words {
                             drafts[index].kind = .artifact
@@ -539,14 +541,17 @@ public enum DictateSpokenCommands {
                         continue
                     }
                     let frame = pauseFrames.removeLast()
-                    for index in frame.words where Self.removedWrapperWord(drafts[index].folded, opener: frame.mark) {
+                    for index in frame.words where Self.removedWrapperWord(drafts[index].key, opener: frame.mark) {
                         drafts[index].kind = .artifact
                     }
                     if frame.sawRealWord, let outer = pauseFrames.indices.last {
                         pauseFrames[outer].sawRealWord = true
                     }
-                    let transparent = !frame.junk && frame.nests == 0 && frame.words.count == 1
-                        && frame.words.allSatisfy { drafts[$0].kind == .artifact }
+                    // `<unk>` and `[silence]` are removed before this walk. A leftover such as
+                    // `[silence ]` after one nested match must stay. Only an exact `(silence)` remains.
+                    let onlySilence = frame.mark == "(" && frame.words.count == 1
+                        && drafts[frame.words[0]].key == "silence"
+                    let transparent = !frame.junk && frame.nests == 0 && onlySilence
                     let cleanWrapper = transparent && !frame.pauseInside
                     if let outer = pauseFrames.indices.last {
                         let earlier = cleanWrapper && Self.removalRank(
