@@ -353,6 +353,7 @@ public enum DictateSpokenCommands {
         var boundaryBefore = true
         var quoteStack: [Character] = []
         var bracketOpen = false
+        var pipeBracket = false
         var insideBracket: [Int] = []
 
         for token in tokens {
@@ -363,6 +364,11 @@ public enum DictateSpokenCommands {
                 var kind: SpokenKind = .content
                 if !quoted, key.range(of: hesitationPattern, options: .regularExpression) != nil {
                     kind = .filler
+                }
+                // `<|nospeech|>` and `[silence]` are not words. They must not hide the
+                // punctuation in front of a following "um,".
+                if bracketOpen, pipeBracket || artifactWords.contains(folded) {
+                    kind = .artifact
                 }
                 if bracketOpen { insideBracket.append(drafts.count) }
                 drafts.append(CueDraft(
@@ -375,7 +381,7 @@ public enum DictateSpokenCommands {
                     kind: kind
                 ))
                 pauseBefore = false
-                boundaryBefore = false
+                if kind == .content { boundaryBefore = false }
             case .pause:
                 pauseBefore = true
                 boundaryBefore = true
@@ -389,14 +395,16 @@ public enum DictateSpokenCommands {
                 _ = noteQuote(mark, stack: &quoteStack)
                 if "([<".contains(mark) {
                     bracketOpen = true
+                    pipeBracket = false
                     insideBracket.removeAll(keepingCapacity: true)
-                } else if mark == "|" {
-                    continue
+                } else if mark == "|", bracketOpen {
+                    pipeBracket = true
                 } else if ")]>".contains(mark) {
-                    for index in insideBracket where artifactWords.contains(drafts[index].folded) {
+                    for index in insideBracket where pipeBracket || artifactWords.contains(drafts[index].folded) {
                         drafts[index].kind = .artifact
                     }
                     bracketOpen = false
+                    pipeBracket = false
                     insideBracket.removeAll(keepingCapacity: true)
                 }
             }
@@ -557,7 +565,10 @@ public enum DictateSpokenCommands {
                 index = next
                 continue
             }
-            if (character == "." || character == "/") && word.last?.isNumber == true && next < text.endIndex && text[next].isNumber {
+            // The sanitizer keeps "uh/nova" and "uh@host" as one word, so a pause before
+            // that word is not a boundary in front of "nova".
+            if !word.isEmpty, "./@:".contains(character), next < text.endIndex,
+               text[next].isLetter || text[next].isNumber {
                 word.append(character)
                 index = next
                 continue

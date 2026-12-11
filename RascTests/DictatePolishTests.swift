@@ -216,6 +216,51 @@ struct DictatePolishTests {
             "use Datadog nova linha",
             spoken: "use ... data dog ... nova linha"
         ) == "use Datadog\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... uh um, nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... [silence] um, nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... [blank_audio] hm, nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... <unk> eh, nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... (silence) hã, nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... <|nospeech|> nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... <|en|> nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "hello nova linha",
+            spoken: "hello ... <|0.00|> nova linha"
+        ) == "hello\n")
+        #expect(DictateSpokenCommands.apply("use uh/nova linha") == "use uh/nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use uh/nova linha",
+            spoken: "use ... uh/nova linha"
+        ) == "use uh/nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use uh@nova linha",
+            spoken: "use ... uh@nova linha"
+        ) == "use uh@nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use uh/scratch that",
+            spoken: "use ... uh/scratch that"
+        ) == "use uh/scratch that")
     }
 
     @Test func scratchThatStaysInsideTheCurrentDictation() {
