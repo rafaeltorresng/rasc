@@ -161,9 +161,61 @@ struct DictatePolishTests {
             spoken: "hello ... um nova linha"
         ) == "hello um nova linha")
         #expect(DictateSpokenCommands.apply(
+            "hello um nova linha",
+            spoken: "hello ... uh um nova linha"
+        ) == "hello um nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "hello, um nova linha",
+            spoken: "hello, um ... um nova linha"
+        ) == "hello, um nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog um nova linha",
+            spoken: "use data dog ... um nova linha"
+        ) == "use Datadog um nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog há nova linha",
+            spoken: "use data dog ... há nova linha"
+        ) == "use Datadog há nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog oh new line",
+            spoken: "use data dog ... oh new line"
+        ) == "use Datadog oh new line")
+        #expect(DictateSpokenCommands.apply(
+            "use NewRelic new line",
+            spoken: "use new relic ... new line"
+        ) == "use NewRelic\n")
+        #expect(DictateSpokenCommands.apply(
+            "open Scratchpad scratch that",
+            spoken: "open scratch pad ... scratch that"
+        ) == "")
+        #expect(DictateSpokenCommands.apply(
+            "use NovaEra nova linha",
+            spoken: "use nova era ... nova linha"
+        ) == "use NovaEra\n")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog data nova linha",
+            spoken: "use data dog data ... uh nova linha"
+        ) == "use Datadog data\n")
+        #expect(DictateSpokenCommands.apply(
             "hello nova linha",
-            spoken: "hello ... um nova linha"
+            spoken: "hello <unk> ... uh nova linha"
         ) == "hello\n")
+        #expect(DictateSpokenCommands.apply(
+            "check Pydantic Datadog nova linha",
+            spoken: "check Pyndanic data dog ... nova linha"
+        ) == "check Pydantic Datadog\n")
+        #expect(DictateSpokenCommands.apply(
+            "use Pydantic VS Code nova linha",
+            spoken: "use Pyndanic vscode ... uh nova linha"
+        ) == "use Pydantic VS Code\n")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog scratch that",
+            spoken: "use data dog ... scratch that"
+        ) == "")
+        #expect(DictateSpokenCommands.apply(
+            "use Datadog nova linha",
+            spoken: "use ... data dog ... nova linha"
+        ) == "use Datadog\n")
     }
 
     @Test func scratchThatStaysInsideTheCurrentDictation() {

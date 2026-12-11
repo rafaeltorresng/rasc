@@ -270,51 +270,58 @@ public enum DictateSpokenCommands {
         return mergingPauses(from: tokenize(spoken), into: cleaned)
     }
 
-    /// How far to look for the next word both transcripts still share.
-    /// A joined or expanded Custom Word is aligned in that gap; a repeated
-    /// constituent ("data", "bar") must not block the pause on the command after it.
-    private static let pauseAnchorWindow = 32
+    /// Same sounds `VoiceTranscriptSanitizer` drops outright. Compared on the original
+    /// spelling, so "há" and "oh" stay words and only "hã" / "öh" are fillers.
+    private static let hesitationPattern =
+        #"^(?:u+h+m*|u+m{2,}|e+r+m+|h+m{2,}|e+h+m+|ä+h+m*|ö+h+m+|e+u+h+|é{2,}|e{2,}h+|e+h{2,})$"#
+    /// Removed only when set off: after a start or punctuation, and before a comma or a pause.
+    private static let interjections: Set<String> = ["um", "hm", "eh", "hã", "ahn", "hum"]
+    private static let artifactWords: Set<String> = ["unk", "silence", "blank_audio"]
 
-    /// Standalone fillers `VoiceTranscriptSanitizer` drops. A pause before one of
-    /// these still bounds the next word that remains ("... uh nova linha").
-    private static let removedFillerPattern =
-        #"^(?:u+h+m*|u+m{2,}|e+r+m+|h+m{2,}|e+h+m+|a+h+m*|o+h+m*|e+u+h+|e{2,}h*|e+h{2,})$"#
-    private static let removedFillerWords: Set<String> = ["um", "hm", "eh", "ha", "ahn", "hum"]
+    /// Matching a removed filler to a kept word is worse than deleting it.
+    private static let matchDroppedCost = 8
+    private static let substituteCost = 3
+    private static let deleteLooseCost = 1
+    private static let deleteContentCost = 3
+    /// Deleting a real word that carries a pause throws that boundary away, so prefer a substitution.
+    private static let deleteContentPauseCost = 5
+    private static let insertCost = 3
+
+    private enum SpokenKind {
+        case content
+        case filler
+        case artifact
+    }
 
     private struct SpokenCue {
         var folded: String
         var pauseBefore: Bool
-        var isFiller: Bool
+        var kind: SpokenKind
     }
 
-    private struct PauseAnchor {
-        var spoken: Int
-        var cleaned: Int
+    private struct CueDraft {
+        var folded: String
+        var pauseBefore: Bool
+        var key: String
+        var quoted: Bool
+        var boundaryBefore: Bool
+        var followedBySeparator: Bool
+        var kind: SpokenKind
+    }
+
+    private enum PauseEdit {
+        case match(Int, Int)
+        case substitute(Int, Int)
+        case delete(Int)
+        case insert(Int)
     }
 
     /// Pause marks in `spoken` become boundaries beside the same words in the cleaned transcript.
-    /// Between two words that still match, a rewrite takes the pause in front of the spoken
-    /// word it replaced ("Pyndanic" → "Pydantic", "data dog" → "Datadog", "vscode" → "VS Code").
-    /// A filler removed after that word keeps its pause on the next word that remains.
+    /// Alignment is global: a joined word ("new relic" → "NewRelic", "data dog" → "Datadog")
+    /// cannot claim the later copy of its first word, and a pause stays on a word the
+    /// sanitizer kept ("um", "há", "oh").
     private static func mergingPauses(from spoken: [Token], into cleaned: [Token]) -> [Token] {
-        var spokenWords: [SpokenCue] = []
-        var pauseBeforeNextWord = false
-        for token in spoken {
-            switch token.kind {
-            case .pause:
-                pauseBeforeNextWord = true
-            case .word(_, let folded):
-                spokenWords.append(SpokenCue(
-                    folded: folded,
-                    pauseBefore: pauseBeforeNextWord,
-                    isFiller: isRemovedFiller(folded)
-                ))
-                pauseBeforeNextWord = false
-            default:
-                break
-            }
-        }
-
+        let spokenWords = spokenCues(from: spoken)
         var cleanedFolds: [String] = []
         cleanedFolds.reserveCapacity(cleaned.count)
         for token in cleaned {
@@ -340,140 +347,188 @@ public enum DictateSpokenCommands {
         return result
     }
 
+    private static func spokenCues(from tokens: [Token]) -> [SpokenCue] {
+        var drafts: [CueDraft] = []
+        var pauseBefore = false
+        var boundaryBefore = true
+        var quoteStack: [Character] = []
+        var bracketOpen = false
+        var insideBracket: [Int] = []
+
+        for token in tokens {
+            switch token.kind {
+            case .word(let original, let folded):
+                let key = original.lowercased().precomposedStringWithCanonicalMapping
+                let quoted = !quoteStack.isEmpty
+                var kind: SpokenKind = .content
+                if !quoted, key.range(of: hesitationPattern, options: .regularExpression) != nil {
+                    kind = .filler
+                }
+                if bracketOpen { insideBracket.append(drafts.count) }
+                drafts.append(CueDraft(
+                    folded: folded,
+                    pauseBefore: pauseBefore,
+                    key: key,
+                    quoted: quoted,
+                    boundaryBefore: boundaryBefore,
+                    followedBySeparator: false,
+                    kind: kind
+                ))
+                pauseBefore = false
+                boundaryBefore = false
+            case .pause:
+                pauseBefore = true
+                boundaryBefore = true
+                if let last = drafts.indices.last { drafts[last].followedBySeparator = true }
+            case .clause(let mark):
+                boundaryBefore = true
+                if mark == ",", let last = drafts.indices.last { drafts[last].followedBySeparator = true }
+            case .sentence, .newline:
+                boundaryBefore = true
+            case .glue(let mark):
+                _ = noteQuote(mark, stack: &quoteStack)
+                if "([<".contains(mark) {
+                    bracketOpen = true
+                    insideBracket.removeAll(keepingCapacity: true)
+                } else if mark == "|" {
+                    continue
+                } else if ")]>".contains(mark) {
+                    for index in insideBracket where artifactWords.contains(drafts[index].folded) {
+                        drafts[index].kind = .artifact
+                    }
+                    bracketOpen = false
+                    insideBracket.removeAll(keepingCapacity: true)
+                }
+            }
+        }
+
+        return drafts.map { draft in
+            var kind = draft.kind
+            if kind == .content, !draft.quoted,
+               interjections.contains(draft.key), draft.boundaryBefore, draft.followedBySeparator {
+                kind = .filler
+            }
+            return SpokenCue(folded: draft.folded, pauseBefore: draft.pauseBefore, kind: kind)
+        }
+    }
+
+    /// Minimum-cost alignment of spoken words onto the cleaned words.
+    /// A removed filler's pause moves to the next word that remains. A pause inside a
+    /// joined custom word stays inside that word. A pause on a kept word stays there.
     private static func pauseBeforeEachWord(cleaned: [String], spoken: [SpokenCue]) -> [Bool] {
+        let edits = pauseAlignment(cleaned: cleaned, spoken: spoken)
         var flags = Array(repeating: false, count: cleaned.count)
-        var spokenIndex = 0
-        var cleanedIndex = 0
-        while cleanedIndex < cleaned.count {
-            if spokenIndex >= spoken.count {
-                cleanedIndex += 1
-                continue
+        var carry = false
+        for edit in edits {
+            switch edit {
+            case .match(let spokenIndex, let cleanedIndex), .substitute(let spokenIndex, let cleanedIndex):
+                flags[cleanedIndex] = spoken[spokenIndex].pauseBefore || carry
+                carry = false
+            case .delete(let spokenIndex):
+                switch spoken[spokenIndex].kind {
+                case .content:
+                    carry = false
+                case .filler, .artifact:
+                    if spoken[spokenIndex].pauseBefore || carry { carry = true }
+                }
+            case .insert:
+                break
             }
-            if spoken[spokenIndex].folded == cleaned[cleanedIndex] {
-                flags[cleanedIndex] = flags[cleanedIndex] || spoken[spokenIndex].pauseBefore
-                spokenIndex += 1
-                cleanedIndex += 1
-                continue
-            }
-            if let anchor = nearestPauseAnchor(
-                spoken: spoken,
-                spokenStart: spokenIndex,
-                cleaned: cleaned,
-                cleanedStart: cleanedIndex
-            ) {
-                let carry = applyPauseGap(
-                    spoken: spoken,
-                    spokenRange: spokenIndex..<anchor.spoken,
-                    cleanedCount: anchor.cleaned - cleanedIndex,
-                    flags: &flags,
-                    cleanedStart: cleanedIndex
-                )
-                flags[anchor.cleaned] = flags[anchor.cleaned] || spoken[anchor.spoken].pauseBefore || carry
-                spokenIndex = anchor.spoken + 1
-                cleanedIndex = anchor.cleaned + 1
-                continue
-            }
-            if spoken[spokenIndex].isFiller {
-                if spoken[spokenIndex].pauseBefore { flags[cleanedIndex] = true }
-                spokenIndex += 1
-                continue
-            }
-            flags[cleanedIndex] = flags[cleanedIndex] || spoken[spokenIndex].pauseBefore
-            spokenIndex += 1
-            cleanedIndex += 1
         }
         return flags
     }
 
-    /// Nearest later word that is spelled the same in both transcripts.
-    /// Closer cleaned words win, so "nova" is not skipped in favor of a repeated "data".
-    private static func nearestPauseAnchor(
-        spoken: [SpokenCue],
-        spokenStart: Int,
-        cleaned: [String],
-        cleanedStart: Int
-    ) -> PauseAnchor? {
-        let spokenEnd = min(spoken.count, spokenStart + pauseAnchorWindow)
-        let cleanedEnd = min(cleaned.count, cleanedStart + pauseAnchorWindow)
-        var best: PauseAnchor?
-        var bestScore = Int.max
-        for cleanedIndex in cleanedStart..<cleanedEnd {
-            let target = cleaned[cleanedIndex]
-            for spokenIndex in spokenStart..<spokenEnd {
-                let cue = spoken[spokenIndex]
-                guard !cue.isFiller, cue.folded == target else { continue }
-                let score = (spokenIndex - spokenStart) + (cleanedIndex - cleanedStart)
-                if score > 0, score < bestScore {
-                    bestScore = score
-                    best = PauseAnchor(spoken: spokenIndex, cleaned: cleanedIndex)
-                }
-                break
+    private static func pauseAlignment(cleaned: [String], spoken: [SpokenCue]) -> [PauseEdit] {
+        let spokenCount = spoken.count
+        let cleanedCount = cleaned.count
+        if spokenCount == 0 && cleanedCount == 0 { return [] }
+        let columns = cleanedCount + 1
+        let huge = Int.max / 4
+        var cost = Array(repeating: huge, count: (spokenCount + 1) * columns)
+        var parent = Array(repeating: UInt8(0), count: cost.count)
+        func at(_ spokenIndex: Int, _ cleanedIndex: Int) -> Int { spokenIndex * columns + cleanedIndex }
+
+        cost[0] = 0
+        if spokenCount > 0 {
+            for spokenIndex in 1...spokenCount {
+                cost[at(spokenIndex, 0)] = cost[at(spokenIndex - 1, 0)] + deleteCost(spoken[spokenIndex - 1])
+                parent[at(spokenIndex, 0)] = 3
             }
         }
-        return best
+        if cleanedCount > 0 {
+            for cleanedIndex in 1...cleanedCount {
+                cost[at(0, cleanedIndex)] = cost[at(0, cleanedIndex - 1)] + insertCost
+                parent[at(0, cleanedIndex)] = 4
+            }
+        }
+
+        if spokenCount > 0 && cleanedCount > 0 {
+            for spokenIndex in 1...spokenCount {
+                for cleanedIndex in 1...cleanedCount {
+                    let cell = at(spokenIndex, cleanedIndex)
+                    let cue = spoken[spokenIndex - 1]
+                    let diagonal = cost[at(spokenIndex - 1, cleanedIndex - 1)]
+                    if cue.folded == cleaned[cleanedIndex - 1] {
+                        let match = diagonal + (cue.kind == .content ? 0 : matchDroppedCost)
+                        if match < cost[cell] {
+                            cost[cell] = match
+                            parent[cell] = 1
+                        }
+                    } else if cue.kind == .content {
+                        // A filler or a recognizer artifact is deleted, not rewritten into the next word.
+                        let substitute = diagonal + substituteCost
+                        if substitute < cost[cell] {
+                            cost[cell] = substitute
+                            parent[cell] = 2
+                        }
+                    }
+                    let deleted = cost[at(spokenIndex - 1, cleanedIndex)] + deleteCost(cue)
+                    if deleted < cost[cell] {
+                        cost[cell] = deleted
+                        parent[cell] = 3
+                    }
+                    let inserted = cost[at(spokenIndex, cleanedIndex - 1)] + insertCost
+                    if inserted < cost[cell] {
+                        cost[cell] = inserted
+                        parent[cell] = 4
+                    }
+                }
+            }
+        }
+
+        var reversed: [PauseEdit] = []
+        var spokenIndex = spokenCount
+        var cleanedIndex = cleanedCount
+        while spokenIndex > 0 || cleanedIndex > 0 {
+            switch parent[at(spokenIndex, cleanedIndex)] {
+            case 1:
+                spokenIndex -= 1
+                cleanedIndex -= 1
+                reversed.append(.match(spokenIndex, cleanedIndex))
+            case 2:
+                spokenIndex -= 1
+                cleanedIndex -= 1
+                reversed.append(.substitute(spokenIndex, cleanedIndex))
+            case 3:
+                spokenIndex -= 1
+                reversed.append(.delete(spokenIndex))
+            case 4:
+                cleanedIndex -= 1
+                reversed.append(.insert(cleanedIndex))
+            default:
+                return []
+            }
+        }
+        return reversed.reversed()
     }
 
-    /// Maps the spoken words before an anchor onto the cleaned words before it.
-    /// Extra spoken words join onto the earlier cleaned word. One spoken word that
-    /// becomes several ("vscode" → "VS Code") keeps a following filler's pause on the anchor.
-    /// Returns whether that trailing filler pause belongs on the anchor.
-    private static func applyPauseGap(
-        spoken: [SpokenCue],
-        spokenRange: Range<Int>,
-        cleanedCount: Int,
-        flags: inout [Bool],
-        cleanedStart: Int
-    ) -> Bool {
-        let indices = Array(spokenRange)
-        let content = indices.filter { !spoken[$0].isFiller }
-        let spokenCount = content.count
-        if cleanedCount == 0 {
-            guard spokenCount == 0 else { return false }
-            return indices.contains { spoken[$0].pauseBefore }
+    private static func deleteCost(_ cue: SpokenCue) -> Int {
+        switch cue.kind {
+        case .filler, .artifact:
+            deleteLooseCost
+        case .content:
+            cue.pauseBefore ? deleteContentPauseCost : deleteContentCost
         }
-        if spokenCount == 0 {
-            return indices.contains { spoken[$0].pauseBefore }
-        }
-
-        var contentGroup = Array(repeating: 0, count: spokenCount)
-        if spokenCount >= cleanedCount {
-            let lead = spokenCount - cleanedCount
-            for position in 0..<spokenCount {
-                contentGroup[position] = position <= lead ? 0 : position - lead
-            }
-        } else {
-            for position in 0..<spokenCount {
-                contentGroup[position] = position
-            }
-        }
-
-        var groupPause = Array(repeating: false, count: cleanedCount)
-        var nextContent = 0
-        var trailingPause = false
-        for index in indices {
-            let cue = spoken[index]
-            if cue.isFiller {
-                if nextContent >= spokenCount {
-                    if cue.pauseBefore { trailingPause = true }
-                } else if cue.pauseBefore {
-                    groupPause[contentGroup[nextContent]] = true
-                }
-            } else {
-                if cue.pauseBefore {
-                    groupPause[contentGroup[nextContent]] = true
-                }
-                nextContent += 1
-            }
-        }
-        for group in 0..<cleanedCount where groupPause[group] {
-            flags[cleanedStart + group] = true
-        }
-        return trailingPause
-    }
-
-    private static func isRemovedFiller(_ folded: String) -> Bool {
-        if removedFillerWords.contains(folded) { return true }
-        return folded.range(of: removedFillerPattern, options: .regularExpression) != nil
     }
 
     private static func isPause(_ token: Token?) -> Bool {
