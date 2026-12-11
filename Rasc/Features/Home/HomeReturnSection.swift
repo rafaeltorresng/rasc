@@ -61,6 +61,7 @@ struct HomeReturnSection: View {
 
             Button("Hide", action: onHide)
                 .buttonStyle(.plain)
+                .focusable(true, interactions: .activate)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(palette.metadataText(for: colorScheme))
                 .accessibilityLabel("Hide older than a week")
@@ -144,9 +145,10 @@ private struct HomeReturnRow: View {
                         .background(palette.keepFill(for: colorScheme), in: Capsule(style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .focusable(true, interactions: .activate)
                 .disabled(!canKeep)
                 .opacity(canKeep ? 1 : 0.4)
-                .accessibilityLabel("Keep")
+                .accessibilityLabel("Keep \(note.displayTitle)")
                 .help("Keep")
 
                 actionButton("Refine", action: onRefine)
@@ -177,7 +179,8 @@ private struct HomeReturnRow: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(title)
+        .focusable(true, interactions: .activate)
+        .accessibilityLabel("\(title) \(note.displayTitle)")
         .help(title)
     }
 }

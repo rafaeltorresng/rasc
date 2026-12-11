@@ -114,9 +114,9 @@ final class HomeSession {
         isSearching && searchResults.isEmpty && loadErrorMessage == nil && !isLoading
     }
 
-    /// The weekly look is a Home list, absent while searching, when hidden, or when nothing qualifies.
+    /// The weekly look is a Thoughts list, absent while searching, in Dictation History, when hidden, or when nothing qualifies.
     var showsReturnSection: Bool {
-        !isSearching && !returnSectionHidden && !returnNotes.isEmpty && loadErrorMessage == nil
+        browseView == .thoughts && !isSearching && !returnSectionHidden && !returnNotes.isEmpty && loadErrorMessage == nil
     }
 
     var displayedNotes: [Note] {
@@ -471,11 +471,6 @@ final class HomeSession {
         }
     }
 
-    func noteForSend(id: UUID) async throws -> Note? {
-        try await prepareForDuplicate(id)
-        return try await repository.fetch(id: id)
-    }
-
     func documentForCopy(id: UUID) async throws -> NoteDocument {
         guard let document = try await repository.fetchDocument(id: id) else {
             throw NoteRepository.PersistenceError.staleContent
@@ -571,7 +566,8 @@ final class HomeSession {
                 browseGroups = []
             }
 
-            try await loadReturnNotes()
+            guard !Task.isCancelled, normalizedSearchQuery == query, browseView.scope == scope else { return }
+            await loadReturnNotes(searching: !query.isEmpty)
             guard !Task.isCancelled, normalizedSearchQuery == query, browseView.scope == scope else { return }
             reconcileSelection()
             isLoading = false
@@ -588,20 +584,27 @@ final class HomeSession {
         }
     }
 
-    private func loadReturnNotes() async throws {
+    /// The weekly look is optional. It is skipped while searching, in Dictation History, and when hidden,
+    /// and a failure here only hides it; it never fails Home.
+    private func loadReturnNotes(searching: Bool) async {
         returnSectionHidden = returnStore.isSectionHidden
-        guard !returnSectionHidden else {
+        guard !searching, browseView == .thoughts, !returnSectionHidden else {
             returnNotes = []
             return
         }
         let cutoff = now.addingTimeInterval(-HomeReturnSelection.minimumAge)
-        let candidates = try await repository.fetchUnkeptCreatedBefore(cutoff)
-        guard !Task.isCancelled else { return }
-        returnNotes = HomeReturnSelection.select(
-            from: candidates,
-            dismissedIDs: returnStore.dismissedNoteIDs(),
-            now: now
-        )
+        let dismissed = returnStore.dismissedNoteIDs()
+        do {
+            let candidates = try await repository.fetchUnkeptCreatedBefore(
+                cutoff,
+                excluding: dismissed,
+                limit: HomeReturnSelection.visibleLimit
+            )
+            guard !Task.isCancelled else { return }
+            returnNotes = HomeReturnSelection.select(from: candidates, dismissedIDs: dismissed, now: now)
+        } catch {
+            returnNotes = []
+        }
     }
 
     private func refreshHistoryHint() {

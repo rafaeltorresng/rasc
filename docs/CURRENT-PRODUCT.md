@@ -16,7 +16,6 @@ Private-beta access requests, checkout and licensing are not current priorities.
 - Autosave persists locally. Esc hides the panel and preserves the current scratch.
 - Keep persists a kept timestamp, clears the active scratch and returns to work.
 - Unkeep returns the thought to unfinished status. Copy and Share are explicit handoffs.
-- **Send to**, next to Share, hands one Kept thought's text to Obsidian, Things, or Apple Notes after that destination is chosen. A destination that is not installed is left out of the menu. Obsidian and Things are not opened when the link would be longer than 8000 characters, instead of sending a shortened note. Unkept thoughts, empty thoughts, and thoughts with images do not offer it; images stay on Share and Export. The menu-bar item is shown only while that scratch is the key window.
 - Export Thought saves a portable Markdown copy with any images. Export Thoughts
   offers Kept, All, and an explicit searchable selection. All includes unfinished
   thoughts. Export preserves the source thought and its lifecycle state.
@@ -84,21 +83,6 @@ default**); a saved device that is disconnected falls back to the system default
   (`origin = .dictation`). Home separates these automatic copies into
   **Dictation History** while keeping written notes, Voice to Scratchpad, and
   any Kept dictation in **Thoughts**. See [VOICE-CAPTURE.md](VOICE-CAPTURE.md).
-- **Polish** (Settings → Voice → Dictate, off by default): when on, Dictate applies
-  local spoken commands in English and Portuguese — new line, new paragraph, scratch
-  that (only the previous phrase in this dictation), and spoken lists — after filler
-  removal. A command counts only when it is the whole phrase: isolated by a pause or
-  by punctuation, or at the end of the dictation, with no further words before the next
-  boundary. "nova linha", "abre o arquivo. nova linha", and "abre o arquivo ... nova linha"
-  still insert a break. "adicione uma nova linha no arquivo" stays one sentence, and
-  "apaga isso do código e refaz" leaves the previous phrase. Pause marks are read from
-  the transcript before cleanup removes them. Voice to Scratchpad is unchanged. The app that is frontmost when the
-  transcript is ready decides the result: Terminal and code editors get the raw
-  transcript, Mail gets paragraphs, and every other app gets the commands plus, on
-  macOS 26, a guarded on-device cleanup of about 1.5 seconds. If that cleanup is
-  unavailable, fails, times out, or would drop a name, number, date, or identifier,
-  Rasc inserts the command-processed text. Nothing leaves the Mac. Dictation History
-  stores the raw transcript; the inserted or copied text may be polished.
 - **Transcript cleanup (both modes):** standalone hesitation fillers such as "um",
   "uh", "hmm", "éé", "hã", "euh" or "ähm" are removed with the commas the recognizer
   put around them, without a setting; every other word stays as spoken, including
@@ -206,7 +190,7 @@ single-line excerpt, right-aligned timestamp. A toggle in the header switches to
 card view that shows a multi-line excerpt of each note; ordering, search, selection
 and keyboard navigation are identical in both views, and the choice is remembered.
 
-Home shows **Older than a week** above that list when a note was never Kept and was created more than seven days ago. The section lists the oldest five and is absent when none qualify, while searching, or after Hide. Hide is stored on this Mac and has no Settings row. While the section is hidden, the Command Palette includes Show Older than a week; choosing it clears that, reloads Home if it is already open, and the section can appear again. Each row offers Keep, Refine, Discard, and Not now. Keep is the same Home Keep action. Refine opens that note in the existing Refine preview and leaves the text unchanged until the suggestion is accepted. Discard registers the same Undo receipt as any other Home discard. Not now stores only that note's id, in dismissal order, and keeps at most 100, dropping the oldest when another is added. The next oldest fills the open slot; the text stays in the main list, the row shows the creation time, and a dismissed id stays dismissed while it remains in that list.
+Home shows **Older than a week** above that list when a note was never Kept and was created more than seven days ago. The section lists the oldest five Thoughts (Dictate copies stay in Dictation History) and is absent when none qualify, while searching, in Dictation History, or after Hide. It is optional: if loading it fails, only the section is omitted. Its buttons are reachable with Tab and Full Keyboard Access. Hide is stored on this Mac and has no Settings row. While the section is hidden, the Command Palette includes Show Older than a week; choosing it clears that, opens Home, and the section can appear again. Each row offers Keep, Refine, Discard, and Not now. Keep is the same Home Keep action. Refine opens that note in the existing Refine preview and leaves the text unchanged until the suggestion is accepted. Discard registers the same Undo receipt as any other Home discard. Not now stores only that note's id, in dismissal order, and keeps at most 100, dropping the oldest when another is added. The next oldest fills the open slot; the text stays in the main list, the row shows the creation time, and a dismissed id stays dismissed while it remains in that list.
 
 Arrows move within the visible order in both views — by row in the list, by cell in
 the card view; there is no horizontal wrap. Search-field caret editing stays

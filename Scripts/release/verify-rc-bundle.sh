@@ -73,6 +73,34 @@ for needle in "${DEBUG_STRINGS[@]}"; do
 done
 echo "DEBUG eval CLI strings absent"
 
+echo "==> FoundationModels must be weak-linked and minos must be 15.0"
+# FoundationModels code lives in the statically linked RascCore package; the app
+# must still launch on macOS 15, where the framework does not exist.
+FM_PATH="/System/Library/Frameworks/FoundationModels.framework"
+OTOOL_LOADS="$(otool -l "${EXECUTABLE}")"
+if ! awk -v fm="${FM_PATH}" '
+  /^Load command/ { cmd = "" }
+  $1 == "cmd" { cmd = $2 }
+  $1 == "name" && index($2, fm) == 1 && cmd == "LC_LOAD_WEAK_DYLIB" { found = 1 }
+  END { exit found ? 0 : 1 }' <<<"${OTOOL_LOADS}"; then
+  echo "error: ${FM_PATH} is not an LC_LOAD_WEAK_DYLIB load command in ${EXECUTABLE}" >&2
+  exit 1
+fi
+if awk -v fm="${FM_PATH}" '
+  /^Load command/ { cmd = "" }
+  $1 == "cmd" { cmd = $2 }
+  $1 == "name" && index($2, fm) == 1 && cmd == "LC_LOAD_DYLIB" { found = 1 }
+  END { exit found ? 0 : 1 }' <<<"${OTOOL_LOADS}"; then
+  echo "error: ${FM_PATH} is strongly linked (LC_LOAD_DYLIB); the app would not launch on macOS 15" >&2
+  exit 1
+fi
+MINOS="$(vtool -show-build "${EXECUTABLE}" | awk '$1 == "minos" { print $2; exit }')"
+if [[ "${MINOS}" != "15.0" ]]; then
+  echo "error: executable minos is '${MINOS:-unknown}', expected 15.0" >&2
+  exit 1
+fi
+echo "FoundationModels weak-linked; minos ${MINOS}"
+
 echo "==> Release configuration"
 if find "${APP_PATH}" -name '*.debug.dylib' -print -quit | grep -q .; then
   echo "error: debug dylib found in Release bundle" >&2

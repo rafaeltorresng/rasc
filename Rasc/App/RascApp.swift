@@ -80,19 +80,6 @@ struct RascApp: App {
                     appDelegate.shareActiveNote()
                 }
 
-                if KeptThoughtMenuState.shared.canSend {
-                    let destinations = KeptThoughtHandoff.availableDestinations()
-                    if !destinations.isEmpty {
-                        Menu("Send to") {
-                            ForEach(destinations, id: \.self) { destination in
-                                Button(destination.menuTitle) {
-                                    appDelegate.sendActiveKeptThought(to: destination)
-                                }
-                            }
-                        }
-                    }
-                }
-
                 Button("Discard Note") {
                     appDelegate.discardActiveNote()
                 }

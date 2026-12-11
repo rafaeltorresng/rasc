@@ -466,6 +466,13 @@ These checks do not certify an ad-hoc RC as a public release.
 
 Output directory: `build/rc/`.
 
+`verify-rc-bundle.sh` also fails unless the main executable weak-links
+`/System/Library/Frameworks/FoundationModels.framework` (`LC_LOAD_WEAK_DYLIB`, never
+`LC_LOAD_DYLIB`) and has `minos` 15.0 (`vtool -show-build`). The FoundationModels code
+lives in the statically linked `Packages/RascCore`; a strong link would stop the app
+launching on macOS 15. To check by hand:
+`otool -l Rasc.app/Contents/MacOS/Rasc | grep -B2 -A3 FoundationModels`.
+
 ## Incrementing versions
 
 - User-visible version: update `MARKETING_VERSION` (for example `0.1.0`, `0.1.1`).
