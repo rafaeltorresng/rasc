@@ -307,6 +307,50 @@ struct DictatePolishTests {
             "hello [a | b nova linha",
             spoken: "hello [a | b ... nova linha"
         ) == "hello[a|b\n")
+        #expect(DictateSpokenCommands.apply(
+            "open ... /nova linha",
+            spoken: "open ... <unk> /nova linha"
+        ) == "open ... /nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (nova linha, ok)",
+            spoken: "open ... [silence] (nova linha, ok)"
+        ) == "open ... (nova linha, ok)")
+        #expect(DictateSpokenCommands.apply(
+            "open .../nova linha",
+            spoken: "open ... uh /nova linha"
+        ) == "open .../nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... (nova linha, ok)",
+            spoken: "open ... uh, (nova linha, ok)"
+        ) == "open ... (nova linha, ok)")
+        #expect(DictateSpokenCommands.apply(
+            "open ... \"nova linha, ok\"",
+            spoken: "open ... <unk> \"nova linha, ok\""
+        ) == "open ... \"nova linha, ok\"")
+        #expect(DictateSpokenCommands.apply(
+            "open ... -nova linha",
+            spoken: "open ... [silence] -nova linha"
+        ) == "open ... -nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "tag ... #nova linha",
+            spoken: "tag ... [silence] #nova linha"
+        ) == "tag ... #nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "cost ... $nova linha",
+            spoken: "cost ... [silence] $nova linha"
+        ) == "cost ... $nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... /nova linha",
+            spoken: "open ... /<unk>nova linha"
+        ) == "open ... /nova linha")
+        #expect(DictateSpokenCommands.apply(
+            "open ... ( nova linha, ok)",
+            spoken: "open ... (<unk> nova linha, ok)"
+        ) == "open ... ( nova linha, ok)")
+        #expect(DictateSpokenCommands.apply(
+            "a ... (| b) nova linha",
+            spoken: "a ... (| b) nova linha"
+        ) == "a ... (| b) nova linha")
     }
 
     @Test func scratchThatStaysInsideTheCurrentDictation() {

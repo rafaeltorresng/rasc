@@ -339,7 +339,9 @@ public enum DictateSpokenCommands {
                 result.append(token)
                 continue
             }
-            if pauses[wordIndex], !isPause(result.last) {
+            // A pause that the sanitizer kept sits before marks such as "/" and "(".
+            // Putting another pause after that mark would turn the mark into a command boundary.
+            if pauses[wordIndex], !isPause(result.last), !isGlue(result.last) {
                 result.append(Token(kind: .pause))
             }
             result.append(token)
@@ -355,6 +357,7 @@ public enum DictateSpokenCommands {
         var boundaryBefore = true
         var quoteStack: [Character] = []
         var bracketOpen = false
+        var angleOpen = false
         var pipeBracket = false
         var insideBracket: [Int] = []
 
@@ -402,16 +405,19 @@ public enum DictateSpokenCommands {
                 _ = noteQuote(mark, stack: &quoteStack)
                 if "([<".contains(mark) {
                     bracketOpen = true
+                    angleOpen = mark == "<"
                     pipeBracket = false
                     insideBracket.removeAll(keepingCapacity: true)
-                } else if mark == "|", bracketOpen, insideBracket.isEmpty {
-                    // Only `<|` starts a recognizer tag. `y | z` is a pipe in the sentence.
+                } else if mark == "|", angleOpen, insideBracket.isEmpty {
+                    // Only `<|` starts a recognizer tag. `(|` and `y | z` stay prose.
                     pipeBracket = true
                 } else if ")]>".contains(mark) {
-                    for index in insideBracket where pipeBracket || artifactWords.contains(drafts[index].folded) {
+                    let closesAngle = mark == ">" && angleOpen
+                    for index in insideBracket where (closesAngle && pipeBracket) || artifactWords.contains(drafts[index].folded) {
                         drafts[index].kind = .artifact
                     }
                     bracketOpen = false
+                    angleOpen = false
                     pipeBracket = false
                     insideBracket.removeAll(keepingCapacity: true)
                 }
@@ -557,6 +563,11 @@ public enum DictateSpokenCommands {
 
     private static func isPause(_ token: Token?) -> Bool {
         if case .pause = token?.kind { return true }
+        return false
+    }
+
+    private static func isGlue(_ token: Token?) -> Bool {
+        if case .glue = token?.kind { return true }
         return false
     }
 
