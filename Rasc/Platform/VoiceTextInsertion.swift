@@ -1,5 +1,6 @@
 import RascCore
 import AppKit
+import NaturalLanguage
 import ApplicationServices
 import Carbon.HIToolbox
 import Foundation
@@ -387,7 +388,7 @@ enum VoiceTextInsertion {
         }
 
         let snapshot = element.map(textSnapshot(of:)) ?? AXTextSnapshot(value: nil, rangeLocation: nil, rangeLength: nil)
-        let preparedText = textWithSmartLeadingSpace(text, precedingCharacter: precedingCharacter(in: snapshot))
+        let preparedText = fittedText(text, in: snapshot)
 
         if !prefersAtomicPasteOnly(for: app), let element {
             switch setSelectedText(preparedText, on: element, beforeSnapshot: snapshot) {
@@ -720,7 +721,7 @@ enum VoiceTextInsertion {
             return .blockedBySecureInput
         }
         let snapshot = textSnapshot(of: element)
-        let preparedText = textWithSmartLeadingSpace(text, precedingCharacter: precedingCharacter(in: snapshot))
+        let preparedText = fittedText(text, in: snapshot)
         switch setSelectedText(preparedText, on: element, beforeSnapshot: snapshot) {
         case .confirmed:
             return .inserted
@@ -774,10 +775,106 @@ enum VoiceTextInsertion {
         }
         guard let textView, textView.isEditable, !isSecureEditor(textView), textView.window === window else { return false }
         let range = textView.selectedRange()
-        let preceding = precedingCharacter(in: textView.string, beforeUTF16Location: range.location)
-        let prepared = textWithSmartLeadingSpace(text, precedingCharacter: preceding)
+        let prepared = textFittedToInsertionPoint(
+            text, in: textView.string, location: range.location, length: range.length,
+            isOrdinaryWord: { isOrdinaryFirstWord($0, of: text) }
+        )
         textView.insertText(prepared, replacementRange: range)
         return true
+    }
+
+    @MainActor
+    private static func fittedText(_ text: String, in snapshot: AXTextSnapshot) -> String {
+        guard let value = snapshot.value, let location = snapshot.rangeLocation else { return text }
+        return textFittedToInsertionPoint(
+            text, in: value, location: location, length: snapshot.rangeLength ?? 0,
+            isOrdinaryWord: { isOrdinaryFirstWord($0, of: text) }
+        )
+    }
+
+    /// Apps and products that are also ordinary words keep their capital.
+    private static let capitalizedProducts: Set<String> = [
+        "slack", "notion", "linear", "figma", "discord", "zoom", "teams", "jira", "word", "excel", "notes",
+        "mail", "safari", "chrome", "cursor", "claude", "obsidian", "raycast", "things", "bear", "rasc",
+    ]
+
+    /// The first word of `text`, lowercased, may lose its capital: the system dictionaries know it,
+    /// the name tagger does not read it as a person, place or organization (Maria, Paris), and it is
+    /// not a capitalized developer term (Docker) or a product named like a word (Slack).
+    @MainActor
+    static func isOrdinaryFirstWord(_ word: String, of text: String) -> Bool {
+        let key = VoiceGlossary.letters(word)
+        if capitalizedProducts.contains(key)
+            || VoiceDeveloperVocabulary.terms.contains(where: { VoiceGlossary.letters($0) == key && $0 != $0.lowercased() }) {
+            return false
+        }
+        let tagger = NLTagger(tagSchemes: [.nameType])
+        tagger.string = text
+        let (tag, _) = tagger.tag(at: text.startIndex, unit: .word, scheme: .nameType)
+        if let tag, [.personalName, .placeName, .organizationName].contains(tag) { return false }
+        return VoiceGlossary.dictionaryLookup(for: word)(word)
+    }
+
+    /// Fits a transcript to the text around the cursor (UTF-16 `location` and `length` of the
+    /// selection in `string`). The recognizer writes every dictation as a sentence: a capital first
+    /// word and a closing period.
+    /// - After a word, a digit or `, ; : (` on the same line, an ordinary capitalized first word is
+    ///   lowered ("que |" + "Devemos ir." → "devemos ir."). Names, acronyms, "I" and words the
+    ///   dictionaries do not know keep their capital.
+    /// - Before a word or a digit later on the same line, the closing period goes, and a space
+    ///   separates the two when none is there. Before `. , ; : ! ?` the closing period goes.
+    /// - The smart leading space still applies.
+    static func textFittedToInsertionPoint(
+        _ text: String,
+        in string: String,
+        location: Int,
+        length: Int,
+        isOrdinaryWord: (String) -> Bool
+    ) -> String {
+        let utf16 = string.utf16
+        guard location >= 0, length >= 0, location + length <= utf16.count,
+              let start = utf16.index(utf16.startIndex, offsetBy: location).samePosition(in: string),
+              let end = utf16.index(utf16.startIndex, offsetBy: location + length).samePosition(in: string)
+        else { return text }
+        let preceding = start > string.startIndex ? string[string.index(before: start)] : nil
+        var lastOnLine: Character?
+        var cursor = start
+        while cursor > string.startIndex {
+            cursor = string.index(before: cursor)
+            let character = string[cursor]
+            if character == " " || character == "\t" { continue }
+            if !character.isNewline { lastOnLine = character }
+            break
+        }
+        let following = end < string.endIndex ? string[end] : nil
+        let nextOnLine = string[end...].first { $0 != " " && $0 != "\t" }.flatMap { $0.isNewline ? nil : $0 }
+
+        var output = text
+        if let lastOnLine, lastOnLine.isLetter || lastOnLine.isNumber || ",;:(".contains(lastOnLine) {
+            output = loweringFirstWord(output, isOrdinaryWord: isOrdinaryWord)
+        }
+        if let nextOnLine {
+            let beforeWord = nextOnLine.isLetter || nextOnLine.isNumber
+            if beforeWord || ".,;:!?".contains(nextOnLine), output.hasSuffix("."), !output.hasSuffix("..") {
+                output.removeLast()
+            }
+            if beforeWord, following == nextOnLine, let last = output.last, !last.isWhitespace {
+                output += " "
+            }
+        }
+        return textWithSmartLeadingSpace(output, precedingCharacter: preceding)
+    }
+
+    private static func loweringFirstWord(_ text: String, isOrdinaryWord: (String) -> Bool) -> String {
+        let word = text.prefix(while: \.isLetter)
+        guard let first = word.first, first.isUppercase,
+              !word.dropFirst().contains(where: \.isUppercase),
+              word != "I",
+              text.dropFirst(word.count).first.map({ $0.isNumber || $0 == "_" || $0 == "'" || $0 == "’" }) != true
+        else { return text }
+        let lowered = word.lowercased()
+        guard isOrdinaryWord(lowered) else { return text }
+        return lowered + text.dropFirst(word.count)
     }
 
     static func textWithSmartLeadingSpace(_ text: String, precedingCharacter: Character?) -> String {
