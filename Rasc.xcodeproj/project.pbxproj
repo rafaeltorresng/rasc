@@ -13,7 +13,6 @@
 		010000000000000000000039 /* ThinkingOrbsKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000003 /* ThinkingOrbsKit */; };
 		F10000000000000000000001 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000002 /* FluidAudio */; };
 		010000000000000000000041 /* RascCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000004 /* RascCore */; };
-		010000000000000000000042 /* RascCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000004 /* RascCore */; };
 		F40000000000000000000004 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		B11000000000000000000001 /* RascCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000004 /* RascCore */; };
 		B11000000000000000000002 /* RascCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000004 /* RascCore */; };
@@ -171,7 +170,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				01000000000000000000000B /* GRDB in Frameworks */,
-				010000000000000000000042 /* RascCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -275,7 +273,6 @@
 			);
 			name = RascTests;
 			packageProductDependencies = (
-				0D0000000000000000000004 /* RascCore */,
 			);
 			productName = RascTests;
 			productReference = 020000000000000000000004 /* RascTests.xctest */;
