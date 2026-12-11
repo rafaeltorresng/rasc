@@ -82,16 +82,6 @@ struct HomeReturnSelectionTests {
         #expect(!selected.contains { $0.id == notes[5].id })
     }
 
-    @Test
-    func unkeptDictationIsIncludedAndAKeptOneIsNot() {
-        let dictated = makeNote(createdAt: cutoff.addingTimeInterval(-10), origin: .dictation)
-        let kept = makeNote(createdAt: cutoff.addingTimeInterval(-20), keptAt: cutoff, origin: .dictation)
-
-        let selected = HomeReturnSelection.select(from: [kept, dictated], now: now)
-
-        #expect(selected.map(\.id) == [dictated.id])
-    }
-
     private func makeNote(
         id: UUID = UUID(),
         content: String = "unfinished thought",
@@ -204,6 +194,20 @@ struct HomeReturnRepositoryTests {
 
         let justAfter = try await repository.fetchUnkeptCreatedBefore(open.createdAt.addingTimeInterval(60))
         #expect(justAfter.map(\.id) == [open.id])
+    }
+
+    @Test
+    func dictationCopiesExcludedAndLimitAndExclusionsApply() async throws {
+        let repository = try makeRepository()
+        let first = try await repository.createScratch(content: "first")
+        try await Task.sleep(for: .milliseconds(10))
+        let second = try await repository.createScratch(content: "second")
+        _ = try await repository.createScratch(content: "dictated", origin: .dictation)
+        let cutoff = Date().addingTimeInterval(60)
+
+        #expect(try await repository.fetchUnkeptCreatedBefore(cutoff).map(\.id) == [first.id, second.id])
+        #expect(try await repository.fetchUnkeptCreatedBefore(cutoff, limit: 1).map(\.id) == [first.id])
+        #expect(try await repository.fetchUnkeptCreatedBefore(cutoff, excluding: [first.id], limit: 1).map(\.id) == [second.id])
     }
 
     @Test
@@ -395,7 +399,44 @@ struct HomeReturnSessionTests {
         await session.reloadImmediately()
         #expect(session.isSearching)
         #expect(!session.showsReturnSection)
-        #expect(!session.returnNotes.isEmpty)
+        #expect(session.returnNotes.isEmpty)
+    }
+
+    @Test
+    func dictationCopiesStayOutAndDictationHistoryHasNoSection() async throws {
+        let repository = try makeRepository()
+        let thought = try await repository.createScratch(content: "an old thought")
+        _ = try await repository.createScratch(content: "an old dictation", origin: .dictation)
+        let (defaults, suite) = try isolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = agedSession(repository: repository, defaults: defaults)
+
+        await session.reloadImmediately()
+        #expect(session.returnNotes.map(\.id) == [thought.id])
+
+        await session.selectBrowseView(.dictationHistory)
+        #expect(session.returnNotes.isEmpty)
+        #expect(!session.showsReturnSection)
+    }
+
+    @Test
+    func dismissedNotesDoNotShrinkTheVisibleFive() async throws {
+        let repository = try makeRepository()
+        var ids: [UUID] = []
+        for index in 0..<8 {
+            ids.append(try await repository.createScratch(content: "old thought \(index)").id)
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let (defaults, suite) = try isolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = agedSession(repository: repository, defaults: defaults)
+
+        await session.reloadImmediately()
+        #expect(session.returnNotes.map(\.id) == Array(ids.prefix(5)))
+
+        await session.dismissReturnNote(id: ids[0])
+        await session.dismissReturnNote(id: ids[1])
+        #expect(session.returnNotes.map(\.id) == Array(ids[2..<7]))
     }
 
     private func agedSession(repository: NoteRepository, defaults: UserDefaults) -> HomeSession {

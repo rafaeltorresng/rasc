@@ -1098,6 +1098,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             session.closeCommandPalette()
             HomeReturnStore().showSection()
             onHomeReturnSectionShown?()
+            onOpenHome?()
         case .keyboardShortcuts:
             session.closeCommandPalette()
             SettingsNavigation.revealKeyboardShortcuts()

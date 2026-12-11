@@ -486,15 +486,27 @@ public actor NoteRepository {
     }
 
     /// Unkept notes created strictly before `cutoff`, oldest first. `cutoff` is exclusive:
-    /// a note created at that instant is not included. Discarded notes stay out.
-    public func fetchUnkeptCreatedBefore(_ cutoff: Date) throws -> [Note] {
+    /// a note created at that instant is not included. Discarded notes and Dictate copies
+    /// (Dictation History, not Thoughts) stay out, as do `excluding` ids. `limit` caps the rows read.
+    public func fetchUnkeptCreatedBefore(
+        _ cutoff: Date,
+        excluding excludedIDs: Set<UUID> = [],
+        limit: Int? = nil
+    ) throws -> [Note] {
         try database.read { database in
-            try Note
+            var request = Note
                 .filter(Note.Columns.deletedAt == nil)
                 .filter(Note.Columns.keptAt == nil)
+                .filter(Note.Columns.origin != Note.Origin.dictation.rawValue)
                 .filter(Note.Columns.createdAt < cutoff)
-                .order(Note.Columns.createdAt.asc, Column.rowID.asc)
-                .fetchAll(database)
+            if !excludedIDs.isEmpty {
+                request = request.filter(!excludedIDs.contains(Note.Columns.id))
+            }
+            request = request.order(Note.Columns.createdAt.asc, Column.rowID.asc)
+            if let limit {
+                request = request.limit(max(0, limit))
+            }
+            return try request.fetchAll(database)
         }
     }
 
