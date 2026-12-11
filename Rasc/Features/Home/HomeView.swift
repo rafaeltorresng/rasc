@@ -722,15 +722,17 @@ struct HomeView: View {
                 }
                 let thought = try KeptThoughtHandoff.prepare(note)
                 guard KeptThoughtHandoff.openDestination(thought, destination: destination) else {
-                    session.actionErrorMessage = KeptThoughtHandoff.failureMessage(for: destination)
-                    retryAction = { sendKeptNote(noteID, to: destination) }
+                    let refusal = KeptThoughtHandoff.linkRefusal(for: thought, destination: destination)
+                    session.actionErrorMessage = KeptThoughtHandoff.failureMessage(for: destination, error: refusal)
+                    retryAction = KeptThoughtHandoff.allowsRetry(after: refusal)
+                        ? { sendKeptNote(noteID, to: destination) } : nil
                     return
                 }
                 session.actionErrorMessage = nil
                 retryAction = nil
             } catch let error as KeptThoughtHandoffError {
                 session.actionErrorMessage = KeptThoughtHandoff.failureMessage(for: destination, error: error)
-                retryAction = error == .hasImages ? nil : { sendKeptNote(noteID, to: destination) }
+                retryAction = KeptThoughtHandoff.allowsRetry(after: error) ? { sendKeptNote(noteID, to: destination) } : nil
             } catch {
                 session.actionErrorMessage = KeptThoughtHandoff.failureMessage(for: destination)
                 retryAction = { sendKeptNote(noteID, to: destination) }

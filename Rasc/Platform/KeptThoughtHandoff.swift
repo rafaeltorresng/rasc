@@ -20,6 +20,7 @@ enum KeptThoughtHandoffError: Error, Equatable {
     case notKept
     case hasImages
     case empty
+    case tooLong
 }
 
 /// Installed-app checks for the Send to menus. Tests pass their own closures
@@ -178,12 +179,64 @@ enum KeptThoughtHandoff {
         return encoded
     }
 
+    /// Obsidian's `name` becomes a file name, so it is a cleaned title and never
+    /// the only copy of the first line. Heading marks and characters that are
+    /// illegal in file names or Obsidian links become spaces, whitespace is
+    /// collapsed, and the result is capped at `maximumObsidianNameBytes` UTF-8
+    /// bytes on a character boundary.
+    static let maximumObsidianNameBytes = 150
+    static let obsidianNameFallback = "Rasc thought"
+
+    static func obsidianNoteName(from title: String) -> String {
+        var text = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        while text.hasPrefix("#") { text.removeFirst() }
+        let illegal = Set("\\/:*?\"<>|#^[]")
+        let cleaned = String(text.map { illegal.contains($0) || $0.isNewline ? " " : $0 })
+        var name = cleaned.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        var capped = ""
+        var bytes = 0
+        for character in name {
+            let size = String(character).utf8.count
+            if bytes + size > maximumObsidianNameBytes { break }
+            capped.append(character)
+            bytes += size
+        }
+        name = capped.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: ".")))
+        return name.isEmpty ? obsidianNameFallback : name
+    }
+
+    /// Cleaned name plus the full original text, so nothing depends on the file name.
+    static func obsidianURL(for thought: KeptThoughtText) -> URL? {
+        obsidianURL(title: obsidianNoteName(from: thought.title), content: thought.plainText)
+    }
+
+    /// Why an Obsidian or Things link could not be built. Nil for Apple Notes.
+    static func linkRefusal(
+        for thought: KeptThoughtText,
+        destination: KeptThoughtDestination
+    ) -> KeptThoughtHandoffError? {
+        switch destination {
+        case .obsidian: obsidianURL(for: thought) == nil ? .tooLong : nil
+        case .things: thingsURL(title: thought.title, notes: thought.body) == nil ? .tooLong : nil
+        case .appleNotes: nil
+        }
+    }
+
+    /// Only a failure that can change on a second try offers Retry. A nil error
+    /// is the destination failing to open. Everything else repeats identically.
+    static func allowsRetry(after error: KeptThoughtHandoffError?) -> Bool {
+        error == nil
+    }
+
     static func failureMessage(
         for destination: KeptThoughtDestination,
         error: KeptThoughtHandoffError? = nil
     ) -> String {
         if error == .hasImages {
             return "This thought has images. Use Share or Export."
+        }
+        if error == .tooLong {
+            return "This thought is too long to send to \(destination.menuTitle). Use Share or Export instead."
         }
         return "Couldn't send this thought to \(destination.menuTitle)."
     }
@@ -197,7 +250,7 @@ enum KeptThoughtHandoff {
     static func openDestination(_ thought: KeptThoughtText, destination: KeptThoughtDestination) -> Bool {
         switch destination {
         case .obsidian:
-            guard let url = obsidianURL(title: thought.title, content: thought.body) else { return false }
+            guard let url = obsidianURL(for: thought) else { return false }
             return NSWorkspace.shared.open(url)
         case .things:
             guard let url = thingsURL(title: thought.title, notes: thought.body) else { return false }

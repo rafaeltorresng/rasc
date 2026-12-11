@@ -28,8 +28,8 @@ struct KeptThoughtHandoffTests {
         #expect(prepared.body == "café\nline two")
         #expect(prepared.plainText == note.content)
         #expect(
-            KeptThoughtHandoff.obsidianURL(title: prepared.title, content: prepared.body)?.absoluteString
-                == "obsidian://new?name=hello%20world&content=caf%C3%A9%0Aline%20two"
+            KeptThoughtHandoff.obsidianURL(for: prepared)?.absoluteString
+                == "obsidian://new?name=hello%20world&content=hello%20world%0Acaf%C3%A9%0Aline%20two"
         )
         #expect(
             KeptThoughtHandoff.thingsURL(title: prepared.title, notes: prepared.body)?.absoluteString
@@ -105,7 +105,45 @@ struct KeptThoughtHandoffTests {
     func imageRefusalDoesNotOfferRetry() {
         #expect(!ScratchpadSession.CompletionFailure.send(.obsidian, .hasImages).allowsRetry)
         #expect(ScratchpadSession.CompletionFailure.send(.things, nil).allowsRetry)
-        #expect(ScratchpadSession.CompletionFailure.send(.appleNotes, .empty).allowsRetry)
+        #expect(!ScratchpadSession.CompletionFailure.send(.appleNotes, .empty).allowsRetry)
+        #expect(!ScratchpadSession.CompletionFailure.send(.obsidian, .tooLong).allowsRetry)
+        #expect(!ScratchpadSession.CompletionFailure.send(.obsidian, .notKept).allowsRetry)
+        #expect(KeptThoughtHandoff.allowsRetry(after: nil))
+        #expect(
+            KeptThoughtHandoff.failureMessage(for: .obsidian, error: .tooLong)
+                == "This thought is too long to send to Obsidian. Use Share or Export instead."
+        )
+    }
+
+    @Test
+    func obsidianNameIsACleanedTitle() {
+        let name = KeptThoughtHandoff.obsidianNoteName(from:)
+        #expect(name("TODO: call Ana / follow up?") == "TODO call Ana follow up")
+        #expect(name("# Plan") == "Plan")
+        #expect(name("## [a] b|c^d#e \\ \"f\" <g>*") == "a b c d e f g")
+        #expect(name("Ship it 🚀 café 日本語") == "Ship it 🚀 café 日本語")
+        #expect(name("") == "Rasc thought")
+        #expect(name("###  ") == "Rasc thought")
+        #expect(name("???") == "Rasc thought")
+
+        let long = name(String(repeating: "a", count: 300))
+        #expect(long.utf8.count == 150)
+        let emoji = name(String(repeating: "🚀", count: 100))
+        #expect(emoji.utf8.count <= 150)
+        #expect(emoji == String(repeating: "🚀", count: 37))
+        let cjk = name(String(repeating: "日", count: 100))
+        #expect(cjk == String(repeating: "日", count: 50))
+    }
+
+    @Test
+    func obsidianReceivesTheFullTextNotOnlyAFileName() throws {
+        let text = "TODO: call Ana / follow up?\nsecond line"
+        let prepared = try KeptThoughtHandoff.prepare(makeNote(content: text, keptAt: Date()))
+        let url = try #require(KeptThoughtHandoff.obsidianURL(for: prepared))
+        #expect(
+            url.absoluteString == "obsidian://new?name=TODO%20call%20Ana%20follow%20up&content="
+                + KeptThoughtHandoff.percentEncode(text)
+        )
     }
 
     @Test
@@ -245,7 +283,9 @@ struct KeptThoughtHandoffTests {
         let text = String(repeating: "n", count: 9_000)
         let prepared = try KeptThoughtHandoff.prepare(makeNote(content: text, keptAt: Date()))
         #expect(prepared.plainText == text)
-        #expect(KeptThoughtHandoff.obsidianURL(title: prepared.title, content: prepared.body) == nil)
+        #expect(KeptThoughtHandoff.obsidianURL(for: prepared) == nil)
+        #expect(KeptThoughtHandoff.linkRefusal(for: prepared, destination: .obsidian) == .tooLong)
+        #expect(KeptThoughtHandoff.linkRefusal(for: prepared, destination: .appleNotes) == nil)
         #expect(KeptThoughtHandoff.thingsURL(title: prepared.title, notes: prepared.body) == nil)
         #expect(KeptThoughtHandoff.failureMessage(for: .obsidian) == "Couldn't send this thought to Obsidian.")
         #expect(KeptThoughtHandoff.failureMessage(for: .things) == "Couldn't send this thought to Things.")

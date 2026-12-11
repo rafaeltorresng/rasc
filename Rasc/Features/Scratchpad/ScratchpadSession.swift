@@ -75,7 +75,7 @@ final class ScratchpadSession {
         }
 
         var allowsRetry: Bool {
-            if case .send(_, .hasImages) = self { return false }
+            if case .send(_, let error) = self { return KeptThoughtHandoff.allowsRetry(after: error) }
             return true
         }
     }

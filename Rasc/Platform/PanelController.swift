@@ -403,7 +403,9 @@ final class PanelController: NSObject, NSWindowDelegate {
                 }
                 let thought = try KeptThoughtHandoff.prepare(note)
                 guard KeptThoughtHandoff.openDestination(thought, destination: destination) else {
-                    session.reportCompletionFailure(.send(destination, nil))
+                    session.reportCompletionFailure(
+                        .send(destination, KeptThoughtHandoff.linkRefusal(for: thought, destination: destination))
+                    )
                     return
                 }
             } catch let error as KeptThoughtHandoffError {
