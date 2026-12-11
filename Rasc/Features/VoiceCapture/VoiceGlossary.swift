@@ -61,6 +61,7 @@ struct VoiceGlossary: Sendable {
         let score: Double
     }
 
+    private static let pluralEndings: Set<[UInt32]> = [Self.scalars("s"), Self.scalars("es")]
     private static let minimumLetterSimilarity = 0.75
     /// A span made only of dictionary words needs near-identical letters (v2).
     private static let dictionaryLetterSimilarity = 0.9
@@ -72,8 +73,8 @@ struct VoiceGlossary: Sendable {
     private let longestSpan: Int
 
     /// `builtIn` terms are matched more strictly than Custom Words: no sound-alike match without
-    /// close letters ("rodus" stays, not Redis), and a longer word that starts with the term is a
-    /// Portuguese or Spanish verb form ("deploya", "commitar") and stays as spoken.
+    /// close letters ("rodus" stays, not Redis), and a longer span that starts with the term is a
+    /// verb form or plural ("deploya", "commitar", "pull requests") and stays as spoken.
     init(words: [VoiceCustomWord], builtIn: [VoiceCustomWord] = []) {
         keys = words.map { ($0, false) }.flatMap(Self.keys) + builtIn.map { ($0, true) }.flatMap(Self.keys)
         longestSpan = (keys.map(\.words).max() ?? 0) + 2
@@ -169,7 +170,10 @@ struct VoiceGlossary: Sendable {
         key: Key,
         isDictionary: (Int) -> Bool
     ) -> Double? {
-        if key.strict, span.count == 1, letters.count > key.letters.count, letters.starts(with: key.letters) {
+        // A longer word that starts with the term is an inflection ("deploya", "commits"). Across
+        // words only a plural counts ("pull requests"): "local hoste" is still localhost.
+        if key.strict, letters.count > key.letters.count, letters.starts(with: key.letters),
+           span.count == 1 || Self.pluralEndings.contains(Array(letters.dropFirst(key.letters.count))) {
             return nil
         }
         let edgeStopword = span.count > 1 && (words[span.lowerBound].isStopword || words[span.upperBound - 1].isStopword)
@@ -190,7 +194,8 @@ struct VoiceGlossary: Sendable {
         let dictionary = span.allSatisfy(isDictionary)
         if key.letters.count <= 4 {
             // Never turn a dictionary word into a short term ("bar" → "Bear").
-            guard !dictionary,
+            // A built-in short term takes at most one extra letter ("grapic" is not gRPC).
+            guard !dictionary, !key.strict || letters.count <= key.letters.count + 1,
                   let letterSimilarity = Self.similarity(letters, key.letters, atLeast: Self.shortTermLetterSimilarity),
                   Self.phonetic(letters, cache: &phonetic) == key.phonetic
             else { return nil }

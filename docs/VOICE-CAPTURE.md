@@ -251,8 +251,10 @@ A built-in developer vocabulary (`VoiceDeveloperVocabulary`, 115 programming ter
 no aliases) runs in that same pass for Voice to Scratchpad and Dictate, on by
 default. Ordinary English words were removed. Built-in terms are matched more
 strictly than Custom Words: letters must be close on their own (no sound-alike
-match), and a longer word that starts with a term is a Portuguese or Spanish verb
-form ("deploya", "commitar") and stays as spoken. A user term with the same letters
+match), a longer word that starts with a term is a Portuguese or Spanish verb form
+or plural ("deploya", "commitar", "commits") and stays as spoken, as does a plural
+of a two-word term ("pull requests"), and a short term (PR, Git, gRPC) takes at
+most one extra letter. A user term with the same letters
 replaces the built-in spelling. [Round 7](../Experiments/VoiceCapture/Round7/REPORT.md)
 measured it: on recorded Portuguese speech, term recall went from 64% to 85% with no
 false insertion; on synthetic pt/en/es voices, 34% to 47% with 0 of 120 control

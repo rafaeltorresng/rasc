@@ -234,6 +234,10 @@ struct VoiceDeveloperVocabularyTests {
             "Build projet rodus test.",
             "Commitei ontem e deployei hoje.",
             "Pode mergear quando aprovar.",
+            "Revisa os pull requests de ontem.",
+            "Abre dois merge requests e liga as feature flags.",
+            "Os commits e os deploys falharam.",
+            "Usa grapic em vez de REST nessa tela.",
         ] {
             #expect(await check(sentence) == sentence)
         }

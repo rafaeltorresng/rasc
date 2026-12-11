@@ -93,14 +93,17 @@ Parakeet alone already got 64% of the terms right (34/53). With the vocabulary o
 
 Fix, built-in terms only (`VoiceGlossary(words:builtIn:)`; Custom Words unchanged):
 - no sound-alike match without close letters (letter similarity ≥ 0.75), and
-- a single word longer than a term that starts with it is a verb form and stays ("deploya", "commitar", "mergear", "rebaseia").
+- a single word longer than a term that starts with it is a verb form or plural and stays ("deploya", "commitar", "mergear", "rebaseia", "commits"); across words only a plural ("pull requests"; "pull request" before);
+- a short term (≤ 4 letters) takes at most one extra letter (`grapic` no longer becomes gRPC).
 
 | Run | Recall exact off → on | WER off → on | False ins. controls | False ins. term sentences | Better / worse |
 |---|---|---|---|---|---|
 | Human pt, first rule | 64.2% → 84.9% | 13.79% → 11.78% | 0/10 | 3 | 6 / 1 |
 | **Human pt, strict built-in** | 64.2% → **84.9%** | 13.79% → **11.49%** | **0/10** | **0** | **6 / 0** |
 | Synthetic all, first rule | 33.7% → 51.5% | 21.97% → 19.35% | 0/120 | 3 | 77 / 0 |
-| Synthetic all, strict built-in | 33.7% → 47.1% | 21.97% → 20.10% | 0/120 | 4 (`grapic → gRPC` ×3, `jit leb → Git leb`) | 53 / 0 |
+| Synthetic all, strict built-in | 33.7% → 47.1% | 21.97% → 20.10% | 0/120 | 1 (`jit leb → Git leb`, said GitLab) | 53 / 0 |
+
+A probe of 36 ordinary and developer sentences typed as transcripts (plurals, PT verb forms, "a sync", "pod of whales", "prisma", "Rua Redes") came back unchanged.
 
 Strict matching costs 4 points on synthetic voices (TTS spellings that only the sound-alike path reached) and nothing on the human recording. Fixed on human speech: Aslint → ESLint, Preter → Prettier, Pydentic → Pydantic, rejex → regex, Senver → semver, Fast API → FastAPI, MonoREPL → monorepo, NPM/PNPM/PyTest case. Still missed, all real words or case of a dictionary word, so left alone: async → `sync` ×2, await → `wait`, CORS → `core`, Redis → `heads`, OAuth → `Alf`, branch → `Brent`, `docker`.
 

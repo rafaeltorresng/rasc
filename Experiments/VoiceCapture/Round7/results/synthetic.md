@@ -2,8 +2,8 @@
 |---|---|---|---|---|---|---|---|---|
 | synthetic | en | 30 / 16 | 50.0% → **62.1%** (29/58 → 36) | 60.3% → 69.0% | 8.48% → 7.27% | 0 (0) in 0/16 | 0 (0) in 0/30 | 3 / 0 |
 | synthetic | es | 16 / 4 | 31.2% → **31.2%** (10/32 → 10) | 31.2% → 31.2% | 44.20% → 44.20% | 0 (0) in 0/4 | 0 (0) in 0/16 | 0 / 0 |
-| synthetic | pt | 280 / 100 | 32.1% → **46.4%** (168/524 → 243) | 37.4% → 48.1% | 22.40% → 20.38% | 0 (0) in 0/100 | 4 (4) in 4/280 | 50 / 0 |
-| **all** | **all** | 326 / 120 | 33.7% → **47.1%** (207/614 → 289) | 39.3% → 49.2% | 21.97% → 20.10% | 0 (0) in 0/120 | 4 (4) in 4/326 | 53 / 0 |
+| synthetic | pt | 280 / 100 | 32.1% → **46.4%** (168/524 → 243) | 37.4% → 48.1% | 22.40% → 20.38% | 0 (0) in 0/100 | 1 (1) in 1/280 | 50 / 0 |
+| **all** | **all** | 326 / 120 | 33.7% → **47.1%** (207/614 → 289) | 39.3% → 49.2% | 21.97% → 20.10% | 0 (0) in 0/120 | 1 (1) in 1/326 | 53 / 0 |
 
 **Per voice (term recall exact, off → on; WER off → on)**
 
@@ -22,9 +22,6 @@
 
 | Clip | Kind | Sanitized span → corrected span | Term |
 |---|---|---|---|
-| pt35-eddy | item | `grapic` → `gRPC` | gRPC |
-| pt35-flo | item | `grapic` → `gRPC` | gRPC |
-| pt35-reed | item | `grapic` → `gRPC` | gRPC |
 | pt50-luciana | item | `jit` → `Git` | Git |
 
 **Clips changed by the vocabulary (edit distance vs reference)**
@@ -247,7 +244,7 @@
 | pt | Docker | 4/4 | `blocker` ×2, `docker  [case only]` ×1, `locker` ×1 |
 | pt | ESLint | 4/4 | `Lint` ×1, `zinch` ×1, `linked` ×1, `(dropped)` ×1 |
 | pt | FastAPI | 4/4 | `Fastup` ×3, `AP` ×1 |
-| pt | GraphQL | 4/4 | `gRPC` ×3, `L` ×1 |
+| pt | GraphQL | 4/4 | `grapic` ×3, `L` ×1 |
 | pt | ILIKE | 4/4 | `que` ×2, `(dropped)` ×1, `elíquia` ×1 |
 | pt | Lambda | 4/4 | `lambda  [case only]` ×2, `lâmina` ×2 |
 | pt | MySQL | 4/4 | `Miskill` ×2, `Misco` ×1, `Míski` ×1 |

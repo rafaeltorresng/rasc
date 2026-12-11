@@ -88,9 +88,9 @@
     0
    ],
    "false_terms": [
-    4,
-    4,
-    4
+    1,
+    1,
+    1
    ],
    "better": 50,
    "worse": 0
@@ -119,48 +119,15 @@
     0
    ],
    "false_terms": [
-    4,
-    4,
-    4
+    1,
+    1,
+    1
    ],
    "better": 53,
    "worse": 0
   }
  ],
  "false_insertions": [
-  {
-   "id": "pt35-eddy",
-   "kind": "item",
-   "voice": "Eddy (Portuguese (Brazil))",
-   "was": "grapic",
-   "became": "gRPC",
-   "terms": [
-    "gRPC"
-   ],
-   "sentence": "usa GraphQL em vez de REST nessa tela"
-  },
-  {
-   "id": "pt35-flo",
-   "kind": "item",
-   "voice": "Flo (Portuguese (Brazil))",
-   "was": "grapic",
-   "became": "gRPC",
-   "terms": [
-    "gRPC"
-   ],
-   "sentence": "usa GraphQL em vez de REST nessa tela"
-  },
-  {
-   "id": "pt35-reed",
-   "kind": "item",
-   "voice": "Reed (Portuguese (Brazil))",
-   "was": "grapic",
-   "became": "gRPC",
-   "terms": [
-    "gRPC"
-   ],
-   "sentence": "usa GraphQL em vez de REST nessa tela"
-  },
   {
    "id": "pt50-luciana",
    "kind": "item",
@@ -4397,7 +4364,7 @@
    "expected": 4,
    "written": [
     {
-     "text": "gRPC",
+     "text": "grapic",
      "n": 3,
      "clips": [
       "pt35-eddy",
