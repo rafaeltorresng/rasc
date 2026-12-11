@@ -265,9 +265,12 @@ When Polish is on, Rasc runs local spoken commands on macOS 15 and later, in Eng
 and Portuguese, before insertion. "new line" / "nova linha" and "new paragraph" /
 "novo parágrafo" insert breaks. "scratch that" / "apaga isso" deletes only the previous
 phrase inside this dictation: not an older note, the clipboard, or text already in the
-target app. "number one" / "número um" (and the numbers that follow, through twenty or
+target app. It needs a spoken pause right before it (or the start of the dictation);
+recognizer punctuation alone is not enough, so "Apaga isso." as a sentence stays text.
+When a command fires, the rest of the text keeps its original spacing. "number one" / "número um" (and the numbers that follow, through twenty or
 a digit) become a list when more than one item is spoken, or when a single item starts
-the dictation. "a new line of products" and "the number one priority" stay as words.
+the dictation. Mid-sentence markers ("fix issue number 12 and issue number 13") stay as
+words. "a new line of products" and "the number one priority" stay as words.
 
 The app that is frontmost when the transcript is ready — not when recording started —
 chooses the result. Terminal and code editors receive the raw transcript: no commands

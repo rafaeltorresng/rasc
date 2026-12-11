@@ -217,6 +217,8 @@ public enum DictateSpokenCommands {
         }
 
         var kind: Kind
+        /// Whitespace preceded this token in the source text.
+        var space = false
     }
 
     private struct Command {
@@ -241,6 +243,8 @@ public enum DictateSpokenCommands {
         case newline
         case paragraph
         case list(Int)
+        /// A separator between two kept neighbours, from source whitespace or a removed command.
+        case space
     }
 
     private static let phrases: [(words: [String], kind: Command.Kind)] = [
@@ -771,10 +775,25 @@ public enum DictateSpokenCommands {
         var word = ""
         var quoteStack: [Character] = []
         var index = text.startIndex
+        var sawSpace = false
+        var wordSpace = false
+
+        func emit(_ kind: Token.Kind) {
+            tokens.append(Token(kind: kind, space: sawSpace))
+            sawSpace = false
+        }
+
+        func extend(_ character: Character) {
+            if word.isEmpty {
+                wordSpace = sawSpace
+                sawSpace = false
+            }
+            word.append(character)
+        }
 
         func flush() {
             guard !word.isEmpty else { return }
-            tokens.append(Token(kind: .word(word, folded: fold(word))))
+            tokens.append(Token(kind: .word(word, folded: fold(word)), space: wordSpace))
             word = ""
         }
 
@@ -783,19 +802,19 @@ public enum DictateSpokenCommands {
             let next = text.index(after: index)
             if character == "'" || character == "’" || character == "‘" {
                 if isApostrophe(in: text, at: index, stack: quoteStack) {
-                    word.append(character)
+                    extend(character)
                     index = next
                     continue
                 }
                 flush()
                 _ = noteQuote(character, stack: &quoteStack)
-                tokens.append(Token(kind: .glue(character)))
+                emit(.glue(character))
                 index = next
                 continue
             }
             if character.isLetter || character.isNumber || character == "_"
                 || (character == "-" && !word.isEmpty) {
-                word.append(character)
+                extend(character)
                 index = next
                 continue
             }
@@ -803,46 +822,54 @@ public enum DictateSpokenCommands {
             // that word is not a boundary in front of "nova".
             if !word.isEmpty, "./@:".contains(character), next < text.endIndex,
                text[next].isLetter || text[next].isNumber {
-                word.append(character)
+                extend(character)
+                index = next
+                continue
+            }
+            // "1,000" is one number, not a clause break.
+            if character == ",", word.last?.isNumber == true, next < text.endIndex, text[next].isNumber {
+                extend(character)
                 index = next
                 continue
             }
             flush()
             if character == "<", next < text.endIndex, text[next] == "|" {
-                tokens.append(Token(kind: .glue(Self.adjacentTagOpen)))
+                emit(.glue(Self.adjacentTagOpen))
                 index = text.index(after: next)
                 continue
             }
             if character == "|", next < text.endIndex, text[next] == ">" {
-                tokens.append(Token(kind: .glue(Self.adjacentTagClose)))
+                emit(.glue(Self.adjacentTagClose))
                 index = text.index(after: next)
                 continue
             }
             if let length = pauseMarkLength(in: text, at: index),
                !pauseMarkIsKept(in: text, at: index, length: length) {
                 if quoteStack.isEmpty {
-                    tokens.append(Token(kind: .pause))
+                    emit(.pause)
                 } else if character == "…" {
-                    tokens.append(Token(kind: .glue("…")))
+                    emit(.glue("…"))
                 } else {
                     for _ in 0..<length {
-                        tokens.append(Token(kind: .glue(".")))
+                        emit(.glue("."))
                     }
                 }
                 index = text.index(index, offsetBy: length)
                 continue
             }
             if noteQuote(character, stack: &quoteStack) {
-                tokens.append(Token(kind: .glue(character)))
+                emit(.glue(character))
             } else if character == "\n" {
                 quoteStack.removeAll()
-                tokens.append(Token(kind: .newline))
+                emit(.newline)
             } else if ".!?".contains(character) {
-                tokens.append(Token(kind: .sentence(character)))
+                emit(.sentence(character))
             } else if ",;:".contains(character) {
-                tokens.append(Token(kind: .clause(character)))
+                emit(.clause(character))
             } else if !" \t\r".contains(character) && !character.isWhitespace {
-                tokens.append(Token(kind: .glue(character)))
+                emit(.glue(character))
+            } else {
+                sawSpace = true
             }
             index = next
         }
@@ -926,9 +953,11 @@ public enum DictateSpokenCommands {
 
     private static func commands(in tokens: [Token]) -> [Command] {
         var found: [Command] = []
+        var lastList: Int?
         var index = 0
         while index < tokens.count {
-            if let command = match(at: index, tokens: tokens) {
+            if let command = match(at: index, tokens: tokens, lastList: lastList) {
+                if case .list(let number) = command.kind { lastList = number }
                 found.append(command)
                 index += command.length
             } else {
@@ -938,18 +967,23 @@ public enum DictateSpokenCommands {
         return droppingLoneInteriorList(found, tokens: tokens)
     }
 
-    private static func match(at index: Int, tokens: [Token]) -> Command? {
+    private static func match(at index: Int, tokens: [Token], lastList: Int?) -> Command? {
         for phrase in phrases {
             guard matches(phrase.words, at: index, tokens: tokens) else { continue }
             // The words after a list marker are the item. Line, paragraph, and scratch are the whole phrase.
             guard isWholePhrase(from: index, length: phrase.words.count, tokens: tokens) else { continue }
+            // Recognizer punctuation alone is not enough to delete a sentence: "Apaga isso." is
+            // ordinary speech. Scratch needs the start of the dictation or a real spoken pause.
+            if case .scratch = phrase.kind, index > 0, !isPause(tokens[index - 1]) { continue }
             return Command(
                 start: index,
                 length: lengthIncludingTrailingPunctuation(phrase.words.count, at: index, tokens: tokens),
                 kind: phrase.kind
             )
         }
-        guard let number = listNumber(at: index, tokens: tokens) else { return nil }
+        guard let number = listNumber(at: index, tokens: tokens),
+              isListMarker(number, at: index, tokens: tokens, lastList: lastList)
+        else { return nil }
         return Command(
             start: index,
             length: lengthIncludingTrailingPunctuation(2, at: index, tokens: tokens),
@@ -999,6 +1033,20 @@ public enum DictateSpokenCommands {
         return true
     }
 
+    private static let listConnectors: Set<String> = [
+        "and", "or", "the", "of", "in", "to", "then", "e", "ou", "o", "a", "os", "as", "de", "da", "do", "no", "na",
+    ]
+
+    /// A marker opens a list after a boundary. Mid-sentence it only counts as "number one" or as the
+    /// next number of a list already open, and never right after a connector ("issue number 12 and
+    /// issue number 13", "number one in sales and number two in support").
+    private static func isListMarker(_ number: Int, at index: Int, tokens: [Token], lastList: Int?) -> Bool {
+        if isBoundary(before: index, tokens: tokens) { return true }
+        if case .word(_, let previous) = tokens[index - 1].kind, listConnectors.contains(previous) { return false }
+        if let lastList { return number == lastList + 1 }
+        return number == 1
+    }
+
     private static func listNumber(at index: Int, tokens: [Token]) -> Int? {
         guard index + 1 < tokens.count,
               case .word(_, let marker) = tokens[index].kind,
@@ -1042,6 +1090,7 @@ public enum DictateSpokenCommands {
                 index += command.length
                 continue
             }
+            if tokens[index].space { atoms.append(.space) }
             switch tokens[index].kind {
             case .word(let original, _):
                 atoms.append(.word(original))
@@ -1074,6 +1123,7 @@ public enum DictateSpokenCommands {
             atoms.append(.list(number))
         case .scratch:
             scratch(&atoms)
+            atoms.append(.space)
         }
     }
 
@@ -1098,6 +1148,8 @@ public enum DictateSpokenCommands {
                 }
             case .list:
                 return
+            case .space:
+                break
             }
         }
     }
@@ -1105,7 +1157,13 @@ public enum DictateSpokenCommands {
     private static func render(_ atoms: [Atom]) -> String {
         var output = ""
         var pending: Break?
+        var pendingSpace = false
         enum Break { case line, paragraph }
+
+        func writeSpace() {
+            if pendingSpace, let last = output.last, !last.isWhitespace { output += " " }
+            pendingSpace = false
+        }
 
         func writeBreak() {
             let breakKind = pending
@@ -1125,12 +1183,15 @@ public enum DictateSpokenCommands {
             switch atom {
             case .word(let word):
                 writeBreak()
-                appendWord(word, to: &output)
+                writeSpace()
+                output += word
             case .sentence(let mark), .clause(let mark):
                 writeBreak()
+                pendingSpace = false
                 output += String(mark)
             case .glue(let mark):
                 writeBreak()
+                writeSpace()
                 if mark == Self.adjacentTagOpen {
                     output += "<|"
                 } else if mark == Self.adjacentTagClose {
@@ -1138,8 +1199,8 @@ public enum DictateSpokenCommands {
                 } else {
                     output += String(mark)
                 }
-            case .pause:
-                break
+            case .pause, .space:
+                pendingSpace = true
             case .newline:
                 pending = .line
             case .paragraph:
@@ -1149,6 +1210,7 @@ public enum DictateSpokenCommands {
                 writeBreak()
                 if !output.isEmpty, !output.hasSuffix("\n") { output += "\n" }
                 output += "\(number). "
+                pendingSpace = false
             }
         }
         if output.isEmpty {
@@ -1170,14 +1232,6 @@ public enum DictateSpokenCommands {
             break
         }
         return trimmed
-    }
-
-    private static func appendWord(_ word: String, to output: inout String) {
-        if let last = output.last,
-           last.isLetter || last.isNumber || ".!?,;:)".contains(last) {
-            output += " "
-        }
-        output += word
     }
 
     private static func fold(_ text: String) -> String {

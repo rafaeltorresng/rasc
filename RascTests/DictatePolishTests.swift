@@ -298,15 +298,15 @@ struct DictatePolishTests {
         #expect(DictateSpokenCommands.apply(
             "if x < y | z nova linha",
             spoken: "if x < y | z ... nova linha"
-        ) == "if x<y|z\n")
+        ) == "if x < y | z\n")
         #expect(DictateSpokenCommands.apply(
             "hello (a | b nova linha",
             spoken: "hello (a | b ... nova linha"
-        ) == "hello(a|b\n")
+        ) == "hello (a | b\n")
         #expect(DictateSpokenCommands.apply(
             "hello [a | b nova linha",
             spoken: "hello [a | b ... nova linha"
-        ) == "hello[a|b\n")
+        ) == "hello [a | b\n")
         #expect(DictateSpokenCommands.apply(
             "open ... /nova linha",
             spoken: "open ... <unk> /nova linha"
@@ -354,19 +354,19 @@ struct DictatePolishTests {
         #expect(DictateSpokenCommands.apply(
             "hello (test) nova linha",
             spoken: "hello (test) ... nova linha"
-        ) == "hello(test)\n")
+        ) == "hello (test)\n")
         #expect(DictateSpokenCommands.apply(
             "he said \"hi\" nova linha",
             spoken: "he said \"hi\" ... nova linha"
-        ) == "he said\"hi\"\n")
+        ) == "he said \"hi\"\n")
         #expect(DictateSpokenCommands.apply(
             "he said 'hi' nova linha",
             spoken: "he said 'hi' ... nova linha"
-        ) == "he said'hi'\n")
+        ) == "he said 'hi'\n")
         #expect(DictateSpokenCommands.apply(
             "done [v1] nova linha",
             spoken: "done [v1] ... nova linha"
-        ) == "done[v1]\n")
+        ) == "done [v1]\n")
         #expect(DictateSpokenCommands.apply(
             "50% nova linha",
             spoken: "50% ... nova linha"
@@ -374,23 +374,23 @@ struct DictatePolishTests {
         #expect(DictateSpokenCommands.apply(
             "if x < (y | z) nova linha",
             spoken: "if x < (y | z) ... nova linha"
-        ) == "if x<(y|z)\n")
+        ) == "if x < (y | z)\n")
         #expect(DictateSpokenCommands.apply(
             "open (a) nova linha",
             spoken: "open (a) ... <unk> nova linha"
-        ) == "open(a)\n")
+        ) == "open (a)\n")
         #expect(DictateSpokenCommands.apply(
             "if x ... < y nova linha",
             spoken: "if x ... < y ... nova linha"
-        ) == "if x<y\n")
+        ) == "if x < y\n")
         #expect(DictateSpokenCommands.apply(
             "if x ... < y then z nova linha",
             spoken: "if x ... < y then z ... nova linha"
-        ) == "if x<y then z\n")
+        ) == "if x < y then z\n")
         #expect(DictateSpokenCommands.apply(
             "open ... (a nova linha",
             spoken: "open ... (a ... nova linha"
-        ) == "open(a\n")
+        ) == "open (a\n")
         #expect(DictateSpokenCommands.apply(
             "open ... ((a)) nova linha",
             spoken: "open ... <unk> ((a)) nova linha"
@@ -418,11 +418,11 @@ struct DictatePolishTests {
         #expect(DictateSpokenCommands.apply(
             "if x <| a nova linha",
             spoken: "if x <| a ... nova linha"
-        ) == "if x<|a\n")
+        ) == "if x <| a\n")
         #expect(DictateSpokenCommands.apply(
             "if x < | a nova linha",
             spoken: "if x < | a ... nova linha"
-        ) == "if x<|a\n")
+        ) == "if x < | a\n")
         #expect(DictateSpokenCommands.apply(
             "open ... <| a ) nova linha",
             spoken: "open ... <| a ) uh nova linha"
@@ -446,7 +446,7 @@ struct DictatePolishTests {
         #expect(DictateSpokenCommands.apply(
             "she said \"wait ... here\nhello nova linha",
             spoken: "she said \"wait ... here\nhello ... nova linha"
-        ) == "she said\"wait... here\nhello\n")
+        ) == "she said \"wait ... here\nhello\n")
         #expect(DictateSpokenCommands.apply(
             "open ... <| a > nova linha",
             spoken: "open ... <| a > uh nova linha"
@@ -610,7 +610,7 @@ struct DictatePolishTests {
         #expect(DictateSpokenCommands.apply(
             "open \"hello \" nova linha",
             spoken: "open \"hello (silence\n) \" ... nova linha"
-        ) == "open\"hello\"\n")
+        ) == "open \"hello \"\n")
     }
 
     @Test func scratchThatStaysInsideTheCurrentDictation() {
@@ -622,6 +622,59 @@ struct DictatePolishTests {
         #expect(!output.contains("Secret"))
         #expect(!output.contains("88"))
         #expect(olderNote != dictation)
+    }
+
+    @Test func commandsKeepTheOriginalSpacingAroundSymbolsAndPunctuation() {
+        #expect(DictateSpokenCommands.apply("He said \"hi\". New line. Ok.") == "He said \"hi\".\nOk.")
+        #expect(DictateSpokenCommands.apply("We sold 1,000 units. New line. Next.") == "We sold 1,000 units.\nNext.")
+        #expect(DictateSpokenCommands.apply("Pi is 3.14. New line. Next.") == "Pi is 3.14.\nNext.")
+        #expect(DictateSpokenCommands.apply("run swift test --filter Foo, new line, then") == "run swift test --filter Foo\nthen")
+        #expect(DictateSpokenCommands.apply("the file (main.swift). New line. Ok") == "the file (main.swift).\nOk")
+        #expect(DictateSpokenCommands.apply("R & D. New line. Ok") == "R & D.\nOk")
+        #expect(DictateSpokenCommands.apply("PR #12. New line. Ok") == "PR #12.\nOk")
+        #expect(DictateSpokenCommands.apply("wait — no. New line. Ok") == "wait — no.\nOk")
+        #expect(DictateSpokenCommands.apply("Ele disse \"oi\". Nova linha. Certo.") == "Ele disse \"oi\".\nCerto.")
+        #expect(DictateSpokenCommands.apply("Vendemos 1,000 itens. Nova linha. Próximo.") == "Vendemos 1,000 itens.\nPróximo.")
+        for text in [
+            "He said \"hi\". Ok.", "We sold 1,000 units.", "run swift test --filter Foo", "the file (main.swift)",
+            "R & D", "PR #12", "wait — no", "Ele disse \"oi\".",
+        ] {
+            #expect(DictateSpokenCommands.apply(text) == text)
+        }
+    }
+
+    @Test func listMarkersInsideASentenceAreNotLists() {
+        for text in [
+            "fix issue number 12 and issue number 13",
+            "ranked number one in sales and number two in support",
+            "o número um e o número dois",
+            "corrige o issue número 12 e o issue número 13",
+        ] {
+            #expect(DictateSpokenCommands.apply(text) == text)
+        }
+        #expect(DictateSpokenCommands.apply("buy ... number one milk ... number two eggs") == "buy\n1. milk\n2. eggs")
+        #expect(DictateSpokenCommands.apply("compras. número um leite. número dois ovos") == "compras.\n1. leite.\n2. ovos")
+    }
+
+    @Test func scratchNeedsASpokenPauseOrTheStartOfTheDictation() {
+        for text in [
+            "O log antigo está ocupando espaço. Apaga isso.",
+            "Viu o arquivo? Apaga isso, por favor.",
+            "The old log is taking space. Scratch that.",
+            "Did you see the file? Scratch that, please.",
+        ] {
+            #expect(DictateSpokenCommands.apply(text) == text)
+        }
+        #expect(DictateSpokenCommands.apply(
+            "O log antigo está ocupando espaço. Apaga isso.",
+            spoken: "O log antigo está ocupando espaço. Apaga isso."
+        ) == "O log antigo está ocupando espaço. Apaga isso.")
+        #expect(DictateSpokenCommands.apply("comprar pão ... apaga isso ... comprar leite") == "comprar leite")
+        #expect(DictateSpokenCommands.apply("buy bread ... scratch that ... buy milk") == "buy milk")
+        #expect(DictateSpokenCommands.apply(
+            "Comprar pão. Apaga isso. Comprar leite",
+            spoken: "Comprar pão ... Apaga isso ... Comprar leite"
+        ) == "Comprar leite")
     }
 
     @Test func portugueseScratchThatKeepsTheEarlierSentence() {
