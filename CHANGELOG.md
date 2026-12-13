@@ -2,7 +2,10 @@
 
 All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md`.
 
-## [Unreleased]
+## [0.2.10] (build 42) — 2026-12-13
+
+- Developer ID signed and Apple-notarized (`Rasc-0.2.10.dmg`, `5.93 MiB`, `17.83 MiB` app bundle), with Sparkle deltas from `0.2.5`–`0.2.9` and `sparkle:minimumSystemVersion` `15.0`.
+- Release notes: [docs/RELEASE-NOTES-v0.2.10.md](docs/RELEASE-NOTES-v0.2.10.md)
 
 - **Developer vocabulary** for Voice to Scratchpad and Dictate, on by default. A built-in list of 115 programming terms (PR, pull request, merge, branch, commit, deploy, rebase, Git, API, PostgreSQL, ESLint, Pydantic, and the rest) runs in the same on-device Custom Words pass, after filler removal. On recorded Portuguese speech, terms came out right 85% of the time instead of 64%, and ordinary sentences were not changed. Built-in terms need close spelling, so a sound-alike word stays, and Portuguese or Spanish verb forms ("deploya", "commitar") stay as spoken. Ordinary English words were removed. Nothing is sent off the Mac, and the list is not stored. A term you save yourself wins when it is the same word. A dictionary word that already spells a term keeps its spoken case ("Merge" stays Merge), including for Custom Words.
 - **Dictate fits the text to the cursor.** In the middle of a sentence, the first word is no longer capitalized ("Eu acho que devemos ir"), unless it is a name, an acronym, "I", or a product. Inserted before more text, it drops the closing period and adds the missing space. Fields that do not expose their text are unchanged.
@@ -89,6 +92,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 - [v0.1.15](docs/RELEASE-NOTES-v0.1.15.md) (build 21, 2026-11-24)
 - [v0.1.14](docs/RELEASE-NOTES-v0.1.14.md) · [v0.1.13](docs/RELEASE-NOTES-v0.1.13.md) · [v0.1.12](docs/RELEASE-NOTES-v0.1.12.md) · [v0.1.11](docs/RELEASE-NOTES-v0.1.11.md) · [v0.1.10](docs/RELEASE-NOTES-v0.1.10.md) · [v0.1.9](docs/RELEASE-NOTES-v0.1.9.md) · [v0.1.8](docs/RELEASE-NOTES-v0.1.8.md) · [v0.1.7](docs/RELEASE-NOTES-v0.1.7.md) · [v0.1.6](docs/RELEASE-NOTES-v0.1.6.md) · [v0.1.5](docs/RELEASE-NOTES-v0.1.5.md) · [v0.1.4](docs/RELEASE-NOTES-v0.1.4.md) · [v0.1.3](docs/RELEASE-NOTES-v0.1.3.md) · [v0.1.2](docs/RELEASE-NOTES-v0.1.2.md) · [v0.1.1](docs/RELEASE-NOTES-v0.1.1.md) · [v0.1](docs/RELEASE-NOTES-v0.1.md)
 
+[0.2.10]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.10
 [0.2.9]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.9
 [0.2.8]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.8
 [0.2.7]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.7
