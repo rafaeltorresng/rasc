@@ -1,6 +1,8 @@
 name: Native build and tests
 on:
+  # Pull requests run once (not again for the push to their branch); main runs after merge.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
