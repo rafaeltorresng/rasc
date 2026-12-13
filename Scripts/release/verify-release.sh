@@ -133,14 +133,14 @@ verify_app() {
   echo "==> entitlements"
   codesign --display --entitlements :- "${app_path}" | plutil -p -
 
-  if codesign --display --entitlements :- "${app_path}" 2>/dev/null | grep -q 'get-task-allow'; then
+  if grep -q 'get-task-allow' <<<"$(codesign --display --entitlements :- "${app_path}" 2>/dev/null)"; then
     echo "error: debug entitlement get-task-allow is present" >&2
     exit 1
   fi
 
   local entitlements
   entitlements="$(codesign --display --entitlements :- "${app_path}" 2>/dev/null)"
-  if plutil -p - <<<"${entitlements}" | grep -Eq '"com.apple.security.app-sandbox" => (1|true)'; then
+  if grep -Eq '"com.apple.security.app-sandbox" => (1|true)' <<<"$(plutil -p - <<<"${entitlements}")"; then
     echo "error: direct distribution must not enable App Sandbox" >&2
     exit 1
   fi
@@ -148,7 +148,7 @@ verify_app() {
     echo "error: unexpected network entitlements" >&2
     exit 1
   fi
-  if plutil -p - <<<"${entitlements}" | grep -Eq '"com.apple.security.cs.disable-library-validation" => (1|true)'; then
+  if grep -Eq '"com.apple.security.cs.disable-library-validation" => (1|true)' <<<"$(plutil -p - <<<"${entitlements}")"; then
     echo "error: Developer ID builds must rely on Apple Library Validation without disable-library-validation" >&2
     exit 1
   fi
@@ -162,7 +162,7 @@ verify_app() {
     echo "error: bundle identifier, version or build differs from expected (${BUNDLE_ID} ${expected_version} build ${expected_build})" >&2
     exit 1
   fi
-  if find "${app_path}" \( -name '*.xctest' -o -name '*.sqlite' -o -name '*.sqlite-wal' -o -name 'RefinementEvals.v1.json' -o -name '*.debug.dylib' \) -print -quit | grep -q .; then
+  if [[ -n "$(find "${app_path}" \( -name '*.xctest' -o -name '*.sqlite' -o -name '*.sqlite-wal' -o -name 'RefinementEvals.v1.json' -o -name '*.debug.dylib' \) -print -quit)" ]]; then
     echo "error: development data or test/debug artifacts found in app bundle" >&2
     exit 1
   fi

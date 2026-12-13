@@ -238,9 +238,40 @@ struct VoiceDeveloperVocabularyTests {
             "Abre dois merge requests e liga as feature flags.",
             "Os commits e os deploys falharam.",
             "Usa grapic em vez de REST nessa tela.",
+            "Configura o jit leb antes do deploy.",
         ] {
             #expect(await check(sentence) == sentence)
         }
+    }
+
+    /// Names and rare English words the spell checkers miss stay as spoken: the macOS word list
+    /// protects them. Found by running every word of /usr/share/dict/words through the corrector.
+    @Test func wordsOfTheSystemWordListStay() async {
+        let glossary = Self.builtInGlossary()
+        let check: @MainActor (String) -> String = { text in
+            glossary.correct(text, isDictionaryWord: VoiceGlossary.dictionaryLookup(for: text))
+        }
+        if VoiceGlossary.SystemWordList.contains("jason") {
+            for sentence in [
+                "Jason reviewed it yesterday.",
+                "We flew over the Ural mountains.",
+                "Corin and Linder joined the call.",
+                "The piperine extract is bitter.",
+            ] {
+                #expect(await check(sentence) == sentence)
+            }
+        }
+        // Terms the recognizer nearly got are still fixed: those spellings are not words.
+        #expect(await check("O MongoDebe caiu.") == "O MongoDB caiu.")
+    }
+
+    @Test func systemWordListMatchesWholeEntries() {
+        guard VoiceGlossary.SystemWordList.contains("jason") else { return }
+        #expect(VoiceGlossary.SystemWordList.contains("ural"))
+        #expect(VoiceGlossary.SystemWordList.contains("a"))
+        #expect(!VoiceGlossary.SystemWordList.contains("jaso"))
+        #expect(!VoiceGlossary.SystemWordList.contains("terraforme"))
+        #expect(!VoiceGlossary.SystemWordList.contains(""))
     }
 
     @Test func customWordsKeepTheSoundAlikeMatch() async {

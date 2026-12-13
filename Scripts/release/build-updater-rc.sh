@@ -110,12 +110,128 @@ if [[ -z "${RASC_RC_ED25519_PUBLIC_KEY:-}" ]] && [[ "${RASC_RC_ED25519_ENFORCE}"
   exit 1
 fi
 
+# Notarize, package, sign and checksum. Idempotent: a resumed run skips finished steps.
+finish_release() {
+NOTARIZE=0
+[[ "${SIGNING_IDENTITY}" != "-" && -n "${NOTARY_PROFILE}" ]] && NOTARIZE=1
+
+if [[ "${NOTARIZE}" == "1" ]]; then
+  require_command xcrun
+  require_command spctl
+  if xcrun stapler validate "${RC_APP_PATH}" >/dev/null 2>&1; then
+    echo "==> App already notarized and stapled; skipping its submission."
+  else
+    APP_NOTARY_ZIP="${RC_DIR}/Rasc-${RC_VERSION}-app-notary.zip"
+    echo "==> Submitting app bundle for notarization (profile ${NOTARY_PROFILE})..."
+    rm -f "${APP_NOTARY_ZIP}"
+    ditto -c -k --keepParent "${RC_APP_PATH}" "${APP_NOTARY_ZIP}"
+    retry xcrun notarytool submit "${APP_NOTARY_ZIP}" --keychain-profile "${NOTARY_PROFILE}" --wait
+    rm -f "${APP_NOTARY_ZIP}"
+    retry xcrun stapler staple "${RC_APP_PATH}"
+    xcrun stapler validate "${RC_APP_PATH}"
+  fi
+  echo "==> Gatekeeper assessment (app)..."
+  spctl --assess --type execute --verbose=4 "${RC_APP_PATH}"
+fi
+
+if [[ "${NOTARIZE}" == "1" && -f "${DMG_PATH}" ]] && xcrun stapler validate "${DMG_PATH}" >/dev/null 2>&1; then
+  echo "==> DMG already notarized and stapled; keeping it."
+else
+  # A DMG left by an interrupted run was never published: rebuild it if it is unreadable.
+  if [[ -f "${DMG_PATH}" ]] && ! hdiutil verify "${DMG_PATH}" >/dev/null 2>&1; then
+    echo "==> Removing an unreadable, unpublished DMG from an interrupted run..."
+    rm -f "${DMG_PATH}" "${CHECKSUM_PATH}"
+  fi
+  if [[ -f "${DMG_PATH}" ]]; then
+    echo "==> Reusing the DMG from an interrupted run..."
+  else
+    echo "==> Packaging DMG..."
+    package_dmg "${RC_APP_PATH}" "${DMG_PATH}" "${RC_STAGING_DIR}"
+  fi
+
+  if [[ "${SIGNING_IDENTITY}" != "-" ]]; then
+    # Sign the disk image container itself (not only the app inside), so
+    # Gatekeeper's install/open assessments accept the DMG. Hardened Runtime
+    # options don't apply to a disk image, hence plain codesign + timestamp.
+    echo "==> Signing DMG container..."
+    retry codesign --force --sign "${SIGNING_IDENTITY}" --timestamp "${DMG_PATH}"
+    codesign --verify --strict --verbose=2 "${DMG_PATH}"
+  fi
+
+  if [[ "${NOTARIZE}" == "1" ]]; then
+    echo "==> Submitting DMG for notarization (profile ${NOTARY_PROFILE})..."
+    retry xcrun notarytool submit "${DMG_PATH}" --keychain-profile "${NOTARY_PROFILE}" --wait
+    retry xcrun stapler staple "${DMG_PATH}"
+    xcrun stapler validate "${DMG_PATH}"
+  fi
+fi
+
+echo "==> Writing SHA-256 checksum..."
+write_sha256_checksum "${DMG_PATH}" "${CHECKSUM_PATH}"
+
+cat <<EOF
+
+Updater RC ready:
+
+  App:        ${RC_APP_PATH}
+  DMG:        ${DMG_PATH}
+  Checksum:   ${CHECKSUM_PATH}
+  LLC plist:  ${LLC_PLIST:-none (Developer ID)}
+
+  Version:    ${RC_VERSION}
+  Build:      ${RC_BUILD}
+  Archs:      ${RC_ARCHS}
+  Feed:       ${RC_FEED_URL}
+
+Next steps (see docs/SPARKLE-RELEASE.md):
+  1. Record \"spctl --assess\" + DMG SHA-256; attach DMG + .sha256 to the test
+     GitHub release (never a public one for RC artifacts).
+  2. Generate appcast from keychain account: ./Scripts/release/generate-release-appcast.sh \\
+       --version ${RC_VERSION} \\
+       --prefix https://github.com/rafaeltorresng/rasc/releases/download/v${RC_VERSION}/ \\
+       --dmg ${DMG_PATH} \\
+       --account ${SPARKLE_ACCOUNT}
+  3. Publish only after the clean-Mac test in docs/SPARKLE-RELEASE.md passes.
+
+Routine signing reads the login-keychain account '${SPARKLE_ACCOUNT}' — no
+raw private key is required. Read it out with:
+  build/sparkle-tools/bin/generate_keys -p --account ${SPARKLE_ACCOUNT}
+
+This artifact is a release candidate, not a public release. Do not upload it to
+the rasc.app feed or GitHub Releases without the maintainer's sign-off.
+EOF
+}
+
 if [[ -d "${RC_DIR}" ]]; then
-  echo "error: ${RC_DIR} already exists. Move it aside first to retain the artifact:" >&2
+  # RASC_RELEASE_RESUME=1 picks up after a failure in notarization, packaging or a
+  # network step, reusing the signed app instead of rebuilding it.
+  if [[ "${RASC_RELEASE_RESUME:-0}" == "1" ]]; then
+    if [[ -d "${RC_APP_PATH}" ]] \
+      && codesign --verify --deep --strict "${RC_APP_PATH}" >/dev/null 2>&1 \
+      && [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${RC_APP_PATH}/Contents/Info.plist")" == "${RC_VERSION}" ]] \
+      && [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "${RC_APP_PATH}/Contents/Info.plist")" == "${RC_BUILD}" ]] \
+      && { [[ "${SIGNING_IDENTITY}" == "-" ]] || [[ "$(codesign -dvv "${RC_APP_PATH}" 2>&1)" == *"Authority=${SIGNING_IDENTITY}"* ]]; }; then
+      echo "==> Resuming with the signed ${RC_APP_PATH} (version ${RC_VERSION}, build ${RC_BUILD})"
+      finish_release
+      exit 0
+    fi
+    echo "error: cannot resume: ${RC_APP_PATH} is missing, unsigned, or not ${RC_VERSION} (${RC_BUILD})." >&2
+    echo "       Move ${RC_DIR} aside and run a full build." >&2
+    exit 1
+  fi
+  echo "error: ${RC_DIR} already exists. Move it aside first to retain the artifact," >&2
+  echo "       or set RASC_RELEASE_RESUME=1 to finish a run that stopped after signing:" >&2
   echo "       mv ${RC_DIR} ${RC_DIR}-retained-\$(date +%Y%m%d%H%M%S)" >&2
   exit 1
 fi
 mkdir -p "${RC_EXPORT_DIR}"
+
+echo "==> Resolving Swift packages..."
+retry xcodebuild -resolvePackageDependencies \
+  -project "${PROJECT_PATH}" \
+  -scheme "${SCHEME}" \
+  -derivedDataPath "${RC_DERIVED_DATA}" \
+  ${SHARED_SOURCE_PACKAGES_ARGS[@]+"${SHARED_SOURCE_PACKAGES_ARGS[@]}"}
 
 XCODE_DESTINATION="platform=macOS,arch=${RC_ARCHS}"
 if [[ "${RC_ARCHS}" == *" "* ]]; then
@@ -390,70 +506,4 @@ if [[ -d "${RC_APP_PATH}/${VOICE_DOWNLOADER_XPC_REL}" ]]; then
   verify_voice_downloader_entitlements "${RC_APP_PATH}/${VOICE_DOWNLOADER_XPC_REL}"
 fi
 
-if [[ "${SIGNING_IDENTITY}" != "-" && -n "${NOTARY_PROFILE}" ]]; then
-  require_command xcrun
-  require_command spctl
-  APP_NOTARY_ZIP="${RC_DIR}/Rasc-${RC_VERSION}-app-notary.zip"
-  echo "==> Submitting app bundle for notarization (profile ${NOTARY_PROFILE})..."
-  ditto -c -k --keepParent "${RC_APP_PATH}" "${APP_NOTARY_ZIP}"
-  xcrun notarytool submit "${APP_NOTARY_ZIP}" --keychain-profile "${NOTARY_PROFILE}" --wait
-  rm -f "${APP_NOTARY_ZIP}"
-  xcrun stapler staple "${RC_APP_PATH}"
-  xcrun stapler validate "${RC_APP_PATH}"
-  echo "==> Gatekeeper assessment (app)..."
-  spctl --assess --type execute --verbose=4 "${RC_APP_PATH}"
-fi
-
-echo "==> Packaging DMG..."
-package_dmg "${RC_APP_PATH}" "${DMG_PATH}" "${RC_STAGING_DIR}"
-
-if [[ "${SIGNING_IDENTITY}" != "-" ]]; then
-  # Sign the disk image container itself (not only the app inside), so
-  # Gatekeeper's install/open assessments accept the DMG. Hardened Runtime
-  # options don't apply to a disk image, hence plain codesign + timestamp.
-  echo "==> Signing DMG container..."
-  codesign --force --sign "${SIGNING_IDENTITY}" --timestamp "${DMG_PATH}"
-  codesign --verify --strict --verbose=2 "${DMG_PATH}"
-fi
-
-if [[ "${SIGNING_IDENTITY}" != "-" && -n "${NOTARY_PROFILE}" ]]; then
-  echo "==> Submitting DMG for notarization (profile ${NOTARY_PROFILE})..."
-  xcrun notarytool submit "${DMG_PATH}" --keychain-profile "${NOTARY_PROFILE}" --wait
-  xcrun stapler staple "${DMG_PATH}"
-  xcrun stapler validate "${DMG_PATH}"
-fi
-
-echo "==> Writing SHA-256 checksum..."
-write_sha256_checksum "${DMG_PATH}" "${CHECKSUM_PATH}"
-
-cat <<EOF
-
-Updater RC ready:
-
-  App:        ${RC_APP_PATH}
-  DMG:        ${DMG_PATH}
-  Checksum:   ${CHECKSUM_PATH}
-  LLC plist:  ${LLC_PLIST:-none (Developer ID)}
-
-  Version:    ${RC_VERSION}
-  Build:      ${RC_BUILD}
-  Archs:      ${RC_ARCHS}
-  Feed:       ${RC_FEED_URL}
-
-Next steps (see docs/SPARKLE-RELEASE.md):
-  1. Record \"spctl --assess\" + DMG SHA-256; attach DMG + .sha256 to the test
-     GitHub release (never a public one for RC artifacts).
-  2. Generate appcast from keychain account: ./Scripts/release/generate-release-appcast.sh \\
-       --version ${RC_VERSION} \\
-       --prefix https://github.com/rafaeltorresng/rasc/releases/download/v${RC_VERSION}/ \\
-       --dmg ${DMG_PATH} \\
-       --account ${SPARKLE_ACCOUNT}
-  3. Publish only after the clean-Mac test in docs/SPARKLE-RELEASE.md passes.
-
-Routine signing reads the login-keychain account '${SPARKLE_ACCOUNT}' — no
-raw private key is required. Read it out with:
-  build/sparkle-tools/bin/generate_keys -p --account ${SPARKLE_ACCOUNT}
-
-This artifact is a release candidate, not a public release. Do not upload it to
-the rasc.app feed or GitHub Releases without the maintainer's sign-off.
-EOF
+finish_release

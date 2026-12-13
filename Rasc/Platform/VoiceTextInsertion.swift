@@ -798,9 +798,42 @@ enum VoiceTextInsertion {
         "mail", "safari", "chrome", "cursor", "claude", "obsidian", "raycast", "things", "bear", "rasc",
     ]
 
-    /// The first word of `text`, lowercased, may lose its capital: the system dictionaries know it,
-    /// the name tagger does not read it as a person, place or organization (Maria, Paris), and it is
-    /// not a capitalized developer term (Docker) or a product named like a word (Slack).
+    /// Closed-class words of English, Portuguese and Spanish (pronouns, articles, conjunctions,
+    /// prepositions and frequent adverbs) that are never names: lowered without asking the tagger.
+    /// Words that are also names ("Will", "May", "Rosa") are left out on purpose.
+    static let alwaysOrdinaryWords: Set<String> = Set([
+        // English
+        "a", "an", "the", "and", "or", "but", "so", "because", "if", "then", "than", "that", "this",
+        "these", "those", "there", "here", "it", "its", "we", "you", "he", "she", "they", "me", "us",
+        "him", "them", "my", "our", "your", "his", "their", "what", "which", "who", "when", "where",
+        "why", "how", "not", "no", "yes", "also", "just", "maybe", "still", "already", "now", "later",
+        "to", "of", "in", "on", "at", "for", "with", "from", "by", "about", "after", "before", "into",
+        "is", "are", "was", "were", "be", "do", "does", "did", "have", "has", "had", "can", "could",
+        "should", "would", "must", "let", "lets", "please", "even", "only", "very", "too", "all",
+        // Portuguese
+        "o", "os", "as", "um", "uma", "uns", "umas", "e", "ou", "mas", "porque", "pois", "que", "se",
+        "então", "entao", "quando", "onde", "como", "quem", "qual", "isso", "isto", "aquilo", "esse",
+        "essa", "este", "esta", "eu", "você", "voce", "ele", "ela", "nós", "eles", "elas", "vocês",
+        "meu", "minha", "seu", "sua", "nosso", "nossa", "não", "nao", "sim", "também", "tambem", "já",
+        "ainda", "agora", "depois", "antes", "talvez", "só", "de", "do", "da", "dos", "das", "em",
+        "no", "na", "nos", "nas", "para", "pra", "por", "pelo", "pela", "com", "sem", "sobre", "até",
+        "é", "foi", "era", "tem", "temos", "vamos", "vou", "acho", "precisa", "precisamos", "devemos",
+        "pode", "podemos", "tudo", "nada", "muito", "mais", "menos", "bem", "aqui", "lá",
+        // Spanish
+        "el", "la", "los", "las", "una", "unos", "unas", "y", "o", "pero", "porque", "que", "si",
+        "entonces", "cuando", "donde", "cómo", "quien", "cual", "eso", "esto", "ese", "esa", "yo",
+        "tú", "usted", "nosotros", "ellos", "ellas", "mi", "tu", "su", "nuestro", "nuestra", "sí",
+        "también", "ya", "todavía", "ahora", "después", "luego", "quizás", "del", "en", "con", "sin",
+        "hasta", "desde", "es", "fue", "hay", "tenemos", "vamos", "creo", "debemos", "podemos",
+        "todo", "nada", "muy", "más", "menos", "aquí", "allí",
+    ].map(VoiceGlossary.letters))
+
+    /// The first word of `text`, lowercased, may lose its capital. Closed-class words always may.
+    /// Any other word needs every check to agree: the system dictionaries know it, it is not a
+    /// capitalized developer term (Docker) or a product named like a word (Slack), and the name
+    /// tagger, after proving it recognizes names on this Mac, does not read it as a person, place
+    /// or organization (Maria, Paris). Dictionaries alone accept "maria" and "paris", and the
+    /// tagger's models differ between Macs, so without a working tagger the capital stays.
     @MainActor
     static func isOrdinaryFirstWord(_ word: String, of text: String) -> Bool {
         let key = VoiceGlossary.letters(word)
@@ -808,11 +841,57 @@ enum VoiceTextInsertion {
             || VoiceDeveloperVocabulary.terms.contains(where: { VoiceGlossary.letters($0) == key && $0 != $0.lowercased() }) {
             return false
         }
+        if alwaysOrdinaryWords.contains(key) { return true }
+        guard let language = nameTaggerLanguage(for: text) else { return false }
         let tagger = NLTagger(tagSchemes: [.nameType])
         tagger.string = text
+        tagger.setLanguage(language, range: text.startIndex..<text.endIndex)
         let (tag, _) = tagger.tag(at: text.startIndex, unit: .word, scheme: .nameType)
         if let tag, [.personalName, .placeName, .organizationName].contains(tag) { return false }
         return VoiceGlossary.dictionaryLookup(for: word)(word)
+    }
+
+    /// Sentences whose names a working tagger must find before Dictate trusts it.
+    private static let nameTaggerProbes: [NLLanguage: (sentence: String, names: [String: NLTag])] = [
+        .english: ("Maria flew to Paris with Daniel.", ["Maria": .personalName, "Paris": .placeName, "Daniel": .personalName]),
+        .portuguese: ("Maria viajou para Paris com Pedro.", ["Maria": .personalName, "Paris": .placeName, "Pedro": .personalName]),
+        .spanish: ("María viajó a París con Pedro.", ["María": .personalName, "París": .placeName, "Pedro": .personalName]),
+    ]
+    @MainActor private static var nameTaggerVerdicts: [NLLanguage: Bool] = [:]
+
+    /// The language of `text` when the name tagger is proven to work for it on this Mac, else nil.
+    @MainActor
+    static func nameTaggerLanguage(for text: String) -> NLLanguage? {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.languageConstraints = Array(nameTaggerProbes.keys)
+        recognizer.processString(text)
+        guard let language = recognizer.dominantLanguage, nameTaggerIsReliable(for: language) else { return nil }
+        return language
+    }
+
+    @MainActor
+    static func nameTaggerIsReliable(for language: NLLanguage) -> Bool {
+        if let verdict = nameTaggerVerdicts[language] { return verdict }
+        guard let probe = nameTaggerProbes[language],
+              NLTagger.availableTagSchemes(for: .word, language: language).contains(.nameType)
+        else {
+            nameTaggerVerdicts[language] = false
+            return false
+        }
+        let tagger = NLTagger(tagSchemes: [.nameType])
+        tagger.string = probe.sentence
+        tagger.setLanguage(language, range: probe.sentence.startIndex..<probe.sentence.endIndex)
+        var found: [String: NLTag] = [:]
+        tagger.enumerateTags(
+            in: probe.sentence.startIndex..<probe.sentence.endIndex, unit: .word, scheme: .nameType,
+            options: [.omitWhitespace, .omitPunctuation, .joinNames]
+        ) { tag, range in
+            if let tag { found[String(probe.sentence[range])] = tag }
+            return true
+        }
+        let verdict = probe.names.allSatisfy { found[$0.key] == $0.value }
+        nameTaggerVerdicts[language] = verdict
+        return verdict
     }
 
     /// Fits a transcript to the text around the cursor (UTF-16 `location` and `length` of the

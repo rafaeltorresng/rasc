@@ -95,7 +95,9 @@ def sha256(path: str) -> str:
     return digest.hexdigest()
 
 
-def verify_feed(feed_dir: str, appcast_path: str, public_key: str) -> tuple[bool, list[tuple[str, str, bytes]]]:
+def verify_feed(
+    feed_dir: str, appcast_path: str, public_key: str, require_version: str | None = None
+) -> tuple[bool, list[tuple[str, str, bytes]]]:
     tree = ET.parse(appcast_path)
     root = tree.getroot()
     items = root.findall("./channel/item", NS)
@@ -122,6 +124,11 @@ def verify_feed(feed_dir: str, appcast_path: str, public_key: str) -> tuple[bool
                 ok = False
                 continue
             if not os.path.exists(payload):
+                # With --require-version, older items' payloads are already published and
+                # need not be in a feed rebuilt for a new release.
+                if require_version is not None and version != require_version:
+                    print(f"  {name}: not in the local feed (published earlier); skipped")
+                    continue
                 print(f"  FAIL: missing {payload}")
                 ok = False
                 continue
@@ -234,6 +241,10 @@ def main() -> int:
     parser.add_argument("--appcast", help="Defaults to <feed>/appcast.xml")
     parser.add_argument("--tamper", action="store_true", help="Verify that a one-byte change is rejected")
     parser.add_argument("--tamper-output", help="Defaults to <feed>/../evidence")
+    parser.add_argument(
+        "--require-version",
+        help="sparkle:version whose payloads must all be present; other items' missing payloads are skipped",
+    )
     args = parser.parse_args()
 
     feed_dir = os.path.abspath(args.feed)
@@ -265,7 +276,13 @@ def main() -> int:
         print(f"FAIL: missing {appcast_path}")
         return 1
 
-    ok, enclosures = verify_feed(feed_dir, appcast_path, public_key)
+    ok, enclosures = verify_feed(feed_dir, appcast_path, public_key, args.require_version)
+    if args.require_version is not None and not any(
+        item.findtext("sparkle:version", namespaces=NS) == args.require_version
+        for item in ET.parse(appcast_path).getroot().findall("./channel/item", NS)
+    ):
+        print(f"FAIL: no item with sparkle:version {args.require_version}")
+        ok = False
     if args.tamper:
         ok = tamper_check(enclosures, public_key, output_dir) and ok
     if temp_pem is not None:

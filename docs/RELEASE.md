@@ -487,8 +487,36 @@ For each release, build from the intended source, run the applicable acceptance 
 
 ## Publishing a release (through a pull request)
 
-Release work never goes straight to `main`. After `build-signed-release.sh` has produced
-and verified the notarized DMG, the deltas and `build/updater-rc/feed/appcast.xml`:
+Release work never goes straight to `main`. Run the build from Terminal (a sandboxed shell
+cannot read the login keychain, where the notary profile and the Sparkle key live):
+
+```bash
+RASC_SIGNING_IDENTITY="Developer ID Application: Rafael Gomes (A939R58QDJ)" \
+  Scripts/release/build-signed-release.sh
+```
+
+It leaves everything the next steps need, in order:
+
+- **Preflight** (seconds): the signing identity, the `RASC_NOTARY` notarytool profile, the
+  Sparkle key and Apple's timestamp, notary and GitHub endpoints. Any failure stops here,
+  before the build.
+- **Build, sign, notarize, staple** the app and the DMG, then `verify-release.sh` on both.
+  Package resolution, `codesign --timestamp`, `notarytool` and `stapler` retry with backoff.
+- **Feed** (`prepare-feed.sh`): `build/updater-rc/feed` is rebuilt from the live
+  `https://rasc.app/appcast.xml` and the previous six DMGs downloaded from their GitHub
+  Release URLs (length and `.sha256` sidecar checked), so any clone can cut a release.
+- **Appcast** (`generate-release-appcast.sh`): adds the new item and its deltas, fails if a
+  published item changed or disappeared, verifies the Ed25519 signatures and rejects a
+  tampered payload, and `verify-deltas.sh` applies every delta to its old app and compares
+  the result with the new app byte-for-byte. The new item must carry
+  `sparkle:minimumSystemVersion` `15.0`.
+
+If anything fails after signing (a network error, an Apple outage), fix the cause and run
+`Scripts/release/build-signed-release.sh --resume`: it reuses the signed app (same version,
+build and Developer ID authority) and skips the steps already finished. Without `--resume`
+the script refuses to touch an existing `build/release/<version>`.
+
+Then:
 
 1. Commit the version bump, `CHANGELOG.md` and `docs/RELEASE-NOTES-v<version>.md` on
    `release/v<version>` (no placeholders or HTML comments left in the notes).
@@ -496,11 +524,13 @@ and verified the notarized DMG, the deltas and `build/updater-rc/feed/appcast.xm
    branch and opens the PR, using the release notes as its body.
 3. Review and merge the PR on GitHub (the maintainer merges; the script never does).
 4. `Scripts/release/publish.sh release <version> <build>` tags the merged `main`, creates
-   the GitHub Release with the DMG, `.sha256` and deltas, and checks the public DMG checksum.
+   the GitHub Release with the DMG, `.sha256` and deltas, and checks the public DMG and every
+   public delta byte-for-byte.
 5. In `rasc-web`, open a PR that copies the appcast to `public/appcast.xml` and updates
-   `src/content/facts.ts` and `infra/download-tracker/wrangler.toml`; after it is merged,
-   run `scripts/deploy-site.sh` there to publish `dist/` to `gh-pages` and deploy the
-   download Worker.
+   `src/content/facts.ts`, `index.html`, `infra/download-tracker/wrangler.toml` and the
+   Releases page; after it is merged, run `scripts/deploy-site.sh --worker` there to publish
+   `dist/` to `gh-pages` and deploy the download Worker. Use a Node from nvm, not one bundled
+   inside another app (its native modules fail to load).
 
 **0.2.9 minimum system version.** 0.2.9 is the first release built with
 `MACOSX_DEPLOYMENT_TARGET = 15.0`. Before publishing, confirm its appcast item carries

@@ -2,6 +2,13 @@
 
 All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md`.
 
+## [Unreleased]
+
+- **Dictate keeps names capitalized on every Mac.** Lowering the first word mid-sentence relied on the macOS name tagger, whose models differ between Macs; where it missed "Maria" or "Paris", the name lost its capital. Closed-class words (que, eu, the, we, entonces…) are still lowered everywhere; any other word only where the tagger first proves it finds names.
+- **Developer vocabulary leaves names and rare words alone.** A word of the macOS word list ("Jason", "Ural") is never replaced by a built-in term, and terms of three letters or fewer (Git, API, PR) only fix case and spacing ("jit" stays). Over all 235,976 entries of that list, the built-in terms now change none; recorded Portuguese speech keeps its 85% term recall, and the last synthetic false insertion is gone.
+- Release pipeline: `build-signed-release.sh` checks the signing identity, notary profile, Sparkle key and Apple's services before building, retries network steps, resumes after a failure with `--resume`, rebuilds the update feed from the live appcast and published DMGs, refuses to change a published appcast item, and applies every delta to prove it rebuilds the new app byte-for-byte. `publish.sh` checks every public delta.
+- CI: test waits poll with a 60-second ceiling instead of 1–10 seconds, and Swift packages resolve with retries.
+
 ## [0.2.10] (build 42) — 2026-12-13
 
 - Developer ID signed and Apple-notarized (`Rasc-0.2.10.dmg`, `5.93 MiB`, `17.83 MiB` app bundle), with Sparkle deltas from `0.2.5`–`0.2.9` and `sparkle:minimumSystemVersion` `15.0`.

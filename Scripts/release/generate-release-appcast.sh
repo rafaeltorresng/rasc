@@ -113,6 +113,21 @@ if [[ "${DRY_RUN}" == "1" ]]; then
   exit 0
 fi
 
+# Published items must never change: snapshot them (canonical XML) and compare afterwards.
+ITEMS_BEFORE="$(mktemp "${TMPDIR:-/tmp}/rasc-appcast-items.XXXXXX")"
+python3 - "${FEED_DIR}/appcast.xml" "${ITEMS_BEFORE}" <<'PY'
+import json, sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+SPARKLE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
+feed, out = Path(sys.argv[1]), Path(sys.argv[2])
+items = {}
+if feed.exists():
+    for item in ET.parse(feed).getroot().findall("./channel/item"):
+        items[item.findtext(f"{{{SPARKLE}}}version")] = ET.canonicalize(ET.tostring(item, encoding="unicode"), strip_text=True)
+out.write_text(json.dumps(items))
+PY
+
 URL_MAP_FILE="$(mktemp "${TMPDIR:-/tmp}/rasc-appcast-urls.XXXXXX")"
 if [[ -f "${FEED_DIR}/appcast.xml" ]]; then
   python3 - "${FEED_DIR}/appcast.xml" "${URL_MAP_FILE}" <<'PY'
@@ -171,12 +186,47 @@ feed_path.write_text(re.sub(r"<enclosure\b[^>]*>", restore_url, feed))
 map_path.unlink(missing_ok=True)
 PY
 
+echo "==> Checking that published items are unchanged..."
+NEW_BUILD="$(python3 - "${FEED_DIR}/appcast.xml" "${ITEMS_BEFORE}" "${VERSION}" <<'PY'
+import json, sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+SPARKLE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
+feed, before_path, version = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+before = json.loads(before_path.read_text())
+after = {}
+new_build = None
+for item in ET.parse(feed).getroot().findall("./channel/item"):
+    build = item.findtext(f"{{{SPARKLE}}}version")
+    after[build] = ET.canonicalize(ET.tostring(item, encoding="unicode"), strip_text=True)
+    if item.findtext(f"{{{SPARKLE}}}shortVersionString") == version:
+        new_build = build
+problems = [f"item {b} was removed" for b in before if b not in after]
+problems += [f"item {b} changed" for b in before if b in after and after[b] != before[b] and b != new_build]
+if new_build is None:
+    problems.append(f"no item for version {version}")
+elif new_build in before and after[new_build] != before[new_build]:
+    problems.append(f"item {new_build} ({version}) was already published and changed")
+if problems:
+    sys.exit("error: " + "; ".join(problems))
+print(new_build)
+PY
+)"
+rm -f "${ITEMS_BEFORE}"
+echo "    ${VERSION} is build ${NEW_BUILD}; earlier items are byte-for-byte the same."
+
 echo "==> Verifying appcast signatures..."
 VERIFY_ARGS=( --feed "${FEED_DIR}" --account "${ACCOUNT}" --sparkle-tools-path "${ROOT_DIR}/build/sparkle-tools/bin" )
 if [[ -n "${PUBLIC_KEY_PEM}" ]]; then
   VERIFY_ARGS=( --feed "${FEED_DIR}" --public-key "${PUBLIC_KEY_PEM}" )
 fi
-python3 "${ROOT_DIR}/Scripts/sparkle-proof/verify-appcast.py" "${VERIFY_ARGS[@]}" --tamper --tamper-output "${TAMPER_OUT}"
+python3 "${ROOT_DIR}/Scripts/sparkle-proof/verify-appcast.py" "${VERIFY_ARGS[@]}" \
+  --require-version "${NEW_BUILD}" --tamper --tamper-output "${TAMPER_OUT}"
+
+echo "==> Verifying that every delta rebuilds ${VERSION} byte-for-byte..."
+for dmg in "${DMGS[@]}"; do
+  "${ROOT_DIR}/Scripts/release/verify-deltas.sh" "${NEW_BUILD}" "${dmg}" "${FEED_DIR}"
+done
 
 cat <<EOF
 

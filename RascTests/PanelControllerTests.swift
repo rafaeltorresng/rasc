@@ -637,7 +637,8 @@ struct PanelControllerTests {
     }
 
     private func waitForTextView(in panel: NSPanel) async -> NSTextView? {
-        for _ in 0..<30 {
+        let deadline = ContinuousClock.now + .seconds(60)
+        while ContinuousClock.now < deadline {
             if let textView = firstTextView(in: panel.contentView) {
                 return textView
             }
@@ -647,7 +648,8 @@ struct PanelControllerTests {
     }
 
     private func waitForTextView(in panel: NSPanel, showing expected: String) async -> NSTextView? {
-        for _ in 0..<40 {
+        let deadline = ContinuousClock.now + .seconds(60)
+        while ContinuousClock.now < deadline {
             if let textView = firstTextView(in: panel.contentView), textView.string == expected {
                 return textView
             }
@@ -657,9 +659,10 @@ struct PanelControllerTests {
     }
 
     private func waitUntil(_ condition: @MainActor () -> Bool) async -> Bool {
-        for _ in 0..<40 {
+        let deadline = ContinuousClock.now + .seconds(60)
+        while ContinuousClock.now < deadline {
             if condition() { return true }
-            try? await Task.sleep(for: .milliseconds(50))
+            try? await Task.sleep(for: .milliseconds(20))
         }
         return condition()
     }

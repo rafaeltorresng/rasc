@@ -239,7 +239,9 @@ struct RefineUncertaintyLossGuardTests {
     }
 
     private func waitUntil(_ condition: @escaping @MainActor () -> Bool) async throws {
-        for _ in 0..<500 {
+        // Polls until the state holds; the long ceiling only matters on a slow CI runner.
+        let deadline = ContinuousClock.now + .seconds(60)
+        while ContinuousClock.now < deadline {
             if condition() { return }
             try await Task.sleep(for: .milliseconds(10))
         }

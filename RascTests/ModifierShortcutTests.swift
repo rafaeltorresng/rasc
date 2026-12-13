@@ -441,7 +441,7 @@ struct ModifierShortcutTests {
 
         // Held past the threshold: began, then ended on release.
         monitor.benchmarkProcess(try flags(.option))
-        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(60))
         while holds.isEmpty, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))
         }

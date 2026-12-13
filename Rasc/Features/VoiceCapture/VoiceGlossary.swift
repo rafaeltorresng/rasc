@@ -189,7 +189,26 @@ struct VoiceGlossary: Sendable {
             return 1
         }
         guard !edgeStopword, !span.allSatisfy({ words[$0].isStopword }) else { return nil }
+        // A built-in term of three letters or fewer (Git, API, PR) only fixes case and spacing:
+        // with so few letters, one changed letter is another word ("jit" is not Git).
+        if key.strict, key.letters.count <= 3 { return nil }
+        guard let similarity = fuzzySimilarity(words, span, letters: letters, phonetic: &phonetic, key: key, isDictionary: isDictionary)
+        else { return nil }
+        // The spell checkers miss rare words and names, so a built-in term also leaves alone a
+        // word from the macOS word list ("Jason" is not JSON, "Ural" is not URL). Checked last,
+        // only for a word about to be replaced.
+        if key.strict, span.count == 1, SystemWordList.contains(words[span.lowerBound].lowered) { return nil }
+        return similarity
+    }
 
+    private func fuzzySimilarity(
+        _ words: [Word],
+        _ span: Range<Int>,
+        letters: [UInt32],
+        phonetic: inout [UInt32]?,
+        key: Key,
+        isDictionary: (Int) -> Bool
+    ) -> Double? {
         // A span of real dictionary words needs stronger evidence before it becomes a custom word.
         let dictionary = span.allSatisfy(isDictionary)
         if key.letters.count <= 4 {
@@ -215,6 +234,27 @@ struct VoiceGlossary: Sendable {
     }
 
     // MARK: - Dictionary
+
+    /// English words and names of the macOS word list (`/usr/share/dict/words`, about 236,000
+    /// entries, on every Mac). Memory-mapped on first use and searched only when a built-in term is
+    /// about to replace a word, so it costs nothing at rest. Missing file: nothing is protected.
+    enum SystemWordList {
+        private static let words: Data? = try? Data(
+            contentsOf: URL(fileURLWithPath: "/usr/share/dict/words"), options: .alwaysMapped
+        )
+
+        /// Whether the list has `lowered` in lowercase or capitalized ("Jason").
+        static func contains(_ lowered: String) -> Bool {
+            guard let words, !lowered.isEmpty else { return false }
+            let capitalized = lowered.prefix(1).uppercased() + lowered.dropFirst()
+            for form in Set([lowered, capitalized]) {
+                if words.range(of: Data("\n\(form)\n".utf8)) != nil || words.starts(with: Data("\(form)\n".utf8)) {
+                    return true
+                }
+            }
+            return false
+        }
+    }
 
     /// Latin-script languages of the speech model. Spell checkers for other scripts accept
     /// Latin words they cannot judge, which would hide every misheard term.
