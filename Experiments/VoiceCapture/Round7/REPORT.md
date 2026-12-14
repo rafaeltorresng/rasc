@@ -117,3 +117,20 @@ Synthetic: `SCRATCH=/private/tmp/claude-501/s/960612203036/scratchpad/r7 Experim
 Your recordings (16 kHz mono WAV named by sentence id, e.g. `pt01.wav`, `cpt03.wav`, `en05.wav`; any subset):
 `SCRATCH=… RECORDINGS=/path/to/dir Experiments/VoiceCapture/Round7/scripts/run_all.sh human` → `results/human.md`, `results/human.json`.
 Raw transcripts (text only) and the manifest are in `results/raw/`; `score_round7.py <manifest> <vocab.jsonl>` rescoring needs no audio.
+
+## Follow-up (2026-12-13): English word-list sweep and two safety rules
+
+Without English or Spanish recordings, the risk side was measured exhaustively instead. Every entry of the macOS word list (`/usr/share/dict/words`, 235,976 words, 15 per sentence in `We talked about …, … yesterday.`) went through the shipped corrector (`Round6Bench vocab --reuse`, real spell checkers). **161 words were rewritten** into built-in terms: names (`Jason → JSON`, `Ural → URL`, `Aus → AWS`, `Corin → cron`, `Linder → linter`) and rare words the spell checkers do not know (`piperine → pipeline`, `rheobase → rebase`, `upsteam → upstream`, `artefact → artifact`).
+
+Two rules followed:
+
+- A word of that list is never replaced by a built-in term (single-word spans; checked only for a word about to be replaced, the file memory-mapped).
+- A built-in term of three letters or fewer only fixes case and spacing: one changed letter is another word (`jit leb → Git leb`, the last synthetic false insertion).
+
+| Run (same transcripts, no new ASR) | Recall exact | WER | False insertions | Word-list entries changed |
+|---|---|---|---|---|
+| Human pt (40 clips), before → after | 84.9% → 84.9% | 11.49% → 11.49% | 0 → 0 | — |
+| Synthetic all (446 clips), before → after | 47.1% → 46.9% | 20.10% → 20.13% | 1 → 0 | — |
+| English word list (15,732 sentences), before → after | — | — | — | 161 → 0 |
+
+The one synthetic clip lost is `O artefact do build…`: "artefact" is a valid British spelling and now stays. Spanish synthetic recall stays at 31.2% before and after the corrector (the synthetic Spanish voice has 44% WER, so most terms never reach the corrector in a fixable shape); it is unmeasured on human speech.

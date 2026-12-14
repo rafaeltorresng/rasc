@@ -111,18 +111,18 @@ SIGNATURE_INFO="$(codesign -dvvv "${APP_PATH}" 2>&1)"
 echo "${SIGNATURE_INFO}"
 
 echo "==> Hardened Runtime"
-if ! echo "${SIGNATURE_INFO}" | grep -q 'Runtime Version'; then
+if ! grep -q 'Runtime Version' <<<"${SIGNATURE_INFO}"; then
   echo "error: Hardened Runtime not detected" >&2
   exit 1
 fi
 echo "Hardened Runtime confirmed"
 
 echo "==> ad-hoc signature status"
-if echo "${SIGNATURE_INFO}" | grep -q 'Developer ID Application'; then
+if grep -q 'Developer ID Application' <<<"${SIGNATURE_INFO}"; then
   echo "error: expected ad-hoc signature, found Developer ID Application" >&2
   exit 1
 fi
-if ! echo "${SIGNATURE_INFO}" | grep -Eq 'Signature=adhoc|Signature=Adhoc'; then
+if ! grep -Eq 'Signature=adhoc|Signature=Adhoc' <<<"${SIGNATURE_INFO}"; then
   echo "error: expected ad-hoc signature" >&2
   exit 1
 fi

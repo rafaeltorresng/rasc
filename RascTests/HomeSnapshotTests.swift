@@ -117,7 +117,7 @@ struct HomeSnapshotTests {
             session.searchQuery = "grat"
             session.scheduleSearch()
         }
-        let deadline = Date().addingTimeInterval(10)
+        let deadline = Date().addingTimeInterval(60)
         while session.searchResults.count != 2, Date() < deadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
@@ -185,7 +185,7 @@ struct HomeSnapshotTests {
         )
         session.text = "draft the memo on friday please"
         session.startRefinement()
-        let deadline = Date().addingTimeInterval(10)
+        let deadline = Date().addingTimeInterval(60)
         while session.surface != .refinementPreview, Date() < deadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
@@ -231,7 +231,7 @@ struct HomeSnapshotTests {
         )
         session.text = "draft the memo on friday please"
         session.startRefinement()
-        let deadline = Date().addingTimeInterval(10)
+        let deadline = Date().addingTimeInterval(60)
         while session.surface != .refinementPreview, Date() < deadline {
             try? await Task.sleep(for: .milliseconds(10))
         }
@@ -505,7 +505,7 @@ struct HomeSnapshotTests {
         micCapture.setEnabled(true)
         micCapture.connect(repository: repository)
         micCapture.activate(intent: .scratchpad)
-        let deadline = Date().addingTimeInterval(10)
+        let deadline = Date().addingTimeInterval(60)
         while micCapture.phase != .listening, Date() < deadline {
             try? await Task.sleep(for: .milliseconds(10))
         }

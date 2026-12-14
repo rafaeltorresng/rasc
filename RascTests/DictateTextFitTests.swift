@@ -1,4 +1,5 @@
 import Testing
+import NaturalLanguage
 @testable import Rasc
 
 /// Dictate fits the transcript to the text around the cursor, and the sanitizer drops
@@ -99,11 +100,27 @@ struct DictateTextFitTests {
                 isOrdinaryWord: { VoiceTextInsertion.isOrdinaryFirstWord($0, of: text) }
             )
         }
+        // Closed-class words are lowered on every Mac, whatever the name tagger can do.
         #expect(fit("Devemos fazer o deploy.", "Eu acho que ") == "devemos fazer o deploy.")
         #expect(fit("We should ship it.", "I think ") == "we should ship it.")
+        #expect(fit("Que tal amanhã?", "Pode ser, ") == "que tal amanhã?")
         #expect(fit("Docker caiu.", "Hoje o ") == "Docker caiu.")
+        // Names keep their capital on every Mac: with a working tagger it reads them as names,
+        // and without one only closed-class words are lowered.
         for name in ["Maria", "João", "Pedro", "London", "Paris", "Lisboa", "Claude", "Slack"] {
             #expect(fit("\(name) respondeu.", "Ontem ") == "\(name) respondeu.", "\(name)")
+        }
+        // An open-class word is lowered only where the tagger proved it finds names.
+        let reliable = VoiceTextInsertion.nameTaggerIsReliable(for: .portuguese)
+        #expect(fit("Funciona bem agora.", "Acho que ") == (reliable ? "funciona bem agora." : "Funciona bem agora."))
+    }
+
+    @Test func closedClassWordsLeaveOutNames() {
+        for name in ["will", "may", "rosa", "ali", "mark", "bill", "maria", "paris"] {
+            #expect(!VoiceTextInsertion.alwaysOrdinaryWords.contains(name), "\(name)")
+        }
+        for word in ["que", "nao", "voce", "the", "we", "entonces", "tambien"] {
+            #expect(VoiceTextInsertion.alwaysOrdinaryWords.contains(word), "\(word)")
         }
     }
 }

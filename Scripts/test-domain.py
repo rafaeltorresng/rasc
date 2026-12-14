@@ -21,13 +21,9 @@ for name in ["GRDB.swift", "KeyboardShortcuts", "FluidAudio"]:
     if not (checkouts / name / "Package.swift").exists():
         parser.error(f"Resolve Xcode packages first; missing {checkouts / name}")
 
-# Domain, Data, AI, and the Foundation-only Dictate Polish sources live in RascCore.
+# Domain, Data, and AI sources live in RascCore.
 MOVED_ROOTS = {"Domain", "Data", "AI"}
-MOVED_FILES = {
-    Path("Features/VoiceCapture/DictatePolish.swift"),
-    Path("Features/VoiceCapture/DictatePolishGuards.swift"),
-    Path("Features/VoiceCapture/DictatePolishOnDevice.swift"),
-}
+MOVED_FILES: set[Path] = set()
 CORE_SOURCES = ROOT / "Packages/RascCore/Sources/RascCore"
 
 def is_moved(relative):

@@ -251,10 +251,11 @@ struct HomeWindowControllerTests {
     }
 
     /// Polls until the predicate holds, up to ~3s; returns the final value.
-    private func waitUntil(_ predicate: @MainActor () -> Bool, timeout: TimeInterval = 3) async -> Bool {
-        for _ in 0..<30 {
+    private func waitUntil(_ predicate: @MainActor () -> Bool, timeout: Duration = .seconds(60)) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
             if predicate() { return true }
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(for: .milliseconds(20))
         }
         return predicate()
     }

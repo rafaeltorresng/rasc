@@ -1,6 +1,8 @@
 name: Native build and tests
 on:
+  # Pull requests run once (not again for the push to their branch); main runs after merge.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -20,6 +22,15 @@ jobs:
           persist-credentials: false
       - name: Toolchain
         run: xcodebuild -version
+      - name: Resolve Swift packages
+        # GitHub fetches fail transiently; retry before the build needs them.
+        run: |
+          for attempt in 1 2 3 4; do
+            xcodebuild -resolvePackageDependencies -project Rasc.xcodeproj -scheme Rasc -derivedDataPath .derivedData/Rasc && exit 0
+            echo "Package resolution failed (attempt ${attempt}); retrying in $((attempt * 20))s"
+            sleep $((attempt * 20))
+          done
+          exit 1
       - name: Debug build
         run: xcodebuild -project Rasc.xcodeproj -scheme Rasc -configuration Debug -derivedDataPath .derivedData/Rasc CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
       - name: Domain and persistence tests

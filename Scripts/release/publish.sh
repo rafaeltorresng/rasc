@@ -52,7 +52,7 @@ case "${STAGE}" in
     git fetch origin
     git merge-base --is-ancestor origin/main HEAD || { echo "error: rebase ${BRANCH} on origin/main first" >&2; exit 1; }
     git push -u origin "${BRANCH}"
-    if gh pr view "${BRANCH}" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+    if [[ "$(gh pr view "${BRANCH}" --json state --jq .state 2>/dev/null)" == "OPEN" ]]; then
       echo "PR already open: $(gh pr view "${BRANCH}" --json url --jq .url)"
     else
       gh pr create --base main --head "${BRANCH}" \
@@ -76,10 +76,16 @@ case "${STAGE}" in
     gh release create "${TAG}" --verify-tag --title "Rasc ${VERSION} (build ${BUILD})" \
       --notes-file "${NOTES}" "${DMG}" "${DMG}.sha256" "${deltas[@]}"
     expected="$(cut -d' ' -f1 "${DMG}.sha256")"
-    public="$(curl -fsSL "https://github.com/${REPO}/releases/download/${TAG}/$(basename "${DMG}")" | shasum -a 256 | cut -d' ' -f1)"
+    public="$(retry curl -fsSL "https://github.com/${REPO}/releases/download/${TAG}/$(basename "${DMG}")" | shasum -a 256 | cut -d' ' -f1)"
     [[ "${public}" == "${expected}" ]] || { echo "error: public DMG sha256 ${public} != ${expected}" >&2; exit 1; }
-    echo "Published ${TAG}; public DMG sha256 verified."
-    echo "Next: copy ${FEED}/appcast.xml to rasc-web/public/appcast.xml, update src/content/facts.ts and"
-    echo "infra/download-tracker/wrangler.toml through a rasc-web PR, then run rasc-web scripts/deploy-site.sh."
+    for delta in "${deltas[@]}"; do
+      local_sha="$(shasum -a 256 "${delta}" | cut -d' ' -f1)"
+      public_sha="$(retry curl -fsSL "https://github.com/${REPO}/releases/download/${TAG}/$(basename "${delta}")" | shasum -a 256 | cut -d' ' -f1)"
+      [[ "${public_sha}" == "${local_sha}" ]] || { echo "error: public $(basename "${delta}") differs from the local file" >&2; exit 1; }
+    done
+    echo "Published ${TAG}; public DMG and ${#deltas[@]} deltas verified byte-for-byte."
+    echo "Next: copy ${FEED}/appcast.xml to rasc-web/public/appcast.xml, update src/content/facts.ts,"
+    echo "index.html, infra/download-tracker/wrangler.toml and the Releases page through a rasc-web PR,"
+    echo "then run rasc-web scripts/deploy-site.sh --worker."
     ;;
 esac

@@ -256,8 +256,13 @@ default. Ordinary English words were removed. Built-in terms are matched more
 strictly than Custom Words: letters must be close on their own (no sound-alike
 match), a longer word that starts with a term is a Portuguese or Spanish verb form
 or plural ("deploya", "commitar", "commits") and stays as spoken, as does a plural
-of a two-word term ("pull requests"), and a short term (PR, Git, gRPC) takes at
-most one extra letter. A user term with the same letters
+of a two-word term ("pull requests"), a four-letter term (gRPC, Vite) takes at
+most one extra letter, and a term of three letters or fewer (PR, Git, API) only
+fixes case and spacing ("jit" stays). A word of the macOS word list
+(`/usr/share/dict/words`) is never replaced by a built-in term, which protects names
+and rare words the spell checkers miss ("Jason", "Ural"); the list is memory-mapped
+and searched only for a word about to be replaced. Run over all 235,976 entries of
+that list, the built-in terms change none. A user term with the same letters
 replaces the built-in spelling. [Round 7](../Experiments/VoiceCapture/Round7/REPORT.md)
 measured it: on recorded Portuguese speech, term recall went from 64% to 85% with no
 false insertion; on synthetic pt/en/es voices, 34% to 47% with 0 of 120 control
@@ -273,10 +278,16 @@ writes every dictation as a sentence, with a capital and a closing period.
 
 - After a word, a digit or `, ; : (` on the same line, the first word loses its
   capital ("Eu acho que |" + "Devemos ir." → "devemos ir."). It keeps it when it
-  is "I", has more capitals (PR, GitHub), is a capitalized developer term
-  (Docker) or a product named like a word (Slack, Notion), when the macOS name
-  tagger reads it as a person, place or organization (Maria, Paris), or when the
-  system dictionaries do not know the lowercase word.
+  is "I", has more capitals (PR, GitHub), or is a capitalized developer term
+  (Docker) or a product named like a word (Slack, Notion). Closed-class words of
+  English, Portuguese and Spanish (pronouns, articles, conjunctions, prepositions,
+  frequent adverbs, never names) always lose it. Any other word loses it only when
+  the system dictionaries know it and the macOS name tagger does not read it as a
+  person, place or organization (Maria, Paris), and only on a Mac where the tagger
+  first proves itself by finding the names in a known sentence for that language.
+  Its models differ between Macs (on a CI runner it missed Maria and Paris), and the
+  dictionaries accept "maria" and "paris", so without a working tagger the capital
+  stays.
 - Before a word or a digit later on the same line, the closing period is dropped
   and a space added when none is there. Before `. , ; : ! ?` the closing period
   is dropped.

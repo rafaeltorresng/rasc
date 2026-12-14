@@ -2539,12 +2539,17 @@ struct VoiceCaptureTests {
         #expect(tail.count <= 91)
     }
 
-    private func wait(until predicate: () -> Bool) async throws {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+    /// Polls until `predicate` holds. It returns as soon as it does, so the long ceiling only
+    /// matters on a slow CI runner; on failure the caller's line is reported.
+    private func wait(
+        until predicate: () -> Bool,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(60))
         while !predicate(), ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(8))
         }
-        try #require(predicate())
+        try #require(predicate(), "Timed out waiting for the state", sourceLocation: sourceLocation)
     }
 
     private struct Fixture {

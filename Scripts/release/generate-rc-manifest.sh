@@ -31,11 +31,11 @@ SDK_VERSION="$(xcrun --show-sdk-version 2>/dev/null || echo unknown)"
 ARCH="$(file "${APP_PATH}/Contents/MacOS/Rasc" | sed -n 's/.*: .*executable \(.*\)/\1/p')"
 
 SIGNATURE_INFO="$(codesign -dvvv "${APP_PATH}" 2>&1 || true)"
-if echo "${SIGNATURE_INFO}" | grep -q 'Developer ID Application'; then
+if grep -q 'Developer ID Application' <<<"${SIGNATURE_INFO}"; then
   SIGNING_TYPE="developer-id"
   DISTRIBUTION_SIGNING="available"
   NOTARIZATION="configured"
-elif echo "${SIGNATURE_INFO}" | grep -Eq 'Signature=adhoc|Signature=Adhoc'; then
+elif grep -Eq 'Signature=adhoc|Signature=Adhoc' <<<"${SIGNATURE_INFO}"; then
   SIGNING_TYPE="ad-hoc"
   DISTRIBUTION_SIGNING="unavailable"
   NOTARIZATION="unavailable"

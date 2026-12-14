@@ -151,14 +151,68 @@ write_sha256_checksum() {
   echo "SHA-256 checksum written to ${checksum_path}"
 }
 
+# Run a command up to RASC_RETRY_ATTEMPTS times (default 4), waiting 15 s, 30 s, 60 s
+# between attempts. For network-bound steps that are safe to repeat: Apple's timestamp
+# server (codesign --timestamp), notarytool, and Swift package resolution.
+retry() {
+  local attempts="${RASC_RETRY_ATTEMPTS:-4}" delay=15 attempt=1
+  while true; do
+    if "$@"; then return 0; fi
+    if (( attempt >= attempts )); then
+      echo "error: failed after ${attempts} attempts: $*" >&2
+      return 1
+    fi
+    echo "warning: attempt ${attempt}/${attempts} failed; retrying in ${delay}s: $1 ${2:-}" >&2
+    sleep "${delay}"
+    attempt=$((attempt + 1)); delay=$((delay * 2))
+  done
+}
+
 codesign_with_identity() {
   local identity="$1"
   shift
   if [[ "${identity}" == "-" ]]; then
     codesign --force --sign - --options runtime "$@"
   else
-    codesign --force --sign "${identity}" --options runtime --timestamp "$@"
+    # --timestamp reaches Apple's timestamp server, which fails transiently.
+    retry codesign --force --sign "${identity}" --options runtime --timestamp "$@"
   fi
+}
+
+# Fail in seconds, not after a long build, when a Developer ID release cannot finish:
+# the signing identity, the notarytool profile, the Sparkle key and Apple's services
+# must all be reachable from this shell. A sandboxed shell (some agent or CI
+# sandboxes) cannot read the login keychain: run the release from a normal Terminal.
+release_preflight() {
+  local identity="$1" notary_profile="$2" sparkle_account="$3"
+  local failed=0
+  echo "==> Preflight: signing identity, notary profile, Sparkle key, network"
+  if [[ "$(security find-identity -v -p codesigning 2>/dev/null)" != *"\"${identity}\""* ]]; then
+    echo "error: signing identity not found in the keychain: ${identity}" >&2
+    failed=1
+  fi
+  if [[ -n "${notary_profile}" ]] && ! xcrun notarytool history --keychain-profile "${notary_profile}" >/dev/null 2>&1; then
+    echo "error: notarytool keychain profile '${notary_profile}' is not readable from this shell." >&2
+    echo "       Create it once with: xcrun notarytool store-credentials \"${notary_profile}\"" >&2
+    echo "       If it exists, this shell cannot read the login keychain (sandbox): use Terminal." >&2
+    failed=1
+  fi
+  local gen="${ROOT_DIR}/build/sparkle-tools/bin/generate_keys"
+  if [[ ! -x "${gen}" ]]; then
+    echo "error: Sparkle tools missing at ${gen} (see docs/SPARKLE-RELEASE.md)" >&2
+    failed=1
+  elif ! "${gen}" -p --account "${sparkle_account}" >/dev/null 2>&1; then
+    echo "error: Sparkle key '${sparkle_account}' is not readable from the login keychain" >&2
+    failed=1
+  fi
+  local host
+  for host in http://timestamp.apple.com/ts01 https://appstoreconnect.apple.com https://github.com; do
+    if ! curl -sS -o /dev/null --max-time 20 "${host}"; then
+      echo "error: cannot reach ${host}" >&2
+      failed=1
+    fi
+  done
+  (( failed == 0 )) || { echo "error: preflight failed; nothing was built." >&2; exit 1; }
 }
 
 verify_voice_downloader_entitlements() {
