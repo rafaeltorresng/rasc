@@ -140,7 +140,21 @@ Parts of the median: 120 ms tail (124–128 measured) + final decode 43–133 ms
 - **[suniye](https://github.com/kishanhitk/suniye)** (MIT), using a fork of [cohere-metal](https://github.com/BradleyFarquharson/cohere-metal); needs macOS 26 and M3 or later. PR #149 measured that engine family: 50 / 77 ms on FLEURS, but 620 / 917 ms with a busy GPU, 914 MB on disk and about 1 GiB of GPU memory.
 - **[TranscribePsy2-250M-EU-sub](https://huggingface.co/qvac/TranscribePsy2-250M-EU-sub):** published only as NeMo and GGUF; converted here.
 - **[Fluid Speech Mini](https://huggingface.co/FluidVoice-Labs/fluid-speech-mini-coreml):** 253 MB, drop-in, but English only **[author]**. Not measured, because Rasc needs Portuguese.
-- **[Voz](https://huggingface.co/desert-ant-labs/voz):** Parakeet TDT 0.6B v3 (today's model) compressed, 25 languages **[author]**. Found after the run; not measured. The only candidate that could be lighter without changing models.
+- **[Voz](https://huggingface.co/desert-ant-labs/voz):** Parakeet TDT 0.6B v3 (today's model) compressed, 25 languages **[author]**. Found after the run. See Round 8b: not runnable from FluidAudio, not measured.
+
+## Round 8b — Voz
+
+**Date:** 2026-12-21. Desk check only; nothing was run, so there are no latency, WER or memory numbers. Figures below are from the model card and the file list (`results/voz.json`) and are **[author]** unless noted.
+
+**Verdict: not a drop-in. Stopped at step 1.**
+
+- **Format.** Voz is Parakeet TDT 0.6B v3 (today's model) converted and compressed. It ships as a proprietary `ant/encoder.antk` (388 MB, 387,874,848 bytes) plus `embedding.f16` and `vocab.json`, not a Core ML package. The Desert Ant SDK builds the Core ML encoder, decoder and mel programs from the `.antk` on the device. FluidAudio cannot load it.
+- **Using it means a different runtime.** The license (Desert Ant Labs Source-Available 1.3, not CC-BY-4.0) requires loading `.antk` files only through the Desert Ant SDK, forbids reverse engineering or running its compiled kernels elsewhere, needs an API key or offline license for production use, and says the SDK reports usage. That conflicts with Rasc's no-telemetry invariant and adds a closed third-party dependency. I did not try the SDK.
+- **No language detection.** The card says Voz does not detect language and returns fluent wrong text for unsupported ones; it suggests a separate model (Ear). Today's engine detects among 25 languages. Rasc would need an extra detector or to ask the user.
+- **Size.** About 399 MB download, against 622 MiB today. That is the only clear gain, and it is not enough to justify the above. Its own accuracy claim (6.43% over six Open ASR Leaderboard sets) is not comparable to this corpus.
+- **The second link** (`SolsticeAI/voz`) returned HTTP 401, so I could not read it.
+
+Revisit only if the weights appear in a Core ML form that FluidAudio can load under an open license.
 
 ## Reproduce
 
