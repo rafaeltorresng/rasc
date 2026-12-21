@@ -1,0 +1,147 @@
+import Foundation
+import RascCore
+
+/// Identifies which audio track produced a meeting segment or transcript line.
+enum MeetingSpeaker: String, Codable, Equatable, Sendable, CaseIterable {
+    case you
+    case others
+
+    var displayName: String {
+        switch self {
+        case .you: "You"
+        case .others: "Others"
+        }
+    }
+
+    init(_ track: MeetingTrack) {
+        switch track {
+        case .you: self = .you
+        case .others: self = .others
+        }
+    }
+
+    var meetingTrack: MeetingTrack {
+        switch self {
+        case .you: .you
+        case .others: .others
+        }
+    }
+}
+
+/// Reason a candidate `You` segment was dropped by `MeetingEchoGuard`.
+enum MeetingEchoDropReason: String, Codable, Equatable, Sendable {
+    case acousticCorrelation
+    case energyRatio
+    case textSimilarity
+}
+
+/// Structured result of evaluating a candidate segment against `MeetingEchoGuard`.
+/// Contains only scores and decision metadata — never transcript text or audio.
+struct MeetingEchoEvaluation: Equatable, Sendable {
+    let shouldDrop: Bool
+    let reason: MeetingEchoDropReason?
+    let correlation: Float?
+    let energyRatio: Float?
+    let textSimilarity: Double?
+
+    static let keep = MeetingEchoEvaluation(
+        shouldDrop: false,
+        reason: nil,
+        correlation: nil,
+        energyRatio: nil,
+        textSimilarity: nil
+    )
+}
+
+/// One segmented utterance produced by `MeetingSegmenter` for a single track.
+struct MeetingSpeechSegment: Equatable, Sendable {
+    let track: MeetingSpeaker
+    let startMs: Int
+    let endMs: Int
+    let samples: [Float]
+    let rms: Float
+    let enqueuedAtMs: Int
+
+    var durationMs: Int {
+        max(0, endMs - startMs)
+    }
+
+    init(
+        track: MeetingSpeaker,
+        startMs: Int,
+        endMs: Int,
+        samples: [Float],
+        rms: Float? = nil,
+        enqueuedAtMs: Int = 0
+    ) {
+        self.track = track
+        self.startMs = startMs
+        self.endMs = endMs
+        self.samples = samples
+        self.rms = rms ?? MeetingSegmenter.rms(of: samples[...])
+        self.enqueuedAtMs = enqueuedAtMs
+    }
+}
+
+/// Output emitted by `MeetingTranscriber` after decoding, cleanup, and echo guarding.
+struct MeetingTranscriptEmission: Equatable, Sendable {
+    let track: MeetingSpeaker
+    let startMs: Int
+    let endMs: Int
+    let text: String
+    let decodeMs: Double
+    let rtf: Double
+    let droppedByEcho: Bool
+    let echoReason: MeetingEchoDropReason?
+
+    init(
+        track: MeetingSpeaker,
+        startMs: Int,
+        endMs: Int,
+        text: String,
+        decodeMs: Double = 0,
+        rtf: Double = 0,
+        droppedByEcho: Bool = false,
+        echoReason: MeetingEchoDropReason? = nil
+    ) {
+        self.track = track
+        self.startMs = startMs
+        self.endMs = endMs
+        self.text = text
+        self.decodeMs = decodeMs
+        self.rtf = rtf
+        self.droppedByEcho = droppedByEcho
+        self.echoReason = echoReason
+    }
+}
+
+/// Abstraction over the local ASR engine so tests run deterministically without a Core ML pack.
+protocol MeetingTranscriptDecoding: Sendable {
+    func acquire() async throws
+    func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String
+    func release() async
+}
+
+/// Aggregate numeric telemetry for a meeting transcription session.
+/// Contains zero transcript text, note content, or audio.
+struct MeetingTranscriptionMetrics: Equatable, Sendable {
+    var totalSegments: Int = 0
+    var decodedSegments: Int = 0
+    var emittedYouSegments: Int = 0
+    var emittedOthersSegments: Int = 0
+    var emptyDecodedSegments: Int = 0
+    var failedSegments: Int = 0
+    var totalDecodeMs: Double = 0
+    var totalAudioMs: Double = 0
+    var maxDecodeMs: Double = 0
+    var maxRTF: Double = 0
+    var echo: MeetingEchoGuard.Metrics = .init()
+
+    var averageDecodeMs: Double {
+        decodedSegments > 0 ? totalDecodeMs / Double(decodedSegments) : 0
+    }
+
+    var averageRTF: Double {
+        totalAudioMs > 0 ? totalDecodeMs / totalAudioMs : 0
+    }
+}

@@ -1,0 +1,688 @@
+import Accelerate
+import Foundation
+
+/// Layered acoustic + text echo guard for speaker bleed on calls without headphones.
+///
+/// Layer 1 (acoustic, runs before ASR decode to save CPU and catch garbled bleed):
+///   - Maintains a fixed-size circular buffer of recent `Others` 16 kHz mono audio
+///     (default 35 s ≈ 2.24 MB, flat memory, zero allocations on steady-state writes).
+///   - Tracks a rolling median of the user's clean speaking RMS (updated only when
+///     `Others` is silent during the `You` segment).
+///   - When `Others` is actively speaking during a `You` segment:
+///     1. Computes peak absolute normalized cross-correlation (`vDSP_dotpr`) on a
+///        decimated 4 kHz representation across lags `0 ... maxLagMs` (default 250 ms).
+///        Peak `>= correlationThreshold` (default `0.35`) drops as `.acousticCorrelation`.
+///     2. Energy ratio gate: if `userCleanRMS` is established, `youRMS < weakUserRMSFactor * userCleanRMS`
+///        (default `0.25`), and `youRMS / othersRMS < energyRatioThreshold` (default `0.35`),
+///        drops as `.energyRatio`. Strong `You` speech (`>= bargeInRMSFactor * userCleanRMS`)
+///        with low correlation is always preserved as real barge-in.
+///
+/// Layer 2 (text similarity fallback, runs after `Others` and `You` decode):
+///   - Compares normalized `You` text against the chronologically concatenated normalized
+///     text of overlapping non-dropped `Others` segments (slack `overlapToleranceMs`).
+///   - Similarity `>= similarityThreshold` (default `0.8`) drops as `.textSimilarity`.
+///
+/// Contains zero logging and retains zero audio beyond the bounded reference ring.
+struct MeetingEchoGuard: Sendable {
+    struct Config: Equatable, Sendable {
+        let sampleRate: Int
+        let maxReferenceSeconds: Int
+        let correlationSampleRate: Int
+        let maxLagMs: Int
+        /// Peak absolute normalized cross-correlation (`0...1`) above which `You` is dropped as acoustic echo.
+        let correlationThreshold: Float
+        /// Maximum `youRMS / othersRMS` ratio considered weak bleed in Layer 1 energy gate.
+        let energyRatioThreshold: Float
+        /// Fraction of `userCleanRMS` below which `You` is eligible for energy-ratio echo dropping.
+        let weakUserRMSFactor: Float
+        /// Explicit barge-in safeguard: `You` at or above this fraction of `userCleanRMS` is never dropped by energy ratio.
+        let bargeInRMSFactor: Float
+        /// Minimum RMS considered active speech (matches `MeetingEnergyActivityEstimator.absoluteFloorRMS`).
+        let speechFloorRMS: Float
+        /// Minimum overlap duration required before running correlation or treating `Others` as active.
+        let minOverlapMs: Int
+        /// Layer 2 normalized Levenshtein similarity threshold.
+        let similarityThreshold: Double
+        /// Layer 2 overlap tolerance in milliseconds on both ends of a segment.
+        let overlapToleranceMs: Int
+        /// Rolling retention horizon for Layer 2 normalized `Others` text entries.
+        let textHistoryWindowMs: Int
+        /// Maximum number of clean `You` RMS observations kept for the rolling median.
+        let cleanRMSHistorySize: Int
+
+        static let `default` = Config()
+
+        init(
+            sampleRate: Int = 16_000,
+            maxReferenceSeconds: Int = 35,
+            correlationSampleRate: Int = 4_000,
+            maxLagMs: Int = 250,
+            correlationThreshold: Float = 0.35,
+            energyRatioThreshold: Float = 0.35,
+            weakUserRMSFactor: Float = 0.25,
+            bargeInRMSFactor: Float = 0.5,
+            speechFloorRMS: Float = 0.008,
+            minOverlapMs: Int = 200,
+            similarityThreshold: Double = 0.8,
+            overlapToleranceMs: Int = 500,
+            textHistoryWindowMs: Int = 60_000,
+            cleanRMSHistorySize: Int = 16
+        ) {
+            self.sampleRate = max(1_000, sampleRate)
+            self.maxReferenceSeconds = max(1, maxReferenceSeconds)
+            let validCorrRate = max(1_000, min(self.sampleRate, correlationSampleRate))
+            let factor = max(1, self.sampleRate / validCorrRate)
+            self.correlationSampleRate = self.sampleRate / factor
+            self.maxLagMs = max(0, maxLagMs)
+            self.correlationThreshold = correlationThreshold
+            self.energyRatioThreshold = energyRatioThreshold
+            self.weakUserRMSFactor = weakUserRMSFactor
+            self.bargeInRMSFactor = max(weakUserRMSFactor, bargeInRMSFactor)
+            self.speechFloorRMS = max(1e-5, speechFloorRMS)
+            self.minOverlapMs = max(50, minOverlapMs)
+            self.similarityThreshold = similarityThreshold
+            self.overlapToleranceMs = max(0, overlapToleranceMs)
+            self.textHistoryWindowMs = max(10_000, textHistoryWindowMs)
+            self.cleanRMSHistorySize = max(1, cleanRMSHistorySize)
+        }
+
+        var decimationFactor: Int { max(1, sampleRate / correlationSampleRate) }
+        var maxReferenceSamples: Int { sampleRate * maxReferenceSeconds }
+        var maxLagSamples: Int { sampleRate * maxLagMs / 1_000 }
+        var minOverlapSamples: Int { sampleRate * minOverlapMs / 1_000 }
+    }
+
+    /// Privacy-safe aggregate echo-guard counters (zero transcript text or audio).
+    struct Metrics: Equatable, Sendable {
+        var droppedByCorrelation: Int = 0
+        var droppedByEnergy: Int = 0
+        var droppedByText: Int = 0
+        var keptYou: Int = 0
+        var keptOthers: Int = 0
+
+        var totalDropped: Int {
+            droppedByCorrelation + droppedByEnergy + droppedByText
+        }
+    }
+
+    private struct OthersTextEntry: Sendable {
+        let startMs: Int
+        let endMs: Int
+        let normalizedText: String
+    }
+
+    /// Fixed-capacity circular buffer storing recent `Others` 16 kHz mono samples.
+    /// Allocates once; writes and pruning perform zero heap allocations.
+    private struct ReferenceRing: Sendable {
+        let capacity: Int
+        private var storage: [Float]
+        private(set) var startSample: Int64 = 0
+        private(set) var endSample: Int64 = 0
+
+        var count: Int { Int(endSample - startSample) }
+
+        init(capacity: Int) {
+            self.capacity = max(1, capacity)
+            self.storage = [Float](repeating: 0, count: self.capacity)
+        }
+
+        mutating func write(_ samples: [Float], startSample newStart: Int64) {
+            guard !samples.isEmpty, newStart >= 0 else { return }
+            let cap = Int64(capacity)
+            let newEnd = newStart + Int64(samples.count)
+
+            if count == 0 {
+                let keep = min(samples.count, capacity)
+                let srcOffset = samples.count - keep
+                let writeStart = newEnd - Int64(keep)
+                copyIntoRing(samples, srcOffset: srcOffset, count: keep, dstGlobalStart: writeStart)
+                startSample = writeStart
+                endSample = newEnd
+                return
+            }
+
+            if newStart >= endSample {
+                let gap = newStart - endSample
+                if gap >= cap || samples.count >= capacity {
+                    let keep = min(samples.count, capacity)
+                    let srcOffset = samples.count - keep
+                    let writeStart = newEnd - Int64(keep)
+                    copyIntoRing(samples, srcOffset: srcOffset, count: keep, dstGlobalStart: writeStart)
+                    startSample = writeStart
+                    endSample = newEnd
+                    return
+                }
+                if gap > 0 {
+                    zeroRing(from: endSample, count: Int(gap))
+                }
+                copyIntoRing(samples, srcOffset: 0, count: samples.count, dstGlobalStart: newStart)
+                endSample = newEnd
+                if endSample - startSample > cap {
+                    startSample = endSample - cap
+                }
+                return
+            }
+
+            // Overlaps or precedes endSample (e.g., an out-of-order `Others` segment).
+            if newEnd <= startSample { return }
+            let targetEnd = max(endSample, newEnd)
+            let minAllowedStart = max(0, targetEnd - cap)
+            let writeStart = max(newStart, minAllowedStart)
+            guard writeStart < newEnd else { return }
+            let srcOffset = Int(writeStart - newStart)
+            let copyCount = Int(newEnd - writeStart)
+            copyIntoRing(samples, srcOffset: srcOffset, count: copyCount, dstGlobalStart: writeStart)
+            startSample = min(max(startSample, minAllowedStart), writeStart)
+            endSample = targetEnd
+        }
+
+        /// Copies the requested global sample range `[reqStart, reqEnd)` clamped to available audio.
+        /// Returns `nil` if there is no overlap.
+        func readSlice(from reqStart: Int64, to reqEnd: Int64) -> (startSample: Int64, samples: [Float])? {
+            guard count > 0, reqEnd > reqStart else { return nil }
+            let lo = max(reqStart, startSample)
+            let hi = min(reqEnd, endSample)
+            guard hi > lo else { return nil }
+            let length = Int(hi - lo)
+            var out = [Float](repeating: 0, count: length)
+            let firstIndex = Int(lo % Int64(capacity))
+            let firstChunk = min(length, capacity - firstIndex)
+            storage.withUnsafeBufferPointer { src in
+                out.withUnsafeMutableBufferPointer { dst in
+                    guard let s = src.baseAddress, let d = dst.baseAddress else { return }
+                    d.update(from: s + firstIndex, count: firstChunk)
+                    let remaining = length - firstChunk
+                    if remaining > 0 {
+                        (d + firstChunk).update(from: s, count: remaining)
+                    }
+                }
+            }
+            return (lo, out)
+        }
+
+        mutating func clear(releaseMemory: Bool = false) {
+            startSample = 0
+            endSample = 0
+            if releaseMemory {
+                storage.removeAll(keepingCapacity: false)
+            } else if storage.count == capacity {
+                storage.withUnsafeMutableBufferPointer { buffer in
+                    guard let base = buffer.baseAddress else { return }
+                    base.update(repeating: 0, count: buffer.count)
+                }
+            } else {
+                storage = [Float](repeating: 0, count: capacity)
+            }
+        }
+
+        private mutating func ensureAllocated() {
+            if storage.count != capacity {
+                storage = [Float](repeating: 0, count: capacity)
+                startSample = 0
+                endSample = 0
+            }
+        }
+
+        private mutating func copyIntoRing(_ samples: [Float], srcOffset: Int, count: Int, dstGlobalStart: Int64) {
+            ensureAllocated()
+            guard count > 0 else { return }
+            let firstIndex = Int(dstGlobalStart % Int64(capacity))
+            let firstChunk = min(count, capacity - firstIndex)
+            samples.withUnsafeBufferPointer { src in
+                storage.withUnsafeMutableBufferPointer { dst in
+                    guard let s = src.baseAddress, let d = dst.baseAddress else { return }
+                    (d + firstIndex).update(from: s + srcOffset, count: firstChunk)
+                    let remaining = count - firstChunk
+                    if remaining > 0 {
+                        d.update(from: s + srcOffset + firstChunk, count: remaining)
+                    }
+                }
+            }
+        }
+
+        private mutating func zeroRing(from dstGlobalStart: Int64, count: Int) {
+            ensureAllocated()
+            guard count > 0 else { return }
+            let firstIndex = Int(dstGlobalStart % Int64(capacity))
+            let firstChunk = min(count, capacity - firstIndex)
+            storage.withUnsafeMutableBufferPointer { dst in
+                guard let d = dst.baseAddress else { return }
+                (d + firstIndex).update(repeating: 0, count: firstChunk)
+                let remaining = count - firstChunk
+                if remaining > 0 {
+                    d.update(repeating: 0, count: remaining)
+                }
+            }
+        }
+    }
+
+    let config: Config
+    private var referenceRing: ReferenceRing
+    private var othersTextHistory: [OthersTextEntry] = []
+    private var cleanYouRMSHistory: [Float] = []
+    private var latestKnownTimeMs = 0
+    private(set) var metrics = Metrics()
+
+    /// Current rolling median estimate of the user's clean speaking RMS (nil until clean `You` speech is observed).
+    var userCleanRMS: Float? {
+        guard !cleanYouRMSHistory.isEmpty else { return nil }
+        let sorted = cleanYouRMSHistory.sorted()
+        let mid = sorted.count / 2
+        if sorted.count.isMultiple(of: 2) {
+            return (sorted[mid - 1] + sorted[mid]) * 0.5
+        }
+        return sorted[mid]
+    }
+
+    var referenceSampleCount: Int { referenceRing.count }
+    var referenceCapacity: Int { referenceRing.capacity }
+
+    init(config: Config = .default) {
+        self.config = config
+        self.referenceRing = ReferenceRing(capacity: config.maxReferenceSamples)
+    }
+
+    /// Feeds 16 kHz mono `Others` audio into the bounded rolling reference ring.
+    mutating func recordOthersAudio(_ samples: [Float], startMs: Int) {
+        guard !samples.isEmpty, startMs >= 0 else { return }
+        let startSample = Int64((Double(startMs) * Double(config.sampleRate) / 1_000.0).rounded())
+        referenceRing.write(samples, startSample: startSample)
+        let endMs = startMs + Int((Double(samples.count) * 1_000.0 / Double(config.sampleRate)).rounded())
+        if endMs > latestKnownTimeMs {
+            latestKnownTimeMs = endMs
+        }
+    }
+
+    /// Records a kept `Others` transcript entry for Layer 2 text-similarity fallback.
+    mutating func recordOthersTranscript(text: String, startMs: Int, endMs: Int) {
+        let normalized = Self.normalize(text)
+        guard !normalized.isEmpty else { return }
+        othersTextHistory.append(OthersTextEntry(startMs: startMs, endMs: endMs, normalizedText: normalized))
+        metrics.keptOthers += 1
+        if endMs > latestKnownTimeMs {
+            latestKnownTimeMs = endMs
+        }
+        pruneTextHistory()
+    }
+
+    /// Layer 1 acoustic evaluation for a candidate `You` segment.
+    /// Does not mutate metrics; call `evaluateAndRecordAcoustic` inside the pipeline.
+    mutating func evaluateAcoustic(segment: MeetingSpeechSegment) -> MeetingEchoEvaluation {
+        guard segment.track == .you else { return .keep }
+        let youStartSample = Int64((Double(segment.startMs) * Double(config.sampleRate) / 1_000.0).rounded())
+        let youEndSample = youStartSample + Int64(segment.samples.count)
+        let refStartReq = max(0, youStartSample - Int64(config.maxLagSamples))
+        let youRMS = segment.rms
+
+        guard let ref = referenceRing.readSlice(from: refStartReq, to: youEndSample) else {
+            // No overlapping `Others` audio -> treat as clean `You` speech.
+            recordCleanYouRMSIfSpeech(youRMS)
+            return .keep
+        }
+
+        let (othersActiveRMS, activeSamples) = Self.activeRMS(
+            of: ref.samples,
+            blockSize: max(160, config.sampleRate / 10), // 100 ms blocks
+            floorRMS: config.speechFloorRMS * 0.5
+        )
+        let minActiveForSpeech = max(config.minOverlapSamples, segment.samples.count / 5)
+        let othersIsActive = othersActiveRMS >= config.speechFloorRMS && activeSamples >= minActiveForSpeech
+
+        guard othersIsActive else {
+            recordCleanYouRMSIfSpeech(youRMS)
+            return .keep
+        }
+
+        let energyRatio = youRMS / max(othersActiveRMS, 1e-6)
+        let peakCorrelation = Self.peakNormalizedCorrelation(
+            you: segment.samples,
+            youStartSample: youStartSample,
+            othersRef: ref.samples,
+            refStartSample: ref.startSample,
+            decimationFactor: config.decimationFactor,
+            maxLagSamples: config.maxLagSamples,
+            minOverlapSamples: config.minOverlapSamples
+        )
+
+        if let peakCorrelation, peakCorrelation >= config.correlationThreshold {
+            return MeetingEchoEvaluation(
+                shouldDrop: true,
+                reason: .acousticCorrelation,
+                correlation: peakCorrelation,
+                energyRatio: energyRatio,
+                textSimilarity: nil
+            )
+        }
+
+        // Energy ratio gate with explicit barge-in safeguard.
+        if let cleanRMS = userCleanRMS {
+            if youRMS >= cleanRMS * config.bargeInRMSFactor {
+                return MeetingEchoEvaluation(
+                    shouldDrop: false,
+                    reason: nil,
+                    correlation: peakCorrelation,
+                    energyRatio: energyRatio,
+                    textSimilarity: nil
+                )
+            }
+            if youRMS < cleanRMS * config.weakUserRMSFactor && energyRatio < config.energyRatioThreshold {
+                return MeetingEchoEvaluation(
+                    shouldDrop: true,
+                    reason: .energyRatio,
+                    correlation: peakCorrelation,
+                    energyRatio: energyRatio,
+                    textSimilarity: nil
+                )
+            }
+        }
+
+        return MeetingEchoEvaluation(
+            shouldDrop: false,
+            reason: nil,
+            correlation: peakCorrelation,
+            energyRatio: energyRatio,
+            textSimilarity: nil
+        )
+    }
+
+    /// Evaluates Layer 1 acoustic rules and increments drop metrics when dropped.
+    mutating func evaluateAndRecordAcoustic(segment: MeetingSpeechSegment) -> MeetingEchoEvaluation {
+        let evaluation = evaluateAcoustic(segment: segment)
+        if evaluation.shouldDrop {
+            recordDropMetric(evaluation.reason)
+        }
+        return evaluation
+    }
+
+    /// Layer 2 text-similarity fallback for a candidate `You` transcript line.
+    func evaluateText(text: String, startMs: Int, endMs: Int) -> MeetingEchoEvaluation {
+        let normYou = Self.normalize(text)
+        guard !normYou.isEmpty else { return .keep }
+
+        let tolerance = config.overlapToleranceMs
+        let overlapping = othersTextHistory
+            .filter { other in
+                (startMs - tolerance) < other.endMs && (other.startMs - tolerance) < endMs
+            }
+            .sorted {
+                if $0.startMs != $1.startMs { return $0.startMs < $1.startMs }
+                return $0.endMs < $1.endMs
+            }
+
+        guard !overlapping.isEmpty else { return .keep }
+        let concatenatedOthers = overlapping.map(\.normalizedText).joined(separator: " ")
+        guard !concatenatedOthers.isEmpty else { return .keep }
+
+        let similarity = Self.normalizedSimilarity(normYou, concatenatedOthers)
+        if similarity >= config.similarityThreshold {
+            return MeetingEchoEvaluation(
+                shouldDrop: true,
+                reason: .textSimilarity,
+                correlation: nil,
+                energyRatio: nil,
+                textSimilarity: similarity
+            )
+        }
+        return MeetingEchoEvaluation(
+            shouldDrop: false,
+            reason: nil,
+            correlation: nil,
+            energyRatio: nil,
+            textSimilarity: similarity
+        )
+    }
+
+    /// Full layered evaluation (Layer 1 acoustic + Layer 2 text similarity) for a decoded `You` segment,
+    /// recording either the drop reason or `keptYou`.
+    mutating func evaluateAndRecord(
+        segment: MeetingSpeechSegment,
+        text: String
+    ) -> MeetingEchoEvaluation {
+        guard segment.track == .you else {
+            recordOthersTranscript(text: text, startMs: segment.startMs, endMs: segment.endMs)
+            return .keep
+        }
+
+        let acoustic = evaluateAcoustic(segment: segment)
+        if acoustic.shouldDrop {
+            recordDropMetric(acoustic.reason)
+            return acoustic
+        }
+
+        let textEval = evaluateText(text: text, startMs: segment.startMs, endMs: segment.endMs)
+        if textEval.shouldDrop {
+            metrics.droppedByText += 1
+            return MeetingEchoEvaluation(
+                shouldDrop: true,
+                reason: .textSimilarity,
+                correlation: acoustic.correlation,
+                energyRatio: acoustic.energyRatio,
+                textSimilarity: textEval.textSimilarity
+            )
+        }
+
+        metrics.keptYou += 1
+        return MeetingEchoEvaluation(
+            shouldDrop: false,
+            reason: nil,
+            correlation: acoustic.correlation,
+            energyRatio: acoustic.energyRatio,
+            textSimilarity: textEval.textSimilarity
+        )
+    }
+
+    /// Records a `keptYou` after Layer 1 passed and Layer 2 also passed.
+    mutating func recordKeptYou() {
+        metrics.keptYou += 1
+    }
+
+    /// Records a Layer 2 text drop.
+    mutating func recordTextDrop() {
+        metrics.droppedByText += 1
+    }
+
+    /// Clears all buffered audio, text history, clean-RMS history, and metrics.
+    mutating func reset(releaseAudioMemory: Bool = false) {
+        referenceRing.clear(releaseMemory: releaseAudioMemory)
+        othersTextHistory.removeAll(keepingCapacity: false)
+        cleanYouRMSHistory.removeAll(keepingCapacity: false)
+        latestKnownTimeMs = 0
+        metrics = Metrics()
+    }
+
+    /// Drops retained `Others` audio (e.g., on memory pressure or sleep) while keeping numeric metrics.
+    mutating func releaseAudioBuffer() {
+        referenceRing.clear(releaseMemory: true)
+    }
+
+    private mutating func recordCleanYouRMSIfSpeech(_ rms: Float) {
+        guard rms >= config.speechFloorRMS else { return }
+        cleanYouRMSHistory.append(rms)
+        if cleanYouRMSHistory.count > config.cleanRMSHistorySize {
+            cleanYouRMSHistory.removeFirst(cleanYouRMSHistory.count - config.cleanRMSHistorySize)
+        }
+    }
+
+    private mutating func recordDropMetric(_ reason: MeetingEchoDropReason?) {
+        switch reason {
+        case .acousticCorrelation: metrics.droppedByCorrelation += 1
+        case .energyRatio: metrics.droppedByEnergy += 1
+        case .textSimilarity: metrics.droppedByText += 1
+        case nil: break
+        }
+    }
+
+    private mutating func pruneTextHistory() {
+        let cutoff = latestKnownTimeMs - config.textHistoryWindowMs
+        guard cutoff > 0 else { return }
+        othersTextHistory.removeAll { $0.endMs < cutoff }
+    }
+
+    // MARK: - Signal Processing (Accelerate / vDSP)
+
+    /// Peak absolute normalized cross-correlation across speaker-to-mic delays `0 ... maxLagSamples`
+    /// evaluated on decimated mono signals using `vDSP_dotpr` and `Double` prefix-sum energies.
+    static func peakNormalizedCorrelation(
+        you: [Float],
+        youStartSample: Int64,
+        othersRef: [Float],
+        refStartSample: Int64,
+        decimationFactor: Int,
+        maxLagSamples: Int,
+        minOverlapSamples: Int
+    ) -> Float? {
+        let factor = max(1, decimationFactor)
+        let yDec = decimateBoxcar(you, factor: factor)
+        let oDec = decimateBoxcar(othersRef, factor: factor)
+        let minOverlapDec = max(16, minOverlapSamples / factor)
+        guard yDec.count >= minOverlapDec, oDec.count >= minOverlapDec else { return nil }
+
+        let yStartDec = youStartSample / Int64(factor)
+        let rStartDec = refStartSample / Int64(factor)
+        let maxLagDec = max(0, maxLagSamples / factor)
+
+        let yPrefix = squaredPrefixSum(yDec)
+        let oPrefix = squaredPrefixSum(oDec)
+
+        let yCount = yDec.count
+        let oCount = oDec.count
+        var bestCorrelation: Float = 0
+        var evaluatedAnyLag = false
+
+        yDec.withUnsafeBufferPointer { yBuf in
+            oDec.withUnsafeBufferPointer { oBuf in
+                guard let yPtr = yBuf.baseAddress, let oPtr = oBuf.baseAddress else { return }
+                for lag in 0...maxLagDec {
+                    // `you[i]` corresponds to `others` at global index `yStartDec + i - lag`.
+                    let oOffset = Int(yStartDec - Int64(lag) - rStartDec)
+                    let iStart = max(0, -oOffset)
+                    let iEnd = min(yCount, oCount - oOffset)
+                    let overlapLen = iEnd - iStart
+                    guard overlapLen >= minOverlapDec else { continue }
+
+                    let eY = yPrefix[iEnd] - yPrefix[iStart]
+                    let eO = oPrefix[iEnd + oOffset] - oPrefix[iStart + oOffset]
+                    let denomSq = eY * eO
+                    guard denomSq > 1e-12 else { continue }
+
+                    var dot: Float = 0
+                    vDSP_dotpr(yPtr + iStart, 1, oPtr + iStart + oOffset, 1, &dot, vDSP_Length(overlapLen))
+                    let ncc = abs(Double(dot)) / denomSq.squareRoot()
+                    if ncc.isFinite {
+                        evaluatedAnyLag = true
+                        let value = Float(min(1.0, ncc))
+                        if value > bestCorrelation {
+                            bestCorrelation = value
+                        }
+                    }
+                }
+            }
+        }
+        return evaluatedAnyLag ? bestCorrelation : nil
+    }
+
+    private static func decimateBoxcar(_ samples: [Float], factor: Int) -> [Float] {
+        guard factor > 1 else { return samples }
+        let outCount = samples.count / factor
+        guard outCount > 0 else { return [] }
+        let scale = 1.0 / Float(factor)
+        var out = [Float](repeating: 0, count: outCount)
+        samples.withUnsafeBufferPointer { src in
+            guard let s = src.baseAddress else { return }
+            out.withUnsafeMutableBufferPointer { dst in
+                guard let d = dst.baseAddress else { return }
+                for i in 0..<outCount {
+                    var sum: Float = 0
+                    let base = i * factor
+                    for k in 0..<factor {
+                        sum += s[base + k]
+                    }
+                    d[i] = sum * scale
+                }
+            }
+        }
+        return out
+    }
+
+    private static func squaredPrefixSum(_ samples: [Float]) -> [Double] {
+        var prefix = [Double](repeating: 0, count: samples.count + 1)
+        var acc: Double = 0
+        for i in samples.indices {
+            let v = Double(samples[i])
+            acc += v * v
+            prefix[i + 1] = acc
+        }
+        return prefix
+    }
+
+    private static func activeRMS(
+        of samples: [Float],
+        blockSize: Int,
+        floorRMS: Float
+    ) -> (rms: Float, activeSamples: Int) {
+        guard !samples.isEmpty else { return (0, 0) }
+        let step = max(1, blockSize)
+        var weightedEnergy: Double = 0
+        var activeCount = 0
+        var offset = 0
+        while offset < samples.count {
+            let end = min(offset + step, samples.count)
+            let blockRMS = MeetingSegmenter.rms(of: samples[offset..<end])
+            if blockRMS >= floorRMS {
+                let len = end - offset
+                weightedEnergy += Double(blockRMS * blockRMS) * Double(len)
+                activeCount += len
+            }
+            offset = end
+        }
+        guard activeCount > 0 else { return (0, 0) }
+        let rms = Float((weightedEnergy / Double(activeCount)).squareRoot())
+        return (rms.isFinite ? rms : 0, activeCount)
+    }
+
+    // MARK: - Text Normalization & Similarity
+
+    static func normalize(_ text: String) -> String {
+        let folded = text
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .lowercased()
+        var out = ""
+        out.reserveCapacity(folded.count)
+        var lastWasSpace = true
+        for scalar in folded.unicodeScalars {
+            if CharacterSet.alphanumerics.contains(scalar) {
+                out.unicodeScalars.append(scalar)
+                lastWasSpace = false
+            } else if !lastWasSpace {
+                out.append(" ")
+                lastWasSpace = true
+            }
+        }
+        if out.last == " " { out.removeLast() }
+        return out
+    }
+
+    /// `1.0 - (levenshteinDistance(a, b) / max(a.count, b.count))`, in `[0, 1]`.
+    static func normalizedSimilarity(_ a: String, _ b: String) -> Double {
+        if a.isEmpty || b.isEmpty { return 0 }
+        if a == b { return 1 }
+        let lhs = Array(a.unicodeScalars)
+        let rhs = Array(b.unicodeScalars)
+        let longest = max(lhs.count, rhs.count)
+        var prev = Array(0...rhs.count)
+        var curr = Array(repeating: 0, count: rhs.count + 1)
+        for i in 1...lhs.count {
+            curr[0] = i
+            for j in 1...rhs.count {
+                let cost = lhs[i - 1] == rhs[j - 1] ? 0 : 1
+                curr[j] = min(
+                    prev[j] + 1,
+                    curr[j - 1] + 1,
+                    prev[j - 1] + cost
+                )
+            }
+            swap(&prev, &curr)
+        }
+        return 1.0 - (Double(prev[rhs.count]) / Double(longest))
+    }
+}
