@@ -1,0 +1,30 @@
+{
+ "AC, reload only, user": {
+  "n": 79,
+  "p50": 224.8,
+  "p95": 398.3,
+  "max": 513.2,
+  "over1s": 0
+ },
+ "AC, reload only, utility": {
+  "n": 80,
+  "p50": 403.2,
+  "p95": 631.0,
+  "max": 901.3,
+  "over1s": 0
+ },
+ "Battery, app flow, user": {
+  "n": 62,
+  "p50": 340.6,
+  "p95": 426.5,
+  "max": 700.1,
+  "over1s": 0
+ },
+ "Battery, app flow, utility": {
+  "n": 109,
+  "p50": 342.5,
+  "p95": 733.5,
+  "max": 4093.9,
+  "over1s": 5
+ }
+}
