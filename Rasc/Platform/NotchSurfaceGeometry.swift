@@ -89,7 +89,7 @@ struct NotchSurfaceMetrics: Equatable, Sendable {
     var transcribingRightWingWidth: CGFloat = 104
     var confirmationLeftWingWidth: CGFloat = 40
     var confirmationRightWingWidth: CGFloat = 96
-    var meetingCompactLeftWingWidth: CGFloat = 44
+    var meetingCompactLeftWingWidth: CGFloat = 62
     var meetingCompactRightWingWidth: CGFloat = 64
 
     // Notch-mode drop-down dimensions below the physical notch band.
@@ -101,9 +101,9 @@ struct NotchSurfaceMetrics: Equatable, Sendable {
     var errorMaxBodyWidth: CGFloat = 440
     var errorDropHeight: CGFloat = 44
 
-    var meetingExpandedMinBodyWidth: CGFloat = 360
-    var meetingExpandedMaxBodyWidth: CGFloat = 460
-    var meetingExpandedDropHeight: CGFloat = 54
+    var meetingExpandedMinBodyWidth: CGFloat = 410
+    var meetingExpandedMaxBodyWidth: CGFloat = 490
+    var meetingExpandedDropHeight: CGFloat = 58
 
     // Floating capsule fallback (non-notched displays, external monitors, hidden menu bar).
     var floatingCapsuleBottomInset: CGFloat = 18
@@ -114,9 +114,9 @@ struct NotchSurfaceMetrics: Equatable, Sendable {
     var floatingCapsuleTranscribingWidth: CGFloat = 248
     var floatingCapsuleConfirmationWidth: CGFloat = 216
     var floatingCapsuleErrorWidth: CGFloat = 396
-    var floatingCapsuleMeetingCompactWidth: CGFloat = 176
-    var floatingCapsuleMeetingExpandedWidth: CGFloat = 396
-    var floatingCapsuleMeetingExpandedHeight: CGFloat = 84
+    var floatingCapsuleMeetingCompactWidth: CGFloat = 214
+    var floatingCapsuleMeetingExpandedWidth: CGFloat = 424
+    var floatingCapsuleMeetingExpandedHeight: CGFloat = 90
 }
 
 struct NotchSurfaceLayout: Equatable, Sendable {

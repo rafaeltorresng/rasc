@@ -8,6 +8,7 @@ struct MeetingHeaderView: View {
     let elapsedSeconds: Int
     let levels: MeetingAudioLevels
     let isTranscriptOpen: Bool
+    var isSystemAudioDenied: Bool = false
     let showsSilentOthersWarning: Bool
     let remainingWarningMinutes: Int?
     let onToggleTranscript: () -> Void
@@ -39,7 +40,7 @@ struct MeetingHeaderView: View {
                         speakerLevelChip(label: MeetingCopy.speakerYou, level: levels.you)
                         speakerLevelChip(label: MeetingCopy.speakerOthers, level: levels.others)
 
-                        Image(systemName: isTranscriptOpen ? "chevron.up" : "chevron.down")
+                        Image(systemName: isTranscriptOpen ? "chevron.right" : "chevron.left")
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(palette.metadataText(for: colorScheme))
                             .padding(.leading, 2)
@@ -83,7 +84,7 @@ struct MeetingHeaderView: View {
                 .help("\(MeetingCopy.stopCommand) (⌘⇧⏎)")
             }
 
-            if showsSilentOthersWarning {
+            if let warningCopy = activeAudioWarningCopy {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.circle")
                         .font(.system(size: 11, weight: .medium))
@@ -97,13 +98,13 @@ struct MeetingHeaderView: View {
                             NSWorkspace.shared.open(url)
                         }
                     } label: {
-                        Text(MeetingCopy.silentOthersWarning)
+                        Text(warningCopy)
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(palette.secondaryText(for: colorScheme))
                             .underline()
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(MeetingCopy.silentOthersWarning)
+                    .accessibilityLabel(warningCopy)
                     .accessibilityHint("Opens Privacy & Security, Screen & System Audio Recording")
                 }
             }
@@ -117,6 +118,16 @@ struct MeetingHeaderView: View {
                 .allowsHitTesting(false)
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private var activeAudioWarningCopy: String? {
+        if isSystemAudioDenied {
+            return MeetingCopy.systemAudioDeniedBanner
+        }
+        if showsSilentOthersWarning {
+            return MeetingCopy.silentOthersWarning
+        }
+        return nil
     }
 
     private var primaryStatusLabel: String {

@@ -412,6 +412,8 @@ struct NotchSurfaceStateTests {
 
         let meetingCompact = NotchSurfacePresentation.meetingCompact(
             elapsed: 724,
+            youLevel: 0.42,
+            othersLevel: 0.87,
             isMutedOrSilentWarning: false,
             onOpenNote: {},
             onStop: {}
@@ -420,9 +422,22 @@ struct NotchSurfaceStateTests {
             displayState: meetingCompact.displayState,
             actions: meetingCompact.actions
         ))
+        #expect(meetingCompact.actions.onTapBody != nil)
+        #expect(meetingCompact.actions.onPrimaryAction != nil)
+
+        if case let .meetingCompact(elapsedSeconds, youLevel, othersLevel, isWarning) = meetingCompact.displayState {
+            #expect(elapsedSeconds == 724)
+            #expect(abs(youLevel - 0.40) < 1e-9)
+            #expect(abs(othersLevel - 0.85) < 1e-9)
+            #expect(!isWarning)
+        } else {
+            Issue.record("Expected meetingCompact display state")
+        }
 
         let meetingExpanded = NotchSurfacePresentation.meetingExpanded(
             elapsed: 724,
+            youLevel: 0.21,
+            othersLevel: 0.22,
             lastSpeaker: "Others",
             lastLine: "Let's confirm Friday.",
             warningText: nil,
@@ -433,17 +448,40 @@ struct NotchSurfaceStateTests {
             displayState: meetingExpanded.displayState,
             actions: meetingExpanded.actions
         ))
+        #expect(meetingExpanded.actions.onTapBody != nil)
+        #expect(meetingExpanded.actions.onPrimaryAction != nil)
     }
 
     @Test
-    func meetingCompactExpandsCleanlyOnHover() {
+    func meetingCompactExpandsCleanlyOnHoverAndQuantizesDualLevels() {
         let compact = NotchSurfaceDisplayState.meetingCompact(
             elapsedSeconds: 125,
+            youLevel: 0.30,
+            othersLevel: 0.65,
             isMutedOrSilentWarning: true
         )
         #expect(compact.layoutKind == .meetingCompact)
         #expect(compact.isMeetingState)
         #expect(compact.accessibilityValue.contains("others aren't being recorded"))
+
+        // Quiet jitter in both tracks quantizes to identical state so SwiftUI skips redraws.
+        let tickA = NotchSurfacePresentation.meetingCompact(
+            elapsed: 125,
+            youLevel: 0.01,
+            othersLevel: 0.21,
+            isMutedOrSilentWarning: false,
+            onOpenNote: nil,
+            onStop: nil
+        ).extract().displayState
+        let tickB = NotchSurfacePresentation.meetingCompact(
+            elapsed: 125,
+            youLevel: 0.02,
+            othersLevel: 0.22,
+            isMutedOrSilentWarning: false,
+            onOpenNote: nil,
+            onStop: nil
+        ).extract().displayState
+        #expect(tickA == tickB)
 
         let unhovered = compact.expandedForMeetingHover(
             isHovered: false,
@@ -460,6 +498,8 @@ struct NotchSurfaceStateTests {
         #expect(expanded.layoutKind == .meetingExpanded)
         #expect(expanded == .meetingExpanded(
             elapsedSeconds: 125,
+            youLevel: 0.30,
+            othersLevel: 0.65,
             lastSpeakerLabel: "Others",
             lastLine: "Let's review the roadmap.",
             warningText: "Others aren't being recorded"

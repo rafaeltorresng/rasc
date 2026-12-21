@@ -19,38 +19,66 @@ struct MeetingTranscriptScrollTracker: Equatable, Sendable {
     }
 }
 
-/// Live Transcript drawer toggled from the Meeting header (`⌘T`).
-/// Always closed by default so typing notes remains primary.
-/// Layout: **Others left / You right**, newest line at the bottom.
+/// Editorial live Transcript drawer toggled from the Meeting header (`⌘T`).
+/// Closed by default so typing notes remains primary.
+/// Uses clean typographic speaker rows (NO chat bubbles, NO copper); clicking any line
+/// inserts a timestamped blockquote (`> Others 12:04 — …`) into the user's notes.
 struct MeetingTranscriptDrawerView: View {
-    let lines: [MeetingUITranscriptLine]
-    @State private var scrollTracker = MeetingTranscriptScrollTracker()
+    enum LayoutStyle: Equatable, Sendable {
+        case side
+        case stacked
+    }
 
+    let lines: [MeetingUITranscriptLine]
+    var layoutStyle: LayoutStyle = .side
+    var onInsertQuote: ((MeetingUITranscriptLine) -> Void)? = nil
+
+    @State private var scrollTracker = MeetingTranscriptScrollTracker()
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Text(MeetingCopy.transcriptTitle)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(palette.metadataText(for: colorScheme))
+                Spacer(minLength: 4)
+                if !lines.isEmpty, onInsertQuote != nil {
+                    Text(MeetingCopy.transcriptInsertQuoteHint)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(palette.tertiaryText(for: colorScheme))
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 9)
+            .padding(.bottom, 6)
+
             if lines.isEmpty {
                 Text(MeetingCopy.transcriptEmptyState)
                     .font(.system(size: 12))
                     .foregroundStyle(palette.metadataText(for: colorScheme))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, RascSurfaceLayout.horizontalInset)
-                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
             } else {
                 ScrollViewReader { proxy in
                     ZStack(alignment: .bottomTrailing) {
                         ScrollView {
-                            LazyVStack(spacing: 8) {
+                            LazyVStack(alignment: .leading, spacing: 10) {
                                 ForEach(lines) { line in
-                                    drawerLineRow(line)
-                                        .id(line.id)
+                                    MeetingEditorialTranscriptRow(
+                                        line: line,
+                                        onInsertQuote: onInsertQuote
+                                    )
+                                    .id(line.id)
                                 }
                             }
-                            .padding(.horizontal, RascSurfaceLayout.horizontalInset)
-                            .padding(.vertical, 10)
+                            .padding(.horizontal, 12)
+                            .padding(.top, 2)
+                            .padding(.bottom, 14)
                         }
                         .onScrollGeometryChange(for: CGFloat.self) { geometry in
                             let contentBottom = geometry.contentSize.height + geometry.contentInsets.bottom
@@ -96,79 +124,133 @@ struct MeetingTranscriptDrawerView: View {
                                     }
                             }
                             .buttonStyle(.plain)
-                            .padding(.trailing, RascSurfaceLayout.horizontalInset)
+                            .padding(.trailing, 10)
                             .padding(.bottom, 8)
                             .accessibilityLabel(MeetingCopy.transcriptJumpToLatest)
+                            .accessibilityHint("Scrolls to the newest transcript line")
                         }
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: lines.isEmpty ? nil : 188)
+        .frame(
+            maxHeight: layoutStyle == .side ? .infinity : (lines.isEmpty ? 72 : 176),
+            alignment: .topLeading
+        )
         .background(palette.subtleFill(for: colorScheme))
-        .overlay(alignment: .bottom) {
+        .overlay(alignment: layoutStyle == .side ? .leading : .bottom) {
             Rectangle()
                 .fill(palette.border(for: colorScheme).opacity(0.65))
-                .frame(height: 1)
+                .frame(
+                    width: layoutStyle == .side ? 1 : nil,
+                    height: layoutStyle == .side ? nil : 1
+                )
                 .allowsHitTesting(false)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(MeetingCopy.transcriptTitle)
     }
+}
 
-    private func drawerLineRow(_ line: MeetingUITranscriptLine) -> some View {
-        let isYou = line.speaker == .you
-        return HStack(alignment: .top, spacing: 0) {
-            if isYou {
-                Spacer(minLength: 48)
-            }
+/// Editorial row separating **Others** and **You** with subtle monochrome rule weight and typography.
+/// Zero chat bubbles, zero copper. Clicking inserts a quote into notes when `onInsertQuote` is provided.
+private struct MeetingEditorialTranscriptRow: View {
+    let line: MeetingUITranscriptLine
+    let onInsertQuote: ((MeetingUITranscriptLine) -> Void)?
 
-            VStack(alignment: isYou ? .trailing : .leading, spacing: 2) {
-                HStack(spacing: 5) {
+    @State private var isHovered = false
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var isYou: Bool { line.speaker == .you }
+
+    var body: some View {
+        let content = HStack(alignment: .top, spacing: 8) {
+            // Subtle vertical hairline distinguishes speakers without colored bubbles.
+            Rectangle()
+                .fill(
+                    isYou
+                        ? palette.border(for: colorScheme).opacity(0.9)
+                        : palette.secondaryText(for: colorScheme).opacity(0.65)
+                )
+                .frame(width: isYou ? 1 : 2)
+                .padding(.vertical, 1)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
                     Text(line.speaker.label)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(palette.secondaryText(for: colorScheme))
+                        .font(.system(size: 11, weight: isYou ? .medium : .semibold))
+                        .foregroundStyle(
+                            isYou
+                                ? palette.metadataText(for: colorScheme)
+                                : palette.secondaryText(for: colorScheme)
+                        )
 
                     Text(MeetingHeaderFormatting.transcriptTimestamp(milliseconds: line.startMilliseconds))
                         .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(palette.metadataText(for: colorScheme))
+
+                    Spacer(minLength: 4)
+
+                    if isHovered, onInsertQuote != nil {
+                        Image(systemName: "quote.opening")
+                            .font(.system(size: 9.5, weight: .medium))
+                            .foregroundStyle(palette.metadataText(for: colorScheme))
+                            .accessibilityHidden(true)
+                    }
                 }
 
                 Text(line.text)
                     .font(.system(size: 12.5))
-                    .foregroundStyle(palette.noteText(for: colorScheme))
-                    .multilineTextAlignment(isYou ? .trailing : .leading)
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(isYou ? palette.raisedFill(for: colorScheme) : palette.canvas(for: colorScheme))
-                    }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(palette.border(for: colorScheme).opacity(0.55), lineWidth: 1)
-                    }
-            }
-
-            if !isYou {
-                Spacer(minLength: 48)
+                    .foregroundStyle(
+                        isYou
+                            ? palette.secondaryText(for: colorScheme)
+                            : palette.noteText(for: colorScheme)
+                    )
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(MeetingHeaderFormatting.transcriptRow(line))
+        .padding(.vertical, 3)
+        .padding(.horizontal, 4)
+        .background {
+            if isHovered, onInsertQuote != nil {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(palette.raisedFill(for: colorScheme).opacity(0.9))
+            }
+        }
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+
+        if let onInsertQuote {
+            Button {
+                onInsertQuote(line)
+            } label: {
+                content
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(MeetingHeaderFormatting.transcriptRow(line))
+            .accessibilityHint("Inserts a timestamped quote into your notes")
+        } else {
+            content
+                .textSelection(.enabled)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(MeetingHeaderFormatting.transcriptRow(line))
+        }
     }
 }
 
 /// Collapsed post-call **Transcript** section for displaying saved meeting lines inside a Thought.
-/// Format: `You 12:04 — …`, `Others 12:05 — …`, with a monochrome Copy button.
+/// Format: `You 12:04 — …`, `Others 12:05 — …`, with a monochrome Copy button and optional quote-on-click.
 struct MeetingTranscriptSectionView: View {
     let lines: [MeetingUITranscriptLine]
     @State private var isExpanded = false
     @State private var didCopy = false
     var onCopy: ((String) -> Void)? = nil
+    var onInsertQuote: ((MeetingUITranscriptLine) -> Void)? = nil
 
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
@@ -222,24 +304,17 @@ struct MeetingTranscriptSectionView: View {
             }
 
             if isExpanded {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(lines) { line in
-                        HStack(alignment: .firstTextBaseline, spacing: 0) {
-                            Text("\(line.speaker.label) ")
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .foregroundStyle(palette.secondaryText(for: colorScheme))
-                            Text("\(MeetingHeaderFormatting.transcriptTimestamp(milliseconds: line.startMilliseconds)) — ")
-                                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                                .monospacedDigit()
-                                .foregroundStyle(palette.metadataText(for: colorScheme))
-                            Text(line.text)
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(palette.noteText(for: colorScheme))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(lines) { line in
+                            MeetingEditorialTranscriptRow(
+                                line: line,
+                                onInsertQuote: onInsertQuote
+                            )
                         }
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
+                .frame(maxHeight: 164)
                 .padding(.top, 2)
             }
         }

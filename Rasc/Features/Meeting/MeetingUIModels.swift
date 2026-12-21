@@ -43,6 +43,7 @@ enum MeetingCopy {
     static let stopCommand = "Stop Meeting Notes"
     static let transcriptTitle = "Transcript"
     static let shapeMeetingAction = "Shape Meeting"
+    static let openNoteButtonTitle = "Open note"
     static let speakerYou = "You"
     static let speakerOthers = "Others"
 
@@ -52,9 +53,18 @@ enum MeetingCopy {
     static let firstRunContinue = "Continue"
     static let firstRunCancel = "Cancel"
 
+    static let permissionMicrophone = "Microphone"
+    static let permissionSystemAudio = "System Audio"
+    static let permissionAllowed = "Allowed"
+    static let permissionDenied = "Not allowed"
+    static let permissionNeedsPrompt = "Ask on start"
+    static let openSettingsButton = "Open Settings"
+
+    static let systemAudioDeniedBanner = "System audio isn't allowed · Open Settings"
     static let silentOthersWarning = "Others aren't being recorded · Open Settings"
-    static let silentOthersOpenSettings = "Open Settings"
     static let transcriptEmptyState = "Transcript will appear here as people speak."
+    static let transcriptNoLiveLineYet = "Listening for speech…"
+    static let transcriptInsertQuoteHint = "Click a line to insert a quote"
     static let transcriptCopy = "Copy"
     static let transcriptCopied = "Copied"
     static let transcriptJumpToLatest = "Jump to latest"
@@ -77,15 +87,24 @@ enum MeetingCopy {
         stopCommand,
         transcriptTitle,
         shapeMeetingAction,
+        openNoteButtonTitle,
         speakerYou,
         speakerOthers,
         firstRunBody,
         firstRunNoBotNote,
         firstRunContinue,
         firstRunCancel,
+        permissionMicrophone,
+        permissionSystemAudio,
+        permissionAllowed,
+        permissionDenied,
+        permissionNeedsPrompt,
+        openSettingsButton,
+        systemAudioDeniedBanner,
         silentOthersWarning,
-        silentOthersOpenSettings,
         transcriptEmptyState,
+        transcriptNoLiveLineYet,
+        transcriptInsertQuoteHint,
         transcriptCopy,
         transcriptCopied,
         transcriptJumpToLatest,
@@ -107,6 +126,56 @@ enum MeetingUISpeaker: String, CaseIterable, Equatable, Sendable {
         case .others:
             MeetingCopy.speakerOthers
         }
+    }
+}
+
+/// Authorization state displayed in the guided first-run checklist.
+enum MeetingPermissionState: Equatable, Sendable {
+    case granted
+    case denied
+    case needsPrompt
+
+    var statusLabel: String {
+        switch self {
+        case .granted:
+            MeetingCopy.permissionAllowed
+        case .denied:
+            MeetingCopy.permissionDenied
+        case .needsPrompt:
+            MeetingCopy.permissionNeedsPrompt
+        }
+    }
+
+    var systemImageName: String {
+        switch self {
+        case .granted:
+            "checkmark.circle"
+        case .denied:
+            "exclamationmark.circle"
+        case .needsPrompt:
+            "circle.dashed"
+        }
+    }
+
+    var needsSettingsLink: Bool {
+        self != .granted
+    }
+}
+
+/// Live permission status for Microphone and System Audio capture.
+struct MeetingPermissionStatus: Equatable, Sendable {
+    static let unknown = Self(microphone: .needsPrompt, systemAudio: .needsPrompt)
+    static let allGranted = Self(microphone: .granted, systemAudio: .granted)
+
+    var microphone: MeetingPermissionState
+    var systemAudio: MeetingPermissionState
+
+    var isAllGranted: Bool {
+        microphone == .granted && systemAudio == .granted
+    }
+
+    var isSystemAudioDenied: Bool {
+        systemAudio == .denied
     }
 }
 
@@ -133,7 +202,36 @@ struct MeetingUITranscriptLine: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Normalized, quantized audio levels for the two neutral header bars (`You` and `Others`).
+/// Post-call Thought attachment metadata displayed quietly in the Scratchpad when viewing a meeting note.
+struct MeetingPostCallInfo: Equatable, Sendable {
+    let noteID: UUID?
+    let durationSeconds: Int
+    let transcriptLines: [MeetingUITranscriptLine]
+
+    var metadataLabel: String {
+        MeetingHeaderFormatting.metadata(durationSeconds: durationSeconds)
+    }
+
+    var hasTranscript: Bool {
+        !transcriptLines.isEmpty
+    }
+}
+
+/// OS gating helper for **Shape Meeting** (macOS 26+ Apple Foundation Models).
+enum MeetingShapeAvailability {
+    static func isSupported(majorOSVersion: Int) -> Bool {
+        majorOSVersion >= 26
+    }
+
+    static var isSupportedOnCurrentOS: Bool {
+        if #available(macOS 26.0, *) {
+            return true
+        }
+        return false
+    }
+}
+
+/// Normalized, quantized audio levels for the two neutral bars (`You` and `Others`).
 struct MeetingAudioLevels: Equatable, Sendable {
     static let silent = Self(you: 0, others: 0)
 
@@ -180,19 +278,22 @@ enum MeetingUIConstants {
     static let maxDurationSeconds = 4 * 60 * 60
     static let silentOthersWarningSeconds = 60
     static let remainingWarningThresholdMinutes = 5
+    static let microphoneSettingsURL = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+    )
     static let screenRecordingSettingsURL = URL(
         string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
     )
 }
 
-/// Formatting helpers shared across the Scratchpad header, Transcript section, and Home metadata.
+/// Formatting helpers shared across the Scratchpad header, Transcript section, quotes, and Home metadata.
 enum MeetingHeaderFormatting {
     /// Formats elapsed seconds as `m:ss` (or `h:mm:ss` at 1 hour+), suitable for tabular display.
     static func elapsed(_ seconds: Int) -> String {
         NotchSurfaceDisplayState.formattedElapsed(seconds)
     }
 
-    /// Formats post-call Thought metadata for Home (e.g., `Meeting · 42 min`).
+    /// Formats post-call Thought metadata for Home and Scratchpad (e.g., `Meeting · 42 min`).
     static func metadata(durationSeconds: Int) -> String {
         let clamped = max(0, durationSeconds)
         let minutes = clamped == 0 ? 0 : max(1, (clamped + 30) / 60)
@@ -211,6 +312,11 @@ enum MeetingHeaderFormatting {
         return "\(line.speaker.label) \(stamp) — \(line.text)"
     }
 
+    /// Formats a transcript line as a blockquote inserted into the user's notes (`> Others 12:04 — …`).
+    static func formattedQuote(_ line: MeetingUITranscriptLine) -> String {
+        "> \(transcriptRow(line))"
+    }
+
     /// Joins transcript lines into plain copyable text.
     static func plainTranscript(lines: [MeetingUITranscriptLine]) -> String {
         lines.map(transcriptRow).joined(separator: "\n")
@@ -219,14 +325,19 @@ enum MeetingHeaderFormatting {
 
 /// Contract that W1–W3's live `MeetingSession` will conform to when swapped into `AppDelegate`.
 ///
-/// Swap point: replace `StubMeetingSessionController` instantiation in `AppDelegate` (and remove
-/// the `#if DEBUG` gate once W1–W4 manual validation passes). Every view consumes only this protocol.
+/// Swap point:
+/// - Replace `StubMeetingSessionController` instantiation in `AppDelegate` with the live W1–W3 session.
+/// - Populate `ScratchpadSession.activeMeetingPostCallInfo` from W3 when opening a saved meeting Thought.
+/// - Wire `ScratchpadSession.onShapeMeeting` to W5's `MeetingShapeService` (macOS 26+).
+/// - Remove the `#if DEBUG` gate once manual validation passes.
 @MainActor
 protocol MeetingSessionControlling: AnyObject {
     var state: MeetingUIState { get }
     var elapsedSeconds: Int { get }
     var levels: MeetingAudioLevels { get }
     var transcriptLines: [MeetingUITranscriptLine] { get }
+    var permissionStatus: MeetingPermissionStatus { get }
+    var isSystemAudioDenied: Bool { get }
     var showsSilentOthersWarning: Bool { get }
     var remainingWarningMinutes: Int? { get }
     var activeNoteID: UUID? { get }
@@ -234,6 +345,7 @@ protocol MeetingSessionControlling: AnyObject {
     func requestStart()
     func confirmFirstRunConsent()
     func cancelFirstRunConsent()
+    func refreshPermissions()
     func stop()
 }
 
@@ -254,6 +366,8 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     private(set) var elapsedSeconds: Int
     private(set) var levels: MeetingAudioLevels
     private(set) var transcriptLines: [MeetingUITranscriptLine]
+    private(set) var permissionStatus: MeetingPermissionStatus
+    private(set) var isSystemAudioDenied: Bool
     private(set) var showsSilentOthersWarning: Bool
     private(set) var remainingWarningMinutes: Int?
     private(set) var activeNoteID: UUID?
@@ -271,6 +385,8 @@ final class StubMeetingSessionController: MeetingSessionControlling {
         elapsedSeconds: Int = 0,
         levels: MeetingAudioLevels = .silent,
         transcriptLines: [MeetingUITranscriptLine] = [],
+        permissionStatus: MeetingPermissionStatus = .unknown,
+        isSystemAudioDenied: Bool = false,
         showsSilentOthersWarning: Bool = false,
         remainingWarningMinutes: Int? = nil,
         activeNoteID: UUID? = nil,
@@ -281,6 +397,8 @@ final class StubMeetingSessionController: MeetingSessionControlling {
         self.elapsedSeconds = max(0, elapsedSeconds)
         self.levels = levels
         self.transcriptLines = transcriptLines
+        self.permissionStatus = permissionStatus
+        self.isSystemAudioDenied = isSystemAudioDenied || permissionStatus.isSystemAudioDenied
         self.showsSilentOthersWarning = showsSilentOthersWarning
         self.remainingWarningMinutes = remainingWarningMinutes
         self.activeNoteID = activeNoteID
@@ -305,6 +423,10 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     func cancelFirstRunConsent() {
         guard state == .firstRunConsent else { return }
         setState(.idle)
+    }
+
+    func refreshPermissions() {
+        isSystemAudioDenied = permissionStatus.isSystemAudioDenied
     }
 
     func stop() {
@@ -337,6 +459,18 @@ final class StubMeetingSessionController: MeetingSessionControlling {
         transcriptLines.append(line)
     }
 
+    func setPermissionStatus(_ status: MeetingPermissionStatus) {
+        permissionStatus = status
+        isSystemAudioDenied = status.isSystemAudioDenied
+    }
+
+    func setSystemAudioDenied(_ denied: Bool) {
+        isSystemAudioDenied = denied
+        if denied {
+            permissionStatus.systemAudio = .denied
+        }
+    }
+
     func setSilentOthersWarning(_ isVisible: Bool) {
         showsSilentOthersWarning = isVisible
     }
@@ -354,6 +488,7 @@ final class StubMeetingSessionController: MeetingSessionControlling {
         elapsedSeconds = 0
         levels = .silent
         transcriptLines = []
+        isSystemAudioDenied = permissionStatus.isSystemAudioDenied
         showsSilentOthersWarning = false
         remainingWarningMinutes = nil
         activeNoteID = nil
@@ -368,6 +503,7 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     private func beginStubSession() {
         activeNoteID = UUID()
         elapsedSeconds = 0
+        isSystemAudioDenied = permissionStatus.isSystemAudioDenied
         showsSilentOthersWarning = false
         remainingWarningMinutes = nil
         transcriptLines = []

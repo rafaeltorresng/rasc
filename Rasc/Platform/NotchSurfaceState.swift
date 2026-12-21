@@ -70,10 +70,14 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
     case error(message: String, actionTitle: String?)
     case meetingCompact(
         elapsedSeconds: Int,
+        youLevel: Double = 0,
+        othersLevel: Double = 0,
         isMutedOrSilentWarning: Bool
     )
     case meetingExpanded(
         elapsedSeconds: Int,
+        youLevel: Double = 0,
+        othersLevel: Double = 0,
         lastSpeakerLabel: String?,
         lastLine: String?,
         warningText: String?
@@ -122,12 +126,16 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         lastLine: String? = nil,
         warningText: String? = nil
     ) -> NotchSurfaceDisplayState {
-        guard isHovered, case let .meetingCompact(elapsedSeconds, isMutedOrSilentWarning) = self else {
+        guard isHovered,
+              case let .meetingCompact(elapsedSeconds, youLevel, othersLevel, isMutedOrSilentWarning) = self
+        else {
             return self
         }
         let resolvedWarning = warningText ?? (isMutedOrSilentWarning ? "Others aren't being recorded" : nil)
         return .meetingExpanded(
             elapsedSeconds: elapsedSeconds,
+            youLevel: youLevel,
+            othersLevel: othersLevel,
             lastSpeakerLabel: lastSpeakerLabel,
             lastLine: lastLine,
             warningText: resolvedWarning
@@ -165,7 +173,7 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return label
         case let .error(message, _):
             return message
-        case let .meetingCompact(_, isMutedOrSilentWarning):
+        case let .meetingCompact(_, _, _, isMutedOrSilentWarning):
             return isMutedOrSilentWarning ? "Meeting Notes recording, warning" : "Meeting Notes recording"
         case .meetingExpanded:
             return "Meeting Notes recording"
@@ -192,10 +200,10 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return ""
         case let .error(_, actionTitle):
             return actionTitle.map { "Action available: \($0)" } ?? ""
-        case let .meetingCompact(elapsedSeconds, isMutedOrSilentWarning):
+        case let .meetingCompact(elapsedSeconds, _, _, isMutedOrSilentWarning):
             let duration = Self.spokenDuration(elapsedSeconds)
             return isMutedOrSilentWarning ? "\(duration), others aren't being recorded" : duration
-        case let .meetingExpanded(elapsedSeconds, lastSpeakerLabel, lastLine, warningText):
+        case let .meetingExpanded(elapsedSeconds, _, _, lastSpeakerLabel, lastLine, warningText):
             var parts = [Self.spokenDuration(elapsedSeconds)]
             if let warningText, !warningText.isEmpty {
                 parts.append(warningText)
@@ -256,12 +264,16 @@ enum NotchSurfacePresentation {
     )
     case meetingCompact(
         elapsed: TimeInterval,
+        youLevel: Double = 0,
+        othersLevel: Double = 0,
         isMutedOrSilentWarning: Bool,
         onOpenNote: (@MainActor () -> Void)?,
         onStop: (@MainActor () -> Void)?
     )
     case meetingExpanded(
         elapsed: TimeInterval,
+        youLevel: Double = 0,
+        othersLevel: Double = 0,
         lastSpeaker: String?,
         lastLine: String?,
         warningText: String?,
@@ -301,10 +313,12 @@ enum NotchSurfacePresentation {
                 .error(message: message, actionTitle: actionTitle),
                 NotchSurfaceActions(onPrimaryAction: action)
             )
-        case let .meetingCompact(elapsed, isMutedOrSilentWarning, onOpenNote, onStop):
+        case let .meetingCompact(elapsed, youLevel, othersLevel, isMutedOrSilentWarning, onOpenNote, onStop):
             return (
                 .meetingCompact(
                     elapsedSeconds: max(0, Int(elapsed.rounded(.down))),
+                    youLevel: NotchSurfaceDisplayState.quantizeLevel(youLevel),
+                    othersLevel: NotchSurfaceDisplayState.quantizeLevel(othersLevel),
                     isMutedOrSilentWarning: isMutedOrSilentWarning
                 ),
                 NotchSurfaceActions(
@@ -312,13 +326,15 @@ enum NotchSurfacePresentation {
                     onPrimaryAction: onStop
                 )
             )
-        case let .meetingExpanded(elapsed, lastSpeaker, lastLine, warningText, onOpenNote, onStop):
+        case let .meetingExpanded(elapsed, youLevel, othersLevel, lastSpeaker, lastLine, warningText, onOpenNote, onStop):
             let trimmedSpeaker = lastSpeaker?.trimmingCharacters(in: .whitespacesAndNewlines)
             let trimmedLine = lastLine?.trimmingCharacters(in: .whitespacesAndNewlines)
             let trimmedWarning = warningText?.trimmingCharacters(in: .whitespacesAndNewlines)
             return (
                 .meetingExpanded(
                     elapsedSeconds: max(0, Int(elapsed.rounded(.down))),
+                    youLevel: NotchSurfaceDisplayState.quantizeLevel(youLevel),
+                    othersLevel: NotchSurfaceDisplayState.quantizeLevel(othersLevel),
                     lastSpeakerLabel: (trimmedSpeaker?.isEmpty == false) ? trimmedSpeaker : nil,
                     lastLine: (trimmedLine?.isEmpty == false) ? trimmedLine : nil,
                     warningText: (trimmedWarning?.isEmpty == false) ? trimmedWarning : nil

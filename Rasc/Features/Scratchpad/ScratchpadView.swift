@@ -39,6 +39,7 @@ struct ScratchpadView: View {
                     elapsedSeconds: meeting.elapsedSeconds,
                     levels: meeting.levels,
                     isTranscriptOpen: isMeetingTranscriptOpen,
+                    isSystemAudioDenied: meeting.isSystemAudioDenied,
                     showsSilentOthersWarning: meeting.showsSilentOthersWarning,
                     remainingWarningMinutes: meeting.remainingWarningMinutes,
                     onToggleTranscript: { isMeetingTranscriptOpen.toggle() },
@@ -47,19 +48,34 @@ struct ScratchpadView: View {
                         meeting.stop()
                     }
                 )
-
-                if isMeetingTranscriptOpen {
-                    MeetingTranscriptDrawerView(lines: meeting.transcriptLines)
-                }
+            } else if let postCall = session.activeMeetingPostCallInfo,
+                      (session.surface == .editor || session.surface == .message) {
+                meetingPostCallBar(postCall)
             }
 
-            surfaceBodyContent
+            meetingContentContainer
                 .padding(.top, showsScratchpadChrome ? RascSurfaceLayout.scratchpadChromeToBodyGap : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+            if let postCall = session.activeMeetingPostCallInfo,
+               postCall.hasTranscript,
+               session.meetingController?.state.isActive != true,
+               (session.surface == .editor || session.surface == .message) {
+                MeetingTranscriptSectionView(
+                    lines: postCall.transcriptLines,
+                    onInsertQuote: { line in
+                        session.insertMeetingQuote(
+                            MeetingHeaderFormatting.formattedQuote(line),
+                            undoManager: undoManager
+                        )
+                    }
+                )
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .sheet(isPresented: meetingFirstRunConsentPresented) {
             MeetingFirstRunSheetView(
+                permissionStatus: session.meetingController?.permissionStatus ?? .unknown,
                 onContinue: {
                     session.meetingController?.confirmFirstRunConsent()
                     session.requestEditorFocus()
@@ -398,6 +414,98 @@ struct ScratchpadView: View {
         )
         .help("Open Home (\(GlobalShortcutFormatting.currentHomeShortcutDisplay()))")
         .accessibilityLabel("Open Rasc Home")
+    }
+
+    @ViewBuilder
+    private var meetingContentContainer: some View {
+        if let meeting = session.meetingController,
+           isMeetingTranscriptOpen,
+           meeting.state.isActive,
+           (session.surface == .editor || session.surface == .message) {
+            GeometryReader { geometry in
+                let useSideSplit = geometry.size.width >= 560
+                if useSideSplit {
+                    let drawerWidth = min(260, max(210, geometry.size.width * 0.38))
+                    HStack(spacing: 0) {
+                        surfaceBodyContent
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        MeetingTranscriptDrawerView(
+                            lines: meeting.transcriptLines,
+                            layoutStyle: .side,
+                            onInsertQuote: { line in
+                                session.insertMeetingQuote(
+                                    MeetingHeaderFormatting.formattedQuote(line),
+                                    undoManager: undoManager
+                                )
+                            }
+                        )
+                        .frame(width: drawerWidth)
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        MeetingTranscriptDrawerView(
+                            lines: meeting.transcriptLines,
+                            layoutStyle: .stacked,
+                            onInsertQuote: { line in
+                                session.insertMeetingQuote(
+                                    MeetingHeaderFormatting.formattedQuote(line),
+                                    undoManager: undoManager
+                                )
+                            }
+                        )
+                        surfaceBodyContent
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    }
+                }
+            }
+        } else {
+            surfaceBodyContent
+        }
+    }
+
+    private func meetingPostCallBar(_ postCall: MeetingPostCallInfo) -> some View {
+        HStack(spacing: 8) {
+            Text(postCall.metadataLabel)
+                .font(.system(size: 11.5, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(palette.metadataText(for: colorScheme))
+                .lineLimit(1)
+
+            Spacer(minLength: 8)
+
+            if #available(macOS 26.0, *), session.onShapeMeeting != nil {
+                Button {
+                    session.shapeActiveMeeting()
+                } label: {
+                    Text(MeetingCopy.shapeMeetingAction)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(palette.secondaryText(for: colorScheme))
+                        .padding(.horizontal, 8)
+                        .frame(height: 22)
+                        .background {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(palette.subtleFill(for: colorScheme))
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(palette.border(for: colorScheme).opacity(0.65), lineWidth: 1)
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(MeetingCopy.shapeMeetingAction)
+                .accessibilityHint("Shapes notes and transcript into Summary, Decisions, Action items, and Open questions")
+                .help(MeetingCopy.shapeMeetingAction)
+            }
+        }
+        .padding(.horizontal, RascSurfaceLayout.horizontalInset)
+        .padding(.vertical, 5)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(palette.border(for: colorScheme).opacity(0.5))
+                .frame(height: 1)
+                .allowsHitTesting(false)
+        }
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder

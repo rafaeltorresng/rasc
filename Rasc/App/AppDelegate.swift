@@ -626,6 +626,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         Task { @MainActor [weak self] in
             guard let self, let panel = await self.bootstrap.awaitPanel() else { return }
             panel.scratchpadSession.meetingController = self.meetingSession
+            panel.scratchpadSession.activeMeetingPostCallInfo = nil
+            // W5 swap point: connect onShapeMeeting to MeetingShapeService on macOS 26+.
+            panel.scratchpadSession.onShapeMeeting = { [weak panel] _ in
+                panel?.startRefinement()
+            }
             panel.onStartMeetingNotes = { [weak self] in self?.startMeetingNotes() }
             panel.onStopMeetingNotes = { [weak self] in self?.stopMeetingNotes() }
             await panel.startNewScratch()
@@ -634,7 +639,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     }
 
     private func stopMeetingNotes() {
+        let postCall = MeetingPostCallInfo(
+            noteID: meetingSession.activeNoteID,
+            durationSeconds: meetingSession.elapsedSeconds,
+            transcriptLines: meetingSession.transcriptLines
+        )
         meetingSession.stop()
+        if let panel = bootstrap.panelIfReady() {
+            panel.scratchpadSession.activeMeetingPostCallInfo = postCall
+        }
     }
 
     private func handleMeetingStateChanged(_ state: MeetingUIState) {
@@ -660,15 +673,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
 
     private func syncMeetingNotchSurface() {
         let lastLine = meetingSession.transcriptLines.last
+        let warning = meetingSession.isSystemAudioDenied
+            ? MeetingCopy.systemAudioDeniedBanner
+            : (meetingSession.showsSilentOthersWarning ? MeetingCopy.silentOthersWarning : nil)
         NotchSurfaceController.shared.setMeetingHoverContext(
             lastSpeaker: lastLine?.speaker.label,
             lastLine: lastLine?.text,
-            warningText: meetingSession.showsSilentOthersWarning ? MeetingCopy.silentOthersWarning : nil
+            warningText: warning
         )
         NotchSurfaceController.shared.update(
             presentation: .meetingCompact(
                 elapsed: TimeInterval(meetingSession.elapsedSeconds),
-                isMutedOrSilentWarning: meetingSession.showsSilentOthersWarning,
+                youLevel: meetingSession.levels.you,
+                othersLevel: meetingSession.levels.others,
+                isMutedOrSilentWarning: warning != nil,
                 onOpenNote: { [weak self] in
                     Task { @MainActor in
                         await self?.bootstrap.awaitPanel()?.show()

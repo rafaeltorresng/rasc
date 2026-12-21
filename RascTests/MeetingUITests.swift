@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 @Suite
 struct MeetingUITests {
@@ -8,6 +9,14 @@ struct MeetingUITests {
         let suiteName = "RascTests.MeetingUI.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         return (defaults, { defaults.removePersistentDomain(forName: suiteName) })
+    }
+
+    private func makeIsolatedRepository() throws -> (NoteRepository, () -> Void) {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "RascMeetingUITests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let repository = try NoteRepository(databaseURL: directory.appending(path: "rasc.sqlite"))
+        return (repository, { try? FileManager.default.removeItem(at: directory) })
     }
 
     @Test
@@ -51,6 +60,8 @@ struct MeetingUITests {
         )
         #expect(MeetingHeaderFormatting.transcriptRow(youLine) == "You 12:04 — Let's ship it Friday.")
         #expect(MeetingHeaderFormatting.transcriptRow(othersLine) == "Others 12:05 — Agreed, after the check.")
+        #expect(MeetingHeaderFormatting.formattedQuote(othersLine) == "> Others 12:05 — Agreed, after the check.")
+        #expect(MeetingHeaderFormatting.formattedQuote(youLine) == "> You 12:04 — Let's ship it Friday.")
         #expect(
             MeetingHeaderFormatting.plainTranscript(lines: [youLine, othersLine])
                 == "You 12:04 — Let's ship it Friday.\nOthers 12:05 — Agreed, after the check."
@@ -66,7 +77,9 @@ struct MeetingUITests {
         #expect(MeetingCopy.speakerYou == "You")
         #expect(MeetingCopy.speakerOthers == "Others")
         #expect(MeetingCopy.shapeMeetingAction == "Shape Meeting")
+        #expect(MeetingCopy.openNoteButtonTitle == "Open note")
         #expect(MeetingCopy.firstRunNoBotNote == "No bot joins the call.")
+        #expect(MeetingCopy.systemAudioDeniedBanner == "System audio isn't allowed · Open Settings")
         #expect(MeetingCopy.silentOthersWarning == "Others aren't being recorded · Open Settings")
         #expect(MeetingCopy.remainingWarning(minutes: 5) == "5 min left")
 
@@ -215,5 +228,133 @@ struct MeetingUITests {
         #expect(stopCommands.contains(.stopMeetingNotes))
         #expect(!stopCommands.contains(.startMeetingNotes))
         #expect(PaletteCommand.filtered(by: "stop meeting", in: stopCommands) == [.stopMeetingNotes])
+    }
+
+    @Test
+    func permissionChecklistModelsStatesAndSettingsURLs() {
+        #expect(MeetingUIConstants.microphoneSettingsURL?.absoluteString ==
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+        #expect(MeetingUIConstants.screenRecordingSettingsURL?.absoluteString ==
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+
+        #expect(!MeetingPermissionState.granted.needsSettingsLink)
+        #expect(MeetingPermissionState.denied.needsSettingsLink)
+        #expect(MeetingPermissionState.needsPrompt.needsSettingsLink)
+
+        let unknown = MeetingPermissionStatus.unknown
+        #expect(!unknown.isAllGranted)
+        #expect(!unknown.isSystemAudioDenied)
+
+        let denied = MeetingPermissionStatus(microphone: .granted, systemAudio: .denied)
+        #expect(!denied.isAllGranted)
+        #expect(denied.isSystemAudioDenied)
+
+        let ready = MeetingPermissionStatus.allGranted
+        #expect(ready.isAllGranted)
+        #expect(!ready.isSystemAudioDenied)
+    }
+
+    @Test
+    @MainActor
+    func stubControllerPropagatesImmediateSystemAudioDenial() {
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        MeetingConsentStore.markAccepted(in: defaults)
+
+        let controller = StubMeetingSessionController(
+            defaults: defaults,
+            permissionStatus: MeetingPermissionStatus(microphone: .granted, systemAudio: .denied)
+        )
+        controller.requestStart()
+        #expect(controller.state == .recording)
+        #expect(controller.isSystemAudioDenied)
+
+        controller.setPermissionStatus(.allGranted)
+        controller.refreshPermissions()
+        #expect(!controller.isSystemAudioDenied)
+
+        controller.setSystemAudioDenied(true)
+        #expect(controller.isSystemAudioDenied)
+        #expect(controller.permissionStatus.systemAudio == .denied)
+    }
+
+    @Test
+    @MainActor
+    func insertMeetingQuoteAppendsAndPreservesUndo() throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+
+        let session = ScratchpadSession(repository: repository, userDefaults: defaults)
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+
+        session.text = "Follow up on launch checklist"
+        session.updateEditorSelection(nil)
+        let line = MeetingUITranscriptLine(
+            speaker: .others,
+            startMilliseconds: 724_000,
+            endMilliseconds: 728_000,
+            text: "Let's ship Friday morning."
+        )
+        let quote = MeetingHeaderFormatting.formattedQuote(line)
+        #expect(quote == "> Others 12:04 — Let's ship Friday morning.")
+
+        undoManager.beginUndoGrouping()
+        session.insertMeetingQuote(quote, undoManager: undoManager)
+        undoManager.endUndoGrouping()
+        #expect(session.text == "Follow up on launch checklist\n> Others 12:04 — Let's ship Friday morning.\n")
+        #expect(undoManager.canUndo)
+
+        undoManager.undo()
+        #expect(session.text == "Follow up on launch checklist")
+
+        // Insert into an empty note cleanly without a leading blank line.
+        session.text = ""
+        session.updateEditorSelection(nil)
+        session.insertMeetingQuote(quote, undoManager: nil)
+        #expect(session.text == "> Others 12:04 — Let's ship Friday morning.\n")
+    }
+
+    @Test
+    @MainActor
+    func shapeMeetingGatingAndPostCallMetadata() throws {
+        #expect(!MeetingShapeAvailability.isSupported(majorOSVersion: 15))
+        #expect(!MeetingShapeAvailability.isSupported(majorOSVersion: 25))
+        #expect(MeetingShapeAvailability.isSupported(majorOSVersion: 26))
+        #expect(MeetingShapeAvailability.isSupported(majorOSVersion: 27))
+
+        let postCall = MeetingPostCallInfo(
+            noteID: UUID(),
+            durationSeconds: 42 * 60,
+            transcriptLines: [
+                MeetingUITranscriptLine(
+                    speaker: .you,
+                    startMilliseconds: 10_000,
+                    endMilliseconds: 14_000,
+                    text: "We agree on the scope."
+                )
+            ]
+        )
+        #expect(postCall.metadataLabel == "Meeting · 42 min")
+        #expect(postCall.hasTranscript)
+
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+
+        let session = ScratchpadSession(repository: repository, userDefaults: defaults)
+        session.activeMeetingPostCallInfo = postCall
+        var shapedID: UUID?
+        session.onShapeMeeting = { shapedID = $0 }
+
+        session.shapeActiveMeeting()
+        if #available(macOS 26.0, *) {
+            #expect(shapedID == postCall.noteID)
+        } else {
+            #expect(shapedID == nil)
+        }
     }
 }
