@@ -135,6 +135,19 @@ enum CoreAudioHelpers {
         guard status == noErr, desc.mSampleRate > 0 else { return nil }
         return desc
     }
+
+    static func nominalSampleRate(for deviceID: AudioDeviceID) -> Double? {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyNominalSampleRate,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var rate: Float64 = 0
+        var size = UInt32(MemoryLayout<Float64>.size)
+        let status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &rate)
+        guard status == noErr, rate.isFinite, (8_000...192_000).contains(rate) else { return nil }
+        return rate
+    }
 }
 
 // MARK: - MicSource
@@ -149,6 +162,10 @@ final class MicSource: @unchecked Sendable {
     private var input: AVAudioInputNode?
     private var configObserver: (any NSObjectProtocol)?
     private var deviceListener: AudioObjectPropertyListenerBlock?
+    private var pendingRestartWorkItem: DispatchWorkItem?
+    private var lastRestartAt: ContinuousClock.Instant?
+    private static let restartDebounce: DispatchTimeInterval = .milliseconds(400)
+    private static let minRestartCooldown: Duration = .milliseconds(1_500)
     private var isRunning = false
     private var isRestarting = false
 
@@ -205,6 +222,8 @@ final class MicSource: @unchecked Sendable {
     func stop() {
         stateQueue.sync {
             isRunning = false
+            pendingRestartWorkItem?.cancel()
+            pendingRestartWorkItem = nil
             removeDefaultInputListenerLocked()
             tearDownEngineLocked()
         }
@@ -279,6 +298,7 @@ final class MicSource: @unchecked Sendable {
         }
 
         let targetRing = newRing
+        let useChannelZeroOnly = aecActive
         input.installTap(onBus: 0, bufferSize: 1_024, format: format) { block, when in
             let frameLength = Int(block.frameLength)
             guard frameLength > 0, let channelData = block.floatChannelData else { return }
@@ -286,7 +306,8 @@ final class MicSource: @unchecked Sendable {
             guard channelCount > 0 else { return }
 
             let hostNs = when.isHostTimeValid ? HostTimeClock.toNs(when.hostTime) : HostTimeClock.nowNs()
-            if channelCount == 1 {
+            if channelCount == 1 || useChannelZeroOnly {
+                // When AEC is enabled, always use channel 0 for a consistent reference signal.
                 targetRing.push(UnsafeBufferPointer(start: channelData[0], count: frameLength), hostTimeNs: hostNs)
             } else {
                 var selected = 0
@@ -372,26 +393,51 @@ final class MicSource: @unchecked Sendable {
 
     private func scheduleRestart() {
         stateQueue.async { [weak self] in
-            guard let self, self.isRunning, !self.isRestarting else { return }
-            self.isRestarting = true
-            self.onDeviceChange()
-            fputs("[MeetingProbe] Default input device or audio config changed; restarting mic...\n", stderr)
-            // Drain before switching resampler.
-            self.drainToOutputRing(finish: true)
-            self.tearDownEngineLocked()
-            self.stateQueue.asyncAfter(deadline: .now() + .milliseconds(250)) { [weak self] in
-                guard let self else { return }
-                defer { self.isRestarting = false }
-                guard self.isRunning else { return }
-                do {
-                    try self.startEngineLocked()
-                    fputs("[MeetingProbe] Mic restarted successfully.\n", stderr)
-                } catch {
-                    self.onWarning("mic_restart_failed")
-                    fputs("[MeetingProbe] Warning: failed to restart mic after device change: \(error.localizedDescription)\n", stderr)
+            guard let self, self.isRunning else { return }
+            self.pendingRestartWorkItem?.cancel()
+
+            let workItem = DispatchWorkItem { [weak self] in
+                guard let self, self.isRunning, !self.isRestarting else { return }
+                let now = ContinuousClock.now
+                if let last = self.lastRestartAt, last.duration(to: now) < Self.minRestartCooldown {
+                    self.onWarning("mic_restart_rate_limited")
+                    let remaining = Self.minRestartCooldown - last.duration(to: now)
+                    let delayMs = max(100, Int(Double(remaining.components.seconds) * 1_000.0 + Double(remaining.components.attoseconds) / 1e15))
+                    self.scheduleRestartAfter(milliseconds: delayMs)
+                    return
+                }
+                self.pendingRestartWorkItem = nil
+                self.isRestarting = true
+                self.lastRestartAt = now
+                self.onDeviceChange()
+                fputs("[MeetingProbe] Default input device or audio config changed; restarting mic...\n", stderr)
+                self.drainToOutputRing(finish: true)
+                self.tearDownEngineLocked()
+                self.stateQueue.asyncAfter(deadline: .now() + .milliseconds(250)) { [weak self] in
+                    guard let self else { return }
+                    defer { self.isRestarting = false }
+                    guard self.isRunning else { return }
+                    do {
+                        try self.startEngineLocked()
+                        fputs("[MeetingProbe] Mic restarted successfully.\n", stderr)
+                    } catch {
+                        self.onWarning("mic_restart_failed")
+                        fputs("[MeetingProbe] Warning: failed to restart mic after device change: \(error.localizedDescription)\n", stderr)
+                    }
                 }
             }
+
+            self.pendingRestartWorkItem = workItem
+            self.stateQueue.asyncAfter(deadline: .now() + Self.restartDebounce, execute: workItem)
         }
+    }
+
+    private func scheduleRestartAfter(milliseconds: Int) {
+        let retry = DispatchWorkItem { [weak self] in
+            self?.scheduleRestart()
+        }
+        pendingRestartWorkItem = retry
+        stateQueue.asyncAfter(deadline: .now() + .milliseconds(milliseconds), execute: retry)
     }
 }
 
@@ -407,6 +453,7 @@ final class SystemSource: @unchecked Sendable {
     private var aggregateDeviceID = AudioObjectID(kAudioObjectUnknown)
     private var ioProcID: AudioDeviceIOProcID?
     private var outputDeviceListener: AudioObjectPropertyListenerBlock?
+    private var pendingRestartWorkItem: DispatchWorkItem?
     private var isRunning = false
     private var isRestarting = false
 
@@ -451,6 +498,8 @@ final class SystemSource: @unchecked Sendable {
     func stop() {
         stateQueue.sync {
             isRunning = false
+            pendingRestartWorkItem?.cancel()
+            pendingRestartWorkItem = nil
             removeDefaultOutputListenerLocked()
             tearDownTapLocked()
         }
@@ -494,7 +543,8 @@ final class SystemSource: @unchecked Sendable {
                             }
                         }
                     } else {
-                        // Mixed window: count zero-filled buffers accurately and observe final state.
+                        // Mixed window: non-zero audio was definitely present, so flip hasSeenNonZeroBuffer.
+                        _ = silentTapDetector.observe(isSilent: false, durationSeconds: 0, isOutputRunningSomewhere: outputRunning)
                         for _ in 0..<zeroCount {
                             _ = silentTapDetector.observe(isSilent: true, durationSeconds: 0, isOutputRunningSomewhere: false)
                         }
@@ -560,18 +610,7 @@ final class SystemSource: @unchecked Sendable {
         }
         tapID = createdTapID
 
-        let format = CoreAudioHelpers.tapFormat(for: createdTapID)
-        let sampleRate = format?.mSampleRate ?? 48_000
-
-        rawSampleRate = sampleRate
-
-        let newRing = AudioRingBuffer(capacity: Int(sampleRate * 15), sampleRate: sampleRate)
-        let newResampler = try PCMResampler16k(inputRate: sampleRate, maxBlockFrames: 16_384)
-        ringLock.withLock {
-            rawRing = newRing
-            resampler = newResampler
-            mixScratch = [Float](repeating: 0, count: 4_096)
-        }
+        let tapFormatRate = CoreAudioHelpers.tapFormat(for: createdTapID)?.mSampleRate
 
         guard let outputDeviceID = CoreAudioHelpers.defaultDeviceID(output: true),
               let outputUID = CoreAudioHelpers.deviceUID(for: outputDeviceID) else {
@@ -606,6 +645,21 @@ final class SystemSource: @unchecked Sendable {
             throw CaptureError.systemTapFailed("AudioHardwareCreateAggregateDevice failed (OSStatus \(aggStatus)).")
         }
         aggregateDeviceID = createdAggregateID
+
+        // Query nominal sample rate on the created aggregate device (Bluetooth headsets may
+        // renegotiate sample rate when input/output routes activate).
+        let nominalRate = CoreAudioHelpers.nominalSampleRate(for: createdAggregateID)
+        let fallbackRate = (tapFormatRate.flatMap { $0.isFinite && (8_000...192_000).contains($0) ? $0 : nil }) ?? 48_000
+        let sampleRate = nominalRate ?? fallbackRate
+        rawSampleRate = sampleRate
+
+        let newRing = AudioRingBuffer(capacity: Int(sampleRate * 15), sampleRate: sampleRate)
+        let newResampler = try PCMResampler16k(inputRate: sampleRate, maxBlockFrames: 16_384)
+        ringLock.withLock {
+            rawRing = newRing
+            resampler = newResampler
+            mixScratch = [Float](repeating: 0, count: 4_096)
+        }
 
         var createdIOProcID: AudioDeviceIOProcID?
         let ioStatus = AudioDeviceCreateIOProcIDWithBlock(
@@ -764,23 +818,30 @@ final class SystemSource: @unchecked Sendable {
 
     private func scheduleRestart() {
         stateQueue.async { [weak self] in
-            guard let self, self.isRunning, !self.isRestarting else { return }
-            self.isRestarting = true
-            fputs("[MeetingProbe] Default output device changed; reattaching system audio tap...\n", stderr)
-            self.drainToOutputRing(finish: true)
-            self.tearDownTapLocked()
-            self.stateQueue.asyncAfter(deadline: .now() + .milliseconds(250)) { [weak self] in
-                guard let self else { return }
-                defer { self.isRestarting = false }
-                guard self.isRunning else { return }
-                do {
-                    try self.startTapLocked()
-                    fputs("[MeetingProbe] System audio tap reattached.\n", stderr)
-                } catch {
-                    self.onWarning("system_tap_restart_failed")
-                    fputs("[MeetingProbe] Warning: failed to reattach system audio tap: \(error.localizedDescription)\n", stderr)
+            guard let self, self.isRunning else { return }
+            self.pendingRestartWorkItem?.cancel()
+            let workItem = DispatchWorkItem { [weak self] in
+                guard let self, self.isRunning, !self.isRestarting else { return }
+                self.pendingRestartWorkItem = nil
+                self.isRestarting = true
+                fputs("[MeetingProbe] Default output device changed; reattaching system audio tap...\n", stderr)
+                self.drainToOutputRing(finish: true)
+                self.tearDownTapLocked()
+                self.stateQueue.asyncAfter(deadline: .now() + .milliseconds(250)) { [weak self] in
+                    guard let self else { return }
+                    defer { self.isRestarting = false }
+                    guard self.isRunning else { return }
+                    do {
+                        try self.startTapLocked()
+                        fputs("[MeetingProbe] System audio tap reattached.\n", stderr)
+                    } catch {
+                        self.onWarning("system_tap_restart_failed")
+                        fputs("[MeetingProbe] Warning: failed to reattach system audio tap: \(error.localizedDescription)\n", stderr)
+                    }
                 }
             }
+            self.pendingRestartWorkItem = workItem
+            self.stateQueue.asyncAfter(deadline: .now() + .milliseconds(400), execute: workItem)
         }
     }
 }

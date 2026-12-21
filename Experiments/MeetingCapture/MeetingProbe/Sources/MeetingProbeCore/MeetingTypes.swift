@@ -50,13 +50,22 @@ public struct TranscriptLine: Sendable, Equatable {
     public let endMs: Int
     public let text: String
     public let droppedByEcho: Bool
+    public let echoSimilarity: Double?
 
-    public init(track: Track, startMs: Int, endMs: Int, text: String, droppedByEcho: Bool = false) {
+    public init(
+        track: Track,
+        startMs: Int,
+        endMs: Int,
+        text: String,
+        droppedByEcho: Bool = false,
+        echoSimilarity: Double? = nil
+    ) {
         self.track = track
         self.startMs = startMs
         self.endMs = endMs
         self.text = text
         self.droppedByEcho = droppedByEcho
+        self.echoSimilarity = echoSimilarity
     }
 
     public func formattedTimestamp() -> String {
@@ -65,6 +74,21 @@ public struct TranscriptLine: Sendable, Equatable {
 
     public func formattedLine() -> String {
         "[\(formattedTimestamp())] \(track.displayName): \(text)"
+    }
+
+    public func formattedEchoDroppedComment() -> String {
+        let sim = String(format: "%.2f", echoSimilarity ?? 0)
+        let safeText = text
+            .replacingOccurrences(of: "\r\n", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "-->", with: "-- >")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return "<!-- echo-dropped [\(formattedTimestamp())] (sim=\(sim)): \(safeText) -->"
+    }
+
+    public func formattedForMarkdown() -> String {
+        droppedByEcho ? formattedEchoDroppedComment() : formattedLine()
     }
 }
 

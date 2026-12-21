@@ -2,10 +2,15 @@ import Foundation
 
 /// Detects the macOS silent-tap condition caused by denied Screen & System Audio Recording
 /// permission (Core Audio returns all-zero buffers instead of an error).
+///
+/// Only triggers if **no non-zero buffer has ever appeared since session start**.
+/// Mid-call silence when remote participants are muted (after real audio was already seen)
+/// will never trigger a false alert.
 public struct SilentTapDetector: Sendable, Equatable {
     public let alertThresholdSeconds: Double
     public private(set) var continuousSilentSeconds: Double = 0
     public private(set) var didTriggerAlert: Bool = false
+    public private(set) var hasSeenNonZeroBuffer: Bool = false
     public private(set) var zeroFilledBufferCount: UInt64 = 0
 
     public init(alertThresholdSeconds: Double = 60.0) {
@@ -22,11 +27,23 @@ public struct SilentTapDetector: Sendable, Equatable {
     ) -> Bool {
         if isSilent {
             zeroFilledBufferCount &+= 1
-        }
-        guard isSilent, isOutputRunningSomewhere, durationSeconds > 0 else {
+        } else {
+            hasSeenNonZeroBuffer = true
             continuousSilentSeconds = 0
             return false
         }
+
+        // Once real audio has been seen at least once, silence is normal (e.g., muted call).
+        guard !hasSeenNonZeroBuffer else {
+            continuousSilentSeconds = 0
+            return false
+        }
+
+        guard isOutputRunningSomewhere, durationSeconds > 0 else {
+            continuousSilentSeconds = 0
+            return false
+        }
+
         continuousSilentSeconds += durationSeconds
         if !didTriggerAlert && continuousSilentSeconds >= alertThresholdSeconds {
             didTriggerAlert = true

@@ -4,7 +4,7 @@ import Testing
 
 @Suite("SilentTapDetector")
 struct SilentTapDetectorTests {
-    @Test("Triggers once after 60 s of silence while output is running")
+    @Test("Triggers once after 60 s of silence from start while output is running")
     func triggersAfter60sWhileOutputRunning() {
         var detector = SilentTapDetector(alertThresholdSeconds: 60.0)
         var triggerCount = 0
@@ -15,8 +15,8 @@ struct SilentTapDetectorTests {
         }
         #expect(triggerCount == 0)
         #expect(!detector.didTriggerAlert)
+        #expect(!detector.hasSeenNonZeroBuffer)
 
-        // Second 60 triggers alert.
         if detector.observe(isSilent: true, durationSeconds: 1.0, isOutputRunningSomewhere: true) {
             triggerCount += 1
         }
@@ -42,18 +42,22 @@ struct SilentTapDetectorTests {
         #expect(detector.zeroFilledBufferCount == 120)
     }
 
-    @Test("Resets silence streak when non-silent audio arrives")
-    func resetsOnAudio() {
+    @Test("Never triggers for mid-call silence once any non-zero buffer has been seen")
+    func ignoresMidCallSilenceAfterNonZeroAudio() {
         var detector = SilentTapDetector(alertThresholdSeconds: 60.0)
-        for _ in 0..<50 {
+        for _ in 0..<30 {
             let triggered = detector.observe(isSilent: true, durationSeconds: 1.0, isOutputRunningSomewhere: true)
             #expect(!triggered)
         }
-        let resetTriggered = detector.observe(isSilent: false, durationSeconds: 0.5, isOutputRunningSomewhere: true)
-        #expect(!resetTriggered)
+
+        // One non-zero buffer arrives: tap permission is clearly working.
+        let audioTriggered = detector.observe(isSilent: false, durationSeconds: 0.5, isOutputRunningSomewhere: true)
+        #expect(!audioTriggered)
+        #expect(detector.hasSeenNonZeroBuffer)
         #expect(detector.continuousSilentSeconds == 0)
 
-        for _ in 0..<50 {
+        // Even 120 s of muted silence afterward with output running must NOT alert.
+        for _ in 0..<120 {
             let triggered = detector.observe(isSilent: true, durationSeconds: 1.0, isOutputRunningSomewhere: true)
             #expect(!triggered)
         }

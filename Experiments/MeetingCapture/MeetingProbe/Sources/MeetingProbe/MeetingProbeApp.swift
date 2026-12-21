@@ -28,101 +28,161 @@ final class ProbeCounters: @unchecked Sendable {
 }
 
 /// Async queue bridging capture/segmenter to the single serial `MeetingTranscriber`.
+/// Processes `Others` segments before `You` and defers `You` segments by ~2 seconds
+/// so overlapping `Others` segments finish decoding before `EchoGuard` runs.
 private actor SegmentQueue {
+    private static let youDeferMs = 2_000
+
     private let transcriber: MeetingTranscriber
     private let counters: ProbeCounters
     private let sessionStart: ContinuousClock.Instant
+    private let partialWriter: PartialTranscriptWriter?
     private var echoGuard = EchoGuard(similarityThreshold: 0.8, overlapToleranceMs: 500)
     private var lines: [TranscriptLine] = []
     private var segmentMetrics: [MetricsReport.SegmentMetric] = []
     private var recentOthers: [TranscriptLine] = []
-    private var pending: [SpeechSegment] = []
+    private var pendingOthers: [SpeechSegment] = []
+    private var pendingYou: [SpeechSegment] = []
+    private var isFlushing = false
     private var workerTask: Task<Void, Never>?
 
-    init(transcriber: MeetingTranscriber, counters: ProbeCounters, sessionStart: ContinuousClock.Instant) {
+    init(
+        transcriber: MeetingTranscriber,
+        counters: ProbeCounters,
+        sessionStart: ContinuousClock.Instant,
+        partialWriter: PartialTranscriptWriter?
+    ) {
         self.transcriber = transcriber
         self.counters = counters
         self.sessionStart = sessionStart
+        self.partialWriter = partialWriter
     }
 
     func enqueue(_ segments: [SpeechSegment]) {
         guard !segments.isEmpty else { return }
-        pending.append(contentsOf: segments)
+        for seg in segments {
+            if seg.track == .others {
+                pendingOthers.append(seg)
+            } else {
+                pendingYou.append(seg)
+            }
+        }
         if workerTask == nil {
             workerTask = Task { await self.drainLoop() }
         }
     }
 
     func finish() async -> (lines: [TranscriptLine], metrics: [MetricsReport.SegmentMetric], echoDrops: Int) {
+        isFlushing = true
         if let workerTask {
             await workerTask.value
-        } else if !pending.isEmpty {
+        }
+        if !pendingOthers.isEmpty || !pendingYou.isEmpty {
             await drainLoop()
         }
         return (lines, segmentMetrics, echoGuard.dropCount)
     }
 
+    private func nextSegment() -> (segment: SpeechSegment?, waitMs: Int) {
+        // Always prioritize Others ahead of You.
+        if !pendingOthers.isEmpty {
+            return (pendingOthers.removeFirst(), 0)
+        }
+        guard let firstYou = pendingYou.first else {
+            return (nil, 0)
+        }
+        if isFlushing {
+            return (pendingYou.removeFirst(), 0)
+        }
+        let nowMs = Self.elapsedMs(since: sessionStart)
+        let ageMs = nowMs - firstYou.enqueuedAtMs
+        if ageMs >= Self.youDeferMs {
+            return (pendingYou.removeFirst(), 0)
+        }
+        return (nil, min(250, max(10, Self.youDeferMs - ageMs)))
+    }
+
     private func drainLoop() async {
-        while !pending.isEmpty {
-            let segment = pending.removeFirst()
-            let nowMs = Self.elapsedMs(since: sessionStart)
-            let queueLagMs = max(0, Double(nowMs - segment.enqueuedAtMs))
+        while true {
+            let (segment, waitMs) = nextSegment()
+            if let segment {
+                await process(segment)
+                continue
+            }
+            if waitMs > 0 {
+                try? await Task.sleep(for: .milliseconds(waitMs))
+                continue
+            }
+            break
+        }
+        workerTask = nil
+    }
 
-            do {
-                let result = try await transcriber.transcribe(segment)
-                let cleaned = result.text
-                var droppedByEcho = false
+    private func process(_ segment: SpeechSegment) async {
+        let nowMs = Self.elapsedMs(since: sessionStart)
+        let queueLagMs = max(0, Double(nowMs - segment.enqueuedAtMs))
 
-                if !cleaned.isEmpty {
-                    let candidate = TranscriptLine(
-                        track: segment.track,
-                        startMs: segment.startMs,
-                        endMs: segment.endMs,
-                        text: cleaned,
-                        droppedByEcho: false
-                    )
-                    if segment.track == .you && echoGuard.shouldDrop(candidate: candidate, against: recentOthers) {
+        do {
+            let result = try await transcriber.transcribe(segment)
+            let cleaned = result.text
+            var droppedByEcho = false
+
+            if !cleaned.isEmpty {
+                let candidate = TranscriptLine(
+                    track: segment.track,
+                    startMs: segment.startMs,
+                    endMs: segment.endMs,
+                    text: cleaned,
+                    droppedByEcho: false
+                )
+                if segment.track == .you {
+                    let evaluation = echoGuard.checkAndRecord(candidate: candidate, against: recentOthers)
+                    if evaluation.shouldDrop {
                         droppedByEcho = true
                         let dropped = TranscriptLine(
                             track: segment.track,
                             startMs: segment.startMs,
                             endMs: segment.endMs,
                             text: cleaned,
-                            droppedByEcho: true
+                            droppedByEcho: true,
+                            echoSimilarity: evaluation.similarity
                         )
                         lines.append(dropped)
+                        partialWriter?.append(dropped)
                     } else {
                         lines.append(candidate)
-                        if segment.track == .others {
-                            recentOthers.append(candidate)
-                            // Keep only recent 2 minutes of Others lines for bounded EchoGuard checks.
-                            let cutoff = segment.endMs - 120_000
-                            recentOthers.removeAll { $0.endMs < cutoff }
-                        }
-                        let formatted = candidate.formattedLine()
-                        print(formatted)
+                        partialWriter?.append(candidate)
+                        print(candidate.formattedLine())
                         fflush(stdout)
                     }
+                } else {
+                    lines.append(candidate)
+                    partialWriter?.append(candidate)
+                    recentOthers.append(candidate)
+                    // Keep only recent 2 minutes of Others lines for bounded EchoGuard checks.
+                    let cutoff = segment.endMs - 120_000
+                    recentOthers.removeAll { $0.endMs < cutoff }
+                    print(candidate.formattedLine())
+                    fflush(stdout)
                 }
-
-                segmentMetrics.append(
-                    MetricsReport.SegmentMetric(
-                        track: segment.track,
-                        startMs: segment.startMs,
-                        endMs: segment.endMs,
-                        durationMs: segment.durationMs,
-                        decodeMs: result.decodeMs,
-                        rtf: result.rtf,
-                        queueLagMs: queueLagMs,
-                        droppedByEcho: droppedByEcho
-                    )
-                )
-            } catch {
-                counters.error("transcribe_failed")
-                fputs("[MeetingProbe] Error transcribing \(segment.track.rawValue) segment.\n", stderr)
             }
+
+            segmentMetrics.append(
+                MetricsReport.SegmentMetric(
+                    track: segment.track,
+                    startMs: segment.startMs,
+                    endMs: segment.endMs,
+                    durationMs: segment.durationMs,
+                    decodeMs: result.decodeMs,
+                    rtf: result.rtf,
+                    queueLagMs: queueLagMs,
+                    droppedByEcho: droppedByEcho
+                )
+            )
+        } catch {
+            counters.error("transcribe_failed")
+            fputs("[MeetingProbe] Error transcribing \(segment.track.rawValue) segment.\n", stderr)
         }
-        workerTask = nil
     }
 
     private static func elapsedMs(since start: ContinuousClock.Instant) -> Int {
@@ -272,15 +332,43 @@ enum MeetingProbeApp {
             stderr
         )
 
+        let mdURL = outURL.appendingPathComponent("\(fileStamp)-meeting.md")
+        let partialURL = outURL.appendingPathComponent("\(fileStamp)-meeting.md.partial")
+        let jsonURL = outURL.appendingPathComponent("\(fileStamp)-metrics.json")
+
+        let partialWriter: PartialTranscriptWriter?
+        do {
+            partialWriter = try PartialTranscriptWriter(
+                url: partialURL,
+                startISO: startISO,
+                aecEnabled: effectiveAEC,
+                vadMode: vadMode
+            )
+        } catch {
+            micSource.stop()
+            sysSource.stop()
+            await transcriber.release()
+            fputs("[MeetingProbe] Failed to create partial transcript file: \(error.localizedDescription)\n", stderr)
+            return 1
+        }
+
         let shutdown = ShutdownFlag()
         let signalQueue = DispatchQueue(label: "app.rasc.meetingprobe.signals")
         signal(SIGINT, SIG_IGN)
         signal(SIGTERM, SIG_IGN)
 
+        let sigIntCounter = SignalCounter()
         let sigInt = DispatchSource.makeSignalSource(signal: SIGINT, queue: signalQueue)
         sigInt.setEventHandler {
-            fputs("\n[MeetingProbe] Stopping (SIGINT)... flushing remaining segments.\n", stderr)
-            shutdown.trigger(reason: "SIGINT")
+            let count = sigIntCounter.increment()
+            if count == 1 {
+                fputs("\n[MeetingProbe] Stopping (SIGINT)... flushing remaining segments. Press Ctrl-C again to exit immediately.\n", stderr)
+                shutdown.trigger(reason: "SIGINT")
+            } else {
+                fputs("\n[MeetingProbe] Forced exit (second SIGINT). Partial transcript kept at \(partialURL.path)\n", stderr)
+                fflush(stderr)
+                _exit(130)
+            }
         }
         sigInt.resume()
 
@@ -299,7 +387,12 @@ enum MeetingProbeApp {
             } catch {}
         }
 
-        let segmentQueue = SegmentQueue(transcriber: transcriber, counters: counters, sessionStart: sessionStart)
+        let segmentQueue = SegmentQueue(
+            transcriber: transcriber,
+            counters: counters,
+            sessionStart: sessionStart,
+            partialWriter: partialWriter
+        )
         let stopProcessing = ShutdownFlag()
 
         // Consumer loop: drains both ring buffers -> optional WAV -> segmenters -> serial transcriber.
@@ -380,10 +473,10 @@ enum MeetingProbeApp {
 
         _ = await shutdown.wait()
         maxDurationTask.cancel()
-        sigInt.cancel()
         sigTerm.cancel()
 
         // Stop capture first, then flush segmenter & transcriber.
+        // Keep sigInt active during shutdown so a second Ctrl-C exits immediately with code 130.
         micSource.stop()
         sysSource.stop()
         stopProcessing.trigger(reason: "stop")
@@ -438,16 +531,17 @@ enum MeetingProbeApp {
             lines: lines
         )
 
-        let mdURL = outURL.appendingPathComponent("\(fileStamp)-meeting.md")
-        let jsonURL = outURL.appendingPathComponent("\(fileStamp)-metrics.json")
-
         do {
             try markdown.write(to: mdURL, atomically: true, encoding: .utf8)
+            partialWriter?.closeAndRemove()
             try report.encodedJSON().write(to: jsonURL, options: .atomic)
         } catch {
+            partialWriter?.closeKeepingFile()
+            sigInt.cancel()
             fputs("[MeetingProbe] Failed to write output files: \(error.localizedDescription)\n", stderr)
             return 1
         }
+        sigInt.cancel()
 
         fputs(
             """
@@ -470,5 +564,17 @@ enum MeetingProbeApp {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd-HHmmss"
         return formatter.string(from: date)
+    }
+}
+
+private final class SignalCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    func increment() -> Int {
+        lock.withLock {
+            count += 1
+            return count
+        }
     }
 }

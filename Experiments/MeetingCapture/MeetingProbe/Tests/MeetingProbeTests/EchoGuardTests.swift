@@ -21,8 +21,30 @@ struct EchoGuardTests {
             endMs: 14_150,
             text: "Lets ship the release on Friday afternoon"
         )
-        let dropped = guardFilter.shouldDrop(candidate: you, against: others)
-        #expect(dropped)
+        let evaluation = guardFilter.checkAndRecord(candidate: you, against: others)
+        #expect(evaluation.shouldDrop)
+        #expect(evaluation.similarity >= 0.95)
+        #expect(guardFilter.dropCount == 1)
+    }
+
+    @Test("Compares against concatenated Others text across overlapping window")
+    func matchesConcatenatedOverlappingOthers() {
+        var guardFilter = EchoGuard(similarityThreshold: 0.8, overlapToleranceMs: 500)
+        let others = [
+            TranscriptLine(track: .others, startMs: 10_000, endMs: 12_000, text: "We should review the rollout plan"),
+            TranscriptLine(track: .others, startMs: 12_100, endMs: 14_000, text: "before merging this pull request."),
+            // Non-overlapping line should be ignored.
+            TranscriptLine(track: .others, startMs: 20_000, endMs: 22_000, text: "Unrelated later comment.")
+        ]
+        let you = TranscriptLine(
+            track: .you,
+            startMs: 10_100,
+            endMs: 14_100,
+            text: "We should review the rollout plan before merging this pull request"
+        )
+        let evaluation = guardFilter.checkAndRecord(candidate: you, against: others)
+        #expect(evaluation.shouldDrop)
+        #expect(evaluation.similarity >= 0.95)
         #expect(guardFilter.dropCount == 1)
     }
 

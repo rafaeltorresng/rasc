@@ -1,19 +1,30 @@
 import Foundation
 
 /// Pure filter that drops a `You` transcript segment when its time range overlaps
-/// an `Others` segment and its normalized text is >= `similarityThreshold` similar.
+/// one or more `Others` segments and its normalized text is >= `similarityThreshold`
+/// similar to the **concatenated** `Others` text across the overlapping window.
 ///
 /// Similarity formula:
 ///   1. Normalize both strings: Unicode compatibility lowercase, fold diacritics,
 ///      keep only letters, digits, and whitespace, collapse runs of whitespace to
 ///      a single space, trim ends.
-///   2. Compute normalized Levenshtein similarity:
+///   2. Collect all non-dropped `Others` segments overlapping the `You` segment
+///      (with `overlapToleranceMs` slack on both ends), sorted chronologically,
+///      and concatenate their normalized texts with a single space.
+///   3. Compute normalized Levenshtein similarity:
 ///        similarity(a, b) = 1.0 - (levenshteinDistance(a, b) / max(a.count, b.count))
 ///      Empty strings return 0.0.
-///   3. Overlap check (with acoustic slack for speakers without headphones):
-///        you.startMs - overlapToleranceMs < others.endMs &&
-///        others.startMs - overlapToleranceMs < you.endMs
 public struct EchoGuard: Sendable {
+    public struct Evaluation: Sendable, Equatable {
+        public let shouldDrop: Bool
+        public let similarity: Double
+
+        public init(shouldDrop: Bool, similarity: Double) {
+            self.shouldDrop = shouldDrop
+            self.similarity = similarity
+        }
+    }
+
     public let similarityThreshold: Double
     public let overlapToleranceMs: Int
     public private(set) var dropCount: Int = 0
@@ -23,34 +34,62 @@ public struct EchoGuard: Sendable {
         self.overlapToleranceMs = max(0, overlapToleranceMs)
     }
 
-    /// Evaluates whether `candidate` (a `.you` segment) is acoustic echo of any segment in `othersSegments`.
-    public func isEcho(candidate: TranscriptLine, against othersSegments: [TranscriptLine]) -> Bool {
-        guard candidate.track == .you else { return false }
-        let normYou = Self.normalize(candidate.text)
-        guard !normYou.isEmpty else { return false }
-
-        for other in othersSegments where other.track == .others && !other.droppedByEcho {
-            let overlaps = (candidate.startMs - overlapToleranceMs) < other.endMs
-                && (other.startMs - overlapToleranceMs) < candidate.endMs
-            guard overlaps else { continue }
-
-            let normOther = Self.normalize(other.text)
-            guard !normOther.isEmpty else { continue }
-
-            if Self.normalizedSimilarity(normYou, normOther) >= similarityThreshold {
-                return true
-            }
+    /// Evaluates a candidate segment against the concatenated overlapping `Others` text.
+    public func evaluate(candidate: TranscriptLine, against othersSegments: [TranscriptLine]) -> Evaluation {
+        guard candidate.track == .you else {
+            return Evaluation(shouldDrop: false, similarity: 0)
         }
-        return false
+        let normYou = Self.normalize(candidate.text)
+        guard !normYou.isEmpty else {
+            return Evaluation(shouldDrop: false, similarity: 0)
+        }
+
+        let overlapping = othersSegments
+            .filter { other in
+                other.track == .others
+                    && !other.droppedByEcho
+                    && (candidate.startMs - overlapToleranceMs) < other.endMs
+                    && (other.startMs - overlapToleranceMs) < candidate.endMs
+            }
+            .sorted {
+                if $0.startMs != $1.startMs { return $0.startMs < $1.startMs }
+                return $0.endMs < $1.endMs
+            }
+
+        guard !overlapping.isEmpty else {
+            return Evaluation(shouldDrop: false, similarity: 0)
+        }
+
+        let concatenatedOthers = overlapping
+            .map { Self.normalize($0.text) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+
+        guard !concatenatedOthers.isEmpty else {
+            return Evaluation(shouldDrop: false, similarity: 0)
+        }
+
+        let similarity = Self.normalizedSimilarity(normYou, concatenatedOthers)
+        return Evaluation(shouldDrop: similarity >= similarityThreshold, similarity: similarity)
     }
 
-    /// Returns `true` and increments `dropCount` if `candidate` should be dropped as echo.
-    public mutating func shouldDrop(candidate: TranscriptLine, against othersSegments: [TranscriptLine]) -> Bool {
-        if isEcho(candidate: candidate, against: othersSegments) {
+    /// Convenience boolean wrapper around `evaluate`.
+    public func isEcho(candidate: TranscriptLine, against othersSegments: [TranscriptLine]) -> Bool {
+        evaluate(candidate: candidate, against: othersSegments).shouldDrop
+    }
+
+    /// Evaluates `candidate`, increments `dropCount` if dropped, and returns the evaluation result.
+    public mutating func checkAndRecord(candidate: TranscriptLine, against othersSegments: [TranscriptLine]) -> Evaluation {
+        let result = evaluate(candidate: candidate, against: othersSegments)
+        if result.shouldDrop {
             dropCount += 1
-            return true
         }
-        return false
+        return result
+    }
+
+    /// Convenience mutating wrapper returning `true` when `candidate` is dropped as echo.
+    public mutating func shouldDrop(candidate: TranscriptLine, against othersSegments: [TranscriptLine]) -> Bool {
+        checkAndRecord(candidate: candidate, against: othersSegments).shouldDrop
     }
 
     public static func normalize(_ text: String) -> String {
