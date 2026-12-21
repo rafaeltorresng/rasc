@@ -340,6 +340,8 @@ actor VoiceModel {
     private var expiry: Task<Void, Never>?
     private var expiryID: UUID?
     private var releaseAfterPrediction = false
+    private var isHeldByMeeting = false
+    private var meetingManager: AsrManager?
 
     /// Live partial text for the recording in progress. `windows` makes exactly the
     /// calls the batch path would make, in the same order; previews use their own
@@ -683,12 +685,110 @@ actor VoiceModel {
         return live
     }
 
+    /// Acquires and holds the local ASR model for the duration of a meeting session so
+    /// the idle 60 s retention timer does not evict it mid-meeting.
+    /// Memory pressure (`releaseForMemoryPressure()`) still releases the model cleanly.
+    func acquireMeetingSession() async throws {
+        isHeldByMeeting = true
+        expiry?.cancel()
+        expiry = nil
+        expiryID = nil
+        do {
+            let loaded = try await preparedModel()
+            guard isHeldByMeeting else { return }
+            if meetingManager == nil {
+                let manager = AsrManager()
+                try await manager.initialize(models: loaded)
+                guard isHeldByMeeting else {
+                    await manager.cleanup()
+                    return
+                }
+                meetingManager = manager
+            }
+        } catch {
+            if meetingManager == nil { isHeldByMeeting = false }
+            throw error
+        }
+    }
+
+    /// Transcribes a single 16 kHz mono meeting segment using the shared Core ML model
+    /// and existing `VoiceRecordingTranscription` windowing/gap recovery, serialized with
+    /// Voice/Dictate predictions so calls never collide.
+    func transcribeMeetingSegment(_ samples: [Float]) async throws -> String {
+        while let previous = prediction {
+            _ = await previous.task.result
+            finishPrediction(previous.id)
+            try Task.checkCancellation()
+        }
+        try Task.checkCancellation()
+        let id = UUID()
+        let task = Task<String, Error> {
+            let loaded = try await preparedModel()
+            try Task.checkCancellation()
+            var prepared = samples
+            if prepared.count < 16_000 {
+                prepared.append(contentsOf: repeatElement(0, count: 16_000 - prepared.count))
+            }
+            let manager: AsrManager
+            let ownsTransientManager: Bool
+            if let existing = meetingManager {
+                manager = existing
+                ownsTransientManager = false
+            } else {
+                let created = AsrManager()
+                try await created.initialize(models: loaded)
+                if isHeldByMeeting {
+                    meetingManager = created
+                    ownsTransientManager = false
+                } else {
+                    ownsTransientManager = true
+                }
+                manager = created
+            }
+            do {
+                let text = try await VoiceRecordingTranscription.transcribe(prepared, using: manager)
+                if ownsTransientManager { await manager.cleanup() }
+                return text
+            } catch {
+                if ownsTransientManager {
+                    await manager.cleanup()
+                } else if meetingManager === manager {
+                    meetingManager = nil
+                    await manager.cleanup()
+                }
+                throw error
+            }
+        }
+        prediction = (id, task)
+        defer { finishPrediction(id) }
+        return try await withTaskCancellationHandler {
+            let text = try await task.value
+            try Task.checkCancellation()
+            return text
+        } onCancel: {
+            task.cancel()
+        }
+    }
+
+    /// Releases the meeting hold on the local ASR model and immediately unloads if no
+    /// Voice/Dictate prediction is currently active.
+    func releaseMeetingSession() {
+        isHeldByMeeting = false
+        if prediction == nil {
+            release()
+        }
+    }
+
     private func finishPrediction(_ id: UUID) {
         guard prediction?.id == id else { return }
         prediction = nil
+        if !isHeldByMeeting, let manager = meetingManager {
+            meetingManager = nil
+            Task { await manager.cleanup() }
+        }
         if releaseAfterPrediction {
             releaseAfterPrediction = false
-            release()
+            performRelease()
         } else if models != nil {
             renewLease()
         }
@@ -710,11 +810,26 @@ actor VoiceModel {
     }
 
     private func expire(_ id: UUID) {
-        guard expiryID == id, prediction == nil else { return }
+        guard expiryID == id, prediction == nil, !isHeldByMeeting else { return }
         release()
     }
 
     func release() {
+        guard !isHeldByMeeting else { return }
+        performRelease()
+    }
+
+    func releaseForMemoryPressure() {
+        if prediction != nil { releaseAfterPrediction = true }
+        else { performRelease() }
+    }
+
+    private func performRelease() {
+        isHeldByMeeting = false
+        if let manager = meetingManager {
+            meetingManager = nil
+            Task { await manager.cleanup() }
+        }
         if let session = takeLive() {
             Task {
                 await session.windows.cleanup()
@@ -732,11 +847,6 @@ actor VoiceModel {
                 malloc_zone_pressure_relief(nil, 0)
             }
         }
-    }
-
-    func releaseForMemoryPressure() {
-        if prediction != nil { releaseAfterPrediction = true }
-        else { release() }
     }
 
     private static func ms(_ duration: Duration) -> Double {

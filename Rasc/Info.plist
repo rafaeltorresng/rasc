@@ -63,6 +63,8 @@
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Rasc uses the microphone when you start Voice Capture to transcribe your thought on this Mac.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Rasc transcribes the other people in your call on this Mac. Audio is never saved or sent.</string>
 	<key>LSUIElement</key>
 	<true/>
 	<!-- Sparkle stays inactive until SUPublicEDKey is replaced with a real

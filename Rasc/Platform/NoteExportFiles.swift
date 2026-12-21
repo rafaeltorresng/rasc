@@ -55,12 +55,21 @@ enum NoteExportFiles {
         return name
     }
 
-    static func writeText(_ document: NoteDocument, note: Note, to destination: URL) throws {
+    static func writeText(
+        _ document: NoteDocument,
+        note: Note,
+        meetingSegments: [MeetingSegment] = [],
+        to destination: URL
+    ) throws {
         guard !document.hasImages else { throw NoteExportError.invalidOutput }
         try Task.checkCancellation()
         // The save panel confirms an explicit replacement. Foundation publishes the
         // complete file atomically, so a failed write does not truncate an earlier copy.
-        try Data(document.text.utf8).write(to: destination, options: .atomic)
+        let markdown = MeetingTranscriptFormatter.appendingMarkdownSection(
+            to: document.text,
+            segments: meetingSegments
+        )
+        try Data(markdown.utf8).write(to: destination, options: .atomic)
         applyDates(note, to: destination)
     }
 
@@ -94,7 +103,13 @@ enum NoteExportFiles {
             }
             let file = candidate + ".md"
             let markdown = staging.appending(path: file)
-            let parts = try write(document, id: note.id, to: markdown, in: staging)
+            let parts = try write(
+                document,
+                id: note.id,
+                meetingSegments: snapshot.meetingSegments,
+                to: markdown,
+                in: staging
+            )
             applyDates(note, to: markdown)
             manifest.append(.init(
                 id: note.id, file: file, createdAt: note.createdAt,
@@ -137,9 +152,19 @@ enum NoteExportFiles {
         throw NoteExportError.destinationConflict
     }
 
-    private static func write(_ document: NoteDocument, id: UUID, to markdown: URL, in folder: URL) throws -> [Manifest.Part]? {
+    private static func write(
+        _ document: NoteDocument,
+        id: UUID,
+        meetingSegments: [MeetingSegment] = [],
+        to markdown: URL,
+        in folder: URL
+    ) throws -> [Manifest.Part]? {
         guard document.hasImages else {
-            try Data(document.text.utf8).write(to: markdown)
+            let text = MeetingTranscriptFormatter.appendingMarkdownSection(
+                to: document.text,
+                segments: meetingSegments
+            )
+            try Data(text.utf8).write(to: markdown)
             return nil
         }
 
@@ -165,6 +190,12 @@ enum NoteExportFiles {
         if !hasOrderedImages(rendered.data, expected: images) {
             rendered = render(document, images: images, literal: true)
             guard hasOrderedImages(rendered.data, expected: images) else { throw NoteExportError.invalidOutput }
+        }
+        if !meetingSegments.isEmpty {
+            let renderedText = String(decoding: rendered.data, as: UTF8.self)
+            let separator = MeetingTranscriptFormatter.separatorBeforeSection(after: renderedText)
+            let section = MeetingTranscriptFormatter.markdownSection(for: meetingSegments)
+            rendered.data.append(contentsOf: (separator + section).utf8)
         }
         try Task.checkCancellation()
         try rendered.data.write(to: markdown)
