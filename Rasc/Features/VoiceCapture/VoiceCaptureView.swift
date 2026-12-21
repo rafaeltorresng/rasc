@@ -1,5 +1,8 @@
 import RascCore
 import AppKit
+#if DEBUG
+import Combine
+#endif
 import SwiftUI
 
 /// Presentation rules for insertion fallbacks. Kept pure so the honesty of the
@@ -46,6 +49,19 @@ final class VoiceCaptureWindows {
     private var screenFrame: CGRect?
     private var visibilityGeneration = 0
     private var deferredReleaseTask: Task<Void, Never>?
+    #if DEBUG
+    private var notchCancellables = Set<AnyCancellable>()
+    private var usesNotchSurface: Bool { NotchSurfaceFeatureFlag.isEnabled() }
+    #endif
+
+    private var isStatusSurfaceVisible: Bool {
+        #if DEBUG
+        if usesNotchSurface && NotchSurfaceController.shared.isVisible {
+            return true
+        }
+        #endif
+        return status?.isVisible == true
+    }
 
     init(capture: VoiceCapture) {
         self.capture = capture
@@ -54,6 +70,12 @@ final class VoiceCaptureWindows {
     var hasBlockingSheet: Bool { NSApp.modalWindow != nil || NSApp.keyWindow?.attachedSheet != nil }
 
     func showStatus() {
+        #if DEBUG
+        if usesNotchSurface {
+            showNotchSurface()
+            return
+        }
+        #endif
         deferredReleaseTask?.cancel()
         deferredReleaseTask = nil
         let panel: NSPanel
@@ -140,6 +162,12 @@ final class VoiceCaptureWindows {
     }
 
     func hideStatus() {
+        #if DEBUG
+        if !notchCancellables.isEmpty || NotchSurfaceController.shared.isVisible {
+            hideNotchSurface()
+            if status == nil { return }
+        }
+        #endif
         visibilityGeneration &+= 1
         previousApp = nil
         previousKeyWindow = nil
@@ -184,8 +212,93 @@ final class VoiceCaptureWindows {
         }
     }
 
+    #if DEBUG
+    private func showNotchSurface() {
+        if notchCancellables.isEmpty {
+            capture.objectWillChange
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    self?.syncNotchSurface()
+                }
+                .store(in: &notchCancellables)
+            capture.inputLevel.objectWillChange
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    self?.syncNotchSurface()
+                }
+                .store(in: &notchCancellables)
+        }
+        syncNotchSurface()
+    }
+
+    private func hideNotchSurface() {
+        notchCancellables.removeAll()
+        NotchSurfaceController.shared.hide()
+    }
+
+    private func syncNotchSurface() {
+        let state = NotchSurfaceVoiceMapper.displayState(
+            phase: capture.phase,
+            intent: capture.activeIntent,
+            elapsedSeconds: capture.recordingElapsedSeconds,
+            inputLevelRMS: capture.inputLevel.rms,
+            livePartial: capture.livePartial,
+            isSecureInput: VoiceTextInsertion.secureInputActive,
+            timeLimitWarningSeconds: capture.timeLimitWarningSeconds,
+            isConfirmingCancel: capture.isConfirmingCancel,
+            confirmCancelDurationSeconds: capture.confirmCancelDurationSeconds,
+            interruptionReason: capture.interruptionReason,
+            lastFallbackReason: capture.lastFallbackReason,
+            hasAccessibilityAccess: capture.hasAccessibilityAccess,
+            fallbackNeedsCopy: capture.fallbackNeedsCopy,
+            accessibilitySetupGuidance: capture.accessibilitySetupGuidance,
+            canRetryAudio: capture.canRetryAudio,
+            awaitingMicrophonePermission: capture.awaitingMicrophonePermission
+        )
+
+        let capture = self.capture
+        let primaryAction: (@MainActor () -> Void)? = if capture.isConfirmingCancel {
+            { capture.confirmDiscard() }
+        } else {
+            switch capture.phase {
+            case .copiedFallback where capture.fallbackNeedsCopy:
+                { capture.copyPendingClipboardTranscript() }
+            case .copiedFallback where VoiceFallbackPresentation.showsAccessibilityAction(
+                reason: capture.lastFallbackReason,
+                hasAccessibilityAccess: capture.hasAccessibilityAccess
+            ):
+                if capture.accessibilitySetupGuidance {
+                    { capture.openAccessibilitySettings() }
+                } else {
+                    { capture.requestAccessibilityForInsertion() }
+                }
+            case .issue(.permission):
+                { capture.openMicrophoneSettings() }
+            case .issue(.microphone), .issue(.modelUnavailable), .issue(.modelTimeout),
+                 .issue(.lowDiskSpace), .issue(.transcription), .issue(.persistence):
+                { capture.recover() }
+            default:
+                nil
+            }
+        }
+
+        let onTapBody: (@MainActor () -> Void)?
+        if capture.phase == .ready {
+            onTapBody = { capture.activate() }
+        } else {
+            onTapBody = nil
+        }
+        let actions = NotchSurfaceActions(
+            onTapBody: onTapBody,
+            onPrimaryAction: primaryAction,
+            onDismiss: { capture.requestCancel(fromEscape: false) }
+        )
+        NotchSurfaceController.shared.update(displayState: state, actions: actions)
+    }
+    #endif
+
     func announce(_ phase: VoiceCapture.Phase) {
-        guard let status, status.isVisible, let app = NSApp else { return }
+        guard isStatusSurfaceVisible, let app = NSApp else { return }
         let message: String
         switch phase {
         case .checking where capture.awaitingMicrophonePermission:
@@ -232,7 +345,7 @@ final class VoiceCaptureWindows {
     }
 
     func announceCancelConfirmation(seconds: Int) {
-        guard let status, status.isVisible, let app = NSApp else { return }
+        guard isStatusSurfaceVisible, let app = NSApp else { return }
         NSAccessibility.post(
             element: app,
             notification: .announcementRequested,
@@ -244,7 +357,7 @@ final class VoiceCaptureWindows {
     }
 
     func announceTimeLimitWarning(seconds: Int) {
-        guard let status, status.isVisible, let app = NSApp else { return }
+        guard isStatusSurfaceVisible, let app = NSApp else { return }
         NSAccessibility.post(
             element: app,
             notification: .announcementRequested,
