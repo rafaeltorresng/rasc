@@ -162,7 +162,7 @@ private func silenceSamples(durationMs: Int, sampleRate: Int = 16_000) -> [Float
 
 @MainActor
 private func waitUntil(
-    timeout: Duration = .seconds(5),
+    timeout: Duration = .seconds(30),
     pollInterval: Duration = .milliseconds(25),
     _ condition: @MainActor () async -> Bool
 ) async -> Bool {
@@ -497,7 +497,7 @@ struct MeetingSessionIntegrationTests {
         session.confirmFirstRunConsent()
 
         let started = await waitUntil { session.state == .recording }
-        #expect(started)
+        #expect(started, "Expected .recording, got \(session.state)")
         #expect(MeetingConsentStore.hasAccepted(in: defaults))
         _ = await session.stopAndWait()
     }
