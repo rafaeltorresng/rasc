@@ -11,6 +11,7 @@ enum HomeReturnScrollID {
 /// Quiet Home list for thoughts left unkept longer than a week.
 struct HomeReturnSection: View {
     let notes: [Note]
+    let meetingInfo: [UUID: MeetingRowInfo]
     let timestamp: (Note) -> String
     let onKeep: (UUID) -> Void
     let onRefine: (UUID) -> Void
@@ -29,6 +30,7 @@ struct HomeReturnSection: View {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     HomeReturnRow(
                         note: row.note,
+                        meetingInfo: meetingInfo[row.note.id],
                         timestamp: timestamp(row.note),
                         onKeep: { onKeep(row.note.id) },
                         onRefine: { onRefine(row.note.id) },
@@ -79,6 +81,7 @@ private struct ReturnRowIdentity: Identifiable {
 
 private struct HomeReturnRow: View {
     let note: Note
+    let meetingInfo: MeetingRowInfo?
     let timestamp: String
     let onKeep: () -> Void
     let onRefine: () -> Void
@@ -93,17 +96,25 @@ private struct HomeReturnRow: View {
         note.hasMeaningfulContent || note.hasImages
     }
 
+    private var title: String {
+        HomeMeetingPresentation.title(for: note)
+    }
+
+    private var metadata: String? {
+        HomeMeetingPresentation.metadata(for: meetingInfo)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
                 VStack(alignment: .leading, spacing: 2.5) {
-                    Text(note.displayTitle)
+                    Text(title)
                         .font(.system(size: noteTextSize.points(13.5), weight: .semibold))
                         .foregroundStyle(palette.noteText(for: colorScheme, fallback: .primary.opacity(0.92)))
                         .lineLimit(1)
                         .truncationMode(.tail)
 
-                    if let excerpt = note.displayHomeExcerpt {
+                    if let excerpt = HomeMeetingPresentation.excerpt(for: note, info: meetingInfo, otherwise: note.displayHomeExcerpt) {
                         Text(excerpt)
                             .font(.system(size: noteTextSize.points(12.5)))
                             .foregroundStyle(palette.noteText(for: colorScheme, fallback: palette.secondaryText(for: colorScheme)))
@@ -127,6 +138,13 @@ private struct HomeReturnRow: View {
                             .foregroundStyle(palette.metadataText(for: colorScheme))
                             .accessibilityLabel("Dictated")
                     }
+                    if let metadata {
+                        Text(metadata)
+                            .font(.system(size: 11, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.metadataText(for: colorScheme))
+                            .lineLimit(1)
+                    }
                     Text(timestamp)
                         .font(.system(size: 11, weight: .medium))
                         .monospacedDigit()
@@ -148,7 +166,7 @@ private struct HomeReturnRow: View {
                 .focusable(true, interactions: .activate)
                 .disabled(!canKeep)
                 .opacity(canKeep ? 1 : 0.4)
-                .accessibilityLabel("Keep \(note.displayTitle)")
+                .accessibilityLabel("Keep \(title)")
                 .help("Keep")
 
                 actionButton("Refine", action: onRefine)
@@ -161,16 +179,16 @@ private struct HomeReturnRow: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, minHeight: noteTextSize == .large ? 54 : 48, alignment: .leading)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(note.displayTitle)
+        .accessibilityLabel([title, metadata].compactMap { $0 }.joined(separator: ", "))
     }
 
     private func actionButton(
-        _ title: String,
+        _ actionTitle: String,
         role: ButtonRole? = nil,
         action: @escaping () -> Void
     ) -> some View {
         Button(role: role, action: action) {
-            Text(title)
+            Text(actionTitle)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(
                     role == .destructive
@@ -180,7 +198,7 @@ private struct HomeReturnRow: View {
         }
         .buttonStyle(.plain)
         .focusable(true, interactions: .activate)
-        .accessibilityLabel("\(title) \(note.displayTitle)")
-        .help(title)
+        .accessibilityLabel("\(actionTitle) \(title)")
+        .help(actionTitle)
     }
 }

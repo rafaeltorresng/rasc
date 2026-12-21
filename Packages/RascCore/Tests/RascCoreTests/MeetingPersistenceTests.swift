@@ -449,6 +449,38 @@ struct MeetingPersistenceTests {
         #expect(Set(thoughts.map(\.id)) == [oldUnkept.id, oldKept.id, recentUnkept.id])
     }
 
+    @Test
+    func rowInfoReturnsDurationAndEarliestLinePerLiveMeeting() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let repository = try NoteRepository(databaseURL: fixture.databaseURL)
+        defer { try? repository.closeForTesting() }
+
+        let start = Date(timeIntervalSince1970: 1_760_000_000)
+        let (finished, _) = try await repository.createMeetingNote(startedAt: start)
+        _ = try await repository.appendMeetingSegment(
+            noteID: finished.id, track: .you, startMs: 5_000, endMs: 6_000, text: "Second"
+        )
+        _ = try await repository.appendMeetingSegment(
+            noteID: finished.id, track: .others, startMs: 1_000, endMs: 2_000, text: "First"
+        )
+        _ = try await repository.finalizeMeeting(noteID: finished.id, endedAt: start.addingTimeInterval(2_520))
+        let (running, _) = try await repository.createMeetingNote(startedAt: start)
+        let (discarded, _) = try await repository.createMeetingNote(startedAt: start)
+        _ = try await repository.delete(id: discarded.id)
+        let scratch = try await repository.createScratch(content: "Plain thought")
+
+        let info = try await repository.fetchMeetingRowInfo(
+            noteIDs: [finished.id, running.id, discarded.id, scratch.id]
+        )
+
+        #expect(info == [
+            finished.id: MeetingRowInfo(duration: 2_520, firstTrack: .others, firstText: "First"),
+            running.id: MeetingRowInfo(duration: nil),
+        ])
+        #expect(try await repository.fetchMeetingRowInfo(noteIDs: []).isEmpty)
+    }
+
     private struct Fixture {
         let root: URL
         let databaseURL: URL

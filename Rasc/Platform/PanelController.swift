@@ -180,6 +180,9 @@ final class PanelController: NSObject, NSWindowDelegate {
                 }
             )
             .environment(\.onboardingScratchpadActions, onboardingActions)
+            .environment(\.meetingRowInfoLoader) { [repository = self.repository] ids in
+                (try? await repository.fetchMeetingRowInfo(noteIDs: ids)) ?? [:]
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
 

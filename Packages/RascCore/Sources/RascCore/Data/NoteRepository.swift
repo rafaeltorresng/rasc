@@ -1080,6 +1080,46 @@ public actor NoteRepository {
         }
     }
 
+    /// Duration and first transcript line for every meeting among `noteIDs`, in one query
+    /// per 500 ids. Non-meeting and discarded notes are omitted.
+    public func fetchMeetingRowInfo(noteIDs: [UUID]) throws -> [UUID: MeetingRowInfo] {
+        guard !noteIDs.isEmpty else { return [:] }
+        return try database.read { database in
+            var result: [UUID: MeetingRowInfo] = [:]
+            for chunkStart in stride(from: 0, to: noteIDs.count, by: 500) {
+                let chunk = Array(noteIDs[chunkStart..<min(chunkStart + 500, noteIDs.count)])
+                let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+                let rows = try Row.fetchAll(
+                    database,
+                    sql: """
+                        SELECT meetings.*, first_segment.track, first_segment.text
+                        FROM meetings
+                        JOIN notes ON notes.id = meetings.note_id
+                        LEFT JOIN meeting_segments AS first_segment ON first_segment.id = (
+                            SELECT id FROM meeting_segments
+                            WHERE meeting_segments.note_id = meetings.note_id
+                            ORDER BY start_ms ASC, id ASC
+                            LIMIT 1
+                        )
+                        WHERE meetings.note_id IN (\(placeholders))
+                          AND notes.deleted_at IS NULL
+                        """,
+                    arguments: StatementArguments(chunk)
+                )
+                for row in rows {
+                    let record = try MeetingRecord(row: row)
+                    let track: String? = row["track"]
+                    result[record.noteID] = MeetingRowInfo(
+                        duration: record.duration,
+                        firstTrack: track.flatMap(MeetingTrack.init(rawValue:)),
+                        firstText: row["text"]
+                    )
+                }
+            }
+            return result
+        }
+    }
+
     private nonisolated static func fetchMeetingSegmentsByNoteID(
         for noteIDs: [UUID],
         in database: Database

@@ -62,6 +62,8 @@ struct HistorySearchView: View {
     @Environment(\.noteTextSize) private var noteTextSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.meetingRowInfoLoader) private var loadMeetingInfo
+    @State private var meetingInfo: [UUID: MeetingRowInfo] = [:]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -79,6 +81,12 @@ struct HistorySearchView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .task(id: session.searchResults) {
+            let ids = session.searchResults.filter { $0.origin == .meeting }.map(\.id)
+            let loaded = ids.isEmpty ? [:] : await loadMeetingInfo(ids)
+            guard !Task.isCancelled else { return }
+            meetingInfo = loaded
+        }
         .onExitCommand {
             session.closeSearch()
         }
@@ -168,7 +176,7 @@ struct HistorySearchView: View {
                 guard session.searchResults.indices.contains(index) else { return }
                 let note = session.searchResults[index]
                 proxy.scrollTo(note.id)
-                RascAccessibility.announce(note.displayTitle)
+                RascAccessibility.announce(HomeMeetingPresentation.title(for: note))
             }
             .onChange(of: session.searchResults.map(\.id)) { _, _ in
                 if session.searchResults.isEmpty {
@@ -177,7 +185,7 @@ struct HistorySearchView: View {
                         : "No matching thoughts."
                     RascAccessibility.announce(emptyLabel)
                 } else if session.searchResults.indices.contains(session.selectedSearchIndex) {
-                    RascAccessibility.announce(session.searchResults[session.selectedSearchIndex].displayTitle)
+                    RascAccessibility.announce(HomeMeetingPresentation.title(for: session.searchResults[session.selectedSearchIndex]))
                 }
             }
         }
@@ -190,13 +198,13 @@ struct HistorySearchView: View {
     private func resultRow(_ note: Note, isSelected: Bool) -> some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(RascSearchMatch.highlighted(note.displayTitle, query: session.searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
+                Text(RascSearchMatch.highlighted(HomeMeetingPresentation.title(for: note), query: session.searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
                     .font(.system(size: noteTextSize.points(RascSurfaceMetrics.searchTitleFontSize), weight: .medium))
                     .foregroundStyle(palette.noteText(for: colorScheme))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
-                if let snippet = note.retrievalSnippet(matching: session.searchQuery) {
+                if let snippet = excerpt(for: note) {
                     Text(RascSearchMatch.highlighted(snippet, query: session.searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
                         .font(.system(size: noteTextSize.points(RascSurfaceMetrics.searchSnippetFontSize)))
                         .foregroundStyle(palette.noteText(for: colorScheme, fallback: palette.secondaryText(for: colorScheme)))
@@ -228,11 +236,16 @@ struct HistorySearchView: View {
                     }
                 }
 
-                Text(HomeNoteTimestampFormatter.format(note.updatedAt, calendar: .current, now: .now))
-                    .font(.system(size: RascSurfaceMetrics.searchTimestampFontSize))
-                    .monospacedDigit()
-                    .foregroundStyle(palette.metadataText(for: colorScheme))
-                    .lineLimit(1)
+                HStack(spacing: 7) {
+                    if let metadata = HomeMeetingPresentation.metadata(for: meetingInfo[note.id]) {
+                        Text(metadata)
+                    }
+                    Text(HomeNoteTimestampFormatter.format(note.updatedAt, calendar: .current, now: .now))
+                }
+                .font(.system(size: RascSurfaceMetrics.searchTimestampFontSize))
+                .monospacedDigit()
+                .foregroundStyle(palette.metadataText(for: colorScheme))
+                .lineLimit(1)
 
                 if isSelected {
                     RascKeyboardActionHint(shortcut: "↵", title: "Open")
@@ -247,18 +260,29 @@ struct HistorySearchView: View {
     }
 
     private func resultAccessibilityLabel(for note: Note) -> String {
-        var components = [note.displayTitle]
+        var components = [HomeMeetingPresentation.title(for: note)]
         if note.isKept {
             components.append("Kept")
         }
         if note.origin == .dictation {
             components.append("Dictated")
         }
-        if let snippet = note.retrievalSnippet(matching: session.searchQuery) {
+        if let snippet = excerpt(for: note) {
             components.append(snippet)
+        }
+        if let metadata = HomeMeetingPresentation.metadata(for: meetingInfo[note.id]) {
+            components.append(metadata)
         }
         components.append(HomeNoteTimestampFormatter.format(note.updatedAt, calendar: .current, now: .now))
         return components.joined(separator: ", ")
+    }
+
+    private func excerpt(for note: Note) -> String? {
+        HomeMeetingPresentation.excerpt(
+            for: note,
+            info: meetingInfo[note.id],
+            otherwise: note.retrievalSnippet(matching: session.searchQuery)
+        )
     }
 
     private func openSelectedResult() {

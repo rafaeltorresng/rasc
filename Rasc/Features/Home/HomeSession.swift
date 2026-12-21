@@ -48,6 +48,8 @@ final class HomeSession {
     private(set) var browseGroups: [HomeBrowseGroup] = []
     private(set) var searchResults: [Note] = []
     private(set) var selectedNoteID: UUID?
+    /// Meeting durations and first lines for the loaded page and the weekly section.
+    private(set) var meetingInfo: [UUID: MeetingRowInfo] = [:]
     private(set) var isLoading = false
     private(set) var loadErrorMessage: String?
     var showsAllKept = false
@@ -197,6 +199,7 @@ final class HomeSession {
         browseGroups = []
         searchResults = []
         returnNotes = []
+        meetingInfo = [:]
         hasMoreSearchResults = false
         isLoading = false
     }
@@ -545,7 +548,9 @@ final class HomeSession {
         do {
             if query.isEmpty {
                 let notes = try await repository.fetchAllNonDeleted(scope: scope)
+                let meetings = await loadMeetingInfo(for: notes)
                 guard !Task.isCancelled, normalizedSearchQuery == query, browseView.scope == scope else { return }
+                meetingInfo = meetings
                 browseGroups = HomeLifecycleGrouping.browseGroups(
                     from: notes,
                     calendar: calendar,
@@ -560,7 +565,9 @@ final class HomeSession {
                 }
             } else {
                 let results = try await repository.search(query, limit: Self.searchResultLimit + 1, scope: scope)
+                let meetings = await loadMeetingInfo(for: Array(results.prefix(Self.searchResultLimit)))
                 guard !Task.isCancelled, normalizedSearchQuery == query, browseView.scope == scope else { return }
+                meetingInfo = meetings
                 hasMoreSearchResults = results.count > Self.searchResultLimit
                 searchResults = Array(results.prefix(Self.searchResultLimit))
                 browseGroups = []
@@ -601,10 +608,22 @@ final class HomeSession {
                 limit: HomeReturnSelection.visibleLimit
             )
             guard !Task.isCancelled else { return }
-            returnNotes = HomeReturnSelection.select(from: candidates, dismissedIDs: dismissed, now: now)
+            let selected = HomeReturnSelection.select(from: candidates, dismissedIDs: dismissed, now: now)
+            // Older meetings can be outside the search or browse page loaded above.
+            let meetings = await loadMeetingInfo(for: selected.filter { meetingInfo[$0.id] == nil })
+            guard !Task.isCancelled else { return }
+            meetingInfo.merge(meetings) { _, new in new }
+            returnNotes = selected
         } catch {
             returnNotes = []
         }
+    }
+
+    /// Optional decoration: a failure leaves rows without meeting details and never fails Home.
+    private func loadMeetingInfo(for notes: [Note]) async -> [UUID: MeetingRowInfo] {
+        let ids = notes.filter { $0.origin == .meeting }.map(\.id)
+        guard !ids.isEmpty else { return [:] }
+        return (try? await repository.fetchMeetingRowInfo(noteIDs: ids)) ?? [:]
     }
 
     private func refreshHistoryHint() {

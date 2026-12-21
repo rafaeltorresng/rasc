@@ -101,6 +101,20 @@ public struct MeetingSegment: Codable, Equatable, Identifiable, FetchableRecord,
     }
 }
 
+/// What a meeting's list row needs beyond its note: duration and the first transcript line.
+public struct MeetingRowInfo: Equatable, Sendable {
+    /// `nil` while the meeting has no recorded end.
+    public let duration: TimeInterval?
+    public let firstTrack: MeetingTrack?
+    public let firstText: String?
+
+    public init(duration: TimeInterval?, firstTrack: MeetingTrack? = nil, firstText: String? = nil) {
+        self.duration = duration
+        self.firstTrack = firstTrack
+        self.firstText = firstText
+    }
+}
+
 public enum MeetingTranscriptFormatter {
     public static func formatTimestamp(milliseconds: Int64) -> String {
         let totalSeconds = max(0, milliseconds) / 1000
