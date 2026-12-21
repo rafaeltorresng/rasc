@@ -11,6 +11,7 @@ struct MeetingHeaderView: View {
     var isSystemAudioDenied: Bool = false
     let showsSilentOthersWarning: Bool
     let remainingWarningMinutes: Int?
+    var captureWarning: MeetingCaptureWarning? = nil
     let onToggleTranscript: () -> Void
     let onStop: () -> Void
     var onOpenAudioSettings: (() -> Void)? = nil
@@ -94,8 +95,9 @@ struct MeetingHeaderView: View {
                             .foregroundStyle(palette.noteText(for: colorScheme))
                     }
                     .buttonStyle(.plain)
+                    .allowsHitTesting(captureWarning == nil)
                     .accessibilityLabel(warningCopy)
-                    .accessibilityHint("Opens Privacy & Security, Screen & System Audio Recording")
+                    .accessibilityHint(captureWarning == nil ? "Opens Privacy & Security, Screen & System Audio Recording" : "")
                 }
             }
         }
@@ -111,13 +113,11 @@ struct MeetingHeaderView: View {
     }
 
     private var activeAudioWarningCopy: String? {
-        if isSystemAudioDenied {
-            return MeetingCopy.systemAudioDeniedBanner
-        }
-        if showsSilentOthersWarning {
-            return MeetingCopy.silentOthersWarning
-        }
-        return nil
+        MeetingCopy.activeWarning(
+            capture: captureWarning,
+            isSystemAudioDenied: isSystemAudioDenied,
+            isOthersSilent: showsSilentOthersWarning
+        )
     }
 
     private var primaryStatusLabel: String {

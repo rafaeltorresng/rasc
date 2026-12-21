@@ -653,6 +653,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 self?.bootstrap.reloadHomeIfVisible()
             }
         )
+        session.isVoiceRecording = {
+            switch VoiceCapture.shared.phase {
+            case .starting, .listening, .finishing: true
+            default: false
+            }
+        }
+        session.canDiscardEmptyNote = { [weak self] noteID in
+            guard let scratchpad = self?.bootstrap.panelIfReady()?.scratchpadSession,
+                  scratchpad.currentNoteID == noteID
+            else { return true }
+            do {
+                try await scratchpad.flush()
+            } catch {
+                return false
+            }
+            return scratchpad.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        session.onEmptyNoteDiscarded = { [weak self] noteID in
+            guard let panel = self?.bootstrap.panelIfReady(),
+                  panel.scratchpadSession.currentNoteID == noteID
+            else { return true }
+            guard panel.scratchpadSession.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            else { return false }
+            await panel.abandonActiveNoteIfMatching(id: noteID)
+            return true
+        }
         meetingSession = session
         return session
     }

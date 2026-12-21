@@ -103,8 +103,8 @@ struct VoiceRecorderPreview: View {
     @State private var isHovered = false
     @StateObject private var model = NotchSurfaceModel()
 
-    private static let words = "send the revised proposal today"
-    private static let size = CGSize(width: 640, height: 190)
+    private static let words = "send the proposal today"
+    private static let size = CGSize(width: 760, height: 190)
     private static let scale: CGFloat = 0.74
 
     var body: some View {
@@ -222,7 +222,7 @@ private struct RecorderCapsuleChrome: ViewModifier {
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
-        let outline = Capsule(style: .continuous)
+        let outline = Capsule(style: .circular)
         content
             .clipShape(outline)
             .background {

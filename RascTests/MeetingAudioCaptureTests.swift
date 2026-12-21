@@ -1,4 +1,5 @@
 import CoreAudio
+import AppKit
 import Foundation
 import Testing
 @testable import Rasc
@@ -424,5 +425,57 @@ struct MeetingAudioCaptureTests {
         #expect(!triggered)
         #expect(!detector.didTriggerAlert)
         #expect(!detector.isOutputRunningWhileZero)
+    }
+
+    @Test
+    func finishedResamplerStaysSilentAtTheSameRate() throws {
+        let resampler = try MeetingPCMResampler(inputRate: 48_000)
+        let second = [Float](repeating: 0.25, count: 48_000)
+        #expect(try !resampler.convert(second).isEmpty)
+        _ = try resampler.finish()
+        // Why the sources must discard a finished converter instead of reusing it.
+        #expect((try? resampler.convert(second))?.isEmpty ?? true)
+    }
+
+    @Test
+    func microphoneKeepsResamplingAfterSameRateRestart() {
+        let output = MeetingAudioRingBuffer(capacity: 16_000 * 10, sampleRate: 16_000)
+        let source = MeetingMicSource(outputRing: output, onEvent: { _ in })
+        let second = [Float](repeating: 0.25, count: 48_000)
+        source.pushRawForTesting(second)
+        source.drainToOutputRing(finish: true)
+        _ = output.pop()
+
+        source.pushRawForTesting(second)
+        source.drainToOutputRing()
+        #expect((output.pop()?.samples.count ?? 0) > 8_000)
+    }
+
+    @Test
+    func systemTapKeepsResamplingAfterSameRateReattach() {
+        let output = MeetingAudioRingBuffer(capacity: 16_000 * 10, sampleRate: 16_000)
+        let source = MeetingSystemSource(outputRing: output, onEvent: { _ in })
+        let second = [Float](repeating: 0.25, count: 48_000)
+        source.pushRawForTesting(second)
+        source.drainToOutputRing(finish: true)
+        _ = output.pop()
+
+        source.pushRawForTesting(second)
+        source.drainToOutputRing()
+        #expect((output.pop()?.samples.count ?? 0) > 8_000)
+    }
+
+    @Test
+    func onlySystemSleepEndsAMeeting() {
+        #expect(MeetingAudioCapture.sleepNotification == NSWorkspace.willSleepNotification)
+    }
+
+    @Test
+    func silentTapAlertClearsOnFirstRealAudio() {
+        var detector = MeetingSilentTapDetector(alertThresholdSeconds: 1)
+        let alerted = detector.observe(isSilent: true, durationSeconds: 2, isOutputRunningSomewhere: true)
+        #expect(alerted)
+        detector.observe(isSilent: false, durationSeconds: 0.1, isOutputRunningSomewhere: true)
+        #expect(!detector.didTriggerAlert)
     }
 }

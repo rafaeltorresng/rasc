@@ -242,8 +242,10 @@ actor MeetingTranscriber {
         return emissions
     }
 
-    /// Releases the ASR model and clears retained reference audio immediately under memory pressure.
+    /// Releases retained audio and the model under memory pressure. An active meeting keeps all of
+    /// it: resetting would lose queued speech, restart timestamps at 0:00 and drop the model hold.
     func handleMemoryPressure() async {
+        guard !isStarted else { return }
         echoGuard.releaseAudioBuffer()
         youSegmenter.reset()
         othersSegmenter.reset()

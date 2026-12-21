@@ -35,6 +35,7 @@ struct MeetingSilentTapDetector: Sendable, Equatable {
             hasSeenNonZeroBuffer = true
             continuousSilentSeconds = 0
             isOutputRunningWhileZero = false
+            didTriggerAlert = false
             return false
         }
 

@@ -42,6 +42,7 @@ struct ScratchpadView: View {
                     isSystemAudioDenied: meeting.isSystemAudioDenied,
                     showsSilentOthersWarning: meeting.showsSilentOthersWarning,
                     remainingWarningMinutes: meeting.remainingWarningMinutes,
+                    captureWarning: meeting.captureWarning,
                     onToggleTranscript: { isMeetingTranscriptOpen.toggle() },
                     onStop: {
                         isMeetingTranscriptOpen = false

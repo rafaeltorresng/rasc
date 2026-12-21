@@ -285,6 +285,13 @@ final class MeetingMicSource: @unchecked Sendable {
         }
     }
 
+    #if DEBUG
+    /// Queues raw audio as the input tap would, without opening the microphone.
+    func pushRawForTesting(_ samples: [Float]) {
+        ringState.withLock { $0.rawRing }.push(samples, hostTimeNs: MeetingHostTimeClock.nowNs())
+    }
+    #endif
+
     func drainToOutputRing(finish: Bool = false) {
         drainLock.withLock {
             let (rawRing, currentRate) = ringState.withLock { ($0.rawRing, $0.rawSampleRate) }
@@ -306,6 +313,9 @@ final class MeetingMicSource: @unchecked Sendable {
                 if let tail = try? activeResampler.finish(), !tail.isEmpty {
                     outputRing.push(tail, hostTimeNs: MeetingHostTimeClock.nowNs())
                 }
+                // End-of-stream is terminal for the converter: the next drain needs a new one,
+                // even when the next device runs at the same sample rate.
+                resampler = nil
             }
         }
     }
@@ -615,6 +625,13 @@ final class MeetingSystemSource: @unchecked Sendable {
         }
     }
 
+    #if DEBUG
+    /// Queues raw audio as the IOProc would, without creating a process tap.
+    func pushRawForTesting(_ samples: [Float]) {
+        ioState.withLock { $0.rawRing }.push(samples, hostTimeNs: MeetingHostTimeClock.nowNs())
+    }
+    #endif
+
     func drainToOutputRing(finish: Bool = false) {
         drainLock.withLock {
             let drained = ioState.withLock { state -> (
@@ -711,6 +728,9 @@ final class MeetingSystemSource: @unchecked Sendable {
                 if let tail = try? activeResampler.finish(), !tail.isEmpty {
                     outputRing.push(tail, hostTimeNs: MeetingHostTimeClock.nowNs())
                 }
+                // End-of-stream is terminal for the converter: the next drain needs a new one,
+                // even when the next device runs at the same sample rate.
+                resampler = nil
             }
         }
     }
@@ -1005,6 +1025,8 @@ private struct UncheckedSendableBox<T>: @unchecked Sendable {
 /// Core Audio process tap). Zero audio is ever written to disk.
 final class MeetingAudioCapture: @unchecked Sendable {
     static let outputSampleRate: Double = 16_000
+    /// System sleep (including lid close) ends a meeting; the display turning off does not.
+    static let sleepNotification = NSWorkspace.willSleepNotification
     static let outputRingCapacityFrames: Int = 16_000 * 30 // ~1.92 MB per track
 
     private struct CoordinatorState: Sendable {
@@ -1072,14 +1094,7 @@ final class MeetingAudioCapture: @unchecked Sendable {
 
         let center = NSWorkspace.shared.notificationCenter
         let willSleep = UncheckedSendableBox(value: center.addObserver(
-            forName: NSWorkspace.willSleepNotification,
-            object: nil,
-            queue: nil
-        ) { [weak self] _ in
-            self?.emitSleepOnce()
-        })
-        let screensSleep = UncheckedSendableBox(value: center.addObserver(
-            forName: NSWorkspace.screensDidSleepNotification,
+            forName: Self.sleepNotification,
             object: nil,
             queue: nil
         ) { [weak self] _ in
@@ -1093,7 +1108,7 @@ final class MeetingAudioCapture: @unchecked Sendable {
             s.systemSource = system
             s.micOutputRing = micRing
             s.systemOutputRing = systemRing
-            s.sleepObservers = [willSleep, screensSleep]
+            s.sleepObservers = [willSleep]
         }
     }
 

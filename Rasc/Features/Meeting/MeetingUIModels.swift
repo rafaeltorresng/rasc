@@ -73,6 +73,23 @@ enum MeetingCopy {
     static let finishingStatus = "Saving…"
     static let stopButtonTitle = "Stop"
 
+    static let microphoneLostWarning = "Your microphone stopped. Check your audio input."
+    static let systemAudioLostWarning = "This Mac's audio stopped. Others aren't being recorded."
+
+    /// The one warning worth showing. A lost source outranks a permission hint.
+    static func activeWarning(
+        capture: MeetingCaptureWarning?,
+        isSystemAudioDenied: Bool,
+        isOthersSilent: Bool
+    ) -> String? {
+        switch capture {
+        case .microphoneLost: microphoneLostWarning
+        case .systemAudioLost: systemAudioLostWarning
+        case nil where isSystemAudioDenied: systemAudioDeniedBanner
+        case nil: isOthersSilent ? silentOthersWarning : nil
+        }
+    }
+
     static func remainingWarning(minutes: Int) -> String {
         let clamped = max(1, minutes)
         return "\(clamped) min left"
@@ -105,6 +122,8 @@ enum MeetingCopy {
         silentOthersWarning,
         transcriptEmptyState,
         shapeNeedsNewerSystem,
+        microphoneLostWarning,
+        systemAudioLostWarning,
         transcriptNoLiveLineYet,
         transcriptInsertQuoteHint,
         transcriptCopy,
@@ -325,6 +344,12 @@ enum MeetingHeaderFormatting {
     }
 }
 
+/// A capture source that could not be restarted after a device change.
+enum MeetingCaptureWarning: Equatable, Sendable {
+    case microphoneLost
+    case systemAudioLost
+}
+
 /// Contract that W1–W3's live `MeetingSession` will conform to when swapped into `AppDelegate`.
 ///
 /// Swap point:
@@ -343,6 +368,7 @@ protocol MeetingSessionControlling: AnyObject {
     var showsSilentOthersWarning: Bool { get }
     var remainingWarningMinutes: Int? { get }
     var activeNoteID: UUID? { get }
+    var captureWarning: MeetingCaptureWarning? { get }
 
     func requestStart()
     func confirmFirstRunConsent()
@@ -350,6 +376,10 @@ protocol MeetingSessionControlling: AnyObject {
     func dismissFailure()
     func refreshPermissions()
     func stop()
+}
+
+extension MeetingSessionControlling {
+    var captureWarning: MeetingCaptureWarning? { nil }
 }
 
 /// Documentation stub for the optional global shortcut in Settings → Voice.
