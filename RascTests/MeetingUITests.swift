@@ -349,6 +349,38 @@ struct MeetingUITests {
     }
 
     @Test
+    @MainActor
+    func recorderPreferencesPersistAndStartAtTheBottom() {
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let first = VoiceCapture(preferences: defaults, presentWindows: false)
+        #expect(first.recorderPosition == .bottom)
+        #expect(first.recorderStyle == .full)
+        #expect(first.recorderShowsWords)
+
+        first.setRecorderPosition(.top)
+        first.setRecorderStyle(.minimal)
+        first.setRecorderShowsWords(false)
+        let second = VoiceCapture(preferences: defaults, presentWindows: false)
+        #expect(second.recorderPosition == .top)
+        #expect(second.recorderStyle == .minimal)
+        #expect(!second.recorderShowsWords)
+    }
+
+    @Test
+    @MainActor
+    func dismissingAFailedStartReturnsToIdleOnlyFromFailure() {
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let failed = StubMeetingSessionController(defaults: defaults, state: .failed("No model"))
+        failed.dismissFailure()
+        #expect(failed.state == .idle)
+        let recording = StubMeetingSessionController(defaults: defaults, state: .recording)
+        recording.dismissFailure()
+        #expect(recording.state == .recording)
+    }
+
+    @Test
     func aLostSourceOutranksPermissionHints() {
         #expect(MeetingCopy.activeWarning(capture: .microphoneLost, isSystemAudioDenied: true, isOthersSilent: true) == MeetingCopy.microphoneLostWarning)
         #expect(MeetingCopy.activeWarning(capture: nil, isSystemAudioDenied: true, isOthersSilent: true) == MeetingCopy.systemAudioDeniedBanner)

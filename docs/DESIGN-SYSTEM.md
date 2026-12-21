@@ -413,6 +413,19 @@ Never remove feedback entirely.
 
 ---
 
+# Drawn ink (current signature element)
+
+Rasc draws what it hears and what it did, in graphite ink, never as meters, dots or system icons.
+
+- **Voice** is a tapered ribbon with a faint echo (`RascInkLine`). It moves only with sound and lies still in silence. In a meeting, You and Others are two lines with a different hand.
+- **Work in progress** is an unfinished stroke settling into a line (`RascDrawnMark`).
+- **Results and controls** are drawn glyphs: check, alert, cross, stop (`RascInkGlyph`). A check draws itself once.
+- **Ink follows the surface:** graphite on paper, paper on dark, white on the black notch. Copper stays with Keep and Kept.
+- Under Reduce Motion the ink is still, and its density follows the voice.
+- One drawn element per surface. Do not use ink as decoration around text.
+
+---
+
 # 13. Signature element: Shaping Orb
 
 > Historical concept, not current interface guidance; the Orb was removed and these motions or web proposals are not approved implementation requirements.

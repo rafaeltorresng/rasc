@@ -108,16 +108,14 @@ struct VoiceRecorderPreview: View {
     private static let scale: CGFloat = 0.74
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(palette.subtleFill(for: scheme))
-            screen
-                .frame(width: Self.size.width, height: Self.size.height)
-                .scaleEffect(Self.scale)
-                .frame(width: Self.size.width * Self.scale, height: Self.size.height * Self.scale)
-        }
-        .frame(height: Self.size.height * Self.scale)
-        .frame(maxWidth: .infinity)
+        Rectangle()
+            .fill(palette.subtleFill(for: scheme))
+            .frame(height: Self.size.height * Self.scale)
+            .overlay {
+                screen
+                    .frame(width: Self.size.width, height: Self.size.height)
+                    .scaleEffect(Self.scale)
+            }
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 8, style: .continuous)

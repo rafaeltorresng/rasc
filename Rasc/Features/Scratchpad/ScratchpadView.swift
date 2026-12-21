@@ -450,6 +450,7 @@ struct ScratchpadView: View {
                             onInsertQuote: liveQuoteAction
                         )
                         .frame(width: drawerWidth)
+                        .padding(.top, -RascSurfaceLayout.scratchpadChromeToBodyGap)
                     }
                 } else {
                     VStack(spacing: 0) {
@@ -458,6 +459,7 @@ struct ScratchpadView: View {
                             layoutStyle: .stacked,
                             onInsertQuote: liveQuoteAction
                         )
+                        .padding(.top, -RascSurfaceLayout.scratchpadChromeToBodyGap)
                         surfaceBodyContent
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     }

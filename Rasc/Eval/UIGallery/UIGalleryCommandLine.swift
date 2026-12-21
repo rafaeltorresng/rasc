@@ -162,7 +162,12 @@ enum UIGallery {
             let capture = VoiceCapture(
                 preferences: defaults,
                 supported: true,
-                input: .init(authorization: { .authorized }, requestAccess: { true }, start: { _, _ in MicBuffer(rate: 16_000) }, stop: { _ in }),
+                input: .init(authorization: { .authorized }, requestAccess: { true }, start: { _, _ in
+                    let buffer = MicBuffer(rate: 16_000)
+                    let tone = (0..<16_000).map { Float(sin(Double($0) * 0.09)) * 0.2 }
+                    tone.withUnsafeBufferPointer { buffer.append($0) }
+                    return buffer
+                }, stop: { _ in }),
                 presentWindows: false,
                 speech: .init(assetsAvailable: { true }, prepare: {}, transcribe: { _, _ in "" }, release: {})
             )
@@ -170,7 +175,8 @@ enum UIGallery {
             capture.connect(repository: repository)
             capture.setRecorderStyle(style)
             capture.activate(intent: .dictate)
-            for _ in 0..<200 where capture.phase != .listening { try await Task.sleep(for: .milliseconds(10)) }
+            for _ in 0..<800 where capture.phase != .listening { try await Task.sleep(for: .milliseconds(10)) }
+            if capture.phase != .listening { print("voice phase stayed at \(capture.phase)") }
             capture.inputLevel.update(0.085)
             for scheme in [ColorScheme.light, .dark] {
                 try render(VoiceStatusView(capture: capture), size: CGSize(width: 472, height: 78), scheme: scheme, to: directory.appending(path: "voice-\(style)-\(scheme == .dark ? "dark" : "light").png"))

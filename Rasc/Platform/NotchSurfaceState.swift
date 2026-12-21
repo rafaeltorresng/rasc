@@ -55,6 +55,8 @@ struct NotchSurfaceActions {
 /// Equatable display model for Voice to Scratchpad, Dictate, and Meeting Notes transient states.
 enum NotchSurfaceDisplayState: Equatable, Sendable {
     case idle
+    /// The microphone is not open yet. The clock appears only once it is.
+    case preparing(statusLabel: String)
     case listening(
         modeLabel: String,
         elapsedSeconds: Int,
@@ -181,6 +183,8 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         switch self {
         case .idle:
             return .idle
+        case .preparing:
+            return .listening
         case .listening:
             return visibleLiveText != nil ? .listeningWithLiveText : .listening
         case .transcribing:
@@ -202,7 +206,7 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return ""
         case let .listening(modeLabel, _, _, _, isSecureInput, _):
             return isSecureInput ? "\(modeLabel), secure input active" : modeLabel
-        case let .transcribing(_, statusLabel):
+        case let .preparing(statusLabel), let .transcribing(_, statusLabel):
             return statusLabel
         case let .confirmation(label):
             return label
@@ -217,7 +221,7 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
 
     var accessibilityValue: String {
         switch self {
-        case .idle:
+        case .idle, .preparing:
             return ""
         case let .listening(_, elapsedSeconds, _, _, isSecureInput, warningSeconds):
             let duration = if let warningSeconds {
@@ -446,7 +450,7 @@ enum NotchSurfaceVoiceMapper {
         case .checking where awaitingMicrophonePermission:
             return .error(message: title, actionTitle: nil)
         case .checking, .starting:
-            return .transcribing(elapsedSeconds: 0, statusLabel: title)
+            return .preparing(statusLabel: title)
         case .listening:
             let rawLive = livePartial.trimmingCharacters(in: .whitespacesAndNewlines)
             return .listening(

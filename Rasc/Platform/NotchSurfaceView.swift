@@ -65,6 +65,9 @@ struct NotchSurfaceView: View {
         let primary, secondary, metadata, ghost, control, controlHover, prominent, prominentLabel: Color
     }
 
+    /// What leaves goes at once and what arrives fades in, so two labels never overlap.
+    private static let swap = AnyTransition.asymmetric(insertion: .opacity, removal: .identity)
+
     private var isNotch: Bool { model.layout.mode == .notch }
 
     private var inks: Inks {
@@ -197,13 +200,16 @@ struct NotchSurfaceView: View {
         case let .listening(_, _, level, _, _, _):
             RascInkLine(level: level, ink: inks.primary, ghost: inks.ghost)
                 .frame(width: 42, height: 20)
-                .transition(.opacity)
+                .transition(Self.swap)
+        case .preparing:
+            RascDrawnMark(phase: .preparing, pointSize: 20, inkColor: inks.primary)
+                .transition(Self.swap)
         case .transcribing:
-            RascDrawnMark(phase: .shaping, pointSize: 30, inkColor: inks.primary)
-                .transition(.opacity)
+            RascDrawnMark(phase: .shaping, pointSize: 44, inkColor: inks.primary, strokeScale: 0.5)
+                .transition(Self.swap)
         case .confirmation:
             RascInkGlyph(kind: .check, ink: inks.primary, size: 15, drawsOn: true)
-                .transition(.opacity)
+                .transition(Self.swap)
         case let .meetingCompact(_, you, others, warning):
             openTarget { meetingLines(you: you, others: others, showsWarning: warning) }
         case let .meetingExpanded(_, you, others, _, _, warning):
@@ -227,12 +233,15 @@ struct NotchSurfaceView: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(inks.secondary)
                 .lineLimit(1)
+                .contentTransition(.identity)
+                .transition(Self.swap)
                 .accessibilityHidden(true)
         case let .confirmation(label):
             let text = Text(label)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(inks.primary)
                 .lineLimit(1)
+                .transition(Self.swap)
             if let onTapBody = model.actions.onTapBody {
                 Button(action: onTapBody) { text.contentShape(Rectangle()) }
                     .buttonStyle(.plain)
@@ -243,7 +252,7 @@ struct NotchSurfaceView: View {
             }
         case let .meetingCompact(elapsed, _, _, _), let .meetingExpanded(elapsed, _, _, _, _, _):
             openTarget { clock(NotchSurfaceDisplayState.formattedElapsed(elapsed), ink: inks.metadata) }
-        case .error, .idle:
+        case .error, .idle, .preparing:
             EmptyView()
         }
     }
@@ -254,6 +263,8 @@ struct NotchSurfaceView: View {
             .monospacedDigit()
             .foregroundStyle(ink)
             .lineLimit(1)
+            .contentTransition(.identity)
+            .transition(Self.swap)
             .accessibilityHidden(true)
     }
 

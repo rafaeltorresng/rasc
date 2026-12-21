@@ -35,6 +35,8 @@ struct RascDrawnMark: View {
     var pointSize: CGFloat = RascSurfaceLayout.orbSize
     /// Overrides the palette ink on surfaces that are not paper, such as the notch.
     var inkColor: Color?
+    /// Thins the settling stroke when the mark is drawn larger than its 20 pt design size.
+    var strokeScale: CGFloat = 1
 
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
@@ -166,7 +168,7 @@ struct RascDrawnMark: View {
         context.stroke(
             guide,
             with: .color(ghost.opacity(0.20)),
-            style: StrokeStyle(lineWidth: 1.0, lineCap: .round)
+            style: StrokeStyle(lineWidth: 1.0 * strokeScale, lineCap: .round)
         )
 
         let fullPath = settlingWavePath(phase: drift, baseY: baseY)
@@ -175,7 +177,7 @@ struct RascDrawnMark: View {
         context.stroke(
             fullPath,
             with: .color(ghost.opacity(0.32)),
-            style: StrokeStyle(lineWidth: 1.1, lineCap: .round, lineJoin: .round)
+            style: StrokeStyle(lineWidth: 1.1 * strokeScale, lineCap: .round, lineJoin: .round)
         )
 
         if reduceMotion {
@@ -183,10 +185,10 @@ struct RascDrawnMark: View {
             context.stroke(
                 settled,
                 with: .color(ink),
-                style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)
+                style: StrokeStyle(lineWidth: 1.6 * strokeScale, lineCap: .round, lineJoin: .round)
             )
             let tip = settlingPoint(at: 0.92, phase: drift, baseY: baseY)
-            drawInkTip(at: tip, radius: 1.15, in: &context, color: ink)
+            drawInkTip(at: tip, radius: 1.15 * strokeScale, in: &context, color: ink)
         } else {
             // Smooth easeInOut write-then-release stroke
             let cycle = (t * 0.62).truncatingRemainder(dividingBy: 1.0)
@@ -199,11 +201,11 @@ struct RascDrawnMark: View {
             context.stroke(
                 active,
                 with: .color(ink),
-                style: StrokeStyle(lineWidth: 1.65, lineCap: .round, lineJoin: .round)
+                style: StrokeStyle(lineWidth: 1.65 * strokeScale, lineCap: .round, lineJoin: .round)
             )
 
             let tip = settlingPoint(at: toTrim, phase: drift, baseY: baseY)
-            drawInkTip(at: tip, radius: 1.18, in: &context, color: ink)
+            drawInkTip(at: tip, radius: 1.18 * strokeScale, in: &context, color: ink)
         }
     }
 
@@ -404,8 +406,6 @@ struct RascDrawnVignette: View {
 
         let bead = CGRect(x: 118.5 - 2.1, y: 14.5 - 2.1, width: 4.2, height: 4.2)
         context.fill(Path(ellipseIn: bead), with: .color(ink.opacity(0.72)))
-        ghostPath = Path()
-        _ = ghostPath
     }
 
     private func drawVoiceWaves(in context: inout GraphicsContext, ink: Color, ghost: Color) {

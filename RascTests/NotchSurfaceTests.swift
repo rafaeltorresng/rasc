@@ -333,6 +333,9 @@ struct NotchSurfaceStateTests {
         }
 
         #expect(map(.idle).isIdle)
+        // No clock before the microphone is open.
+        #expect(map(.starting) == .preparing(statusLabel: "Getting ready…"))
+        #expect(map(.starting).layoutKind == .listening)
         #expect(map(.transcribing).layoutKind == .transcribing)
         #expect(map(.ready) == .confirmation(label: "Thought saved"))
         #expect(map(.inserted) == .confirmation(label: "Inserted"))

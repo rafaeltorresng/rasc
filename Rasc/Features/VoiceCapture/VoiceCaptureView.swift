@@ -619,9 +619,9 @@ struct VoiceStatusView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
 
-    /// Minimal shows only ink and time while recording, until the pointer rests on it.
+    /// Minimal shows only ink and time from start to transcript, until the pointer rests on it.
     private var isCollapsed: Bool {
-        capture.recorderStyle == .minimal && capture.phase == .listening && !showsConfirmation && !isHovered
+        capture.recorderStyle == .minimal && isDrawnActive && !capture.awaitingMicrophonePermission && !isHovered
     }
 
     private var showsConfirmation: Bool {
@@ -684,7 +684,7 @@ struct VoiceStatusView: View {
                 .layoutPriority(1)
         }
         .padding(.leading, 14)
-        .padding(.trailing, isCollapsed ? 16 : 10)
+        .padding(.trailing, isCollapsed ? 14 : 10)
         .frame(minWidth: isCollapsed ? nil : 288, maxWidth: isCollapsed ? nil : 440)
         .frame(height: isCollapsed ? 40 : 48)
         .fixedSize(horizontal: true, vertical: false)
@@ -842,8 +842,10 @@ struct VoiceStatusView: View {
                 action(issue == .persistence ? "Discard capture" : "Dismiss", icon: .cross) { capture.cancel() }
                     .id("voice-hud-close")
             case .checking, .starting, .finishing, .waitingForModel, .transcribing:
-                action("Cancel recording", icon: .cross) { capture.requestCancel(fromEscape: false) }
-                    .id("voice-hud-close")
+                if !isCollapsed {
+                    action("Cancel recording", icon: .cross) { capture.requestCancel(fromEscape: false) }
+                        .id("voice-hud-close")
+                }
             case .copied, .inserted, .insertedAndCopied:
                 action("Dismiss", icon: .cross) { capture.cancel() }
                     .id("voice-hud-close")
