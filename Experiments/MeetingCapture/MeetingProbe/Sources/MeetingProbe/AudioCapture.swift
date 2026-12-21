@@ -463,6 +463,15 @@ final class SystemSource: @unchecked Sendable {
     private var resampler: PCMResampler16k?
     private var mixScratch: [Float] = []
     private var rawSampleRate: Double = 48_000
+    /// Channels in the tap's own stream; the aggregate can also carry the output device's input streams.
+    private var tapChannelCount: Int = 2
+    /// The rate the IOProc actually delivers, measured from host time in 2 s windows. Headsets switch rate
+    /// when a call opens their microphone (48 → 24/16 kHz), and nominal rates can disagree with the tap.
+    private var rateWindowStartNs: UInt64 = 0
+    private var rateWindowFrames: Int = 0
+    private var rateMismatchWindows = 0
+    private(set) var measuredSampleRate: Double = 0
+    private var pendingRateNotice: (from: Double, to: Double)?
     private var pendingZeroBuffers: UInt64 = 0
     private var pendingSilentDurationSeconds: Double = 0
     private var pendingTotalBuffers: UInt64 = 0
@@ -514,6 +523,11 @@ final class SystemSource: @unchecked Sendable {
                 pendingTotalBuffers = 0
                 pendingTotalDurationSeconds = 0
                 return (rawRing, resampler, obs)
+            }
+
+            if let notice = takeRateNotice() {
+                fputs("System audio rate changed: \(Int(notice.from)) → \(Int(notice.to)) Hz (measured).\n", stderr)
+                onWarning("system_rate_changed")
             }
 
             // Update SilentTapDetector off the real-time IOProc thread.
@@ -610,7 +624,9 @@ final class SystemSource: @unchecked Sendable {
         }
         tapID = createdTapID
 
-        let tapFormatRate = CoreAudioHelpers.tapFormat(for: createdTapID)?.mSampleRate
+        let tapFormat = CoreAudioHelpers.tapFormat(for: createdTapID)
+        let tapFormatRate = tapFormat?.mSampleRate
+        tapChannelCount = max(1, Int(tapFormat?.mChannelsPerFrame ?? 2))
 
         guard let outputDeviceID = CoreAudioHelpers.defaultDeviceID(output: true),
               let outputUID = CoreAudioHelpers.deviceUID(for: outputDeviceID) else {
@@ -652,6 +668,10 @@ final class SystemSource: @unchecked Sendable {
         let fallbackRate = (tapFormatRate.flatMap { $0.isFinite && (8_000...192_000).contains($0) ? $0 : nil }) ?? 48_000
         let sampleRate = nominalRate ?? fallbackRate
         rawSampleRate = sampleRate
+        rateWindowStartNs = 0
+        rateWindowFrames = 0
+        rateMismatchWindows = 0
+        fputs("System audio: tap \(Int(tapFormatRate ?? 0)) Hz, aggregate \(Int(nominalRate ?? 0)) Hz, \(tapChannelCount) ch; using \(Int(sampleRate)) Hz until measured.\n", stderr)
 
         let newRing = AudioRingBuffer(capacity: Int(sampleRate * 15), sampleRate: sampleRate)
         let newResampler = try PCMResampler16k(inputRate: sampleRate, maxBlockFrames: 16_384)
@@ -696,21 +716,23 @@ final class SystemSource: @unchecked Sendable {
             hostNs = HostTimeClock.nowNs()
         }
 
-        let sampleRate = rawSampleRate
-        let firstBuffer = bufferList[0]
-        guard let firstData = firstBuffer.mData, firstBuffer.mDataByteSize > 0 else { return }
-
-        let totalFloatsInFirst = Int(firstBuffer.mDataByteSize) / MemoryLayout<Float>.size
-        let frameCount: Int
-        let interleavedChannels: Int
-        if bufferList.count > 1 {
-            // Non-interleaved: one buffer per channel.
-            frameCount = totalFloatsInFirst
-            interleavedChannels = 1
-        } else {
-            interleavedChannels = max(1, Int(firstBuffer.mNumberChannels))
-            frameCount = totalFloatsInFirst / interleavedChannels
+        // Use only the tap's stream: it comes last in the aggregate. Earlier buffers can be the
+        // output device's own inputs (a headset microphone), which must not be mixed into Others.
+        let tapChannels = tapChannelCount
+        var sources: [(ptr: UnsafeMutableRawPointer, channels: Int, frames: Int)] = []
+        if let last = bufferList.last, let data = last.mData, Int(last.mNumberChannels) == tapChannels || bufferList.count == 1 {
+            let ch = max(1, Int(last.mNumberChannels))
+            sources = [(data, ch, Int(last.mDataByteSize) / MemoryLayout<Float>.size / ch)]
+        } else if bufferList.count >= tapChannels {
+            for index in (bufferList.count - tapChannels)..<bufferList.count {
+                let buffer = bufferList[index]
+                guard let data = buffer.mData else { continue }
+                let ch = max(1, Int(buffer.mNumberChannels))
+                sources.append((data, ch, Int(buffer.mDataByteSize) / MemoryLayout<Float>.size / ch))
+            }
         }
+        guard !sources.isEmpty else { return }
+        let frameCount = sources.map(\.frames).min() ?? 0
         guard frameCount > 0 else { return }
 
         ringLock.withLock {
@@ -721,37 +743,23 @@ final class SystemSource: @unchecked Sendable {
 
             mixScratch.withUnsafeMutableBufferPointer { dst in
                 guard let dstBase = dst.baseAddress else { return }
-                if bufferList.count > 1 {
-                    let channels = bufferList.count
-                    let inv = 1.0 / Float(channels)
-                    vDSP_vclr(dstBase, 1, vDSP_Length(frameCount))
-                    for ch in 0..<channels {
-                        guard let ptr = bufferList[ch].mData else { continue }
-                        let count = min(frameCount, Int(bufferList[ch].mDataByteSize) / MemoryLayout<Float>.size)
-                        guard count > 0 else { continue }
-                        vDSP_vadd(dstBase, 1, ptr.assumingMemoryBound(to: Float.self), 1, dstBase, 1, vDSP_Length(count))
+                vDSP_vclr(dstBase, 1, vDSP_Length(frameCount))
+                var channelTotal = 0
+                for source in sources {
+                    let src = source.ptr.assumingMemoryBound(to: Float.self)
+                    for ch in 0..<source.channels {
+                        vDSP_vadd(dstBase, 1, src.advanced(by: ch), vDSP_Stride(source.channels), dstBase, 1, vDSP_Length(frameCount))
                     }
-                    var scale = inv
-                    vDSP_vsmul(dstBase, 1, &scale, dstBase, 1, vDSP_Length(frameCount))
-                } else if interleavedChannels == 1 {
-                    let src = firstData.assumingMemoryBound(to: Float.self)
-                    dstBase.update(from: src, count: frameCount)
-                } else {
-                    let src = firstData.assumingMemoryBound(to: Float.self)
-                    let inv = 1.0 / Float(interleavedChannels)
-                    for i in 0..<frameCount {
-                        var sum: Float = 0
-                        let base = i * interleavedChannels
-                        for ch in 0..<interleavedChannels {
-                            sum += src[base + ch]
-                        }
-                        dstBase[i] = sum * inv
-                    }
+                    channelTotal += source.channels
                 }
+                var scale = 1.0 / Float(max(1, channelTotal))
+                vDSP_vsmul(dstBase, 1, &scale, dstBase, 1, vDSP_Length(frameCount))
                 vDSP_maxmgv(dstBase, 1, &maxAbs, vDSP_Length(frameCount))
                 rawRing.push(UnsafeBufferPointer(start: dstBase, count: frameCount), hostTimeNs: hostNs)
             }
 
+            measureRateLocked(frames: frameCount, hostNs: hostNs)
+            let sampleRate = rawSampleRate
             let isSilent = !maxAbs.isFinite || maxAbs < 1e-6
             let duration = Double(frameCount) / max(1.0, sampleRate)
             pendingTotalBuffers &+= 1
@@ -762,6 +770,33 @@ final class SystemSource: @unchecked Sendable {
             }
             lastBufferWasSilent = isSilent
         }
+    }
+
+    /// Called under `ringLock`. Snaps the measured rate to a standard one; after two windows in a row
+    /// that disagree with the rate in use, switches the resampler.
+    private func measureRateLocked(frames: Int, hostNs: UInt64) {
+        if rateWindowStartNs == 0 { rateWindowStartNs = hostNs; rateWindowFrames = 0; return }
+        rateWindowFrames += frames
+        let elapsed = Double(hostNs &- rateWindowStartNs) / 1e9
+        guard elapsed >= 2 else { return }
+        let measured = Double(rateWindowFrames) / elapsed
+        rateWindowStartNs = hostNs
+        rateWindowFrames = 0
+        let standard: [Double] = [8_000, 11_025, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000, 88_200, 96_000]
+        guard let snapped = standard.min(by: { abs($0 - measured) < abs($1 - measured) }),
+              abs(snapped - measured) / snapped < 0.05 else { return }
+        measuredSampleRate = snapped
+        guard abs(snapped - rawSampleRate) / rawSampleRate > 0.03 else { rateMismatchWindows = 0; return }
+        rateMismatchWindows += 1
+        guard rateMismatchWindows >= 2, let newResampler = try? PCMResampler16k(inputRate: snapped, maxBlockFrames: 16_384) else { return }
+        pendingRateNotice = (rawSampleRate, snapped)
+        rawSampleRate = snapped
+        resampler = newResampler
+        rateMismatchWindows = 0
+    }
+
+    func takeRateNotice() -> (from: Double, to: Double)? {
+        ringLock.withLock { defer { pendingRateNotice = nil }; return pendingRateNotice }
     }
 
     private func tearDownTapLocked() {
