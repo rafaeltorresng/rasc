@@ -368,25 +368,32 @@ struct MeetingTranscriptionTests {
     }
 
     @Test
-    func memoryPressureAndSleepReleaseDecoderAndAudioBuffers() async throws {
+    func memoryPressureKeepsAnActiveMeetingAndSleepReleasesIt() async throws {
         let decoder = FakeDecoder { _, _, _ in "hello" }
         let transcriber = MeetingTranscriber(
             decoder: decoder,
             dictionaryLookupProvider: Self.fixedDictionary(["hello"])
         )
         try await transcriber.start()
-        await transcriber.recordOthersReferenceAudio(Self.speechLikeWave(durationMs: 2_000, amplitude: 0.3, seed: 1), startMs: 0)
-        #expect(await transcriber.echoReferenceSampleCount > 0)
+        await transcriber.pushAudio(
+            Self.speechLikeWave(durationMs: 2_000, amplitude: 0.3, seed: 1),
+            track: .others,
+            enqueuedAtMs: 0
+        )
+        let references = await transcriber.echoReferenceSampleCount
+        let buffered = await transcriber.bufferedSegmenterSampleCount
+        let pending = await transcriber.pendingSegmentCount
+        #expect(buffered + pending > 0)
 
         await transcriber.handleMemoryPressure()
-        #expect(await transcriber.echoReferenceSampleCount == 0)
-        #expect(await transcriber.bufferedSegmenterSampleCount == 0)
-        #expect(await decoder.snapshot().releases == 1)
+        #expect(await transcriber.echoReferenceSampleCount == references)
+        #expect(await transcriber.bufferedSegmenterSampleCount == buffered)
+        #expect(await transcriber.pendingSegmentCount == pending)
+        #expect(await decoder.snapshot().releases == 0)
 
-        await transcriber.recordOthersReferenceAudio(Self.speechLikeWave(durationMs: 1_500, amplitude: 0.3, seed: 2), startMs: 3_000)
         await transcriber.handleSystemSleep()
         #expect(await transcriber.echoReferenceSampleCount == 0)
-        #expect(await decoder.snapshot().releases == 2)
+        #expect(await decoder.snapshot().releases == 1)
     }
 
     // MARK: - Cleanup Pipeline (Sanitizer + Custom Words + Developer Vocabulary)
