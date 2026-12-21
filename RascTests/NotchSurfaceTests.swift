@@ -106,6 +106,8 @@ struct NotchSurfaceGeometryTests {
             .transcribing,
             .confirmation,
             .error,
+            .meetingCompact,
+            .meetingExpanded,
         ]
         let notch = NotchSurfaceGeometry.notchRect(for: Self.notchedMacBook)
 
@@ -120,7 +122,7 @@ struct NotchSurfaceGeometryTests {
             #expect(layout.notchBandHeight == notch.height)
             #expect(layout.panelRect.width == layout.leftWingWidth + notch.width + layout.rightWingWidth + 2 * layout.topEarWidth)
 
-            let expectedExpanded = (kind == .listeningWithLiveText || kind == .error)
+            let expectedExpanded = (kind == .listeningWithLiveText || kind == .error || kind == .meetingExpanded)
             #expect(layout.isExpandedBelowNotch == expectedExpanded)
             if expectedExpanded {
                 #expect(layout.panelRect.height > notch.height)
@@ -406,6 +408,61 @@ struct NotchSurfaceStateTests {
         #expect(!NotchSurfaceHitTesting.shouldIgnoreMouseEvents(
             displayState: .confirmation(label: "Thought saved"),
             actions: withBodyTap
+        ))
+
+        let meetingCompact = NotchSurfacePresentation.meetingCompact(
+            elapsed: 724,
+            isMutedOrSilentWarning: false,
+            onOpenNote: {},
+            onStop: {}
+        ).extract()
+        #expect(!NotchSurfaceHitTesting.shouldIgnoreMouseEvents(
+            displayState: meetingCompact.displayState,
+            actions: meetingCompact.actions
+        ))
+
+        let meetingExpanded = NotchSurfacePresentation.meetingExpanded(
+            elapsed: 724,
+            lastSpeaker: "Others",
+            lastLine: "Let's confirm Friday.",
+            warningText: nil,
+            onOpenNote: {},
+            onStop: {}
+        ).extract()
+        #expect(!NotchSurfaceHitTesting.shouldIgnoreMouseEvents(
+            displayState: meetingExpanded.displayState,
+            actions: meetingExpanded.actions
+        ))
+    }
+
+    @Test
+    func meetingCompactExpandsCleanlyOnHover() {
+        let compact = NotchSurfaceDisplayState.meetingCompact(
+            elapsedSeconds: 125,
+            isMutedOrSilentWarning: true
+        )
+        #expect(compact.layoutKind == .meetingCompact)
+        #expect(compact.isMeetingState)
+        #expect(compact.accessibilityValue.contains("others aren't being recorded"))
+
+        let unhovered = compact.expandedForMeetingHover(
+            isHovered: false,
+            lastSpeakerLabel: "You",
+            lastLine: "Should stay compact."
+        )
+        #expect(unhovered == compact)
+
+        let expanded = compact.expandedForMeetingHover(
+            isHovered: true,
+            lastSpeakerLabel: "Others",
+            lastLine: "Let's review the roadmap."
+        )
+        #expect(expanded.layoutKind == .meetingExpanded)
+        #expect(expanded == .meetingExpanded(
+            elapsedSeconds: 125,
+            lastSpeakerLabel: "Others",
+            lastLine: "Let's review the roadmap.",
+            warningText: "Others aren't being recorded"
         ))
     }
 

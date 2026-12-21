@@ -12,6 +12,7 @@ struct ScratchpadView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.noteTextSize) private var noteTextSize
     @State private var globalShortcutRevision = 0
+    @State private var isMeetingTranscriptOpen = false
     /// Caches the refinement word-diff across body re-evaluation so the preview
     /// doesn't redo the LCS for the header label, the body and VoiceOver on every
     /// frame. Keyed by the refinement request ID.
@@ -30,11 +31,44 @@ struct ScratchpadView: View {
                 scratchpadChrome
             }
 
+            if let meeting = session.meetingController,
+               (session.surface == .editor || session.surface == .message),
+               meeting.state.isActive {
+                MeetingHeaderView(
+                    state: meeting.state,
+                    elapsedSeconds: meeting.elapsedSeconds,
+                    levels: meeting.levels,
+                    isTranscriptOpen: isMeetingTranscriptOpen,
+                    showsSilentOthersWarning: meeting.showsSilentOthersWarning,
+                    remainingWarningMinutes: meeting.remainingWarningMinutes,
+                    onToggleTranscript: { isMeetingTranscriptOpen.toggle() },
+                    onStop: {
+                        isMeetingTranscriptOpen = false
+                        meeting.stop()
+                    }
+                )
+
+                if isMeetingTranscriptOpen {
+                    MeetingTranscriptDrawerView(lines: meeting.transcriptLines)
+                }
+            }
+
             surfaceBodyContent
                 .padding(.top, showsScratchpadChrome ? RascSurfaceLayout.scratchpadChromeToBodyGap : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .sheet(isPresented: meetingFirstRunConsentPresented) {
+            MeetingFirstRunSheetView(
+                onContinue: {
+                    session.meetingController?.confirmFirstRunConsent()
+                    session.requestEditorFocus()
+                },
+                onCancel: {
+                    session.meetingController?.cancelFirstRunConsent()
+                }
+            )
+        }
         .animation(RascMotion.bodyContentAnimation(reduceMotion: reduceMotion), value: session.surface)
         .scratchpadCanvas()
         .registersSettingsOpenAction()
@@ -563,6 +597,17 @@ struct ScratchpadView: View {
                 nil
             }
         }
+    }
+
+    private var meetingFirstRunConsentPresented: Binding<Bool> {
+        Binding(
+            get: { session.meetingController?.state == .firstRunConsent },
+            set: { isPresented in
+                if !isPresented, session.meetingController?.state == .firstRunConsent {
+                    session.meetingController?.cancelFirstRunConsent()
+                }
+            }
+        )
     }
 
     private func handleEscape() {

@@ -50,7 +50,7 @@ private final class NotchSurfacePanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// AppKit host for the shared notch surface used by Dictate and Voice to Scratchpad.
+/// AppKit host for the shared notch surface used by Dictate, Voice to Scratchpad, and Meeting Notes.
 ///
 /// Window level trade-off: uses `.statusBar` rather than `.screenSaver` so the surface renders in
 /// the menu bar / notch layer across Spaces and full-screen auxiliary windows without sitting above
@@ -68,6 +68,10 @@ final class NotchSurfaceController {
     private var visibilityGeneration = 0
     private var isFadingOut = false
     private var deferredReleaseTask: Task<Void, Never>?
+    private var baseDisplayState: NotchSurfaceDisplayState = .idle
+    private var baseActions: NotchSurfaceActions = .none
+    private var isMeetingHovered = false
+    private var meetingHoverContext: (lastSpeaker: String?, lastLine: String?, warningText: String?)?
 
     var isVisible: Bool {
         panel?.isVisible == true
@@ -79,6 +83,22 @@ final class NotchSurfaceController {
         }
         for observer in workspaceObservers {
             NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        }
+    }
+
+    /// Provides the latest transcript line/warning so hovering a `meetingCompact` surface
+    /// expands directly into `meetingExpanded` without extra caller plumbing.
+    func setMeetingHoverContext(lastSpeaker: String?, lastLine: String?, warningText: String?) {
+        let trimmedSpeaker = lastSpeaker?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedLine = lastLine?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedWarning = warningText?.trimmingCharacters(in: .whitespacesAndNewlines)
+        meetingHoverContext = (
+            lastSpeaker: (trimmedSpeaker?.isEmpty == false) ? trimmedSpeaker : nil,
+            lastLine: (trimmedLine?.isEmpty == false) ? trimmedLine : nil,
+            warningText: (trimmedWarning?.isEmpty == false) ? trimmedWarning : nil
+        )
+        if isMeetingHovered, case .meetingCompact = baseDisplayState {
+            applyResolvedState(displayState: baseDisplayState, actions: baseActions)
         }
     }
 
@@ -94,6 +114,35 @@ final class NotchSurfaceController {
         if displayState.isIdle {
             hide()
             return
+        }
+
+        baseDisplayState = displayState
+        baseActions = actions
+        if !displayState.isMeetingState {
+            isMeetingHovered = false
+            meetingHoverContext = nil
+        }
+
+        applyResolvedState(displayState: displayState, actions: actions)
+    }
+
+    private func applyResolvedState(
+        displayState rawDisplayState: NotchSurfaceDisplayState,
+        actions rawActions: NotchSurfaceActions
+    ) {
+        let displayState = rawDisplayState.expandedForMeetingHover(
+            isHovered: isMeetingHovered,
+            lastSpeakerLabel: meetingHoverContext?.lastSpeaker,
+            lastLine: meetingHoverContext?.lastLine,
+            warningText: meetingHoverContext?.warningText
+        )
+        var actions = rawActions
+        if rawDisplayState.isMeetingState {
+            let callerHover = rawActions.onHoverChanged
+            actions.onHoverChanged = { [weak self] hovering in
+                callerHover?(hovering)
+                self?.handleMeetingHoverChanged(hovering)
+            }
         }
 
         deferredReleaseTask?.cancel()
@@ -177,10 +226,21 @@ final class NotchSurfaceController {
         }
     }
 
+    private func handleMeetingHoverChanged(_ hovering: Bool) {
+        guard isMeetingHovered != hovering else { return }
+        isMeetingHovered = hovering
+        guard case .meetingCompact = baseDisplayState, isVisible, !isFadingOut else { return }
+        applyResolvedState(displayState: baseDisplayState, actions: baseActions)
+    }
+
     func hide() {
         visibilityGeneration &+= 1
         let generation = visibilityGeneration
         removeObservers()
+        baseDisplayState = .idle
+        baseActions = .none
+        isMeetingHovered = false
+        meetingHoverContext = nil
 
         guard let panel else {
             isFadingOut = false

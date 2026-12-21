@@ -108,6 +108,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     private let servicesProvider = RascServicesProvider()
     private nonisolated(unsafe) var globalShortcutObserver: (any NSObjectProtocol)?
     private nonisolated(unsafe) var appActiveObserver: (any NSObjectProtocol)?
+    #if DEBUG
+    // W4 swap point: replace StubMeetingSessionController with W1–W3's live MeetingSession.
+    private lazy var meetingSession: StubMeetingSessionController = {
+        let controller = StubMeetingSessionController()
+        controller.onStateChanged = { [weak self] nextState in
+            self?.handleMeetingStateChanged(nextState)
+        }
+        return controller
+    }()
+    private var meetingElapsedTask: Task<Void, Never>?
+    #endif
 #if RASC_SPARKLE
     private var updaterController: SPUStandardUpdaterController?
 #endif
@@ -219,6 +230,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 bootstrap: bootstrap,
                 forceReset: forceResetOnboarding
             )
+            #if DEBUG
+            if MeetingUIFeatureFlag.isEnabled(), let panel = await bootstrap.awaitPanel() {
+                panel.scratchpadSession.meetingController = meetingSession
+                panel.onStartMeetingNotes = { [weak self] in self?.startMeetingNotes() }
+                panel.onStopMeetingNotes = { [weak self] in self?.stopMeetingNotes() }
+            }
+            #endif
             #if RASC_EFFICIENCY_BENCHMARK
             if EfficiencyBenchmarkCommandLine.isRequested {
                 EfficiencyBenchmarkCommandLine.scheduleRun(bootstrap: bootstrap)
@@ -589,6 +607,78 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     #if DEBUG
     func menuBarResetOnboarding() {
         onboardingCoordinator.resetOnboardingStateOnly()
+    }
+
+    var menuBarIsMeetingActive: Bool {
+        meetingSession.state.isActive
+    }
+
+    func menuBarStartMeetingNotes() {
+        startMeetingNotes()
+    }
+
+    func menuBarStopMeetingNotes() {
+        stopMeetingNotes()
+    }
+
+    private func startMeetingNotes() {
+        guard MeetingUIFeatureFlag.isEnabled() else { return }
+        Task { @MainActor [weak self] in
+            guard let self, let panel = await self.bootstrap.awaitPanel() else { return }
+            panel.scratchpadSession.meetingController = self.meetingSession
+            panel.onStartMeetingNotes = { [weak self] in self?.startMeetingNotes() }
+            panel.onStopMeetingNotes = { [weak self] in self?.stopMeetingNotes() }
+            await panel.startNewScratch()
+            self.meetingSession.requestStart()
+        }
+    }
+
+    private func stopMeetingNotes() {
+        meetingSession.stop()
+    }
+
+    private func handleMeetingStateChanged(_ state: MeetingUIState) {
+        meetingElapsedTask?.cancel()
+        meetingElapsedTask = nil
+
+        guard state.showsNotchSurface else {
+            NotchSurfaceController.shared.hide()
+            return
+        }
+
+        syncMeetingNotchSurface()
+        guard state == .recording else { return }
+        meetingElapsedTask = Task { @MainActor [weak self] in
+            while let self, !Task.isCancelled, self.meetingSession.state == .recording {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, self.meetingSession.state == .recording else { break }
+                self.meetingSession.setElapsedSeconds(self.meetingSession.elapsedSeconds + 1)
+                self.syncMeetingNotchSurface()
+            }
+        }
+    }
+
+    private func syncMeetingNotchSurface() {
+        let lastLine = meetingSession.transcriptLines.last
+        NotchSurfaceController.shared.setMeetingHoverContext(
+            lastSpeaker: lastLine?.speaker.label,
+            lastLine: lastLine?.text,
+            warningText: meetingSession.showsSilentOthersWarning ? MeetingCopy.silentOthersWarning : nil
+        )
+        NotchSurfaceController.shared.update(
+            presentation: .meetingCompact(
+                elapsed: TimeInterval(meetingSession.elapsedSeconds),
+                isMutedOrSilentWarning: meetingSession.showsSilentOthersWarning,
+                onOpenNote: { [weak self] in
+                    Task { @MainActor in
+                        await self?.bootstrap.awaitPanel()?.show()
+                    }
+                },
+                onStop: { [weak self] in
+                    self?.stopMeetingNotes()
+                }
+            )
+        )
     }
     #endif
 }

@@ -17,6 +17,9 @@ protocol MenuBarControllerDelegate: AnyObject {
     func menuBarRetryStorageRecovery()
     #if DEBUG
     func menuBarResetOnboarding()
+    var menuBarIsMeetingActive: Bool { get }
+    func menuBarStartMeetingNotes()
+    func menuBarStopMeetingNotes()
     #endif
 }
 
@@ -33,6 +36,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     private var voiceItems: [NSMenuItem] = []
+    #if DEBUG
+    private var meetingItem: NSMenuItem?
+    #endif
     private var noteRequiringItems: [NSMenuItem] = []
     private var storageRecoveryItem: NSMenuItem?
     private var updatesItem: NSMenuItem?
@@ -103,6 +109,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             ]
             voiceItems.forEach(menu.addItem)
         }
+        #if DEBUG
+        let debugMeetingItem = makeItem(
+            title: MeetingCopy.startCommand,
+            action: #selector(toggleMeetingNotes),
+            keyEquivalent: ""
+        )
+        debugMeetingItem.isHidden = !MeetingUIFeatureFlag.isEnabled()
+        meetingItem = debugMeetingItem
+        menu.addItem(debugMeetingItem)
+        #endif
         menu.addItem(.separator())
         let exportItem = makeItem(
             title: "Export Thoughts…",
@@ -245,6 +261,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let needsRecovery = delegate?.menuBarNeedsStorageRecovery ?? false
         storageRecoveryItem?.isHidden = !needsRecovery
         noteRequiringItems.forEach { $0.isEnabled = !needsRecovery }
+        #if DEBUG
+        if let meetingItem {
+            let enabled = MeetingUIFeatureFlag.isEnabled()
+            meetingItem.isHidden = !enabled
+            if enabled {
+                let isActive = delegate?.menuBarIsMeetingActive ?? false
+                meetingItem.title = isActive ? MeetingCopy.stopCommand : MeetingCopy.startCommand
+                meetingItem.isEnabled = !needsRecovery || isActive
+            }
+        }
+        #endif
         refreshStatusButtonAppearance()
         if let available = AppUpdaterState.shared.availableUpdate {
             updatesItem?.title = "Update to \(available.displayVersion)…"
@@ -400,6 +427,15 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     #if DEBUG
     @objc private func resetOnboarding() {
         delegate?.menuBarResetOnboarding()
+    }
+
+    @objc private func toggleMeetingNotes() {
+        guard MeetingUIFeatureFlag.isEnabled() else { return }
+        if delegate?.menuBarIsMeetingActive == true {
+            delegate?.menuBarStopMeetingNotes()
+        } else {
+            delegate?.menuBarStartMeetingNotes()
+        }
     }
     #endif
 }

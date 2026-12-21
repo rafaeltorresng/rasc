@@ -121,6 +121,8 @@ final class ScratchpadSession {
     }
 
     var scratchpadGuidance = OnboardingScratchpadGuidance.inactive
+    /// Optional Meeting Notes controller attached when the Debug flag is enabled (nil in Release).
+    var meetingController: (any MeetingSessionControlling)?
     var onTextDidChange: ((String) -> Void)?
     var onSurfaceDidChange: ((Surface) -> Void)?
     var onMessageDidShow: ((RefinementMessage?) -> Void)?
@@ -1601,12 +1603,16 @@ final class ScratchpadSession {
     }
 
     private func paletteCommandsForCurrentState() -> [PaletteCommand] {
-        PaletteCommand.availableCommands(
+        let meetingEnabled = MeetingUIFeatureFlag.isEnabled()
+        let meetingActive = meetingEnabled && (meetingController?.state.isActive == true)
+        return PaletteCommand.availableCommands(
             isKept: isActiveNoteKept,
             hasPersistableContent: hasPersistableContent,
             canPerformCompletion: canPerformThoughtCompletion,
             includesVoiceCapture: includesVoiceCapture(),
-            includesShowOlderThanAWeek: returnSectionHidden()
+            includesShowOlderThanAWeek: returnSectionHidden(),
+            includesStartMeetingNotes: meetingEnabled && !meetingActive,
+            includesStopMeetingNotes: meetingActive
         )
     }
 
