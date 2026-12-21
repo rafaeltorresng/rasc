@@ -33,6 +33,7 @@ struct NotchSurfaceActions {
     var onTapBody: (@MainActor () -> Void)?
     var onPrimaryAction: (@MainActor () -> Void)?
     var onDismiss: (@MainActor () -> Void)?
+    var onHoverChanged: (@MainActor (Bool) -> Void)?
 
     static let none = Self()
 
@@ -43,16 +44,17 @@ struct NotchSurfaceActions {
     init(
         onTapBody: (@MainActor () -> Void)? = nil,
         onPrimaryAction: (@MainActor () -> Void)? = nil,
-        onDismiss: (@MainActor () -> Void)? = nil
+        onDismiss: (@MainActor () -> Void)? = nil,
+        onHoverChanged: (@MainActor (Bool) -> Void)? = nil
     ) {
         self.onTapBody = onTapBody
         self.onPrimaryAction = onPrimaryAction
         self.onDismiss = onDismiss
+        self.onHoverChanged = onHoverChanged
     }
 }
 
-/// Equatable display model for Voice to Scratchpad and Dictate transient states.
-/// Meeting Notes states will be added in W4 when that feature consumes the surface.
+/// Equatable display model for Voice to Scratchpad, Dictate, and Meeting Notes transient states.
 enum NotchSurfaceDisplayState: Equatable, Sendable {
     case idle
     case listening(
@@ -66,6 +68,20 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
     case transcribing(elapsedSeconds: Int, statusLabel: String = "Transcribing")
     case confirmation(label: String)
     case error(message: String, actionTitle: String?)
+    case meetingCompact(
+        elapsedSeconds: Int,
+        youLevel: Double = 0,
+        othersLevel: Double = 0,
+        isMutedOrSilentWarning: Bool
+    )
+    case meetingExpanded(
+        elapsedSeconds: Int,
+        youLevel: Double = 0,
+        othersLevel: Double = 0,
+        lastSpeakerLabel: String?,
+        lastLine: String?,
+        warningText: String?
+    )
 
     static let levelQuantizationStep: Double = 0.05
 
@@ -94,6 +110,38 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         return raw
     }
 
+    var isMeetingState: Bool {
+        switch self {
+        case .meetingCompact, .meetingExpanded:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Expands a compact Meeting state into its hover-expanded counterpart without losing state.
+    func expandedForMeetingHover(
+        isHovered: Bool,
+        lastSpeakerLabel: String? = nil,
+        lastLine: String? = nil,
+        warningText: String? = nil
+    ) -> NotchSurfaceDisplayState {
+        guard isHovered,
+              case let .meetingCompact(elapsedSeconds, youLevel, othersLevel, isMutedOrSilentWarning) = self
+        else {
+            return self
+        }
+        let resolvedWarning = warningText ?? (isMutedOrSilentWarning ? "Others aren't being recorded" : nil)
+        return .meetingExpanded(
+            elapsedSeconds: elapsedSeconds,
+            youLevel: youLevel,
+            othersLevel: othersLevel,
+            lastSpeakerLabel: lastSpeakerLabel,
+            lastLine: lastLine,
+            warningText: resolvedWarning
+        )
+    }
+
     var layoutKind: NotchSurfaceLayoutKind {
         switch self {
         case .idle:
@@ -106,6 +154,10 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return .confirmation
         case .error:
             return .error
+        case .meetingCompact:
+            return .meetingCompact
+        case .meetingExpanded:
+            return .meetingExpanded
         }
     }
 
@@ -121,6 +173,10 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return label
         case let .error(message, _):
             return message
+        case let .meetingCompact(_, _, _, isMutedOrSilentWarning):
+            return isMutedOrSilentWarning ? "Meeting Notes recording, warning" : "Meeting Notes recording"
+        case .meetingExpanded:
+            return "Meeting Notes recording"
         }
     }
 
@@ -144,6 +200,22 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return ""
         case let .error(_, actionTitle):
             return actionTitle.map { "Action available: \($0)" } ?? ""
+        case let .meetingCompact(elapsedSeconds, _, _, isMutedOrSilentWarning):
+            let duration = Self.spokenDuration(elapsedSeconds)
+            return isMutedOrSilentWarning ? "\(duration), others aren't being recorded" : duration
+        case let .meetingExpanded(elapsedSeconds, _, _, lastSpeakerLabel, lastLine, warningText):
+            var parts = [Self.spokenDuration(elapsedSeconds)]
+            if let warningText, !warningText.isEmpty {
+                parts.append(warningText)
+            }
+            if let lastLine, !lastLine.isEmpty {
+                if let lastSpeakerLabel, !lastSpeakerLabel.isEmpty {
+                    parts.append("\(lastSpeakerLabel): \(lastLine)")
+                } else {
+                    parts.append(lastLine)
+                }
+            }
+            return parts.joined(separator: ", ")
         }
     }
 
@@ -173,7 +245,7 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
     }
 }
 
-/// Public presentation contract for transient Dictate and Voice to Scratchpad states.
+/// Public presentation contract for transient Dictate, Voice to Scratchpad, and Meeting Notes states.
 enum NotchSurfacePresentation {
     case idle
     case listening(
@@ -189,6 +261,24 @@ enum NotchSurfacePresentation {
         message: String,
         actionTitle: String?,
         action: (@MainActor () -> Void)?
+    )
+    case meetingCompact(
+        elapsed: TimeInterval,
+        youLevel: Double = 0,
+        othersLevel: Double = 0,
+        isMutedOrSilentWarning: Bool,
+        onOpenNote: (@MainActor () -> Void)?,
+        onStop: (@MainActor () -> Void)?
+    )
+    case meetingExpanded(
+        elapsed: TimeInterval,
+        youLevel: Double = 0,
+        othersLevel: Double = 0,
+        lastSpeaker: String?,
+        lastLine: String?,
+        warningText: String?,
+        onOpenNote: (@MainActor () -> Void)?,
+        onStop: (@MainActor () -> Void)?
     )
 
     func extract() -> (displayState: NotchSurfaceDisplayState, actions: NotchSurfaceActions) {
@@ -222,6 +312,37 @@ enum NotchSurfacePresentation {
             return (
                 .error(message: message, actionTitle: actionTitle),
                 NotchSurfaceActions(onPrimaryAction: action)
+            )
+        case let .meetingCompact(elapsed, youLevel, othersLevel, isMutedOrSilentWarning, onOpenNote, onStop):
+            return (
+                .meetingCompact(
+                    elapsedSeconds: max(0, Int(elapsed.rounded(.down))),
+                    youLevel: NotchSurfaceDisplayState.quantizeLevel(youLevel),
+                    othersLevel: NotchSurfaceDisplayState.quantizeLevel(othersLevel),
+                    isMutedOrSilentWarning: isMutedOrSilentWarning
+                ),
+                NotchSurfaceActions(
+                    onTapBody: onOpenNote,
+                    onPrimaryAction: onStop
+                )
+            )
+        case let .meetingExpanded(elapsed, youLevel, othersLevel, lastSpeaker, lastLine, warningText, onOpenNote, onStop):
+            let trimmedSpeaker = lastSpeaker?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmedLine = lastLine?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmedWarning = warningText?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return (
+                .meetingExpanded(
+                    elapsedSeconds: max(0, Int(elapsed.rounded(.down))),
+                    youLevel: NotchSurfaceDisplayState.quantizeLevel(youLevel),
+                    othersLevel: NotchSurfaceDisplayState.quantizeLevel(othersLevel),
+                    lastSpeakerLabel: (trimmedSpeaker?.isEmpty == false) ? trimmedSpeaker : nil,
+                    lastLine: (trimmedLine?.isEmpty == false) ? trimmedLine : nil,
+                    warningText: (trimmedWarning?.isEmpty == false) ? trimmedWarning : nil
+                ),
+                NotchSurfaceActions(
+                    onTapBody: onOpenNote,
+                    onPrimaryAction: onStop
+                )
             )
         }
     }

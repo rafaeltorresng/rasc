@@ -86,6 +86,11 @@ struct NotchSurfaceView: View {
                     floatingCapsuleBody(state: state, layout: layout)
                 }
             }
+            .onHover { hovering in
+                if state.isMeetingState {
+                    model.actions.onHoverChanged?(hovering)
+                }
+            }
             .animation(animation, value: state.layoutKind)
             .animation(animation, value: state)
             .accessibilityElement(children: .contain)
@@ -115,7 +120,7 @@ struct NotchSurfaceView: View {
                     .frame(width: layout.rightWingWidth, height: layout.notchBandHeight, alignment: .leading)
             }
             .padding(.horizontal, layout.topEarWidth)
-            .allowsHitTesting(false)
+            .allowsHitTesting(state.isMeetingState || model.actions.onTapBody != nil)
 
             if layout.isExpandedBelowNotch {
                 dropDownContent(state: state)
@@ -168,6 +173,24 @@ struct NotchSurfaceView: View {
                 .foregroundStyle(primaryInk)
                 .padding(.trailing, 8)
                 .accessibilityHidden(true)
+        case let .meetingCompact(_, youLevel, othersLevel, isMutedOrSilentWarning):
+            meetingOpenTapTarget {
+                meetingCompactLeftIndicators(
+                    youLevel: youLevel,
+                    othersLevel: othersLevel,
+                    showsWarning: isMutedOrSilentWarning
+                )
+                .padding(.trailing, 8)
+            }
+        case let .meetingExpanded(_, youLevel, othersLevel, _, _, warningText):
+            meetingOpenTapTarget {
+                meetingCompactLeftIndicators(
+                    youLevel: youLevel,
+                    othersLevel: othersLevel,
+                    showsWarning: warningText != nil
+                )
+                .padding(.trailing, 8)
+            }
         case .idle:
             EmptyView()
         }
@@ -222,6 +245,15 @@ struct NotchSurfaceView: View {
                     .truncationMode(.tail)
                     .padding(.leading, 8)
                     .accessibilityHidden(true)
+            }
+        case let .meetingCompact(elapsedSeconds, _, _, _),
+             let .meetingExpanded(elapsedSeconds, _, _, _, _, _):
+            meetingOpenTapTarget {
+                Text(NotchSurfaceDisplayState.formattedElapsed(elapsedSeconds))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(metadataInk)
+                    .padding(.leading, 8)
             }
         case .error, .idle:
             EmptyView()
@@ -308,6 +340,22 @@ struct NotchSurfaceView: View {
                 }
             case let .error(message, actionTitle):
                 errorRow(message: message, actionTitle: actionTitle)
+            case let .meetingCompact(elapsedSeconds, youLevel, othersLevel, isMutedOrSilentWarning):
+                meetingCompactCapsuleRow(
+                    elapsedSeconds: elapsedSeconds,
+                    youLevel: youLevel,
+                    othersLevel: othersLevel,
+                    showsWarning: isMutedOrSilentWarning
+                )
+            case let .meetingExpanded(elapsedSeconds, youLevel, othersLevel, lastSpeakerLabel, lastLine, warningText):
+                meetingExpandedCapsuleContent(
+                    elapsedSeconds: elapsedSeconds,
+                    youLevel: youLevel,
+                    othersLevel: othersLevel,
+                    lastSpeakerLabel: lastSpeakerLabel,
+                    lastLine: lastLine,
+                    warningText: warningText
+                )
             case .idle:
                 EmptyView()
             }
@@ -353,8 +401,212 @@ struct NotchSurfaceView: View {
             }
         case let .error(message, actionTitle):
             errorRow(message: message, actionTitle: actionTitle)
+        case let .meetingExpanded(_, _, _, lastSpeakerLabel, lastLine, warningText):
+            meetingExpandedDropDownRow(
+                lastSpeakerLabel: lastSpeakerLabel,
+                lastLine: lastLine,
+                warningText: warningText
+            )
         default:
             EmptyView()
+        }
+    }
+
+    private func meetingCompactLeftIndicators(
+        youLevel: Double,
+        othersLevel: Double,
+        showsWarning: Bool
+    ) -> some View {
+        HStack(spacing: 6) {
+            meetingRecordingDotRow(showsWarning: showsWarning)
+            NotchDualMeetingLevelBars(
+                youLevel: youLevel,
+                othersLevel: othersLevel,
+                reduceMotion: reduceMotion
+            )
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func meetingRecordingDotRow(showsWarning: Bool) -> some View {
+        HStack(spacing: 4) {
+            if showsWarning {
+                Image(systemName: "exclamationmark.circle")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(secondaryInk)
+                    .accessibilityHidden(true)
+            }
+            // Neutral monochrome recording dot: no copper, no neon pulse loop.
+            Circle()
+                .fill(primaryInk.opacity(0.9))
+                .frame(width: 6.5, height: 6.5)
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private func meetingOpenTapTarget<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        if let onTapBody = model.actions.onTapBody {
+            Button(action: onTapBody) {
+                content()
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open note")
+            .accessibilityHint("Brings the meeting note forward")
+        } else {
+            content()
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func meetingCompactCapsuleRow(
+        elapsedSeconds: Int,
+        youLevel: Double,
+        othersLevel: Double,
+        showsWarning: Bool
+    ) -> some View {
+        meetingOpenTapTarget {
+            HStack(spacing: 8) {
+                meetingRecordingDotRow(showsWarning: showsWarning)
+                Text("Meeting")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(primaryInk)
+                    .lineLimit(1)
+                NotchDualMeetingLevelBars(
+                    youLevel: youLevel,
+                    othersLevel: othersLevel,
+                    reduceMotion: reduceMotion
+                )
+                .accessibilityHidden(true)
+                Spacer(minLength: 6)
+                Text(NotchSurfaceDisplayState.formattedElapsed(elapsedSeconds))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(metadataInk)
+            }
+        }
+    }
+
+    private func meetingExpandedCapsuleContent(
+        elapsedSeconds: Int,
+        youLevel: Double,
+        othersLevel: Double,
+        lastSpeakerLabel: String?,
+        lastLine: String?,
+        warningText: String?
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                meetingOpenTapTarget {
+                    HStack(spacing: 8) {
+                        meetingRecordingDotRow(showsWarning: warningText != nil)
+                        Text("Meeting")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(primaryInk)
+                            .lineLimit(1)
+                        NotchDualMeetingLevelBars(
+                            youLevel: youLevel,
+                            othersLevel: othersLevel,
+                            reduceMotion: reduceMotion
+                        )
+                        .accessibilityHidden(true)
+                        Text(NotchSurfaceDisplayState.formattedElapsed(elapsedSeconds))
+                            .font(.system(size: 11.5, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(metadataInk)
+                        Spacer(minLength: 4)
+                    }
+                }
+                meetingExpandedActions
+            }
+
+            meetingOpenTapTarget {
+                meetingSummaryText(
+                    lastSpeakerLabel: lastSpeakerLabel,
+                    lastLine: lastLine,
+                    warningText: warningText
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func meetingExpandedDropDownRow(
+        lastSpeakerLabel: String?,
+        lastLine: String?,
+        warningText: String?
+    ) -> some View {
+        HStack(spacing: 10) {
+            meetingOpenTapTarget {
+                meetingSummaryText(
+                    lastSpeakerLabel: lastSpeakerLabel,
+                    lastLine: lastLine,
+                    warningText: warningText
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            meetingExpandedActions
+        }
+    }
+
+    private var meetingExpandedActions: some View {
+        HStack(spacing: 6) {
+            if let onOpenNote = model.actions.onTapBody {
+                actionButton(
+                    "Open note",
+                    accessibilityLabel: "Open note",
+                    accessibilityHint: "Opens the meeting note in Scratchpad",
+                    action: onOpenNote
+                )
+            }
+            if let onStop = model.actions.onPrimaryAction {
+                actionButton(
+                    "Stop",
+                    accessibilityLabel: "Stop Meeting Notes",
+                    accessibilityHint: "Stops Meeting Notes without confirmation",
+                    action: onStop
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func meetingSummaryText(
+        lastSpeakerLabel: String?,
+        lastLine: String?,
+        warningText: String?
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let lastLine, !lastLine.isEmpty {
+                HStack(spacing: 4) {
+                    if let lastSpeakerLabel, !lastSpeakerLabel.isEmpty {
+                        Text("\(lastSpeakerLabel):")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(secondaryInk)
+                            .lineLimit(1)
+                    }
+                    Text(lastLine)
+                        .font(.system(size: 12))
+                        .foregroundStyle(secondaryInk)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            } else {
+                Text("Listening for speech…")
+                    .font(.system(size: 12))
+                    .foregroundStyle(metadataInk)
+                    .lineLimit(1)
+            }
+
+            if let warningText, !warningText.isEmpty {
+                Text(warningText)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(metadataInk)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
         }
     }
 
@@ -441,6 +693,32 @@ private struct NotchLevelBars: View {
         }
         .frame(width: 16, height: 14, alignment: .center)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: clamped)
+    }
+}
+
+/// Subtle neutral level bars for You (left) and Others (right) in Meeting compact/expanded notch states.
+/// Completely still at rest; quantized levels suppress redundant redraws.
+private struct NotchDualMeetingLevelBars: View {
+    let youLevel: Double
+    let othersLevel: Double
+    let reduceMotion: Bool
+
+    var body: some View {
+        HStack(spacing: 2.5) {
+            bar(level: youLevel)
+            bar(level: othersLevel)
+        }
+        .frame(width: 8, height: 12, alignment: .bottom)
+    }
+
+    private func bar(level: Double) -> some View {
+        let clamped = min(1, max(0, level))
+        let height = 3.0 + clamped * 9.0
+        return Capsule(style: .continuous)
+            .fill(Color.white.opacity(0.32 + clamped * 0.68))
+            .frame(width: 2.5, height: height)
+            .frame(width: 2.5, height: 12, alignment: .bottom)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: clamped)
     }
 }
 

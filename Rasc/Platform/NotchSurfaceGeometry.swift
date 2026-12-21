@@ -13,6 +13,8 @@ enum NotchSurfaceLayoutKind: Equatable, Sendable {
     case transcribing
     case confirmation
     case error
+    case meetingCompact
+    case meetingExpanded
 }
 
 struct NotchScreenDescriptor: Equatable, Sendable {
@@ -87,6 +89,8 @@ struct NotchSurfaceMetrics: Equatable, Sendable {
     var transcribingRightWingWidth: CGFloat = 104
     var confirmationLeftWingWidth: CGFloat = 40
     var confirmationRightWingWidth: CGFloat = 96
+    var meetingCompactLeftWingWidth: CGFloat = 62
+    var meetingCompactRightWingWidth: CGFloat = 64
 
     // Notch-mode drop-down dimensions below the physical notch band.
     var liveTextMinBodyWidth: CGFloat = 320
@@ -97,6 +101,10 @@ struct NotchSurfaceMetrics: Equatable, Sendable {
     var errorMaxBodyWidth: CGFloat = 440
     var errorDropHeight: CGFloat = 44
 
+    var meetingExpandedMinBodyWidth: CGFloat = 410
+    var meetingExpandedMaxBodyWidth: CGFloat = 490
+    var meetingExpandedDropHeight: CGFloat = 58
+
     // Floating capsule fallback (non-notched displays, external monitors, hidden menu bar).
     var floatingCapsuleBottomInset: CGFloat = 18
     var floatingCapsuleCompactHeight: CGFloat = 44
@@ -106,6 +114,9 @@ struct NotchSurfaceMetrics: Equatable, Sendable {
     var floatingCapsuleTranscribingWidth: CGFloat = 248
     var floatingCapsuleConfirmationWidth: CGFloat = 216
     var floatingCapsuleErrorWidth: CGFloat = 396
+    var floatingCapsuleMeetingCompactWidth: CGFloat = 214
+    var floatingCapsuleMeetingExpandedWidth: CGFloat = 424
+    var floatingCapsuleMeetingExpandedHeight: CGFloat = 90
 }
 
 struct NotchSurfaceLayout: Equatable, Sendable {
@@ -315,6 +326,20 @@ enum NotchSurfaceGeometry {
             desiredLeft = wing
             desiredRight = wing
             dropDownHeight = metrics.errorDropHeight
+        case .meetingCompact:
+            desiredLeft = metrics.meetingCompactLeftWingWidth
+            desiredRight = metrics.meetingCompactRightWingWidth
+            dropDownHeight = 0
+        case .meetingExpanded:
+            let wing = expandedWingWidth(
+                minBodyWidth: metrics.meetingExpandedMinBodyWidth,
+                maxBodyWidth: metrics.meetingExpandedMaxBodyWidth,
+                minimumWing: max(metrics.meetingCompactLeftWingWidth, metrics.meetingCompactRightWingWidth),
+                notchWidth: notch.width
+            )
+            desiredLeft = wing
+            desiredRight = wing
+            dropDownHeight = metrics.meetingExpandedDropHeight
         }
 
         let leftWing = floor(min(desiredLeft, maxLeftWing))
@@ -375,6 +400,10 @@ enum NotchSurfaceGeometry {
             desiredSize = CGSize(width: metrics.floatingCapsuleConfirmationWidth, height: metrics.floatingCapsuleCompactHeight)
         case .error:
             desiredSize = CGSize(width: metrics.floatingCapsuleErrorWidth, height: 56)
+        case .meetingCompact:
+            desiredSize = CGSize(width: metrics.floatingCapsuleMeetingCompactWidth, height: metrics.floatingCapsuleCompactHeight)
+        case .meetingExpanded:
+            desiredSize = CGSize(width: metrics.floatingCapsuleMeetingExpandedWidth, height: metrics.floatingCapsuleMeetingExpandedHeight)
         }
 
         let maxWidth = max(1, baseFrame.width - 2 * metrics.screenEdgeMargin)
