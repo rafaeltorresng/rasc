@@ -58,8 +58,12 @@ default**); a saved device that is disconnected falls back to the system default
 - **Live text:** while recording, the HUD shows the last words heard (one or two lines,
   refreshed at most every 500 ms) in place of Listening/Dictating. It is display-only:
   Dictate never inserts it, it is hidden while Secure Input is active, and on Stop the
-  committed transcript is the same full-recording transcript as without previews.
+  committed transcript is the full final decode of everything said, never the preview.
   VoiceOver reads it as the HUD's value, refreshed at most every 5 s.
+- **Faster Stop after a pause:** when you pause about half a second before pressing Stop, the
+  recording was already decoded during the pause, so the text arrives without waiting for
+  a final decode. Rasc does this only when it can clearly tell the pause from speech; with
+  a quiet voice, a noisy room or any doubt, Stop decodes the whole recording as before.
 - **Dictate:** inserts verbatim into the text field that has keyboard focus when the
   transcript is ready, refusing Secure Input / password fields (nothing is inserted or
   copied). Native editors get an Accessibility `AXSelectedText` write, or a

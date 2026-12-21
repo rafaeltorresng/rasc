@@ -301,6 +301,146 @@ private final class StreamingResampler16k: @unchecked Sendable {
     }
 }
 
+/// Where speech ended, tracked causally on 10 ms windows as audio arrives, so Stop can
+/// reuse the decode made at a pause. Built to err towards "speech": a window is sound
+/// 3 dB over the noise floor (the quietest 50 ms of the last 1.5 s) unless it is 40 dB
+/// under the speech, and the estimate is `reliable` only when the speech stands 20 dB
+/// over the average noise. When it is not, Stop takes the ordinary path, which never
+/// depends on this detector. Round 8's corpus with faded, quiet and noisy endings set
+/// these values; see docs/VOICE-CAPTURE.md.
+struct VoicePauseDetector: Sendable {
+    struct Snapshot: Sendable, Equatable {
+        /// 16 kHz samples analyzed so far: whole 10 ms windows × 160.
+        var analyzed = 0
+        /// 16 kHz sample count just after the last speech window; nil before any speech.
+        var speechEnd: Int?
+        /// Enough speech, loud enough and clear of the noise, to trust `speechEnd`.
+        var reliable = false
+
+        /// 16 kHz samples of silence since the last speech.
+        var silence: Int { speechEnd.map { analyzed - $0 } ?? 0 }
+    }
+
+    static let samplesPerWindow = 160
+    /// Power that is never sound (-100 dBFS). Exact digital silence never sets the floor.
+    static let minimumSound: Float = 0.000_000_000_1
+    /// Speech starts when 3 of the last 5 windows are sound: a key click is shorter.
+    static let onsetWindows = 3
+    /// Reliable with 150 ms of speech 15 dB over the floor, a speech level of -60 dBFS
+    /// and 20 dB between the speech level and the average noise.
+    static let reliableSpeechWindows = 15
+    static let reliableLevel: Float = 0.000_001
+    static let reliableClearance: Float = 100
+    private static let smoothingWindows = 5
+    private static let windowsPerBlock = 10
+    private static let floorBlocks = 15
+
+    private(set) var snapshot = Snapshot()
+    private var recentPowers: [Float]
+    private var blockMinimums: [Float]
+    private var blockMinimum = Float.infinity
+    private var blockWindows = 0
+    private var recent: UInt8 = 0
+    private var loudWindows = 0
+    /// Mean dB of loud speech windows (the last 100), and mean power of non-sound windows.
+    private var levelDB: Float = -200
+    private var noise: Float?
+
+    init() {
+        recentPowers = []
+        recentPowers.reserveCapacity(Self.smoothingWindows)
+        blockMinimums = []
+        blockMinimums.reserveCapacity(Self.floorBlocks + 1)
+    }
+
+    /// The current noise floor's power; infinite until 50 ms of non-silent audio arrived.
+    var floor: Float { min(blockMinimum, blockMinimums.min() ?? .infinity) }
+
+    /// Adds one 10 ms window by its mean power (sum of squares / frames).
+    mutating func add(power raw: Float) {
+        let power = raw.isFinite ? max(0, raw) : 0
+        let audible = power > 0.000_000_000_001
+        if audible {
+            if recentPowers.count == Self.smoothingWindows { recentPowers.removeFirst() }
+            recentPowers.append(power)
+            if recentPowers.count == Self.smoothingWindows {
+                blockMinimum = min(blockMinimum, recentPowers.reduce(0, +) / Float(Self.smoothingWindows))
+            }
+        }
+        // Nothing is sound before 50 ms of audio give a floor; then 6 dB over it, or 3 dB
+        // when that is within 40 dB of the speech, and never under -100 dBFS.
+        let floor = self.floor
+        let quietSpeech = loudWindows > 0 ? Float(pow(10, Double(levelDB - 40) / 10)) : Float.infinity
+        let sound = floor.isFinite && power > max(min(floor * 4, quietSpeech), floor * 2, Self.minimumSound)
+        recent = ((recent << 1) | (sound ? 1 : 0)) & 0b1_1111
+        snapshot.analyzed += Self.samplesPerWindow
+        if sound, recent.nonzeroBitCount >= Self.onsetWindows {
+            snapshot.speechEnd = snapshot.analyzed
+            if power > floor * 31.6 {
+                loudWindows += 1
+                let dB = 10 * log10(power)
+                levelDB = loudWindows == 1 ? dB : levelDB + (dB - levelDB) / Float(min(loudWindows, 100))
+            }
+        } else if !sound, audible {
+            noise = noise.map { $0 + (power - $0) / 50 } ?? power
+        }
+        let level = Float(pow(10, Double(levelDB) / 10))
+        snapshot.reliable = loudWindows >= Self.reliableSpeechWindows
+            && level >= Self.reliableLevel
+            && noise.map { level >= $0 * Self.reliableClearance } == true
+        blockWindows += 1
+        if blockWindows == Self.windowsPerBlock {
+            if blockMinimums.count == Self.floorBlocks { blockMinimums.removeFirst() }
+            blockMinimums.append(blockMinimum)
+            blockMinimum = .infinity
+            blockWindows = 0
+        }
+    }
+}
+
+/// When the decode made at a pause can stand in for the decode after Stop. The committed
+/// text is never shown before Stop, so a reused decode does not change visible text.
+enum VoicePauseReuse {
+    /// Decode once 450 ms of silence follow speech. A last word that fades out is only
+    /// transcribed with ~330 ms of audio after it, and a causal detector can end speech
+    /// up to ~100 ms early on such a word, so 300 ms dropped it where Stop today keeps it.
+    static let decodeAfter = 7_200
+    /// A decode is committed only when it holds 410 ms of silence after the last speech;
+    /// the 40 ms under `decodeAfter` absorb the resampler's output lagging the detector.
+    static let minimumTrailing = 6_560
+
+    enum StopPlan: Equatable {
+        /// The pause decode holds every word: stop the microphone without the tail.
+        case skipTail
+        /// Speech resumed after the last pause decode and has paused again long enough: decode
+        /// what is recorded now while the tail records; keep it if the tail is silent.
+        case decodeDuringTail
+        /// Today's path: tail, then decode.
+        case ordinary
+    }
+
+    /// Whether to decode now, in place of the next preview. `decodedSpeechEnd` is the
+    /// speech end the last pause decode was started for.
+    static func shouldDecode(_ state: VoicePauseDetector.Snapshot, decodedSpeechEnd: Int?) -> Bool {
+        state.reliable && state.speechEnd != nil && state.silence >= decodeAfter && state.speechEnd != decodedSpeechEnd
+    }
+
+    static func plan(
+        _ state: VoicePauseDetector.Snapshot, decodedSpeechEnd: Int?, interrupted: Bool
+    ) -> StopPlan {
+        guard !interrupted, state.reliable, let end = state.speechEnd else { return .ordinary }
+        if end == decodedSpeechEnd, state.silence >= decodeAfter { return .skipTail }
+        return state.silence >= decodeAfter ? .decodeDuringTail : .ordinary
+    }
+
+    /// The fewest 16 kHz samples a decode must cover to be committed for the finished
+    /// recording, or nil when it must be decoded as usual.
+    static func requiredCount(_ sealed: VoicePauseDetector.Snapshot) -> Int? {
+        guard sealed.reliable, let end = sealed.speechEnd else { return nil }
+        return end + minimumTrailing
+    }
+}
+
 final class MicBuffer: @unchecked Sendable {
     // Re-checked through 300 s on the Round 5 fixtures (gain stress, loudness-matched, dense,
     // multilingual, 48 kHz mono/stereo). The earlier six-word loss at 300 s is recovered by
@@ -331,6 +471,7 @@ final class MicBuffer: @unchecked Sendable {
     private var activeFrames = 0
     private var windowFrames = 0
     private var windowEnergy: Float = 0
+    private var pause = VoicePauseDetector()
     private var sealed = false
     private var first: ContinuousClock.Instant?
     private var last: ContinuousClock.Instant?
@@ -437,6 +578,7 @@ final class MicBuffer: @unchecked Sendable {
                 windowFrames += length
                 if windowFrames == step {
                     if windowEnergy > Float(step) * 0.000004 { activeFrames += step }
+                    pause.add(power: windowEnergy / Float(step))
                     windowFrames = 0
                     windowEnergy = 0
                 }
@@ -459,6 +601,11 @@ final class MicBuffer: @unchecked Sendable {
                 remainingSeconds: remaining
             )
         }
+    }
+
+    /// Where speech ended so far, in 16 kHz samples; still readable once sealed.
+    func pauseState() -> VoicePauseDetector.Snapshot {
+        lock.withLock { pause.snapshot }
     }
 
     func audio() -> VoiceAudio {

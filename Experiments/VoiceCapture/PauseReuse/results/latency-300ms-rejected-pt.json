@@ -1,0 +1,146 @@
+{
+ "3s/0/today": {
+  "n": 10,
+  "p50": 198.7,
+  "p90": 253.7,
+  "max": 253.7,
+  "reused": 0,
+  "previews": 6.3,
+  "pauseDecodes": 0
+ },
+ "3s/0/reuse": {
+  "n": 10,
+  "p50": 204.2,
+  "p90": 269.6,
+  "max": 269.6,
+  "reused": 1,
+  "previews": 6.3,
+  "pauseDecodes": 0.1
+ },
+ "3s/300/today": {
+  "n": 10,
+  "p50": 202.3,
+  "p90": 243.0,
+  "max": 243.0,
+  "reused": 0,
+  "previews": 6.9,
+  "pauseDecodes": 0
+ },
+ "3s/300/reuse": {
+  "n": 10,
+  "p50": 127.9,
+  "p90": 224.9,
+  "max": 224.9,
+  "reused": 8,
+  "previews": 6.8,
+  "pauseDecodes": 0.2
+ },
+ "3s/500/today": {
+  "n": 10,
+  "p50": 195.1,
+  "p90": 268.9,
+  "max": 268.9,
+  "reused": 0,
+  "previews": 7.3,
+  "pauseDecodes": 0
+ },
+ "3s/500/reuse": {
+  "n": 10,
+  "p50": 1.2,
+  "p90": 225.7,
+  "max": 225.7,
+  "reused": 8,
+  "previews": 6.9,
+  "pauseDecodes": 0.8
+ },
+ "3s/800/today": {
+  "n": 10,
+  "p50": 201.1,
+  "p90": 221.8,
+  "max": 221.8,
+  "reused": 0,
+  "previews": 7.8,
+  "pauseDecodes": 0
+ },
+ "3s/800/reuse": {
+  "n": 10,
+  "p50": 1.5,
+  "p90": 254.4,
+  "max": 254.4,
+  "reused": 8,
+  "previews": 6.9,
+  "pauseDecodes": 0.8
+ },
+ "8s/0/today": {
+  "n": 7,
+  "p50": 209.8,
+  "p90": 254.3,
+  "max": 254.3,
+  "reused": 0,
+  "previews": 15.43,
+  "pauseDecodes": 0
+ },
+ "8s/0/reuse": {
+  "n": 7,
+  "p50": 213.6,
+  "p90": 224.3,
+  "max": 224.3,
+  "reused": 1,
+  "previews": 15.14,
+  "pauseDecodes": 0.86
+ },
+ "8s/300/today": {
+  "n": 7,
+  "p50": 211.5,
+  "p90": 229.4,
+  "max": 229.4,
+  "reused": 0,
+  "previews": 16.29,
+  "pauseDecodes": 0
+ },
+ "8s/300/reuse": {
+  "n": 7,
+  "p50": 126.6,
+  "p90": 129.6,
+  "max": 129.6,
+  "reused": 7,
+  "previews": 15.71,
+  "pauseDecodes": 0.86
+ },
+ "8s/500/today": {
+  "n": 7,
+  "p50": 211.2,
+  "p90": 273.5,
+  "max": 273.5,
+  "reused": 0,
+  "previews": 16.43,
+  "pauseDecodes": 0
+ },
+ "8s/500/reuse": {
+  "n": 7,
+  "p50": 1.0,
+  "p90": 1.1,
+  "max": 1.1,
+  "reused": 7,
+  "previews": 15.86,
+  "pauseDecodes": 1.57
+ },
+ "8s/800/today": {
+  "n": 7,
+  "p50": 230.6,
+  "p90": 238.8,
+  "max": 238.8,
+  "reused": 0,
+  "previews": 17.29,
+  "pauseDecodes": 0
+ },
+ "8s/800/reuse": {
+  "n": 7,
+  "p50": 1.2,
+  "p90": 2.2,
+  "max": 2.2,
+  "reused": 7,
+  "previews": 15.86,
+  "pauseDecodes": 1.57
+ }
+}
