@@ -167,16 +167,22 @@ struct MeetingPersistenceTests {
         #expect(!NoteBrowseScope.dictationHistory.includes(note))
         #expect(try await repository.recent(limit: 10, scope: .thoughts).map(\.id) == [note.id])
         #expect(try await repository.recent(limit: 10, scope: .dictationHistory).isEmpty)
+        #expect(try await repository.fetchAllNonDeleted(scope: .dictationHistory).isEmpty)
+        #expect(try await repository.search("First", limit: 10, scope: .dictationHistory).isEmpty)
+
+        // Appending a segment advances notes.updated_at.
+        let updatedNote = try #require(try await repository.fetch(id: note.id))
+        #expect(updatedNote.updatedAt > startedAt)
 
         // Finalize with earlier date clamps to startedAt (non-negative duration).
-        let clamped = try await repository.finalizeMeeting(
+        let clamped = try #require(try await repository.finalizeMeeting(
             noteID: note.id,
             endedAt: startedAt.addingTimeInterval(-30)
-        )
+        ))
         #expect(clamped.duration == 0)
 
         let endedAt = startedAt.addingTimeInterval(42 * 60)
-        let finalized = try await repository.finalizeMeeting(noteID: note.id, endedAt: endedAt)
+        let finalized = try #require(try await repository.finalizeMeeting(noteID: note.id, endedAt: endedAt))
         #expect(finalized.endedAt == endedAt)
         #expect(finalized.duration == TimeInterval(42 * 60))
         #expect(try await repository.fetchMeeting(noteID: note.id) == finalized)
@@ -369,6 +375,78 @@ struct MeetingPersistenceTests {
         You 01:05 — Check roadmap
         Others 1:02:03 — Confirmed
         """)
+
+        let multiline = MeetingSegment(
+            noteID: meeting.id,
+            track: .you,
+            startMs: 9_000,
+            endMs: 12_000,
+            text: "  First line\r\nSecond line\n\nThird line\rFourth line  "
+        )
+        #expect(MeetingTranscriptFormatter.formatLine(multiline) == "You 00:09 — First line Second line Third line Fourth line")
+    }
+
+    @Test
+    func discardRefusesNewSegmentsAndFinalizesAsNoOp() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let repository = try NoteRepository(databaseURL: fixture.databaseURL)
+        defer { try? repository.closeForTesting() }
+
+        let (meeting, _) = try await repository.createMeetingNote(
+            startedAt: Date(timeIntervalSince1970: 1_760_000_000),
+            initialText: "Active call"
+        )
+        _ = try await repository.delete(id: meeting.id)
+
+        // Appending to a discarded or missing meeting must throw staleContent.
+        await #expect(throws: NoteRepository.PersistenceError.staleContent) {
+            try await repository.appendMeetingSegment(
+                noteID: meeting.id, track: .you, startMs: 0, endMs: 1_000, text: "Late line"
+            )
+        }
+        await #expect(throws: NoteRepository.PersistenceError.staleContent) {
+            try await repository.appendMeetingSegment(
+                noteID: UUID(), track: .others, startMs: 0, endMs: 1_000, text: "Orphan line"
+            )
+        }
+
+        // Finalizing a discarded or missing meeting is a safe no-op returning nil.
+        #expect(try await repository.finalizeMeeting(noteID: meeting.id, endedAt: Date()) == nil)
+        #expect(try await repository.finalizeMeeting(noteID: UUID(), endedAt: Date()) == nil)
+    }
+
+    @Test
+    func unkeptMeetingsAppearInOlderThanAWeekAndStayOutOfDictationHistory() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let repository = try NoteRepository(databaseURL: fixture.databaseURL)
+        defer { try? repository.closeForTesting() }
+
+        let now = Date(timeIntervalSince1970: 1_760_000_000)
+        let eightDaysAgo = now.addingTimeInterval(-8 * 86_400)
+        let cutoff = now.addingTimeInterval(-7 * 86_400)
+
+        let (oldUnkept, _) = try await repository.createMeetingNote(startedAt: eightDaysAgo, initialText: "Old unkept meeting")
+        let (oldKept, _) = try await repository.createMeetingNote(startedAt: eightDaysAgo, initialText: "Old kept meeting")
+        _ = try await repository.keep(id: oldKept.id)
+        let (recentUnkept, _) = try await repository.createMeetingNote(startedAt: now, initialText: "Recent meeting")
+
+        let dictation = try await repository.createScratch(content: "Old dictation", origin: .dictation)
+        let rawDB = try DatabaseQueue(path: fixture.databaseURL.path)
+        defer { try? rawDB.close() }
+        try await rawDB.write { db in
+            try db.execute(sql: "UPDATE notes SET created_at = ? WHERE id = ?", arguments: [eightDaysAgo, dictation.id])
+        }
+
+        let older = try await repository.fetchUnkeptCreatedBefore(cutoff)
+        #expect(older.map(\.id) == [oldUnkept.id])
+
+        let dictationHistory = try await repository.fetchAllNonDeleted(scope: .dictationHistory)
+        #expect(dictationHistory.map(\.id) == [dictation.id])
+
+        let thoughts = try await repository.fetchAllNonDeleted(scope: .thoughts)
+        #expect(Set(thoughts.map(\.id)) == [oldUnkept.id, oldKept.id, recentUnkept.id])
     }
 
     private struct Fixture {

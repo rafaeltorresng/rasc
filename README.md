@@ -135,6 +135,8 @@ If LaunchServices cannot launch the UI test host (for example in headless enviro
 python3 Scripts/test-domain.py
 ```
 
+`test-domain.py` runs both `RascCoreTests` and the non-window `RascTests` suites. You can also run `RascCoreTests` standalone with `cd Packages/RascCore && swift test`.
+
 `test-domain.py` excludes five native window suites and does not cover keyboard focus, VoiceOver, fullscreen Spaces, Stage Manager, or multi-display placement—use [docs/NATIVE-UI-VALIDATION.md](docs/NATIVE-UI-VALIDATION.md) for manual verification.
 
 ---

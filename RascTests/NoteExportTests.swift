@@ -183,10 +183,10 @@ struct NoteExportTests {
         defer { fixture.remove() }
         let (meeting, _) = try await fixture.repository.createMeetingNote(initialText: "Launch sync")
         _ = try await fixture.repository.appendMeetingSegment(
-            noteID: meeting.id, track: .you, startMs: 12_000, endMs: 15_000, text: "Ship on Friday?"
+            noteID: meeting.id, track: .you, startMs: 12_000, endMs: 15_000, text: "Ship on\r\nFriday?\n"
         )
         _ = try await fixture.repository.appendMeetingSegment(
-            noteID: meeting.id, track: .others, startMs: 3_665_000, endMs: 3_670_000, text: "Maybe Friday after QA."
+            noteID: meeting.id, track: .others, startMs: 3_665_000, endMs: 3_670_000, text: "Maybe Friday\rafter QA."
         )
         let plainText = "Untouched note\r\n"
         let plain = try await fixture.repository.createScratch(content: plainText)

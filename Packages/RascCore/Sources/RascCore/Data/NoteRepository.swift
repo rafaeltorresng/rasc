@@ -560,25 +560,41 @@ public actor NoteRepository {
                     """,
                 arguments: [pattern, limit]
             )
+            // Note: bm25() scores from `notes_fts` and `meeting_segments_fts` come from
+            // separate tables/corpora and are not directly comparable; the +0.1 offset on
+            // transcript-only hits is a pragmatic heuristic favoring direct note matches.
+            // MATERIALIZED keeps bm25() on the driving FTS5 cursor before GROUP BY/LIMIT.
             let segmentRows = try Row.fetchAll(
                 database,
                 sql: """
-                    SELECT ms.note_id AS note_id,
-                           notes.rowid AS sort_rowid,
-                           notes.updated_at AS updated_at,
-                           bm25(meeting_segments_fts)
-                             + 0.1
-                             - CASE WHEN notes.kept_at IS NOT NULL THEN 0.15
-                                    WHEN notes.origin != 'dictation' THEN 0.05
-                                    ELSE 0.0 END AS sort_rank
-                    FROM meeting_segments_fts
-                    JOIN meeting_segments ms ON ms.id = meeting_segments_fts.rowid
-                    JOIN notes ON notes.id = ms.note_id
-                    WHERE meeting_segments_fts MATCH ?
-                      AND notes.deleted_at IS NULL
-                      \(scopeClause)
+                    WITH segment_hits AS MATERIALIZED (
+                        SELECT ms.note_id AS note_id,
+                               notes.rowid AS sort_rowid,
+                               notes.updated_at AS updated_at,
+                               bm25(meeting_segments_fts)
+                                 + 0.1
+                                 - CASE WHEN notes.kept_at IS NOT NULL THEN 0.15
+                                        WHEN notes.origin != 'dictation' THEN 0.05
+                                        ELSE 0.0 END AS sort_rank
+                        FROM meeting_segments_fts
+                        JOIN meeting_segments ms ON ms.id = meeting_segments_fts.rowid
+                        JOIN notes ON notes.id = ms.note_id
+                        WHERE meeting_segments_fts MATCH ?
+                          AND notes.deleted_at IS NULL
+                          \(scopeClause)
+                    )
+                    SELECT note_id,
+                           sort_rowid,
+                           updated_at,
+                           MIN(sort_rank) AS sort_rank
+                    FROM segment_hits
+                    GROUP BY note_id
+                    ORDER BY sort_rank ASC,
+                             updated_at DESC,
+                             sort_rowid DESC
+                    LIMIT ?
                     """,
-                arguments: [pattern]
+                arguments: [pattern, limit]
             )
 
             struct Candidate {
@@ -943,8 +959,20 @@ public actor NoteRepository {
         testGate?.enter()
         #endif
         return try database.write { database in
+            guard let existingUpdatedAt = try Date.fetchOne(
+                database,
+                sql: "SELECT updated_at FROM notes WHERE id = ? AND deleted_at IS NULL",
+                arguments: [segment.noteID]
+            ) else {
+                throw PersistenceError.staleContent
+            }
             var copy = segment
             try copy.insert(database)
+            let updatedAt = max(existingUpdatedAt, Date())
+            try database.execute(
+                sql: "UPDATE notes SET updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+                arguments: [updatedAt, segment.noteID]
+            )
             return copy
         }
     }
@@ -995,8 +1023,11 @@ public actor NoteRepository {
         }
     }
 
+    /// Sets `ended_at` for an active meeting note, clamping to `startedAt` so duration
+    /// is never negative. Returns `nil` as a no-op if the note is missing or was
+    /// discarded while recording, rather than treating discard as a save failure.
     @discardableResult
-    public func finalizeMeeting(noteID: UUID, endedAt: Date) throws -> MeetingRecord {
+    public func finalizeMeeting(noteID: UUID, endedAt: Date) throws -> MeetingRecord? {
         try database.write { database in
             guard let meeting = try MeetingRecord.fetchOne(
                 database,
@@ -1009,7 +1040,7 @@ public actor NoteRepository {
                     """,
                 arguments: [noteID]
             ) else {
-                throw PersistenceError.staleContent
+                return nil
             }
             let safeEndedAt = max(meeting.startedAt, endedAt)
             try database.execute(

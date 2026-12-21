@@ -114,7 +114,12 @@ public enum MeetingTranscriptFormatter {
     }
 
     public static func formatLine(_ segment: MeetingSegment) -> String {
-        "\(segment.track.displayName) \(formatTimestamp(milliseconds: segment.startMs)) — \(segment.text)"
+        let singleLine = segment.text
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        return "\(segment.track.displayName) \(formatTimestamp(milliseconds: segment.startMs)) — \(singleLine)"
     }
 
     public static func markdownSection(for segments: [MeetingSegment]) -> String {
