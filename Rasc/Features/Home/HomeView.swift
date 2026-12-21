@@ -1112,7 +1112,7 @@ private struct HomeNoteRowView: View {
     private var noteActionsMenuContent: some View {
         if note.isKept {
             Button("Unkeep", action: onUnkeep)
-        } else if note.hasMeaningfulContent || note.hasImages {
+        } else if HomeMeetingPresentation.canKeep(note, info: meetingInfo) {
             Button("Keep", action: onKeep)
         }
         Button("Copy content", action: onCopy)
@@ -1679,7 +1679,7 @@ private struct HomeNoteCardView: View {
     private var noteActionsMenuContent: some View {
         if note.isKept {
             Button("Unkeep", action: onUnkeep)
-        } else if note.hasMeaningfulContent || note.hasImages {
+        } else if HomeMeetingPresentation.canKeep(note, info: meetingInfo) {
             Button("Keep", action: onKeep)
         }
         Button("Copy content", action: onCopy)

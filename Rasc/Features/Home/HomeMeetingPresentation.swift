@@ -36,6 +36,11 @@ enum HomeMeetingPresentation {
         return String(excerpt.prefix(excerptLimit - 1)) + "…"
     }
 
+    /// Matches what `NoteRepository.keep` accepts: text, an image, or a meeting's transcript.
+    static func canKeep(_ note: Note, info: MeetingRowInfo?) -> Bool {
+        note.hasMeaningfulContent || note.hasImages || (note.origin == .meeting && info?.firstText != nil)
+    }
+
     private static func isUntypedMeeting(_ note: Note) -> Bool {
         note.origin == .meeting && !note.hasMeaningfulContent
     }

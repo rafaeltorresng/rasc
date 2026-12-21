@@ -158,6 +158,33 @@ enum UIGallery {
             $0.onShapeMeeting = { _ in }
         }
 
+        let day = Date(timeIntervalSince1970: 1_766_000_000)
+        for (index, typed) in ["", notes].enumerated() {
+            let start = day.addingTimeInterval(Double(index) * 86_400)
+            let saved = try await repository.createMeetingNote(startedAt: start, initialText: typed)
+            for line in lines {
+                _ = try await repository.appendMeetingSegment(
+                    noteID: saved.note.id,
+                    track: line.speaker == .you ? .you : .others,
+                    startMs: Int64(line.startMilliseconds),
+                    endMs: Int64(line.endMilliseconds),
+                    text: line.text
+                )
+            }
+            _ = try await repository.finalizeMeeting(noteID: saved.note.id, endedAt: start.addingTimeInterval(2_520))
+        }
+        _ = try await repository.createScratch(content: "Lista de viagem\npassaporte\ncarregador")
+        for (name, query) in [("list", ""), ("search", "orçamento")] {
+            let home = HomeSession(repository: repository)
+            home.searchQuery = query
+            await home.reloadImmediately()
+            for scheme in [ColorScheme.light, .dark] {
+                let view = HomeView(session: home, onOpenNote: { _ in }, onNewScratch: {}, onNoteDiscarded: { _ in }, onNoteUnkept: { _ in }, onExportThought: { _ in })
+                try render(view, size: CGSize(width: 760, height: 480), scheme: scheme, to: directory.appending(path: "home-\(name)-\(scheme == .dark ? "dark" : "light").png"))
+                count += 1
+            }
+        }
+
         for style in VoiceRecorderStyle.allCases {
             let capture = VoiceCapture(
                 preferences: defaults,

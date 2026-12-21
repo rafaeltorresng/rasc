@@ -42,4 +42,13 @@ struct HomeMeetingPresentationTests {
         let long = MeetingRowInfo(duration: 60, firstTrack: .you, firstText: String(repeating: "a", count: 200))
         #expect(HomeMeetingPresentation.excerpt(for: note(""), info: long, otherwise: nil)?.count == 120)
     }
+
+    @Test
+    func aMeetingWithOnlyATranscriptCanBeKept() {
+        let spoken = MeetingRowInfo(duration: 60, firstTrack: .you, firstText: "Hi")
+        #expect(HomeMeetingPresentation.canKeep(note(""), info: spoken))
+        #expect(!HomeMeetingPresentation.canKeep(note(""), info: MeetingRowInfo(duration: 60)))
+        #expect(!HomeMeetingPresentation.canKeep(note("", origin: .scratch), info: spoken))
+        #expect(HomeMeetingPresentation.canKeep(note("Typed"), info: nil))
+    }
 }

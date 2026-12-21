@@ -93,7 +93,7 @@ private struct HomeReturnRow: View {
     @Environment(\.noteTextSize) private var noteTextSize
 
     private var canKeep: Bool {
-        note.hasMeaningfulContent || note.hasImages
+        HomeMeetingPresentation.canKeep(note, info: meetingInfo)
     }
 
     private var title: String {
