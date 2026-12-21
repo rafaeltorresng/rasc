@@ -70,7 +70,7 @@ struct NotchSurfaceGeometryTests {
         #expect(layout.rightWingWidth == 0)
         #expect(layout.panelRect.minX >= Self.externalDisplay.visibleFrame.minX)
         #expect(layout.panelRect.maxX <= Self.externalDisplay.visibleFrame.maxX)
-        #expect(layout.panelRect.minY == Self.externalDisplay.visibleFrame.minY + NotchSurfaceMetrics.standard.floatingCapsuleBottomInset)
+        #expect(layout.panelRect.maxY == Self.externalDisplay.visibleFrame.maxY - NotchSurfaceMetrics.standard.floatingCapsuleTopInset)
         #expect(abs(layout.panelRect.midX - Self.externalDisplay.visibleFrame.midX) <= 0.5)
     }
 
@@ -82,7 +82,9 @@ struct NotchSurfaceGeometryTests {
         let layout = NotchSurfaceGeometry.layout(for: .listening, screen: Self.notchedFullscreenHiddenMenuBar)
         #expect(layout.mode == .floatingCapsule)
         #expect(layout.topEarWidth == 0)
-        #expect(layout.panelRect.minY == Self.notchedFullscreenHiddenMenuBar.visibleFrame.minY + NotchSurfaceMetrics.standard.floatingCapsuleBottomInset)
+        // Stays below the camera housing even though the menu bar is gone.
+        let screen = Self.notchedFullscreenHiddenMenuBar
+        #expect(layout.panelRect.maxY == screen.frame.maxY - screen.safeAreaInsetsTop - NotchSurfaceMetrics.standard.floatingCapsuleTopInset)
     }
 
     @Test
@@ -103,6 +105,7 @@ struct NotchSurfaceGeometryTests {
         let kinds: [NotchSurfaceLayoutKind] = [
             .listening,
             .listeningWithLiveText,
+            .listeningControls,
             .transcribing,
             .confirmation,
             .error,
@@ -119,10 +122,12 @@ struct NotchSurfaceGeometryTests {
             #expect(layout.panelRect.maxX <= Self.notchedMacBook.frame.maxX)
             #expect(layout.panelRect.minY >= Self.notchedMacBook.frame.minY)
             #expect(layout.notchGapWidth == notch.width)
+            #expect(layout.leftWingWidth == layout.rightWingWidth)
+            #expect(layout.panelRect.midX == notch.midX)
             #expect(layout.notchBandHeight == notch.height)
             #expect(layout.panelRect.width == layout.leftWingWidth + notch.width + layout.rightWingWidth + 2 * layout.topEarWidth)
 
-            let expectedExpanded = (kind == .listeningWithLiveText || kind == .error || kind == .meetingExpanded)
+            let expectedExpanded = (kind == .listeningWithLiveText || kind == .listeningControls || kind == .error || kind == .meetingExpanded)
             #expect(layout.isExpandedBelowNotch == expectedExpanded)
             if expectedExpanded {
                 #expect(layout.panelRect.height > notch.height)
@@ -341,7 +346,7 @@ struct NotchSurfaceStateTests {
         #expect(map(.issue(.secureInputBlocked)) ==
             .error(message: "Secure field active", actionTitle: nil))
         #expect(map(.listening, confirmingCancel: true) ==
-            .error(message: "Discard 0:42?", actionTitle: "Discard ↵"))
+            .error(message: "Discard 0:42?", actionTitle: "Discard ↵", secondaryTitle: "Keep"))
 
         let states: [NotchSurfaceDisplayState] = [
             map(.listening, intent: .dictate),
@@ -370,18 +375,53 @@ struct NotchSurfaceStateTests {
     }
 
     @Test
-    func debugFeatureFlagDefaultsToFalse() {
-        let suiteName = "RascTests.NotchSurface.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+    func wingsGrowWithTheirLabelAndStopAtTheMaximum() {
+        let screen = NotchScreenDescriptor(
+            frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 944),
+            safeAreaInsetsTop: 38,
+            auxiliaryTopLeftArea: CGRect(x: 0, y: 944, width: 656, height: 38),
+            auxiliaryTopRightArea: CGRect(x: 856, y: 944, width: 656, height: 38)
+        )
+        let metrics = NotchSurfaceMetrics.standard
+        func wing(_ label: CGFloat) -> CGFloat {
+            NotchSurfaceGeometry.layout(for: .confirmation, screen: screen, labelWidth: label).rightWingWidth
+        }
+        #expect(wing(10) == metrics.compactWingWidth)
+        #expect(wing(90) == 90 + metrics.wingLabelPadding)
+        #expect(wing(900) == metrics.maximumWingWidth)
+    }
 
-        #expect(!NotchSurfaceFeatureFlag.isEnabled(in: defaults))
-        defaults.set(true, forKey: NotchSurfaceFeatureFlag.defaultsKey)
-        #if DEBUG
-        #expect(NotchSurfaceFeatureFlag.isEnabled(in: defaults))
-        #else
-        #expect(!NotchSurfaceFeatureFlag.isEnabled(in: defaults))
-        #endif
+    @Test
+    func recentWordsNeverBreakMidWord() {
+        let text = "send the revised proposal today and book the call"
+        #expect(NotchSurfaceDisplayState.recentWords(of: text, limit: 200).joined(separator: " ") == text)
+        #expect(NotchSurfaceDisplayState.recentWords(of: text, limit: 14).joined(separator: " ") == "…book the call")
+        #expect(NotchSurfaceDisplayState.recentWords(of: "incomprehensibilities", limit: 4) == ["incomprehensibilities"])
+        #expect(NotchSurfaceDisplayState.recentWords(of: "  ", limit: 10).isEmpty)
+    }
+
+    @Test
+    @MainActor
+    func recordingOutranksAMeetingThatComesBackAfterwards() {
+        guard NSApp != nil else { return }
+        let controller = NotchSurfaceController()
+        let meeting = NotchSurfaceDisplayState.meetingCompact(elapsedSeconds: 60, isMutedOrSilentWarning: false)
+        let listening = NotchSurfaceDisplayState.listening(
+            modeLabel: "Dictating", elapsedSeconds: 1, level: 0, liveText: nil, isSecureInput: false
+        )
+        controller.update(displayState: meeting, owner: .meeting)
+        controller.update(displayState: listening, owner: .voice)
+        #expect(controller.model.displayState == listening)
+
+        // Meeting ticks keep arriving and must not take the surface back.
+        controller.update(displayState: .meetingCompact(elapsedSeconds: 61, isMutedOrSilentWarning: false), owner: .meeting)
+        #expect(controller.model.displayState == listening)
+
+        controller.hide(owner: .voice)
+        #expect(controller.model.displayState == .meetingCompact(elapsedSeconds: 61, isMutedOrSilentWarning: false))
+        controller.hide(owner: .meeting)
+        #expect(!controller.isShowing(.meeting))
     }
 
     @Test

@@ -12,7 +12,7 @@ struct ScratchpadView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.noteTextSize) private var noteTextSize
     @State private var globalShortcutRevision = 0
-    @State private var isMeetingTranscriptOpen = false
+    @State var isMeetingTranscriptOpen = false
     /// Caches the refinement word-diff across body re-evaluation so the preview
     /// doesn't redo the LCS for the header label, the body and VoiceOver on every
     /// frame. Keyed by the refinement request ID.

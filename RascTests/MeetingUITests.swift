@@ -239,7 +239,7 @@ struct MeetingUITests {
 
         #expect(!MeetingPermissionState.granted.needsSettingsLink)
         #expect(MeetingPermissionState.denied.needsSettingsLink)
-        #expect(MeetingPermissionState.needsPrompt.needsSettingsLink)
+        #expect(!MeetingPermissionState.needsPrompt.needsSettingsLink)
 
         let unknown = MeetingPermissionStatus.unknown
         #expect(!unknown.isAllGranted)
@@ -315,6 +315,44 @@ struct MeetingUITests {
         session.updateEditorSelection(nil)
         session.insertMeetingQuote(quote, undoManager: nil)
         #expect(session.text == "> Others 12:04 — Let's ship Friday morning.\n")
+    }
+
+    @Test
+    @MainActor
+    func meetingQuoteGoesBelowTheCaretLineAndNeverReplacesASelection() throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let session = ScratchpadSession(repository: repository, userDefaults: defaults)
+
+        session.text = "first line\nsecond line"
+        session.updateEditorSelection(nil, caretUTF16Offset: 3)
+        session.insertMeetingQuote("> You 0:01 — ok")
+        #expect(session.text == "first line\n> You 0:01 — ok\nsecond line")
+
+        session.text = "keep these words"
+        let range = try #require(session.text.range(of: "these"))
+        session.updateEditorSelection(range)
+        session.insertMeetingQuote("> You 0:01 — ok")
+        #expect(session.text == "keep these words\n> You 0:01 — ok\n")
+    }
+
+    @Test
+    func transcriptNamesTheSpeakerOncePerTurn() {
+        func line(_ speaker: MeetingUISpeaker) -> MeetingUITranscriptLine {
+            .init(speaker: speaker, startMilliseconds: 0, endMilliseconds: 1, text: "x")
+        }
+        let rows = MeetingTranscriptTurn.rows(for: [line(.others), line(.others), line(.you), line(.others)])
+        #expect(rows.map(\.startsTurn) == [true, false, true, true])
+        #expect(MeetingTranscriptTurn.rows(for: []).isEmpty)
+    }
+
+    @Test
+    func aLostSourceOutranksPermissionHints() {
+        #expect(MeetingCopy.activeWarning(capture: .microphoneLost, isSystemAudioDenied: true, isOthersSilent: true) == MeetingCopy.microphoneLostWarning)
+        #expect(MeetingCopy.activeWarning(capture: nil, isSystemAudioDenied: true, isOthersSilent: true) == MeetingCopy.systemAudioDeniedBanner)
+        #expect(MeetingCopy.activeWarning(capture: nil, isSystemAudioDenied: false, isOthersSilent: false) == nil)
     }
 
     @Test

@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import RascCore
 import SwiftUI
 
 /// DEBUG-only renderer for eye-checking transient surfaces and Meeting Notes without a call,
@@ -17,7 +18,9 @@ enum UIGalleryCommandLine {
         Task { @MainActor in
             do {
                 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-                let count = try UIGallery.renderAll(to: output)
+                var count = try UIGallery.renderAll(to: output)
+                count += try await UIGallery.renderCompositions(to: output)
+                count += try await UIGallery.recordNotchMorphs(to: output)
                 print("Rendered \(count) images to \(output.path)")
                 exit(0)
             } catch {
@@ -114,6 +117,115 @@ enum UIGallery {
             }
         }
         return count
+    }
+
+    /// Whole surfaces over a temporary database and defaults suite, never the user's.
+    static func renderCompositions(to directory: URL) async throws -> Int {
+        var count = 0
+        let suite = "UIGallery.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suite) else { throw CocoaError(.featureUnsupported) }
+        let root = FileManager.default.temporaryDirectory.appending(path: suite)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let repository = try NoteRepository(databaseURL: root.appending(path: "gallery.sqlite"))
+
+        func scratchpad(_ name: String, text: String, size: CGSize, isOpen: Bool = false, configure: (ScratchpadSession) -> Void) throws {
+            for scheme in [ColorScheme.light, .dark] {
+                let session = ScratchpadSession(repository: repository, userDefaults: defaults)
+                session.text = text
+                configure(session)
+                let view = ScratchpadView(session: session, isMeetingTranscriptOpen: isOpen, onEscape: {}, onPaletteCommand: { _ in }, onOpenHome: {}, onKeep: {}, onUnkeep: {})
+                try render(view, size: size, scheme: scheme, to: directory.appending(path: "pad-\(name)-\(scheme == .dark ? "dark" : "light").png"))
+                count += 1
+            }
+        }
+        let notes = "Lançamento sexta\n- validar instalador\n- Marina revisa as notas até quinta"
+        func controller(_ state: MeetingUIState, lines: [MeetingUITranscriptLine] = lines) -> StubMeetingSessionController {
+            StubMeetingSessionController(defaults: defaults, state: state, elapsedSeconds: 724, levels: .init(you: 0.2, others: 0.7), transcriptLines: lines)
+        }
+        let live = controller(.recording), quiet = controller(.recording, lines: [])
+        let failed = controller(.failed("Download the local speech model in Settings → Voice first."))
+        try scratchpad("recording", text: notes, size: CGSize(width: 640, height: 400)) { $0.meetingController = live }
+        try scratchpad("recording-transcript", text: notes, size: CGSize(width: 640, height: 400), isOpen: true) { $0.meetingController = live }
+        try scratchpad("recording-narrow", text: notes, size: CGSize(width: 460, height: 460), isOpen: true) { $0.meetingController = live }
+        try scratchpad("recording-empty", text: "", size: CGSize(width: 640, height: 400), isOpen: true) { $0.meetingController = quiet }
+        try scratchpad("failed", text: notes, size: CGSize(width: 640, height: 400)) { $0.meetingController = failed }
+        try scratchpad("post-call", text: notes, size: CGSize(width: 640, height: 400)) {
+            $0.activeMeetingPostCallInfo = MeetingPostCallInfo(noteID: nil, durationSeconds: 2_520, transcriptLines: lines)
+            $0.onShapeMeeting = { _ in }
+        }
+
+        for style in VoiceRecorderStyle.allCases {
+            let capture = VoiceCapture(
+                preferences: defaults,
+                supported: true,
+                input: .init(authorization: { .authorized }, requestAccess: { true }, start: { _, _ in MicBuffer(rate: 16_000) }, stop: { _ in }),
+                presentWindows: false,
+                speech: .init(assetsAvailable: { true }, prepare: {}, transcribe: { _, _ in "" }, release: {})
+            )
+            capture.setEnabled(true)
+            capture.connect(repository: repository)
+            capture.setRecorderStyle(style)
+            capture.activate(intent: .dictate)
+            for _ in 0..<200 where capture.phase != .listening { try await Task.sleep(for: .milliseconds(10)) }
+            capture.inputLevel.update(0.085)
+            for scheme in [ColorScheme.light, .dark] {
+                try render(VoiceStatusView(capture: capture), size: CGSize(width: 472, height: 78), scheme: scheme, to: directory.appending(path: "voice-\(style)-\(scheme == .dark ? "dark" : "light").png"))
+                try render(VoiceRecorderSettingsSection(capture: capture, hasNotch: true).padding(16), size: CGSize(width: 550, height: 420), scheme: scheme, to: directory.appending(path: "settings-section-\(style)-\(scheme == .dark ? "dark" : "light").png"))
+                count += 2
+            }
+            capture.cancel()
+        }
+        return count
+    }
+
+    /// Drives the real controller and window through a dictation, saving what the window draws every
+    /// 40 ms, so growth, morphs and the retreat behind the camera housing can be inspected as frames.
+    static func recordNotchMorphs(to directory: URL) async throws -> Int {
+        let controller = NotchSurfaceController()
+        let folder = directory.appending(path: "morph")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var index = 0
+        var log: [String] = []
+        func film(_ label: String, frames: Int = 11) async throws {
+            for _ in 0..<frames {
+                try await Task.sleep(for: .milliseconds(40))
+                guard let panel = controller.panel, panel.isVisible, let view = panel.contentView,
+                      let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+                else {
+                    log.append("\(index) \(label) hidden")
+                    index += 1
+                    continue
+                }
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: folder.appending(path: String(format: "%03d-%@.png", index, label)))
+                log.append("\(index) \(label) \(panel.frame) ignoresMouse=\(panel.ignoresMouseEvents)")
+                index += 1
+            }
+        }
+        let actions = NotchSurfaceActions(onPrimaryAction: {}, onDismiss: {})
+        func listening(_ seconds: Int, _ text: String?) -> NotchSurfaceDisplayState {
+            .listening(modeLabel: "Dictating", elapsedSeconds: seconds, level: 0.6, liveText: text, isSecureInput: false)
+        }
+        controller.update(displayState: listening(0, nil), actions: actions)
+        try await film("open")
+        controller.update(displayState: listening(2, "send the revised proposal today"), actions: actions)
+        try await film("words")
+        controller.model.actions.onHoverChanged?(true)
+        try await film("hover", frames: 14)
+        controller.model.actions.onHoverChanged?(false)
+        try await film("unhover", frames: 16)
+        controller.update(displayState: .transcribing(elapsedSeconds: 3, statusLabel: "Transcribing…"))
+        try await film("transcribing")
+        controller.update(displayState: .confirmation(label: "Inserted"))
+        try await film("done")
+        controller.hide()
+        try await film("close")
+        try log.joined(separator: "\n").write(to: folder.appending(path: "frames.txt"), atomically: true, encoding: .utf8)
+        return index
     }
 
     /// The surface over a mock wallpaper and menu bar, with the camera housing drawn in.
