@@ -662,7 +662,8 @@ public actor NoteRepository {
         }
     }
 
-    /// Returns the best matching transcript excerpt per meeting note for `query`.
+    /// Returns the best matching transcript excerpt per meeting note for `query`,
+    /// omitting notes whose own text already matches it.
     /// Intended for batch enrichment of search results without N+1 queries.
     public func searchMeetingSnippets(for noteIDs: [UUID], matching query: String) throws -> [UUID: String] {
         guard !noteIDs.isEmpty else { return [:] }
@@ -681,6 +682,7 @@ public actor NoteRepository {
                 let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ",")
                 var arguments: [any DatabaseValueConvertible] = [pattern]
                 arguments.append(contentsOf: chunk)
+                arguments.append(pattern)
                 let rows = try Row.fetchAll(
                     database,
                     sql: """
@@ -691,6 +693,7 @@ public actor NoteRepository {
                         WHERE meeting_segments_fts MATCH ?
                           AND notes.deleted_at IS NULL
                           AND ms.note_id IN (\(placeholders))
+                          AND notes.rowid NOT IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)
                         ORDER BY bm25(meeting_segments_fts) ASC, ms.start_ms ASC, ms.id ASC
                         """,
                     arguments: StatementArguments(arguments)
@@ -1074,6 +1077,46 @@ public actor NoteRepository {
                     if let duration = record.duration {
                         result[record.noteID] = duration
                     }
+                }
+            }
+            return result
+        }
+    }
+
+    /// Duration and first transcript line for every meeting among `noteIDs`, in one query
+    /// per 500 ids. Non-meeting and discarded notes are omitted.
+    public func fetchMeetingRowInfo(noteIDs: [UUID]) throws -> [UUID: MeetingRowInfo] {
+        guard !noteIDs.isEmpty else { return [:] }
+        return try database.read { database in
+            var result: [UUID: MeetingRowInfo] = [:]
+            for chunkStart in stride(from: 0, to: noteIDs.count, by: 500) {
+                let chunk = Array(noteIDs[chunkStart..<min(chunkStart + 500, noteIDs.count)])
+                let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+                let rows = try Row.fetchAll(
+                    database,
+                    sql: """
+                        SELECT meetings.*, first_segment.track, first_segment.text
+                        FROM meetings
+                        JOIN notes ON notes.id = meetings.note_id
+                        LEFT JOIN meeting_segments AS first_segment ON first_segment.id = (
+                            SELECT id FROM meeting_segments
+                            WHERE meeting_segments.note_id = meetings.note_id
+                            ORDER BY start_ms ASC, id ASC
+                            LIMIT 1
+                        )
+                        WHERE meetings.note_id IN (\(placeholders))
+                          AND notes.deleted_at IS NULL
+                        """,
+                    arguments: StatementArguments(chunk)
+                )
+                for row in rows {
+                    let record = try MeetingRecord(row: row)
+                    let track: String? = row["track"]
+                    result[record.noteID] = MeetingRowInfo(
+                        duration: record.duration,
+                        firstTrack: track.flatMap(MeetingTrack.init(rawValue:)),
+                        firstText: row["text"]
+                    )
                 }
             }
             return result

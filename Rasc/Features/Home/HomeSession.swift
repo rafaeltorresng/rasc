@@ -48,6 +48,10 @@ final class HomeSession {
     private(set) var browseGroups: [HomeBrowseGroup] = []
     private(set) var searchResults: [Note] = []
     private(set) var selectedNoteID: UUID?
+    /// Meeting durations and first lines for the loaded page and the weekly section.
+    private(set) var meetingInfo: [UUID: MeetingRowInfo] = [:]
+    /// Transcript excerpts for search results whose match was only spoken.
+    private(set) var transcriptSnippets: [UUID: String] = [:]
     private(set) var isLoading = false
     private(set) var loadErrorMessage: String?
     var showsAllKept = false
@@ -197,6 +201,8 @@ final class HomeSession {
         browseGroups = []
         searchResults = []
         returnNotes = []
+        meetingInfo = [:]
+        transcriptSnippets = [:]
         hasMoreSearchResults = false
         isLoading = false
     }
@@ -545,7 +551,10 @@ final class HomeSession {
         do {
             if query.isEmpty {
                 let notes = try await repository.fetchAllNonDeleted(scope: scope)
+                let meetings = await loadMeetingInfo(for: notes)
                 guard !Task.isCancelled, normalizedSearchQuery == query, browseView.scope == scope else { return }
+                meetingInfo = meetings
+                transcriptSnippets = [:]
                 browseGroups = HomeLifecycleGrouping.browseGroups(
                     from: notes,
                     calendar: calendar,
@@ -560,7 +569,12 @@ final class HomeSession {
                 }
             } else {
                 let results = try await repository.search(query, limit: Self.searchResultLimit + 1, scope: scope)
+                let page = Array(results.prefix(Self.searchResultLimit))
+                let meetings = await loadMeetingInfo(for: page)
+                let snippets = await loadTranscriptSnippets(for: page, matching: query)
                 guard !Task.isCancelled, normalizedSearchQuery == query, browseView.scope == scope else { return }
+                meetingInfo = meetings
+                transcriptSnippets = snippets
                 hasMoreSearchResults = results.count > Self.searchResultLimit
                 searchResults = Array(results.prefix(Self.searchResultLimit))
                 browseGroups = []
@@ -601,10 +615,28 @@ final class HomeSession {
                 limit: HomeReturnSelection.visibleLimit
             )
             guard !Task.isCancelled else { return }
-            returnNotes = HomeReturnSelection.select(from: candidates, dismissedIDs: dismissed, now: now)
+            let selected = HomeReturnSelection.select(from: candidates, dismissedIDs: dismissed, now: now)
+            // Older meetings can be outside the search or browse page loaded above.
+            let meetings = await loadMeetingInfo(for: selected.filter { meetingInfo[$0.id] == nil })
+            guard !Task.isCancelled else { return }
+            meetingInfo.merge(meetings) { _, new in new }
+            returnNotes = selected
         } catch {
             returnNotes = []
         }
+    }
+
+    /// Optional decoration: a failure leaves rows without meeting details and never fails Home.
+    private func loadMeetingInfo(for notes: [Note]) async -> [UUID: MeetingRowInfo] {
+        let ids = notes.filter { $0.origin == .meeting }.map(\.id)
+        guard !ids.isEmpty else { return [:] }
+        return (try? await repository.fetchMeetingRowInfo(noteIDs: ids)) ?? [:]
+    }
+
+    private func loadTranscriptSnippets(for notes: [Note], matching query: String) async -> [UUID: String] {
+        let ids = notes.filter { $0.origin == .meeting }.map(\.id)
+        guard !ids.isEmpty else { return [:] }
+        return (try? await repository.searchMeetingSnippets(for: ids, matching: query)) ?? [:]
     }
 
     private func refreshHistoryHint() {

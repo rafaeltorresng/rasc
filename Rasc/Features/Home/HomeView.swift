@@ -222,7 +222,7 @@ struct HomeView: View {
         .onChange(of: session.selectedNoteID) { _, selectedID in
             guard let selectedID,
                   let note = session.displayedNotes.first(where: { $0.id == selectedID }) else { return }
-            RascAccessibility.announce(note.displayTitle)
+            RascAccessibility.announce(HomeMeetingPresentation.title(for: note))
         }
         .onChange(of: session.actionErrorMessage) { _, message in
             if let message { RascAccessibility.announce(message) }
@@ -456,6 +456,7 @@ struct HomeView: View {
     private var returnSection: some View {
         HomeReturnSection(
             notes: session.returnNotes,
+            meetingInfo: session.meetingInfo,
             timestamp: { session.formattedReturnTimestamp(for: $0) },
             onKeep: { keepNote($0) },
             onRefine: { onRefineNote($0) },
@@ -621,6 +622,8 @@ struct HomeView: View {
                 let keyboardFocused = session.selectedNoteID == note.id
                 HomeNoteCardView(
                     note: note,
+                    meetingInfo: session.meetingInfo[note.id],
+                    transcriptSnippet: session.transcriptSnippets[note.id],
                     isSelected: showSelectionIndicators ? multiSelected : keyboardFocused,
                     isKeyboardFocused: keyboardFocused,
                     isSelectionMode: session.isSelectionMode,
@@ -656,6 +659,8 @@ struct HomeView: View {
                 let keyboardFocused = session.selectedNoteID == note.id
                 HomeNoteRowView(
                     note: note,
+                    meetingInfo: session.meetingInfo[note.id],
+                    transcriptSnippet: session.transcriptSnippets[note.id],
                     isSelected: showSelectionIndicators ? multiSelected : keyboardFocused,
                     isKeyboardFocused: keyboardFocused,
                     isSelectionMode: session.isSelectionMode,
@@ -903,6 +908,8 @@ struct ThoughtSearchField: View {
 
 private struct HomeNoteRowView: View {
     let note: Note
+    var meetingInfo: MeetingRowInfo?
+    var transcriptSnippet: String?
     let isSelected: Bool
     var isKeyboardFocused: Bool = false
     var isSelectionMode: Bool = false
@@ -935,11 +942,13 @@ private struct HomeNoteRowView: View {
     }
 
     private var rowExcerpt: String? {
-        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty {
-            return note.displayHomeExcerpt
-        }
-        return note.retrievalSnippet(matching: searchQuery)
+        let isBrowsing = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if !isBrowsing, let transcriptSnippet { return transcriptSnippet }
+        return HomeMeetingPresentation.excerpt(
+            for: note,
+            info: meetingInfo,
+            otherwise: isBrowsing ? note.displayHomeExcerpt : note.retrievalSnippet(matching: searchQuery)
+        )
     }
 
     private var matchMark: Color {
@@ -1010,7 +1019,7 @@ private struct HomeNoteRowView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2.5) {
-                    Text(RascSearchMatch.highlighted(note.displayTitle, query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
+                    Text(RascSearchMatch.highlighted(HomeMeetingPresentation.title(for: note), query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
                         .font(.system(size: noteTextSize.points(13.5), weight: .semibold))
                         .foregroundStyle(palette.noteText(for: colorScheme, fallback: .primary.opacity(0.92)))
                         .lineLimit(1)
@@ -1057,6 +1066,13 @@ private struct HomeNoteRowView: View {
                         .accessibilityLabel("Dictated")
                 }
 
+                if let metadata = HomeMeetingPresentation.metadata(for: meetingInfo) {
+                    Text(metadata)
+                        .font(.system(size: 11, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.metadataText(for: colorScheme))
+                        .lineLimit(1)
+                }
                 Text(timestamp)
                     .font(.system(size: 11, weight: .medium))
                     .monospacedDigit()
@@ -1116,7 +1132,7 @@ private struct HomeNoteRowView: View {
     }
 
     private var accessibilityLabel: String {
-        var components = [note.displayTitle]
+        var components = [HomeMeetingPresentation.title(for: note)]
         if note.isKept {
             components.append("Kept")
         }
@@ -1125,6 +1141,9 @@ private struct HomeNoteRowView: View {
         }
         if let excerpt = rowExcerpt {
             components.append(excerpt)
+        }
+        if let metadata = HomeMeetingPresentation.metadata(for: meetingInfo) {
+            components.append(metadata)
         }
         components.append(timestamp)
         return components.joined(separator: ", ")
@@ -1430,6 +1449,8 @@ private struct HomeViewModeToggle: View {
 /// row, rendered as a stable solid surface that shows a multi-line excerpt.
 private struct HomeNoteCardView: View {
     let note: Note
+    var meetingInfo: MeetingRowInfo?
+    var transcriptSnippet: String?
     let isSelected: Bool
     var isKeyboardFocused: Bool = false
     var isSelectionMode: Bool = false
@@ -1463,11 +1484,13 @@ private struct HomeNoteCardView: View {
     }
 
     private var cardExcerpt: String? {
-        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty {
-            return note.displayHomeExcerpt
-        }
-        return note.retrievalSnippet(matching: searchQuery)
+        let isBrowsing = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if !isBrowsing, let transcriptSnippet { return transcriptSnippet }
+        return HomeMeetingPresentation.excerpt(
+            for: note,
+            info: meetingInfo,
+            otherwise: isBrowsing ? note.displayHomeExcerpt : note.retrievalSnippet(matching: searchQuery)
+        )
     }
 
     private var showsTrailingActions: Bool {
@@ -1557,7 +1580,7 @@ private struct HomeNoteCardView: View {
                         .accessibilityHidden(true)
                 }
 
-                Text(RascSearchMatch.highlighted(note.displayTitle, query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
+                Text(RascSearchMatch.highlighted(HomeMeetingPresentation.title(for: note), query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
                     .font(.system(size: noteTextSize.points(HomeLayout.cardTitleFontSize), weight: .semibold))
                     .foregroundStyle(palette.noteText(for: colorScheme, fallback: .primary.opacity(0.92)))
                     .lineLimit(2)
@@ -1578,6 +1601,13 @@ private struct HomeNoteCardView: View {
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundStyle(palette.metadataText(for: colorScheme))
                             .accessibilityLabel("Dictated")
+                    }
+                    if let metadata = HomeMeetingPresentation.metadata(for: meetingInfo) {
+                        Text(metadata)
+                            .font(.system(size: 11, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.metadataText(for: colorScheme))
+                            .lineLimit(1)
                     }
                     Text(timestamp)
                         .font(.system(size: 11, weight: .medium))
@@ -1669,7 +1699,7 @@ private struct HomeNoteCardView: View {
     }
 
     private var accessibilityLabel: String {
-        var components = [note.displayTitle]
+        var components = [HomeMeetingPresentation.title(for: note)]
         if note.isKept {
             components.append("Kept")
         }
@@ -1678,6 +1708,9 @@ private struct HomeNoteCardView: View {
         }
         if let excerpt = cardExcerpt {
             components.append(excerpt)
+        }
+        if let metadata = HomeMeetingPresentation.metadata(for: meetingInfo) {
+            components.append(metadata)
         }
         components.append(timestamp)
         return components.joined(separator: ", ")
