@@ -171,6 +171,10 @@ final class VoiceCapture: ObservableObject {
         var startLive: @Sendable (UUID) async -> Bool = { _ in false }
         var previewLive: @Sendable (UUID, MicBuffer) async -> String? = { _, _ in nil }
         var endLive: @Sendable (UUID) async -> Void = { _ in }
+        /// Final decode of everything recorded so far, kept for Stop: raw text and 16 kHz samples covered.
+        var decodeLive: @Sendable (UUID, MicBuffer) async -> (text: String, count: Int)? = { _, _ in nil }
+        /// The kept decode when it covers at least that many samples of this recording; nil otherwise.
+        var commitLive: @Sendable (UUID, VoiceAudio, Int) async -> String? = { _, _, _ in nil }
 
         static func local() -> Self {
             // Keep Core ML ASR models unloaded at rest and release them 60s after
@@ -187,7 +191,9 @@ final class VoiceCapture: ObservableObject {
                         release: { await model.releaseForMemoryPressure() },
                         startLive: { await model.startLive(id: $0) },
                         previewLive: { await model.previewLive(id: $0, from: $1) },
-                        endLive: { await model.endLive(id: $0) })
+                        endLive: { await model.endLive(id: $0) },
+                        decodeLive: { await model.decodeLive(id: $0, from: $1) },
+                        commitLive: { await model.commitLive(id: $0, audio: $1, minimumCount: $2) })
         }
     }
 
@@ -290,6 +296,8 @@ final class VoiceCapture: ObservableObject {
     private var meter: Task<Void, Never>?
     private var livePreview: (token: UUID, task: Task<Void, Never>)?
     private var liveSessionToken: UUID?
+    /// The speech end the latest pause decode of this recording was started for.
+    private var pauseDecodedSpeechEnd: (token: UUID, speechEnd: Int)?
     private var audioExpiry: Task<Void, Never>?
     private var cancelConfirmationTimeoutTask: Task<Void, Never>?
     private var id: UUID?
@@ -1335,6 +1343,8 @@ final class VoiceCapture: ObservableObject {
     }
 
     /// Previews run at most every 500 ms; a slow decode only delays the next one.
+    /// 200 ms into a pause, the final decode runs in place of the next preview so Stop
+    /// can commit it without waiting; previews then rest until speech resumes.
     /// If a preview fails or falls far behind, previews stop silently and Stop still
     /// commits the batch text.
     private func startLivePreview(_ audio: MicBuffer, owner token: UUID) {
@@ -1348,11 +1358,28 @@ final class VoiceCapture: ObservableObject {
                 return
             }
             var spokenAt: ContinuousClock.Instant?
+            var nextPreview = ContinuousClock.now
             while self.owns(token), self.phase == .listening {
                 let tick = ContinuousClock.now
-                guard let raw = await speech.previewLive(token, audio),
-                      tick.duration(to: .now) < .seconds(2)
-                else { break }
+                let state = audio.pauseState()
+                let decoded = self.pauseDecodedSpeechEnd.flatMap { $0.token == token ? $0.speechEnd : nil }
+                let raw: String
+                if VoicePauseReuse.shouldDecode(state, decodedSpeechEnd: decoded), let end = state.speechEnd {
+                    self.pauseDecodedSpeechEnd = (token, end)
+                    guard let result = await speech.decodeLive(token, audio),
+                          tick.duration(to: .now) < .seconds(2)
+                    else { break }
+                    raw = result.text
+                } else if tick >= nextPreview, decoded == nil || decoded != state.speechEnd {
+                    guard let text = await speech.previewLive(token, audio),
+                          tick.duration(to: .now) < .seconds(2)
+                    else { break }
+                    raw = text
+                } else {
+                    do { try await Task.sleep(for: .milliseconds(40)) } catch { return }
+                    continue
+                }
+                nextPreview = tick.advanced(by: .milliseconds(500))
                 guard self.owns(token), self.phase == .listening else { return }
                 // Nothing is shown while a secure text field is active.
                 let text = self.isSecureFieldOrInputActive() ? "" : Self.partialTail(raw)
@@ -1361,7 +1388,7 @@ final class VoiceCapture: ObservableObject {
                     spokenAt = text.isEmpty ? nil : .now
                     if text != self.livePartialAccessibilityValue { self.livePartialAccessibilityValue = text }
                 }
-                do { try await Task.sleep(until: tick.advanced(by: .milliseconds(500))) } catch { return }
+                do { try await Task.sleep(for: .milliseconds(40)) } catch { return }
             }
             if self.livePreview?.token == token { self.clearLivePartial() }
         }
@@ -1426,13 +1453,22 @@ final class VoiceCapture: ObservableObject {
         if let recordingStartedAt {
             recordedAudioDuration = max(recordedAudioDuration, recordingStartedAt.duration(to: .now))
         }
+        let plan = liveSessionToken == token
+            ? VoicePauseReuse.plan(
+                buffer.pauseState(),
+                decodedSpeechEnd: pauseDecodedSpeechEnd.flatMap { $0.token == token ? $0.speechEnd : nil },
+                interrupted: interrupted)
+            : .ordinary
         operation?.cancel()
         transition(.finishing)
         meter?.cancel()
         stopLivePreview(endingSession: false)
         inputLevel.update(0)
+        let speech = self.speech
+        // Decode what is recorded while the tail records; Stop keeps it only if the tail is silent.
+        let tailDecode = plan == .decodeDuringTail ? Task { _ = await speech.decodeLive(token, buffer) } : nil
         operation = Task {
-            if !interrupted {
+            if !interrupted && plan != .skipTail {
                 do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
             }
             await input.stop(token)
@@ -1452,7 +1488,10 @@ final class VoiceCapture: ObservableObject {
                 return
             }
             interruptionReason = interruption
-            transcribe(audio, owner: token)
+            await tailDecode?.value
+            guard owns(token) else { return }
+            let reuse = plan == .ordinary ? nil : VoicePauseReuse.requiredCount(buffer.pauseState())
+            transcribe(audio, owner: token, reusingDecodeCovering: reuse)
         }
     }
 
@@ -1460,7 +1499,9 @@ final class VoiceCapture: ObservableObject {
         max(30.0, seconds * 0.5 + 15.0)
     }
 
-    private func transcribe(_ audio: VoiceAudio, owner token: UUID) {
+    /// `minimumCount`: commit the decode made at the pause when it covers at least that
+    /// many 16 kHz samples; otherwise, or when nil, decode the recording as usual.
+    private func transcribe(_ audio: VoiceAudio, owner token: UUID, reusingDecodeCovering minimumCount: Int? = nil) {
         // `speech.transcribe` takes ownership of the live session for this recording.
         if liveSessionToken == token { liveSessionToken = nil }
         let attempt = UUID()
@@ -1480,8 +1521,13 @@ final class VoiceCapture: ObservableObject {
         armDeadline(modelTimeout, owner: token, attempt: attempt, issue: .modelTimeout)
         operation = Task {
             do {
-                let rawText = try await speech.transcribe(audio) { [weak self] in
-                    await self?.didPrepareModel(owner: token, attempt: attempt, audioSeconds: audioSeconds)
+                let rawText: String
+                if let minimumCount, let kept = await speech.commitLive(token, audio, minimumCount) {
+                    rawText = kept
+                } else {
+                    rawText = try await speech.transcribe(audio) { [weak self] in
+                        await self?.didPrepareModel(owner: token, attempt: attempt, audioSeconds: audioSeconds)
+                    }
                 }
                 guard owns(token), decodeID == attempt else { return }
                 clearDecodeTimers()

@@ -349,6 +349,8 @@ actor VoiceModel {
         let windows: AsrManager
         let previews: AsrManager
         var engine = VoiceIncrementalTranscription()
+        /// The final decode made at the latest pause, and the 16 kHz samples it covers.
+        var pause: (text: String, count: Int)?
     }
     private var live: LiveSession?
 
@@ -589,6 +591,69 @@ actor VoiceModel {
         prediction = (predictionID, task)
         defer { finishPrediction(predictionID) }
         return try? await task.value
+    }
+
+    /// Decodes everything recorded so far with the final path, retries included, and keeps
+    /// the text with the sample count it covers so Stop can commit it with `commitLive`.
+    /// Returns the raw text and that count; nil when there is no session or the decode failed.
+    func decodeLive(id: UUID, from buffer: MicBuffer) async -> (text: String, count: Int)? {
+        while let previous = prediction {
+            _ = await previous.task.result
+            finishPrediction(previous.id)
+        }
+        guard let session = live, session.id == id,
+              let chunk = buffer.liveSamples(from: session.engine.samples.count)
+        else { return nil }
+        let predictionID = UUID()
+        let task = Task<String, Error> {
+            var engine = session.engine
+            do {
+                try await engine.append(chunk, decode: VoiceRecordingTranscription.decoder(session.windows))
+            } catch {
+                if live?.id == id { await cleanupLiveSession() }
+                throw error
+            }
+            guard live?.id == id else { throw CancellationError() }
+            live?.engine = engine
+            // The batch path pads a recording shorter than 1 s the same way.
+            var samples = engine.samples
+            if samples.count < 16_000 { samples.append(contentsOf: repeatElement(0, count: 16_000 - samples.count)) }
+            var copy = engine
+            guard let text = try await copy.finish(samples, decode: VoiceRecordingTranscription.decoder(session.previews))
+            else { throw CancellationError() }
+            guard live?.id == id else { throw CancellationError() }
+            live?.pause = (text, engine.samples.count)
+            return text
+        }
+        prediction = (predictionID, task)
+        defer { finishPrediction(predictionID) }
+        guard let text = try? await task.value, let count = live?.pause?.count else { return nil }
+        return (text, count)
+    }
+
+    /// Commits the decode made at the pause when it covers at least `minimumCount` samples
+    /// of this recording, and ends the live session. Nil leaves the session for `transcribe`.
+    func commitLive(id: UUID, audio: VoiceAudio, minimumCount: Int) async -> String? {
+        while let previous = prediction {
+            _ = await previous.task.result
+            finishPrediction(previous.id)
+        }
+        let start = ContinuousClock.now
+        guard let session = live, session.id == id, let pause = session.pause, pause.count >= minimumCount,
+              let final = try? audio.mono16k(),
+              pause.count <= session.engine.samples.count,
+              VoiceIncrementalTranscription.isPrefix(session.engine.samples, of: final)
+        else { return nil }
+        _ = takeLive()
+        await session.windows.cleanup()
+        await session.previews.cleanup()
+        renewLease()
+        lastTiming = TranscriptionTiming(
+            totalMs: Self.ms(start.duration(to: .now)),
+            audioSeconds: audio.seconds,
+            liveWindows: session.engine.frozen.count
+        )
+        return pause.text
     }
 
     /// Ends a live session without committing anything (cancel, memory pressure).

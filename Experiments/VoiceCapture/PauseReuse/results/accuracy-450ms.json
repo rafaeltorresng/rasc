@@ -1,0 +1,596 @@
+{
+ "base/0": {
+  "clips": 132,
+  "words": 2962,
+  "todayWER": 6.95,
+  "reuseWER": 6.95,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 6,
+  "sameWords": 132,
+  "lostEnd": []
+ },
+ "base/120": {
+  "clips": 132,
+  "words": 2962,
+  "todayWER": 6.38,
+  "reuseWER": 6.38,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 8,
+  "sameWords": 132,
+  "lostEnd": []
+ },
+ "base/300": {
+  "clips": 132,
+  "words": 2962,
+  "todayWER": 6.38,
+  "reuseWER": 6.41,
+  "diffCI": [
+   0.0,
+   0.1
+  ],
+  "reused": 10,
+  "sameWords": 131,
+  "lostEnd": []
+ },
+ "base/500": {
+  "clips": 132,
+  "words": 2962,
+  "todayWER": 6.31,
+  "reuseWER": 6.38,
+  "diffCI": [
+   0.0,
+   0.17
+  ],
+  "reused": 35,
+  "sameWords": 129,
+  "lostEnd": []
+ },
+ "base/1000": {
+  "clips": 132,
+  "words": 2962,
+  "todayWER": 5.37,
+  "reuseWER": 5.37,
+  "diffCI": [
+   -0.1,
+   0.1
+  ],
+  "reused": 39,
+  "sameWords": 129,
+  "lostEnd": []
+ },
+ "fade/0": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.77,
+  "reuseWER": 6.77,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 3,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "fade/120": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.93,
+  "reuseWER": 6.93,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 2,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "fade/300": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.54,
+  "reuseWER": 6.54,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 5,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "fade/500": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.3,
+  "reuseWER": 6.38,
+  "diffCI": [
+   -0.16,
+   0.38
+  ],
+  "reused": 33,
+  "sameWords": 57,
+  "lostEnd": [
+   "pt_br-000001891"
+  ]
+ },
+ "fade/1000": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.38,
+  "reuseWER": 6.46,
+  "diffCI": [
+   0.0,
+   0.25
+  ],
+  "reused": 23,
+  "sameWords": 59,
+  "lostEnd": []
+ },
+ "noise10/0": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 9.37,
+  "reuseWER": 9.37,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "noise10/120": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 8.9,
+  "reuseWER": 8.9,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "noise10/300": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 8.9,
+  "reuseWER": 8.9,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "noise10/500": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 8.27,
+  "reuseWER": 8.27,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "noise10/1000": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 8.03,
+  "reuseWER": 8.03,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "noise5/0": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 12.44,
+  "reuseWER": 12.44,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "noise5/120": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 12.13,
+  "reuseWER": 12.13,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "noise5/300": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 12.44,
+  "reuseWER": 12.44,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "noise5/500": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 11.34,
+  "reuseWER": 11.34,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "noise5/1000": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 11.89,
+  "reuseWER": 11.89,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "quiet20/0": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.61,
+  "reuseWER": 6.61,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "quiet20/120": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.14,
+  "reuseWER": 6.14,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "quiet20/300": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.06,
+  "reuseWER": 6.06,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "quiet20/500": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 5.51,
+  "reuseWER": 5.43,
+  "diffCI": [
+   -0.25,
+   0.0
+  ],
+  "reused": 13,
+  "sameWords": 59,
+  "lostEnd": []
+ },
+ "quiet20/1000": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 4.8,
+  "reuseWER": 4.72,
+  "diffCI": [
+   -0.25,
+   0.0
+  ],
+  "reused": 14,
+  "sameWords": 59,
+  "lostEnd": []
+ },
+ "quiet30/0": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.61,
+  "reuseWER": 6.61,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "quiet30/120": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 5.98,
+  "reuseWER": 5.98,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "quiet30/300": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.06,
+  "reuseWER": 6.06,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 0,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "quiet30/500": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 4.96,
+  "reuseWER": 4.96,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 8,
+  "sameWords": 59,
+  "lostEnd": []
+ },
+ "quiet30/1000": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 4.72,
+  "reuseWER": 4.65,
+  "diffCI": [
+   -0.25,
+   0.0
+  ],
+  "reused": 9,
+  "sameWords": 59,
+  "lostEnd": []
+ },
+ "room/0": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.77,
+  "reuseWER": 6.77,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 1,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "room/120": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.22,
+  "reuseWER": 6.22,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 1,
+  "sameWords": 59,
+  "lostEnd": []
+ },
+ "room/300": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.22,
+  "reuseWER": 6.22,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 1,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "room/500": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 5.67,
+  "reuseWER": 5.67,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 20,
+  "sameWords": 59,
+  "lostEnd": []
+ },
+ "room/1000": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 5.35,
+  "reuseWER": 5.28,
+  "diffCI": [
+   -0.25,
+   0.0
+  ],
+  "reused": 18,
+  "sameWords": 58,
+  "lostEnd": []
+ },
+ "roomfade/0": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 7.64,
+  "reuseWER": 7.64,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 6,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "roomfade/120": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 7.01,
+  "reuseWER": 7.01,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 6,
+  "sameWords": 59,
+  "lostEnd": []
+ },
+ "roomfade/300": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 7.01,
+  "reuseWER": 7.01,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 8,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "roomfade/500": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.38,
+  "reuseWER": 6.54,
+  "diffCI": [
+   -0.16,
+   0.59
+  ],
+  "reused": 39,
+  "sameWords": 56,
+  "lostEnd": [
+   "pt_br-000001891"
+  ]
+ },
+ "roomfade/1000": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.46,
+  "reuseWER": 6.69,
+  "diffCI": [
+   -0.16,
+   0.82
+  ],
+  "reused": 39,
+  "sameWords": 56,
+  "lostEnd": []
+ },
+ "roomquiet/0": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 7.09,
+  "reuseWER": 7.09,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 5,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "roomquiet/120": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.69,
+  "reuseWER": 6.69,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 5,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "roomquiet/300": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 6.54,
+  "reuseWER": 6.54,
+  "diffCI": [
+   0.0,
+   0.0
+  ],
+  "reused": 6,
+  "sameWords": 60,
+  "lostEnd": []
+ },
+ "roomquiet/500": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 5.67,
+  "reuseWER": 6.14,
+  "diffCI": [
+   -0.08,
+   1.28
+  ],
+  "reused": 30,
+  "sameWords": 56,
+  "lostEnd": [
+   "en_us-000001724"
+  ]
+ },
+ "roomquiet/1000": {
+  "clips": 60,
+  "words": 1270,
+  "todayWER": 5.51,
+  "reuseWER": 5.67,
+  "diffCI": [
+   -0.55,
+   1.02
+  ],
+  "reused": 31,
+  "sameWords": 55,
+  "lostEnd": [
+   "en_us-000001724",
+   "en_us-000001804"
+  ]
+ }
+}

@@ -2530,6 +2530,92 @@ struct VoiceCaptureTests {
         try await wait { probe.ended.contains(third) }
     }
 
+    @Test func stopCommitsThePauseDecodeWhenNothingWasSaidAfterIt() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let microphone = SpeakingMicrophone([(-70, 300), (-20, 600), (-70, nil)])
+        let probe = PauseReuseProbe()
+        let capture = fixture.capture(presentWindows: false, speech: probe.speech(), input: microphone.input(), pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { !probe.decodes.isEmpty }
+        // While the pause lasts, the kept decode is the preview and no further preview runs.
+        try await wait { capture.livePartial == "The kept pause decode." }
+        let previews = probe.previews
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(probe.previews == previews)
+        #expect(probe.decodes.count == 1)
+        capture.finish()
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "The kept pause decode.")
+        #expect(probe.transcribes == 0)
+        // Committed only with 410 ms of silence after the last speech, at 0.9 s.
+        let required = try #require(probe.commits.first)
+        #expect(abs(required - (14_400 + 6_560)) <= 160)
+        #expect(try #require(probe.decodes.first) >= required)
+    }
+
+    @Test func speechAfterThePauseDecodeIsDecodedAsUsual() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let microphone = SpeakingMicrophone([(-70, 300), (-20, 600), (-70, 800), (-20, nil)])
+        let probe = PauseReuseProbe()
+        let capture = fixture.capture(presentWindows: false, speech: probe.speech(), input: microphone.input(), pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { !probe.decodes.isEmpty }
+        try await wait { microphone.fedMilliseconds >= 2_000 }
+        // Previews resume with the speech.
+        let previews = probe.previews
+        try await wait { probe.previews > previews }
+        capture.finish()
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "The batch text.")
+        #expect(probe.transcribes == 1)
+        #expect(probe.commits.isEmpty)
+    }
+
+    @Test func aDeclinedOrInterruptedPauseDecodeFallsBackToTheBatchText() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let microphone = SpeakingMicrophone([(-70, 300), (-20, 600), (-70, nil)])
+        let probe = PauseReuseProbe(acceptsCommit: false)
+        let capture = fixture.capture(presentWindows: false, speech: probe.speech(), input: microphone.input(), pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+
+        // The model no longer holds the decode (released, or the audio differs): decode as usual.
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { !probe.decodes.isEmpty }
+        capture.finish()
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "The batch text.")
+        #expect(probe.commits.count == 1)
+        #expect(probe.transcribes == 1)
+        capture.cancel()
+        try await wait { capture.phase == .idle }
+
+        // An interrupted recording never commits the pause decode.
+        probe.acceptsCommit = true
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { probe.decodes.count >= 2 }
+        microphone.interrupt()
+        try await wait { probe.transcribes == 2 }
+        #expect(probe.commits.count == 1)
+    }
+
     @Test func livePartialTailKeepsTheNewestWordsCleaned() {
         #expect(VoiceCapture.partialTail("uh, hello there") == "hello there")
         let long = (1...40).map { "word\($0)" }.joined(separator: " ")
@@ -2580,6 +2666,7 @@ struct VoiceCaptureTests {
             audible: Bool = true,
             presentWindows: Bool = false,
             speech: VoiceCapture.Speech? = nil,
+            input custom: VoiceCapture.Input? = nil,
             modelTimeout: Duration = .seconds(35),
             cancelConfirmationThreshold: Duration = .seconds(30),
             escapeConfirmGuard: Duration = .milliseconds(400),
@@ -2603,7 +2690,7 @@ struct VoiceCaptureTests {
                 }
             let capture = VoiceCapture(
                 preferences: defaults, supported: true,
-                input: .init(
+                input: custom ?? .init(
                     authorization: { authorization },
                     requestAccess: { await input.request() },
                     start: { id, route in await input.start(id, audible: audible, route: route) },
@@ -3201,6 +3288,103 @@ private final class LivePreviewProbe: @unchecked Sendable {
     func start(_ id: UUID) -> Bool { lock.withLock { startedIDs.append(id) }; return true }
     func preview() -> String? { "Uh, a partial guess" }
     func end(_ id: UUID) { lock.withLock { endedIDs.append(id) } }
+}
+
+/// A microphone that speaks a script of (dBFS, ms) parts in real time, as 20 ms blocks of a tone or
+/// low noise, the last part until stopped.
+private final class SpeakingMicrophone: @unchecked Sendable {
+    private let lock = NSLock()
+    private let script: [(dB: Double, ms: Int?)]
+    private var fed = 0
+    private var running = false
+    private var route: (@Sendable () -> Void)?
+    var fedMilliseconds: Int { lock.withLock { fed / 16 } }
+
+    init(_ script: [(dB: Double, ms: Int?)]) { self.script = script }
+
+    func interrupt() { lock.withLock { route }?() }
+
+    func input() -> VoiceCapture.Input {
+        .init(
+            authorization: { .authorized },
+            requestAccess: { true },
+            start: { [self] _, route in start(route) },
+            stop: { [self] _ in lock.withLock { running = false; self.route = nil } }
+        )
+    }
+
+    private func start(_ route: @escaping @Sendable () -> Void) -> MicBuffer {
+        let buffer = MicBuffer(rate: 16_000)
+        lock.withLock { fed = 0; running = true; self.route = route }
+        let script = self.script
+        Task.detached { [self] in
+            let start = ContinuousClock.now
+            var frame = 0
+            for (dB, ms) in script {
+                let amplitude = Float(pow(10, dB / 20) * 2.squareRoot())
+                let end = ms.map { frame + $0 * 16 } ?? .max
+                while frame < end {
+                    guard lock.withLock({ running }) else { return }
+                    let block = (frame..<(frame + 320)).map { amplitude * Float(sin(Double($0) * 2 * .pi * 220 / 16_000)) }
+                    block.withUnsafeBufferPointer { buffer.append($0) }
+                    frame += 320
+                    lock.withLock { fed = frame }
+                    try? await Task.sleep(until: start.advanced(by: .milliseconds(frame / 16)))
+                }
+            }
+        }
+        return buffer
+    }
+}
+
+/// Speech for the pause-reuse tests: the pause decode covers what the buffer holds when it runs.
+private final class PauseReuseProbe: @unchecked Sendable {
+    private let lock = NSLock()
+    private var decoded: [Int] = []
+    private var committed: [Int] = []
+    private var transcribed = 0
+    private var previewed = 0
+    private var accepts: Bool
+    var decodes: [Int] { lock.withLock { decoded } }
+    var commits: [Int] { lock.withLock { committed } }
+    var transcribes: Int { lock.withLock { transcribed } }
+    var previews: Int { lock.withLock { previewed } }
+    var acceptsCommit: Bool {
+        get { lock.withLock { accepts } }
+        set { lock.withLock { accepts = newValue } }
+    }
+
+    init(acceptsCommit: Bool = true) { accepts = acceptsCommit }
+
+    func speech() -> VoiceCapture.Speech {
+        .init(
+            assetsAvailable: { true }, prepare: {},
+            transcribe: { [self] _, ready in
+                await ready()
+                lock.withLock { transcribed += 1 }
+                return "The batch text."
+            },
+            release: {},
+            startLive: { _ in true },
+            previewLive: { [self] _, _ in
+                lock.withLock { previewed += 1 }
+                return "A partial guess"
+            },
+            endLive: { _ in },
+            decodeLive: { [self] _, buffer in
+                let count = buffer.pauseState().analyzed
+                lock.withLock { decoded.append(count) }
+                return ("The kept pause decode.", count)
+            },
+            commitLive: { [self] _, _, minimum in
+                lock.withLock {
+                    committed.append(minimum)
+                    guard accepts, let last = decoded.last, last >= minimum else { return nil }
+                    return "The kept pause decode."
+                }
+            }
+        )
+    }
 }
 
 /// Records every model call so the live and batch paths can be compared call by call.

@@ -107,6 +107,36 @@ can import that same directory through **Choose Model Folder…**.
   `VoiceIncrementalTranscriptionTests` checks the same equivalence call by call with a
   deterministic fake model (gap and short-clip retries exercised). Needs manual check:
   real microphone, HUD layout, VoiceOver, Instruments energy, macOS 15.
+- **Reuse the decode made at the pause (Round 8 plan, step 1).** `MicBuffer` feeds every
+  10 ms window to `VoicePauseDetector`, which tracks the end of speech as audio arrives.
+  A window is sound 6 dB over the noise floor (the quietest 50 ms of the last 1.5 s), or
+  3 dB over it when that is within 40 dB of the speech level; speech starts when 3 of the
+  last 5 windows are sound, so a key click does not count. The end is `reliable` only with
+  150 ms of speech 15 dB over the floor, a speech level of at least -60 dBFS, and 20 dB
+  between the speech level and the average noise. Exact digital silence never sets the
+  floor. Once a reliable pause reaches 450 ms, the live preview loop runs
+  `VoiceModel.decodeLive` in place of the next preview: the final path (frozen windows,
+  last window with its retries, short-clip retry) on a copy of the live engine, kept with
+  the 16 kHz sample count it covers. The HUD shows that text, and previews rest until
+  speech resumes. On Stop (`VoicePauseReuse.plan`): if that decode was made for the
+  current end of speech, the microphone stops without the 120 ms tail; if speech resumed
+  and paused 450 ms again before the next pause decode, the recording is decoded while
+  the tail records; otherwise, and always after an interruption, the time limit or with
+  an unreliable end, Stop is unchanged. The sealed recording's detector state then sets
+  the minimum the kept decode must cover: its end of speech plus 410 ms.
+  `VoiceModel.commitLive` commits the kept text only when it covers that much and the live
+  audio is a byte-exact prefix of the recording; anything else decodes the recording as
+  before. Nothing is inserted before Stop, so the committed text never changes on screen.
+  Sanitizer, Custom Words and delivery are unchanged.
+  Validated with the app's own files in `Experiments/VoiceCapture/PauseReuse` on Round 4
+  FLEURS EN/PT, perturbed clips and synthetic quiet, noisy, room and fading variants (the
+  Round 8 corpus was no longer on disk): pooled WER 7.04% today vs 7.06% with reuse over
+  3,060 recordings, every per-cell 95% CI including zero; quiet and noisy clips lost no
+  final word; 424 recordings reused. 300 ms was rejected: a last word that fades out needs
+  ~330 ms of audio after it and the detector can end speech ~70 ms early. Stop→text p50
+  (pt-BR): 3 s with a 500 ms pause 192 → 25 ms, 800 ms 193 → 1 ms; 8 s 221 → 54 and
+  201 → 1 ms; pauses under 450 ms are unchanged. Needs manual check: real microphone,
+  macOS 15, energy.
 - Audio capture allocates memory lazily in 5 s chunks up to the capture limit (`MicBuffer`), selects
   the active channel via `vDSP.maximumMagnitude` on multi-channel/USB interfaces, compacts
   short captures off the CoreAudio callback, resamples non-16 kHz streams through a reusable
@@ -165,8 +195,9 @@ can import that same directory through **Choose Model Folder…**.
   Settings to reclaim storage, or import a local folder with **Choose Model Folder…**.
 - Rasc does not load the speech model at launch. It warms the model in parallel
   when the microphone opens, so a recording shares the in-progress load. The
-  microphone opens only when recording starts. The fixed 120 ms end buffer preserves
-  speech near Finish. Silence never triggers Finish. The socket-free inference
+  microphone opens only when recording starts. A 120 ms end buffer preserves
+  speech near Finish; it is skipped only when the decode made at a reliable pause already
+  holds every word (above). Silence never triggers Finish. The socket-free inference
   path loads one cleanly versioned Core ML pack with CPU + Neural Engine.
   Rasc releases the pack after 60 seconds idle, on sleep, under memory pressure,
   when removed, or when the feature is disabled, and loads it again on the next
