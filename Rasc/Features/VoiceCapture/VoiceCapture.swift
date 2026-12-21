@@ -1267,9 +1267,11 @@ final class VoiceCapture: ObservableObject {
                 buffer = audio
                 monitor(audio, owner: token)
                 // Mic readiness takes priority over a cold encoder specialization;
-                // once open, quietly re-warm expired Core ML models while the user speaks.
+                // once open, re-warm expired Core ML models while the user speaks. The user is
+                // waiting on this load: at .utility, a few reloads on battery took 1.4–4 s and
+                // were still running at Stop (Experiments/VoiceCapture/Round8).
                 let speech = self.speech
-                Task(priority: .utility) { await speech.warmIfNeeded() }
+                Task(priority: .userInitiated) { await speech.warmIfNeeded() }
             } catch {
                 if owns(token) {
                     await input.stop(token)
