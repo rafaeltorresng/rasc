@@ -237,10 +237,16 @@ struct MeetingSessionIntegrationTests {
         )
         await session.drainAndProcessNow()
 
+        // The background drain loop may process the chunk first; wait for it to be persisted.
+        let persistedLive = await waitUntil {
+            ((try? await repository.fetchMeetingSegments(noteID: noteID))?.count ?? 0) >= 1
+        }
+        #expect(persistedLive)
         let livePersisted = try await repository.fetchMeetingSegments(noteID: noteID)
         #expect(livePersisted.count == 1)
-        #expect(livePersisted[0].track == .others)
-        #expect(livePersisted[0].text == "We will ship release 2.4 on Friday.")
+        let firstLive = try #require(livePersisted.first)
+        #expect(firstLive.track == .others)
+        #expect(firstLive.text == "We will ship release 2.4 on Friday.")
 
         // Feed You speech (trailing, without silence) to verify Stop flushes it.
         fakeCapture.enqueue(

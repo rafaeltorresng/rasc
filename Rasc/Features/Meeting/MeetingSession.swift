@@ -110,6 +110,9 @@ final class MeetingSession: MeetingSessionControlling {
     @ObservationIgnored private var startTask: Task<Void, Never>?
     @ObservationIgnored private var stopTask: Task<MeetingPostCallInfo?, Never>?
     @ObservationIgnored private var drainTask: Task<Void, Never>?
+    /// Serializes drain cycles: the loop, `drainAndProcessNow` and Stop must not interleave at their
+    /// suspension points, or audio reaches the transcriber out of order or after its flush.
+    @ObservationIgnored private var drainChain: Task<Void, Never>?
     @ObservationIgnored private var elapsedTask: Task<Void, Never>?
     @ObservationIgnored private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
     @ObservationIgnored private var hasSeenNonZeroOthers = false
@@ -288,7 +291,21 @@ final class MeetingSession: MeetingSessionControlling {
     /// Triggers one drain + transcription pass immediately (useful for deterministic tests).
     func drainAndProcessNow() async {
         guard let capture = activeCapture, let transcriber = activeTranscriber else { return }
-        await drainCycle(capture: capture, transcriber: transcriber, processReady: true)
+        await serializedDrainCycle(capture: capture, transcriber: transcriber, processReady: true)
+    }
+
+    private func serializedDrainCycle(
+        capture: any MeetingAudioCapturing,
+        transcriber: MeetingTranscriber,
+        processReady: Bool
+    ) async {
+        let previous = drainChain
+        let next = Task { @MainActor [weak self] in
+            await previous?.value
+            await self?.drainCycle(capture: capture, transcriber: transcriber, processReady: processReady)
+        }
+        drainChain = next
+        await next.value
     }
 
     // MARK: - Start / Stop Implementation
@@ -517,7 +534,7 @@ final class MeetingSession: MeetingSessionControlling {
 
         // 2. Push any trailing resampled audio into the transcriber before flushing.
         if let capture, let transcriber {
-            await drainCycle(capture: capture, transcriber: transcriber, processReady: false)
+            await serializedDrainCycle(capture: capture, transcriber: transcriber, processReady: false)
         }
 
         // 3. Flush trailing speech, persist every remaining segment, and release the ASR model.
