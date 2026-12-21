@@ -199,6 +199,39 @@ public enum AppDatabase {
             }
         }
 
+        migrator.registerMigration("v13_meeting_notes") { database in
+            try database.create(table: MeetingRecord.databaseTableName) { table in
+                table.column("note_id", .text).primaryKey()
+                    .references(Note.databaseTableName, onDelete: .cascade)
+                table.column("started_at", .datetime).notNull()
+                table.column("ended_at", .datetime)
+            }
+
+            try database.create(table: MeetingSegment.databaseTableName) { table in
+                table.autoIncrementedPrimaryKey("id")
+                table.column("note_id", .text).notNull()
+                    .references(Note.databaseTableName, onDelete: .cascade)
+                table.column("track", .text).notNull()
+                    .check(sql: "track IN ('you', 'others')")
+                table.column("start_ms", .integer).notNull()
+                table.column("end_ms", .integer).notNull()
+                table.column("text", .text).notNull()
+            }
+
+            try database.create(
+                index: "meeting_segments_note_start",
+                on: MeetingSegment.databaseTableName,
+                columns: ["note_id", "start_ms"]
+            )
+
+            try database.create(virtualTable: "meeting_segments_fts", using: FTS5()) { table in
+                table.synchronize(withTable: MeetingSegment.databaseTableName)
+                table.tokenizer = .unicode61(diacritics: .remove)
+                table.prefixes = [2, 3, 4]
+                table.column("text")
+            }
+        }
+
         return migrator
     }
 }

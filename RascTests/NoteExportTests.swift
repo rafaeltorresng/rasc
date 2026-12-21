@@ -177,6 +177,76 @@ struct NoteExportTests {
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: imagePath).path))
     }
 
+    @Test
+    func meetingMarkdownExportAppendsTranscriptAndKeepsNonMeetingExportsUnchanged() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let (meeting, _) = try await fixture.repository.createMeetingNote(initialText: "Launch sync")
+        _ = try await fixture.repository.appendMeetingSegment(
+            noteID: meeting.id, track: .you, startMs: 12_000, endMs: 15_000, text: "Ship on Friday?"
+        )
+        _ = try await fixture.repository.appendMeetingSegment(
+            noteID: meeting.id, track: .others, startMs: 3_665_000, endMs: 3_670_000, text: "Maybe Friday after QA."
+        )
+        let plainText = "Untouched note\r\n"
+        let plain = try await fixture.repository.createScratch(content: plainText)
+
+        let meetingSnapshot = try #require(try await fixture.repository.exportSnapshot(for: .selected([meeting.id])).first)
+        let meetingDoc = try await fixture.repository.documentForExport(meetingSnapshot)
+        let singleURL = fixture.directory.appending(path: "Meeting.md")
+        try NoteExportFiles.writeText(
+            meetingDoc,
+            note: meetingSnapshot.note,
+            meetingSegments: meetingSnapshot.meetingSegments,
+            to: singleURL
+        )
+        let singleMarkdown = try String(contentsOf: singleURL, encoding: .utf8)
+        #expect(singleMarkdown == """
+        Launch sync
+
+        ## Transcript
+
+        You 00:12 — Ship on Friday?
+        Others 1:01:05 — Maybe Friday after QA.
+        """)
+
+        let folderSnapshots = try await fixture.repository.exportSnapshot(for: .selected([meeting.id, plain.id]))
+        let folder = try await NoteExportFiles.writeFolder(
+            folderSnapshots, repository: fixture.repository, in: fixture.directory, named: "Mixed Export"
+        )
+        let manifest = try Self.readManifest(folder)
+        let meetingEntry = try #require(manifest.notes.first { $0.id == meeting.id })
+        let plainEntry = try #require(manifest.notes.first { $0.id == plain.id })
+        #expect(try String(contentsOf: folder.appending(path: meetingEntry.file), encoding: .utf8) == singleMarkdown)
+        #expect(try Data(contentsOf: folder.appending(path: plainEntry.file)) == Data(plainText.utf8))
+    }
+
+    @Test
+    func meetingWithImagesFolderExportPreservesBodyOffsetsAndAppendsTranscript() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let (meeting, _) = try await fixture.repository.createMeetingNote(initialText: "")
+        let body = NoteDocument(parts: [.text("Diagram notes"), Self.image])
+        try await fixture.repository.update(id: meeting.id, document: body, ifCurrent: NoteDocument(parts: [.text("")]))
+        _ = try await fixture.repository.appendMeetingSegment(
+            noteID: meeting.id, track: .others, startMs: 4_000, endMs: 7_000, text: "Walk through the box."
+        )
+        let snapshots = try await fixture.repository.exportSnapshot(for: .selected([meeting.id]))
+        let folder = try await NoteExportFiles.writeFolder(
+            snapshots, repository: fixture.repository, in: fixture.directory, named: "Meeting Images"
+        )
+        let manifest = try Self.readManifest(folder)
+        let entry = try #require(manifest.notes.first)
+        let markdownData = try Data(contentsOf: folder.appending(path: entry.file))
+        let parts = try #require(entry.parts)
+        let textPart = try #require(parts.first { $0.offset != nil })
+        let offset = try #require(textPart.offset)
+        let length = try #require(textPart.length)
+        #expect(String(decoding: markdownData[offset..<(offset + length)], as: UTF8.self) == "Diagram notes")
+        let markdown = String(decoding: markdownData, as: UTF8.self)
+        #expect(markdown.hasSuffix("## Transcript\n\nOthers 00:04 — Walk through the box."))
+    }
+
     private static let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==")!
     private static let image: NoteDocument.Part = .image(data: png, typeIdentifier: "public.png")
 

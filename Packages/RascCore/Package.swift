@@ -24,5 +24,12 @@ let package = Package(
                 .define("DEBUG", .when(configuration: .debug)),
             ]
         ),
+        .testTarget(
+            name: "RascCoreTests",
+            dependencies: [
+                "RascCore",
+                .product(name: "GRDB", package: "GRDB.swift"),
+            ]
+        ),
     ]
 )

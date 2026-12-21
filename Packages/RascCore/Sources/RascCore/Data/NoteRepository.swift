@@ -350,13 +350,26 @@ public actor NoteRepository {
                 WHERE notes.deleted_at IS NULL AND (? = 0 OR notes.kept_at IS NOT NULL)
                 ORDER BY notes.updated_at DESC, notes.rowid DESC
                 """, arguments: [keptOnly])
-            var result = [NoteExportSnapshot]()
+            var entries: [(note: Note, revision: Int64?)] = []
+            var meetingIDs: [UUID] = []
             while let row = try rows.next() {
                 try Task.checkCancellation()
                 if case let .selected(ids) = scope, !ids.contains(row["id"] as UUID) { continue }
-                result.append(try NoteExportSnapshot(note: Note(row: row), documentRevision: row["export_revision"]))
+                let note = try Note(row: row)
+                let revision: Int64? = row["export_revision"]
+                entries.append((note, revision))
+                if note.origin == .meeting {
+                    meetingIDs.append(note.id)
+                }
             }
-            return result
+            let segmentsByNote = try Self.fetchMeetingSegmentsByNoteID(for: meetingIDs, in: db)
+            return entries.map { entry in
+                NoteExportSnapshot(
+                    note: entry.note,
+                    documentRevision: entry.revision,
+                    meetingSegments: segmentsByNote[entry.note.id] ?? []
+                )
+            }
         }
         if case let .selected(ids) = scope, snapshots.count != ids.count {
             throw NoteExportError.thoughtChanged
@@ -524,25 +537,159 @@ public actor NoteRepository {
 
         let scopeClause = Self.scopeSQLCondition(scope)
         return try database.read { database in
-            try Note.fetchAll(
+            // Execute both FTS5 queries directly so SQLite always evaluates bm25() on the
+            // driving virtual table cursor, then merge and deduplicate within this snapshot.
+            let noteRows = try Row.fetchAll(
                 database,
                 sql: """
-                    SELECT notes.*
+                    SELECT notes.*,
+                           notes.rowid AS sort_rowid,
+                           bm25(notes_fts)
+                             - CASE WHEN notes.kept_at IS NOT NULL THEN 0.15
+                                    WHEN notes.origin != 'dictation' THEN 0.05
+                                    ELSE 0.0 END AS sort_rank
                     FROM notes
                     JOIN notes_fts ON notes_fts.rowid = notes.rowid
                     WHERE notes_fts MATCH ?
                       AND notes.deleted_at IS NULL
                       \(scopeClause)
-                    ORDER BY bm25(notes_fts)
-                             - CASE WHEN notes.kept_at IS NOT NULL THEN 0.15
-                                    WHEN notes.origin != 'dictation' THEN 0.05
-                                    ELSE 0.0 END,
+                    ORDER BY sort_rank ASC,
                              notes.updated_at DESC,
                              notes.rowid DESC
                     LIMIT ?
                     """,
                 arguments: [pattern, limit]
             )
+            let segmentRows = try Row.fetchAll(
+                database,
+                sql: """
+                    SELECT ms.note_id AS note_id,
+                           notes.rowid AS sort_rowid,
+                           notes.updated_at AS updated_at,
+                           bm25(meeting_segments_fts)
+                             + 0.1
+                             - CASE WHEN notes.kept_at IS NOT NULL THEN 0.15
+                                    WHEN notes.origin != 'dictation' THEN 0.05
+                                    ELSE 0.0 END AS sort_rank
+                    FROM meeting_segments_fts
+                    JOIN meeting_segments ms ON ms.id = meeting_segments_fts.rowid
+                    JOIN notes ON notes.id = ms.note_id
+                    WHERE meeting_segments_fts MATCH ?
+                      AND notes.deleted_at IS NULL
+                      \(scopeClause)
+                    """,
+                arguments: [pattern]
+            )
+
+            struct Candidate {
+                let id: UUID
+                let rank: Double
+                let updatedAt: Date
+                let rowID: Int64
+            }
+
+            var notesByID: [UUID: Note] = [:]
+            var bestByID: [UUID: Candidate] = [:]
+            bestByID.reserveCapacity(noteRows.count)
+
+            for row in noteRows {
+                let note = try Note(row: row)
+                let candidate = Candidate(
+                    id: note.id,
+                    rank: row["sort_rank"],
+                    updatedAt: note.updatedAt,
+                    rowID: row["sort_rowid"]
+                )
+                notesByID[note.id] = note
+                if let existing = bestByID[note.id], existing.rank <= candidate.rank {
+                    continue
+                }
+                bestByID[note.id] = candidate
+            }
+
+            for row in segmentRows {
+                let id: UUID = row["note_id"]
+                let candidate = Candidate(
+                    id: id,
+                    rank: row["sort_rank"],
+                    updatedAt: row["updated_at"],
+                    rowID: row["sort_rowid"]
+                )
+                if let existing = bestByID[id], existing.rank <= candidate.rank {
+                    continue
+                }
+                bestByID[id] = candidate
+            }
+
+            let ranked = bestByID.values
+                .sorted { lhs, rhs in
+                    if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
+                    if lhs.updatedAt != rhs.updatedAt { return lhs.updatedAt > rhs.updatedAt }
+                    return lhs.rowID > rhs.rowID
+                }
+                .prefix(limit)
+
+            let missingIDs = ranked.map(\.id).filter { notesByID[$0] == nil }
+            if !missingIDs.isEmpty {
+                let placeholders = Array(repeating: "?", count: missingIDs.count).joined(separator: ",")
+                let fetchedNotes = try Note.fetchAll(
+                    database,
+                    sql: "SELECT * FROM notes WHERE id IN (\(placeholders)) AND deleted_at IS NULL",
+                    arguments: StatementArguments(missingIDs)
+                )
+                for note in fetchedNotes {
+                    notesByID[note.id] = note
+                }
+            }
+
+            return ranked.compactMap { notesByID[$0.id] }
+        }
+    }
+
+    /// Returns the best matching transcript excerpt per meeting note for `query`.
+    /// Intended for batch enrichment of search results without N+1 queries.
+    public func searchMeetingSnippets(for noteIDs: [UUID], matching query: String) throws -> [UUID: String] {
+        guard !noteIDs.isEmpty else { return [:] }
+        let normalizedQuery = query.precomposedStringWithCanonicalMapping
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedQuery.isEmpty,
+              let pattern = FTS5Pattern(matchingAllPrefixesIn: normalizedQuery)
+        else {
+            return [:]
+        }
+
+        return try database.read { database in
+            var result: [UUID: String] = [:]
+            for chunkStart in stride(from: 0, to: noteIDs.count, by: 500) {
+                let chunk = Array(noteIDs[chunkStart..<min(chunkStart + 500, noteIDs.count)])
+                let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+                var arguments: [any DatabaseValueConvertible] = [pattern]
+                arguments.append(contentsOf: chunk)
+                let rows = try Row.fetchAll(
+                    database,
+                    sql: """
+                        SELECT ms.*
+                        FROM meeting_segments_fts
+                        JOIN meeting_segments ms ON ms.id = meeting_segments_fts.rowid
+                        JOIN notes ON notes.id = ms.note_id
+                        WHERE meeting_segments_fts MATCH ?
+                          AND notes.deleted_at IS NULL
+                          AND ms.note_id IN (\(placeholders))
+                        ORDER BY bm25(meeting_segments_fts) ASC, ms.start_ms ASC, ms.id ASC
+                        """,
+                    arguments: StatementArguments(arguments)
+                )
+                for row in rows {
+                    let segment = try MeetingSegment(row: row)
+                    if result[segment.noteID] == nil {
+                        result[segment.noteID] = MeetingTranscriptFormatter.searchSnippet(
+                            for: segment,
+                            matching: normalizedQuery
+                        )
+                    }
+                }
+            }
+            return result
         }
     }
 
@@ -683,6 +830,15 @@ public actor NoteRepository {
                     sql: "DELETE FROM refinement_revisions WHERE note_id IN (\(placeholders))",
                     arguments: args
                 )
+                // Delete meeting segments explicitly so FTS5 triggers always run before removing notes.
+                try database.execute(
+                    sql: "DELETE FROM meeting_segments WHERE note_id IN (\(placeholders))",
+                    arguments: args
+                )
+                try database.execute(
+                    sql: "DELETE FROM meetings WHERE note_id IN (\(placeholders))",
+                    arguments: args
+                )
                 try database.execute(
                     sql: "DELETE FROM notes WHERE id IN (\(placeholders))",
                     arguments: args
@@ -753,6 +909,172 @@ public actor NoteRepository {
             try FileManager.default.moveItem(at: tempSiblingURL, to: destinationURL)
         }
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destinationURL.path)
+    }
+
+    // MARK: - Meeting Notes
+
+    public func createMeetingNote(
+        startedAt: Date = Date(),
+        initialText: String = ""
+    ) throws -> (note: Note, meeting: MeetingRecord) {
+        #if DEBUG
+        testGate?.enter()
+        #endif
+        return try database.write { database in
+            let note = Note(
+                id: UUID(),
+                content: initialText,
+                createdAt: startedAt,
+                updatedAt: startedAt,
+                deletedAt: nil,
+                keptAt: nil,
+                origin: .meeting
+            )
+            try note.insert(database)
+            let meeting = MeetingRecord(noteID: note.id, startedAt: startedAt, endedAt: nil)
+            try meeting.insert(database)
+            return (note, meeting)
+        }
+    }
+
+    @discardableResult
+    public func appendMeetingSegment(_ segment: MeetingSegment) throws -> MeetingSegment {
+        #if DEBUG
+        testGate?.enter()
+        #endif
+        return try database.write { database in
+            var copy = segment
+            try copy.insert(database)
+            return copy
+        }
+    }
+
+    @discardableResult
+    public func appendMeetingSegment(
+        noteID: UUID,
+        track: MeetingTrack,
+        startMs: Int64,
+        endMs: Int64,
+        text: String
+    ) throws -> MeetingSegment {
+        try appendMeetingSegment(
+            MeetingSegment(noteID: noteID, track: track, startMs: startMs, endMs: endMs, text: text)
+        )
+    }
+
+    public func fetchMeeting(noteID: UUID) throws -> MeetingRecord? {
+        try database.read { database in
+            try MeetingRecord.fetchOne(
+                database,
+                sql: """
+                    SELECT meetings.*
+                    FROM meetings
+                    JOIN notes ON notes.id = meetings.note_id
+                    WHERE meetings.note_id = ?
+                      AND notes.deleted_at IS NULL
+                    """,
+                arguments: [noteID]
+            )
+        }
+    }
+
+    public func fetchMeetingSegments(noteID: UUID) throws -> [MeetingSegment] {
+        try database.read { database in
+            try MeetingSegment.fetchAll(
+                database,
+                sql: """
+                    SELECT meeting_segments.*
+                    FROM meeting_segments
+                    JOIN notes ON notes.id = meeting_segments.note_id
+                    WHERE meeting_segments.note_id = ?
+                      AND notes.deleted_at IS NULL
+                    ORDER BY meeting_segments.start_ms ASC, meeting_segments.id ASC
+                    """,
+                arguments: [noteID]
+            )
+        }
+    }
+
+    @discardableResult
+    public func finalizeMeeting(noteID: UUID, endedAt: Date) throws -> MeetingRecord {
+        try database.write { database in
+            guard let meeting = try MeetingRecord.fetchOne(
+                database,
+                sql: """
+                    SELECT meetings.*
+                    FROM meetings
+                    JOIN notes ON notes.id = meetings.note_id
+                    WHERE meetings.note_id = ?
+                      AND notes.deleted_at IS NULL
+                    """,
+                arguments: [noteID]
+            ) else {
+                throw PersistenceError.staleContent
+            }
+            let safeEndedAt = max(meeting.startedAt, endedAt)
+            try database.execute(
+                sql: "UPDATE meetings SET ended_at = ? WHERE note_id = ?",
+                arguments: [safeEndedAt, noteID]
+            )
+            return MeetingRecord(noteID: meeting.noteID, startedAt: meeting.startedAt, endedAt: safeEndedAt)
+        }
+    }
+
+    public func fetchMeetingDurations(noteIDs: [UUID]) throws -> [UUID: TimeInterval] {
+        guard !noteIDs.isEmpty else { return [:] }
+        return try database.read { database in
+            var result: [UUID: TimeInterval] = [:]
+            for chunkStart in stride(from: 0, to: noteIDs.count, by: 500) {
+                let chunk = Array(noteIDs[chunkStart..<min(chunkStart + 500, noteIDs.count)])
+                let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+                let rows = try MeetingRecord.fetchAll(
+                    database,
+                    sql: """
+                        SELECT meetings.*
+                        FROM meetings
+                        JOIN notes ON notes.id = meetings.note_id
+                        WHERE meetings.note_id IN (\(placeholders))
+                          AND meetings.ended_at IS NOT NULL
+                          AND notes.deleted_at IS NULL
+                        """,
+                    arguments: StatementArguments(chunk)
+                )
+                for record in rows {
+                    if let duration = record.duration {
+                        result[record.noteID] = duration
+                    }
+                }
+            }
+            return result
+        }
+    }
+
+    private nonisolated static func fetchMeetingSegmentsByNoteID(
+        for noteIDs: [UUID],
+        in database: Database
+    ) throws -> [UUID: [MeetingSegment]] {
+        guard !noteIDs.isEmpty else { return [:] }
+        var grouped: [UUID: [MeetingSegment]] = [:]
+        for chunkStart in stride(from: 0, to: noteIDs.count, by: 500) {
+            let chunk = Array(noteIDs[chunkStart..<min(chunkStart + 500, noteIDs.count)])
+            let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+            let segments = try MeetingSegment.fetchAll(
+                database,
+                sql: """
+                    SELECT meeting_segments.*
+                    FROM meeting_segments
+                    WHERE meeting_segments.note_id IN (\(placeholders))
+                    ORDER BY meeting_segments.note_id ASC,
+                             meeting_segments.start_ms ASC,
+                             meeting_segments.id ASC
+                    """,
+                arguments: StatementArguments(chunk)
+            )
+            for segment in segments {
+                grouped[segment.noteID, default: []].append(segment)
+            }
+        }
+        return grouped
     }
 
     // MARK: - Voice Custom Words
