@@ -1,0 +1,187 @@
+{
+ "tdt cold": {
+  "beforeMiB": 6.9,
+  "firstDecodeMs": 445.4,
+  "functionsMs": {},
+  "idleMiB": 69.4,
+  "loadMs": 12439.9,
+  "peakMiB": 75.1,
+  "releasedMiB": 41.6
+ },
+ "tdt warm1": {
+  "beforeMiB": 6.8,
+  "firstDecodeMs": 452.2,
+  "functionsMs": {},
+  "idleMiB": 61.6,
+  "loadMs": 114.6,
+  "peakMiB": 67.4,
+  "releasedMiB": 33.8
+ },
+ "tdt warm2": {
+  "beforeMiB": 6.8,
+  "firstDecodeMs": 449.8,
+  "functionsMs": {},
+  "idleMiB": 62.5,
+  "loadMs": 118.8,
+  "peakMiB": 68.3,
+  "releasedMiB": 34.7
+ },
+ "tdt warm3": {
+  "beforeMiB": 6.8,
+  "firstDecodeMs": 450.8,
+  "functionsMs": {},
+  "idleMiB": 62.5,
+  "loadMs": 115.8,
+  "peakMiB": 68.2,
+  "releasedMiB": 34.7
+ },
+ "pro-ladder cold": {
+  "beforeMiB": 6.9,
+  "firstDecodeMs": 429.0,
+  "functionsMs": {
+   "enc_5040ms": 12245.7,
+   "enc_10160ms": 14617.5
+  },
+  "idleMiB": 178.3,
+  "loadMs": 43281.2,
+  "peakMiB": 184.4,
+  "releasedMiB": 113.8
+ },
+ "pro-ladder warm1": {
+  "beforeMiB": 6.9,
+  "firstDecodeMs": 434.6,
+  "functionsMs": {
+   "enc_5040ms": 212.6,
+   "enc_10160ms": 408.6
+  },
+  "idleMiB": 94.1,
+  "loadMs": 874.6,
+  "peakMiB": 99.9,
+  "releasedMiB": 29.6
+ },
+ "pro-ladder warm2": {
+  "beforeMiB": 6.9,
+  "firstDecodeMs": 438.1,
+  "functionsMs": {
+   "enc_5040ms": 424.3,
+   "enc_10160ms": 473.4
+  },
+  "idleMiB": 94.9,
+  "loadMs": 1155.4,
+  "peakMiB": 100.7,
+  "releasedMiB": 30.4
+ },
+ "pro-ladder warm3": {
+  "beforeMiB": 6.8,
+  "firstDecodeMs": 410.7,
+  "functionsMs": {
+   "enc_5040ms": 192.6,
+   "enc_10160ms": 312.4
+  },
+  "idleMiB": 94.0,
+  "loadMs": 743.4,
+  "peakMiB": 100.1,
+  "releasedMiB": 29.5
+ },
+ "psy2 cold": {
+  "beforeMiB": 6.9,
+  "firstDecodeMs": 284.3,
+  "functionsMs": {
+   "enc_5040ms": 13101.7,
+   "enc_10160ms": 9511.0
+  },
+  "idleMiB": 98.3,
+  "loadMs": 36729.5,
+  "peakMiB": 104.3,
+  "releasedMiB": 34.5
+ },
+ "psy2 warm1": {
+  "beforeMiB": 6.8,
+  "firstDecodeMs": 300.2,
+  "functionsMs": {
+   "enc_5040ms": 198.9,
+   "enc_10160ms": 197.7
+  },
+  "idleMiB": 95.5,
+  "loadMs": 637.8,
+  "peakMiB": 101.5,
+  "releasedMiB": 31.7
+ },
+ "psy2 warm2": {
+  "beforeMiB": 6.8,
+  "firstDecodeMs": 282.1,
+  "functionsMs": {
+   "enc_5040ms": 197.0,
+   "enc_10160ms": 196.6
+  },
+  "idleMiB": 95.5,
+  "loadMs": 633.6,
+  "peakMiB": 101.5,
+  "releasedMiB": 31.7
+ },
+ "psy2 warm3": {
+  "beforeMiB": 6.9,
+  "firstDecodeMs": 281.9,
+  "functionsMs": {
+   "enc_5040ms": 194.7,
+   "enc_10160ms": 194.9
+  },
+  "idleMiB": 95.4,
+  "loadMs": 631.7,
+  "peakMiB": 101.2,
+  "releasedMiB": 31.6
+ },
+ "nano cold": {
+  "beforeMiB": 6.4,
+  "firstDecodeMs": 3107.7,
+  "idleMiB": 149.5,
+  "loadMs": 29234.1,
+  "peakMiB": 217.7,
+  "releasedMiB": 98.3
+ },
+ "nano warm1": {
+  "beforeMiB": 6.6,
+  "firstDecodeMs": 685.8,
+  "idleMiB": 101.4,
+  "loadMs": 655.4,
+  "peakMiB": 107.5,
+  "releasedMiB": 48.1
+ },
+ "nano warm2": {
+  "beforeMiB": 6.6,
+  "firstDecodeMs": 683.7,
+  "idleMiB": 107.7,
+  "loadMs": 454.9,
+  "peakMiB": 113.6,
+  "releasedMiB": 47.4
+ },
+ "nano warm3": {
+  "beforeMiB": 6.5,
+  "firstDecodeMs": 685.3,
+  "idleMiB": 100.6,
+  "loadMs": 453.6,
+  "peakMiB": 106.7,
+  "releasedMiB": 47.3
+ },
+ "tdt2 cold": {
+  "beforeMiB": 6.9,
+  "firstDecodeMs": 442.6,
+  "functionsMs": {},
+  "idleMiB": 69.5,
+  "loadMs": 11012.0,
+  "peakMiB": 75.3,
+  "releasedMiB": 41.8
+ },
+ "ladder2 cold": {
+  "beforeMiB": 6.9,
+  "firstDecodeMs": 482.9,
+  "functionsMs": {
+   "enc_5040ms": 10394.6,
+   "enc_10160ms": 11375.0
+  },
+  "idleMiB": 105.2,
+  "loadMs": 35565.4,
+  "peakMiB": 124.1,
+  "releasedMiB": 40.8
+ }
+}

@@ -1,0 +1,282 @@
+{
+ "fluid-pro": [
+  {
+   "lang": "en",
+   "expected": 58,
+   "exact": {
+    "sanitized": 29,
+    "corrected": 36
+   },
+   "loose": {
+    "sanitized": 35,
+    "corrected": 40
+   },
+   "wer": {
+    "sanitized": 8.484848484848484,
+    "corrected": 7.2727272727272725
+   }
+  },
+  {
+   "lang": "es",
+   "expected": 32,
+   "exact": {
+    "sanitized": 10,
+    "corrected": 10
+   },
+   "loose": {
+    "sanitized": 10,
+    "corrected": 10
+   },
+   "wer": {
+    "sanitized": 44.20289855072464,
+    "corrected": 44.20289855072464
+   }
+  },
+  {
+   "lang": "pt",
+   "expected": 532,
+   "exact": {
+    "sanitized": 168,
+    "corrected": 243
+   },
+   "loose": {
+    "sanitized": 196,
+    "corrected": 252
+   },
+   "wer": {
+    "sanitized": 23.19739952718676,
+    "corrected": 21.247044917257682
+   }
+  },
+  {
+   "lang": "all",
+   "expected": 622,
+   "exact": {
+    "sanitized": 207,
+    "corrected": 289
+   },
+   "loose": {
+    "sanitized": 241,
+    "corrected": 302
+   },
+   "wer": {
+    "sanitized": 22.68951194184839,
+    "corrected": 20.87227414330218
+   }
+  },
+  {
+   "false_insertions": 0,
+   "clips_worse": 0
+  }
+ ],
+ "ladder": [
+  {
+   "lang": "en",
+   "expected": 58,
+   "exact": {
+    "sanitized": 29,
+    "corrected": 36
+   },
+   "loose": {
+    "sanitized": 35,
+    "corrected": 40
+   },
+   "wer": {
+    "sanitized": 9.090909090909092,
+    "corrected": 7.878787878787879
+   }
+  },
+  {
+   "lang": "es",
+   "expected": 32,
+   "exact": {
+    "sanitized": 10,
+    "corrected": 10
+   },
+   "loose": {
+    "sanitized": 10,
+    "corrected": 10
+   },
+   "wer": {
+    "sanitized": 50.0,
+    "corrected": 50.0
+   }
+  },
+  {
+   "lang": "pt",
+   "expected": 532,
+   "exact": {
+    "sanitized": 166,
+    "corrected": 245
+   },
+   "loose": {
+    "sanitized": 194,
+    "corrected": 253
+   },
+   "wer": {
+    "sanitized": 23.37470449172577,
+    "corrected": 21.247044917257682
+   }
+  },
+  {
+   "lang": "all",
+   "expected": 622,
+   "exact": {
+    "sanitized": 205,
+    "corrected": 291
+   },
+   "loose": {
+    "sanitized": 239,
+    "corrected": 303
+   },
+   "wer": {
+    "sanitized": 23.104880581516095,
+    "corrected": 21.131879543094495
+   }
+  },
+  {
+   "false_insertions": 0,
+   "clips_worse": 0
+  }
+ ],
+ "nano": [
+  {
+   "lang": "en",
+   "expected": 58,
+   "exact": {
+    "sanitized": 37,
+    "corrected": 42
+   },
+   "loose": {
+    "sanitized": 43,
+    "corrected": 45
+   },
+   "wer": {
+    "sanitized": 6.0606060606060606,
+    "corrected": 5.454545454545454
+   }
+  },
+  {
+   "lang": "es",
+   "expected": 32,
+   "exact": {
+    "sanitized": 10,
+    "corrected": 11
+   },
+   "loose": {
+    "sanitized": 10,
+    "corrected": 11
+   },
+   "wer": {
+    "sanitized": 36.95652173913044,
+    "corrected": 35.507246376811594
+   }
+  },
+  {
+   "lang": "pt",
+   "expected": 532,
+   "exact": {
+    "sanitized": 230,
+    "corrected": 291
+   },
+   "loose": {
+    "sanitized": 261,
+    "corrected": 302
+   },
+   "wer": {
+    "sanitized": 17.228132387706857,
+    "corrected": 15.839243498817966
+   }
+  },
+  {
+   "lang": "all",
+   "expected": 622,
+   "exact": {
+    "sanitized": 277,
+    "corrected": 344
+   },
+   "loose": {
+    "sanitized": 314,
+    "corrected": 358
+   },
+   "wer": {
+    "sanitized": 16.978193146417446,
+    "corrected": 15.654205607476635
+   }
+  },
+  {
+   "false_insertions": 0,
+   "clips_worse": 0
+  }
+ ],
+ "psy2-int8": [
+  {
+   "lang": "en",
+   "expected": 58,
+   "exact": {
+    "sanitized": 20,
+    "corrected": 31
+   },
+   "loose": {
+    "sanitized": 24,
+    "corrected": 34
+   },
+   "wer": {
+    "sanitized": 16.363636363636363,
+    "corrected": 12.727272727272727
+   }
+  },
+  {
+   "lang": "es",
+   "expected": 32,
+   "exact": {
+    "sanitized": 4,
+    "corrected": 4
+   },
+   "loose": {
+    "sanitized": 5,
+    "corrected": 5
+   },
+   "wer": {
+    "sanitized": 39.130434782608695,
+    "corrected": 39.130434782608695
+   }
+  },
+  {
+   "lang": "pt",
+   "expected": 532,
+   "exact": {
+    "sanitized": 122,
+    "corrected": 188
+   },
+   "loose": {
+    "sanitized": 146,
+    "corrected": 196
+   },
+   "wer": {
+    "sanitized": 28.339243498817968,
+    "corrected": 26.62529550827423
+   }
+  },
+  {
+   "lang": "all",
+   "expected": 622,
+   "exact": {
+    "sanitized": 146,
+    "corrected": 223
+   },
+   "loose": {
+    "sanitized": 175,
+    "corrected": 235
+   },
+   "wer": {
+    "sanitized": 27.699896157840083,
+    "corrected": 25.882658359293874
+   }
+  },
+  {
+   "false_insertions": 0,
+   "clips_worse": 0
+  }
+ ]
+}

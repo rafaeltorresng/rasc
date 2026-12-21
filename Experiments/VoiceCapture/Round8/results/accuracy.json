@@ -1,0 +1,524 @@
+{
+ "fluid-pro": {
+  "AMI (EN)": {
+   "clips": 64,
+   "words": 508,
+   "wer": 13.19,
+   "empty": 2
+  },
+  "CS-FLEURS (PT+EN)": {
+   "clips": 40,
+   "words": 946,
+   "wer": 8.46,
+   "empty": 0
+  },
+  "FLEURS EN": {
+   "clips": 30,
+   "words": 637,
+   "wer": 5.97,
+   "empty": 0
+  },
+  "FLEURS PT": {
+   "clips": 30,
+   "words": 633,
+   "wer": 4.27,
+   "empty": 0
+  },
+  "Longo EN": {
+   "clips": 5,
+   "words": 1713,
+   "wer": 5.2,
+   "empty": 0
+  },
+  "Longo PT": {
+   "clips": 4,
+   "words": 1000,
+   "wer": 4.5,
+   "empty": 0
+  },
+  "Longo PT+EN": {
+   "clips": 2,
+   "words": 910,
+   "wer": 4.07,
+   "empty": 0
+  },
+  "Tarsila (PT)": {
+   "clips": 64,
+   "words": 779,
+   "wer": 21.95,
+   "empty": 3
+  },
+  "VoiceArena EN": {
+   "clips": 151,
+   "words": 7193,
+   "wer": 8.12,
+   "empty": 0
+  },
+  "todos": {
+   "clips": 390,
+   "words": 14319,
+   "wer": 7.95,
+   "empty": 5
+  }
+ },
+ "ladder": {
+  "AMI (EN)": {
+   "clips": 64,
+   "words": 508,
+   "wer": 13.19,
+   "empty": 1,
+   "delta95": [
+    -0.55,
+    0.55
+   ]
+  },
+  "CS-FLEURS (PT+EN)": {
+   "clips": 40,
+   "words": 946,
+   "wer": 8.67,
+   "empty": 0,
+   "delta95": [
+    0.0,
+    0.54
+   ]
+  },
+  "FLEURS EN": {
+   "clips": 30,
+   "words": 637,
+   "wer": 5.97,
+   "empty": 0,
+   "delta95": [
+    0.0,
+    0.0
+   ]
+  },
+  "FLEURS PT": {
+   "clips": 30,
+   "words": 633,
+   "wer": 4.27,
+   "empty": 0,
+   "delta95": [
+    0.0,
+    0.0
+   ]
+  },
+  "Longo EN": {
+   "clips": 5,
+   "words": 1713,
+   "wer": 5.55,
+   "empty": 0,
+   "delta95": [
+    0.09,
+    0.8
+   ]
+  },
+  "Longo PT": {
+   "clips": 4,
+   "words": 1000,
+   "wer": 4.5,
+   "empty": 0,
+   "delta95": [
+    0.0,
+    0.0
+   ]
+  },
+  "Longo PT+EN": {
+   "clips": 2,
+   "words": 910,
+   "wer": 4.62,
+   "empty": 0,
+   "delta95": [
+    0.53,
+    0.57
+   ]
+  },
+  "Tarsila (PT)": {
+   "clips": 64,
+   "words": 779,
+   "wer": 22.34,
+   "empty": 3,
+   "delta95": [
+    -0.53,
+    1.45
+   ]
+  },
+  "VoiceArena EN": {
+   "clips": 151,
+   "words": 7193,
+   "wer": 8.08,
+   "empty": 0,
+   "delta95": [
+    -0.12,
+    0.02
+   ]
+  },
+  "todos": {
+   "clips": 390,
+   "words": 14319,
+   "wer": 8.04,
+   "empty": 4,
+   "delta95": [
+    0.0,
+    0.18
+   ]
+  }
+ },
+ "nano": {
+  "AMI (EN)": {
+   "clips": 64,
+   "words": 508,
+   "wer": 11.42,
+   "empty": 0,
+   "delta95": [
+    -6.59,
+    4.06
+   ]
+  },
+  "CS-FLEURS (PT+EN)": {
+   "clips": 40,
+   "words": 946,
+   "wer": 7.08,
+   "empty": 0,
+   "delta95": [
+    -3.37,
+    0.59
+   ]
+  },
+  "FLEURS EN": {
+   "clips": 30,
+   "words": 637,
+   "wer": 5.97,
+   "empty": 0,
+   "delta95": [
+    -1.28,
+    1.34
+   ]
+  },
+  "FLEURS PT": {
+   "clips": 30,
+   "words": 633,
+   "wer": 3.32,
+   "empty": 0,
+   "delta95": [
+    -2.3,
+    0.32
+   ]
+  },
+  "Longo EN": {
+   "clips": 5,
+   "words": 1713,
+   "wer": 6.07,
+   "empty": 0,
+   "delta95": [
+    0.32,
+    2.14
+   ]
+  },
+  "Longo PT": {
+   "clips": 4,
+   "words": 1000,
+   "wer": 3.5,
+   "empty": 0,
+   "delta95": [
+    -1.47,
+    -0.59
+   ]
+  },
+  "Longo PT+EN": {
+   "clips": 2,
+   "words": 910,
+   "wer": 20.55,
+   "empty": 0,
+   "delta95": [
+    14.66,
+    17.62
+   ]
+  },
+  "Tarsila (PT)": {
+   "clips": 64,
+   "words": 779,
+   "wer": 18.1,
+   "empty": 0,
+   "delta95": [
+    -6.74,
+    -1.17
+   ]
+  },
+  "VoiceArena EN": {
+   "clips": 151,
+   "words": 7193,
+   "wer": 7.31,
+   "empty": 0,
+   "delta95": [
+    -1.79,
+    0.13
+   ]
+  },
+  "todos": {
+   "clips": 390,
+   "words": 14319,
+   "wer": 8.22,
+   "empty": 0,
+   "delta95": [
+    -1.13,
+    1.98
+   ]
+  }
+ },
+ "nano-forced-en": {
+  "AMI (EN)": {
+   "clips": 64,
+   "words": 508,
+   "wer": 11.42,
+   "empty": 0,
+   "delta95": [
+    -6.92,
+    3.83
+   ]
+  },
+  "CS-FLEURS (PT+EN)": {
+   "clips": 40,
+   "words": 946,
+   "wer": 6.87,
+   "empty": 0,
+   "delta95": [
+    -3.8,
+    0.94
+   ]
+  },
+  "FLEURS EN": {
+   "clips": 30,
+   "words": 637,
+   "wer": 5.97,
+   "empty": 0,
+   "delta95": [
+    -1.21,
+    1.39
+   ]
+  },
+  "FLEURS PT": {
+   "clips": 30,
+   "words": 633,
+   "wer": 3.32,
+   "empty": 0,
+   "delta95": [
+    -2.29,
+    0.34
+   ]
+  },
+  "Tarsila (PT)": {
+   "clips": 64,
+   "words": 779,
+   "wer": 31.45,
+   "empty": 0,
+   "delta95": [
+    3.91,
+    16.46
+   ]
+  }
+ },
+ "psy2-int8": {
+  "AMI (EN)": {
+   "clips": 64,
+   "words": 508,
+   "wer": 13.58,
+   "empty": 0,
+   "delta95": [
+    -3.3,
+    4.16
+   ]
+  },
+  "CS-FLEURS (PT+EN)": {
+   "clips": 40,
+   "words": 946,
+   "wer": 10.68,
+   "empty": 0,
+   "delta95": [
+    0.3,
+    4.53
+   ]
+  },
+  "FLEURS EN": {
+   "clips": 30,
+   "words": 637,
+   "wer": 6.28,
+   "empty": 0,
+   "delta95": [
+    -1.12,
+    1.72
+   ]
+  },
+  "FLEURS PT": {
+   "clips": 30,
+   "words": 633,
+   "wer": 5.06,
+   "empty": 0,
+   "delta95": [
+    -0.37,
+    2.28
+   ]
+  },
+  "Longo EN": {
+   "clips": 5,
+   "words": 1713,
+   "wer": 7.01,
+   "empty": 0,
+   "delta95": [
+    1.25,
+    3.23
+   ]
+  },
+  "Longo PT": {
+   "clips": 4,
+   "words": 1000,
+   "wer": 5.9,
+   "empty": 0,
+   "delta95": [
+    0.8,
+    2.05
+   ]
+  },
+  "Longo PT+EN": {
+   "clips": 2,
+   "words": 910,
+   "wer": 6.37,
+   "empty": 0,
+   "delta95": [
+    1.6,
+    3.45
+   ]
+  },
+  "Tarsila (PT)": {
+   "clips": 64,
+   "words": 779,
+   "wer": 26.7,
+   "empty": 1,
+   "delta95": [
+    1.73,
+    8.14
+   ]
+  },
+  "VoiceArena EN": {
+   "clips": 151,
+   "words": 7193,
+   "wer": 8.42,
+   "empty": 0,
+   "delta95": [
+    -0.94,
+    1.6
+   ]
+  },
+  "todos": {
+   "clips": 390,
+   "words": 14319,
+   "wer": 9.03,
+   "empty": 1,
+   "delta95": [
+    0.36,
+    1.78
+   ]
+  }
+ },
+ "psy2-fp16": {
+  "AMI (EN)": {
+   "clips": 64,
+   "words": 508,
+   "wer": 13.58,
+   "empty": 0,
+   "delta95": [
+    -3.44,
+    4.18
+   ]
+  },
+  "CS-FLEURS (PT+EN)": {
+   "clips": 40,
+   "words": 946,
+   "wer": 10.68,
+   "empty": 0,
+   "delta95": [
+    0.31,
+    4.42
+   ]
+  },
+  "FLEURS EN": {
+   "clips": 30,
+   "words": 637,
+   "wer": 6.28,
+   "empty": 0,
+   "delta95": [
+    -1.15,
+    1.67
+   ]
+  },
+  "FLEURS PT": {
+   "clips": 30,
+   "words": 633,
+   "wer": 4.9,
+   "empty": 0,
+   "delta95": [
+    -0.66,
+    2.23
+   ]
+  },
+  "Longo EN": {
+   "clips": 5,
+   "words": 1713,
+   "wer": 7.01,
+   "empty": 0,
+   "delta95": [
+    1.25,
+    3.22
+   ]
+  },
+  "Longo PT": {
+   "clips": 4,
+   "words": 1000,
+   "wer": 5.9,
+   "empty": 0,
+   "delta95": [
+    0.8,
+    2.05
+   ]
+  },
+  "Longo PT+EN": {
+   "clips": 2,
+   "words": 910,
+   "wer": 5.93,
+   "empty": 0,
+   "delta95": [
+    1.25,
+    2.87
+   ]
+  },
+  "Tarsila (PT)": {
+   "clips": 64,
+   "words": 779,
+   "wer": 26.44,
+   "empty": 1,
+   "delta95": [
+    1.66,
+    7.92
+   ]
+  },
+  "VoiceArena EN": {
+   "clips": 151,
+   "words": 7193,
+   "wer": 8.34,
+   "empty": 0,
+   "delta95": [
+    -1.05,
+    1.42
+   ]
+  },
+  "todos": {
+   "clips": 390,
+   "words": 14319,
+   "wer": 8.94,
+   "empty": 1,
+   "delta95": [
+    0.29,
+    1.68
+   ]
+  }
+ }
+}

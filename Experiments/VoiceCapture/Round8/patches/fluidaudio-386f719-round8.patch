@@ -1,0 +1,128 @@
+diff --git a/Sources/FluidAudio/ASR/Parakeet/AsrManager.swift b/Sources/FluidAudio/ASR/Parakeet/AsrManager.swift
+index 0e470e3..30f4769 100644
+--- a/Sources/FluidAudio/ASR/Parakeet/AsrManager.swift
++++ b/Sources/FluidAudio/ASR/Parakeet/AsrManager.swift
+@@ -357,11 +357,12 @@ public actor AsrManager {
+         // Adapt config's encoderHiddenSize to match the loaded model version
+         // (e.g. default config uses 1024 but tdtCtc110m needs 512)
+         let adaptedConfig: ASRConfig
+-        if config.encoderHiddenSize != models.version.encoderHiddenSize {
++        let hidden = Round8.encoderHidden ?? models.version.encoderHiddenSize
++        if config.encoderHiddenSize != hidden {
+             adaptedConfig = ASRConfig(
+                 sampleRate: config.sampleRate,
+                 tdtConfig: config.tdtConfig,
+-                encoderHiddenSize: models.version.encoderHiddenSize,
++                encoderHiddenSize: hidden,
+                 streamingEnabled: config.streamingEnabled,
+                 streamingThreshold: config.streamingThreshold
+             )
+diff --git a/Sources/FluidAudio/ASR/Parakeet/AsrModels.swift b/Sources/FluidAudio/ASR/Parakeet/AsrModels.swift
+index dc8b51b..8bb6825 100644
+--- a/Sources/FluidAudio/ASR/Parakeet/AsrModels.swift
++++ b/Sources/FluidAudio/ASR/Parakeet/AsrModels.swift
+@@ -73,6 +73,7 @@ public enum AsrModelVersion: CaseIterable, Sendable {
+ 
+     /// Number of LSTM layers in the decoder prediction network
+     public var decoderLayers: Int {
++        if let layers = Round8.decoderLayers { return layers }
+         switch self {
+         case .tdtCtc110m: return 1
+         default: return 2
+@@ -135,6 +136,14 @@ public struct AsrModels: Sendable {
+         try Task.checkCancellation()
+         if let splitEncoder { return try await splitEncoder.prediction(from: input, options: options) }
+         guard let encoder else { throw AsrModelsError.loadingFailed("Separate encoder unavailable") }
++        let started = Round8.clock()
++        defer { Round8.add("encoder", since: started) }
++        if let function = Round8.function(for: input) {
++            Round8.encoderCalls.append(function.melFrames)
++            return try await function.model.compatPrediction(
++                from: try Round8.slice(input, to: function.melFrames), options: options)
++        }
++        Round8.encoderCalls.append(0)
+         let output = try await encoder.compatPrediction(from: input, options: options)
+         try Task.checkCancellation()
+         return output
+diff --git a/Sources/FluidAudio/ASR/Parakeet/AsrTranscription.swift b/Sources/FluidAudio/ASR/Parakeet/AsrTranscription.swift
+index 201d4d4..6a9aee6 100644
+--- a/Sources/FluidAudio/ASR/Parakeet/AsrTranscription.swift
++++ b/Sources/FluidAudio/ASR/Parakeet/AsrTranscription.swift
+@@ -174,10 +174,12 @@ extension AsrManager {
+             }
+ 
+             try Task.checkCancellation()
++            let started = Round8.clock()
+             let preprocessorOutput = try await preprocessorModel.compatPrediction(
+                 from: preprocessorInput,
+                 options: predictionOptions
+             )
++            Round8.add("preprocessor", since: started)
+             let storedOutput =
+                 snapshotOutput
+                 ? try AsrModels.snapshotFeatureProvider(preprocessorOutput)
+@@ -332,6 +334,8 @@ extension AsrManager {
+                 globalFrameOffset: globalFrameOffset
+             )
+ 
++            let started = Round8.clock()
++            defer { Round8.add("decode", since: started) }
+             let hypothesis = try await tdtDecodeWithTimings(
+                 encoderOutput: rawEncoderOutput,
+                 encoderSequenceLength: encoderSequenceLength,
+diff --git a/Sources/FluidAudio/ASR/Parakeet/Round8Hooks.swift b/Sources/FluidAudio/ASR/Parakeet/Round8Hooks.swift
+new file mode 100644
+index 0000000..494a915
+--- /dev/null
++++ b/Sources/FluidAudio/ASR/Parakeet/Round8Hooks.swift
+@@ -0,0 +1,50 @@
++@preconcurrency import CoreML
++import Foundation
++
++/// Research hooks for Rasc's Round 8 bench. Not for upstream.
++/// - `ladder`: shorter-window functions of the same encoder; the smallest that holds the mel is used.
++/// - `encoderHidden`: overrides the hidden size the version reports (TranscribePsy uses 640).
++/// - `stage*`: accumulated wall time per stage, reset by the bench before each clip.
++public enum Round8 {
++    public struct Function: @unchecked Sendable {
++        public let melFrames: Int
++        public let model: MLModel
++        public init(melFrames: Int, model: MLModel) { self.melFrames = melFrames; self.model = model }
++    }
++    nonisolated(unsafe) public static var ladder: [Function] = []
++    nonisolated(unsafe) public static var encoderHidden: Int?
++    nonisolated(unsafe) public static var decoderLayers: Int?
++    nonisolated(unsafe) public static var stageMs: [String: Double] = [:]
++    nonisolated(unsafe) public static var encoderCalls: [Int] = []
++
++    static func clock() -> Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e6 }
++    static func add(_ stage: String, since start: Double) { stageMs[stage, default: 0] += clock() - start }
++    public static func reset() { stageMs = [:]; encoderCalls = [] }
++
++    static func function(for input: MLFeatureProvider) -> Function? {
++        guard let length = input.featureValue(for: "mel_length")?.multiArrayValue?[0].intValue else { return nil }
++        return ladder.first { $0.melFrames >= length }
++    }
++
++    /// `mel` cut to its first `frames` frames. The preprocessor zero-pads past `mel_length`.
++    static func slice(_ input: MLFeatureProvider, to frames: Int) throws -> MLFeatureProvider {
++        guard let mel = input.featureValue(for: "mel")?.multiArrayValue, mel.shape[2].intValue != frames else { return input }
++        precondition(mel.dataType == .float32 && mel.shape[0] == 1)
++        let channels = mel.shape[1].intValue
++        let out = try MLMultiArray(shape: [1, mel.shape[1], NSNumber(value: frames)], dataType: .float32)
++        let source = mel.dataPointer.assumingMemoryBound(to: Float.self)
++        let target = out.dataPointer.assumingMemoryBound(to: Float.self)
++        let rowStride = mel.strides[1].intValue, step = mel.strides[2].intValue
++        for c in 0..<channels {
++            if step == 1 {
++                (target + c * frames).update(from: source + c * rowStride, count: frames)
++            } else {
++                for f in 0..<frames { target[c * frames + f] = source[c * rowStride + f * step] }
++            }
++        }
++        return try MLDictionaryFeatureProvider(dictionary: [
++            "mel": MLFeatureValue(multiArray: out),
++            "mel_length": input.featureValue(for: "mel_length")!,
++        ])
++    }
++}
