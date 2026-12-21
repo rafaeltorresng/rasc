@@ -25,6 +25,7 @@ for name in ["GRDB.swift", "KeyboardShortcuts", "FluidAudio"]:
 MOVED_ROOTS = {"Domain", "Data", "AI"}
 MOVED_FILES: set[Path] = set()
 CORE_SOURCES = ROOT / "Packages/RascCore/Sources/RascCore"
+CORE_TESTS = ROOT / "Packages/RascCore/Tests/RascCoreTests"
 
 def is_moved(relative):
     return relative.parts[0] in MOVED_ROOTS or relative in MOVED_FILES
@@ -73,6 +74,13 @@ for source in (ROOT / "Rasc").rglob("*.swift"):
     link(source, work / "Sources/Rasc" / relative)
 for source in CORE_SOURCES.rglob("*.swift"):
     link(source, work / "Sources/RascCore" / source.relative_to(CORE_SOURCES))
+core_tests_harness = work / "Tests/RascCoreTests"
+if core_tests_harness.exists():
+    for child in sorted(core_tests_harness.rglob("*"), reverse=True):
+        if child.is_symlink() and not (CORE_TESTS / child.relative_to(core_tests_harness)).exists():
+            child.unlink()
+for source in CORE_TESTS.rglob("*.swift"):
+    link(source, core_tests_harness / source.relative_to(CORE_TESTS))
 for source in (ROOT / "RascTests").glob("*.swift"):
     if source.name not in WINDOW_SUITES:
         link(source, work / "Tests/RascTests" / source.name)
@@ -90,6 +98,7 @@ let package = Package(name: "RascDomainVerification", platforms: [.macOS(.v15)],
 ], targets: [
 .target(name: "RascCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift")], swiftSettings: [.define("DEBUG", .when(configuration: .debug))]),
 .target(name: "Rasc", dependencies: ["RascCore", .product(name: "GRDB", package: "GRDB.swift"), .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts"), .product(name: "ThinkingOrbsKit", package: "ThinkingOrbsKit"), .product(name: "FluidAudio", package: "FluidAudio")]),
+.testTarget(name: "RascCoreTests", dependencies: ["RascCore", .product(name: "GRDB", package: "GRDB.swift")]),
 .testTarget(name: "RascTests", dependencies: ["Rasc", "RascCore"], resources: [.copy("Fixtures")])
 ])
 ''')

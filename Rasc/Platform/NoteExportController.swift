@@ -31,7 +31,12 @@ final class NoteExportController {
                 guard let destination = await chooseDestination(panel, from: window) else { return }
                 try await write(from: window, to: destination, message: "Exporting thought…") {
                     let document = try await self.repository.documentForExport(snapshot)
-                    try NoteExportFiles.writeText(document, note: snapshot.note, to: destination)
+                    try NoteExportFiles.writeText(
+                        document,
+                        note: snapshot.note,
+                        meetingSegments: snapshot.meetingSegments,
+                        to: destination
+                    )
                     return destination
                 }
             }

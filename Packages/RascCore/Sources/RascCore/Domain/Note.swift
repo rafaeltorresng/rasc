@@ -6,6 +6,7 @@ public struct Note: Codable, Equatable, FetchableRecord, PersistableRecord, Send
     public enum Origin: String, Codable, Equatable, Sendable {
         case scratch
         case dictation
+        case meeting
     }
 
     static public let databaseTableName = "notes"
