@@ -1,0 +1,473 @@
+import AppKit
+import CoreGraphics
+import Foundation
+import Testing
+@testable import Rasc
+@testable import RascCore
+
+@Suite
+struct NotchSurfaceGeometryTests {
+    // MacBook Pro 14" (scaled default: 1512x982, notch ~200x38 centered at top).
+    private static let notchedMacBook = NotchScreenDescriptor(
+        frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+        visibleFrame: CGRect(x: 0, y: 68, width: 1512, height: 876),
+        safeAreaInsetsTop: 32,
+        auxiliaryTopLeftArea: CGRect(x: 0, y: 944, width: 656, height: 38),
+        auxiliaryTopRightArea: CGRect(x: 856, y: 944, width: 656, height: 38),
+        isMenuBarHidden: false
+    )
+
+    // External non-notched 27" monitor positioned to the right of the built-in display.
+    private static let externalDisplay = NotchScreenDescriptor(
+        frame: CGRect(x: 1512, y: 0, width: 2560, height: 1440),
+        visibleFrame: CGRect(x: 1512, y: 0, width: 2560, height: 1415),
+        safeAreaInsetsTop: 0,
+        auxiliaryTopLeftArea: nil,
+        auxiliaryTopRightArea: nil,
+        isMenuBarHidden: false
+    )
+
+    // Notched display when a full-screen app or auto-hide hides the menu bar.
+    private static let notchedFullscreenHiddenMenuBar = NotchScreenDescriptor(
+        frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+        visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+        safeAreaInsetsTop: 32,
+        auxiliaryTopLeftArea: CGRect(x: 0, y: 944, width: 656, height: 38),
+        auxiliaryTopRightArea: CGRect(x: 856, y: 944, width: 656, height: 38),
+        isMenuBarHidden: true
+    )
+
+    // Narrow screen forcing aggressive wing clamping.
+    private static let narrowNotchedDisplay = NotchScreenDescriptor(
+        frame: CGRect(x: 0, y: 0, width: 320, height: 600),
+        visibleFrame: CGRect(x: 0, y: 0, width: 320, height: 562),
+        safeAreaInsetsTop: 32,
+        auxiliaryTopLeftArea: CGRect(x: 0, y: 562, width: 60, height: 38),
+        auxiliaryTopRightArea: CGRect(x: 260, y: 562, width: 60, height: 38),
+        isMenuBarHidden: false
+    )
+
+    @Test
+    func detectsPhysicalNotchRectAndModeOnMacBook() {
+        let notch = NotchSurfaceGeometry.notchRect(for: Self.notchedMacBook)
+        #expect(NotchSurfaceGeometry.hasUsableNotch(for: Self.notchedMacBook))
+        #expect(NotchSurfaceGeometry.presentationMode(for: Self.notchedMacBook) == .notch)
+        #expect(notch == CGRect(x: 656, y: 944, width: 200, height: 38))
+        #expect(notch.maxY == Self.notchedMacBook.frame.maxY)
+        #expect(notch.midX == Self.notchedMacBook.frame.midX)
+    }
+
+    @Test
+    func fallsBackToFloatingCapsuleOnExternalDisplay() {
+        #expect(!NotchSurfaceGeometry.hasUsableNotch(for: Self.externalDisplay))
+        #expect(NotchSurfaceGeometry.presentationMode(for: Self.externalDisplay) == .floatingCapsule)
+        #expect(NotchSurfaceGeometry.notchRect(for: Self.externalDisplay) == .zero)
+
+        let layout = NotchSurfaceGeometry.layout(for: .listening, screen: Self.externalDisplay)
+        #expect(layout.mode == .floatingCapsule)
+        #expect(layout.notchGapWidth == 0)
+        #expect(layout.leftWingWidth == 0)
+        #expect(layout.rightWingWidth == 0)
+        #expect(layout.panelRect.minX >= Self.externalDisplay.visibleFrame.minX)
+        #expect(layout.panelRect.maxX <= Self.externalDisplay.visibleFrame.maxX)
+        #expect(layout.panelRect.minY == Self.externalDisplay.visibleFrame.minY + NotchSurfaceMetrics.standard.floatingCapsuleBottomInset)
+        #expect(abs(layout.panelRect.midX - Self.externalDisplay.visibleFrame.midX) <= 0.5)
+    }
+
+    @Test
+    func fallsBackToFloatingCapsuleWhenMenuBarHidden() {
+        #expect(NotchSurfaceGeometry.hasUsableNotch(for: Self.notchedFullscreenHiddenMenuBar))
+        #expect(NotchSurfaceGeometry.presentationMode(for: Self.notchedFullscreenHiddenMenuBar) == .floatingCapsule)
+
+        let layout = NotchSurfaceGeometry.layout(for: .listening, screen: Self.notchedFullscreenHiddenMenuBar)
+        #expect(layout.mode == .floatingCapsule)
+        #expect(layout.topEarWidth == 0)
+        #expect(layout.panelRect.minY == Self.notchedFullscreenHiddenMenuBar.visibleFrame.minY + NotchSurfaceMetrics.standard.floatingCapsuleBottomInset)
+    }
+
+    @Test
+    func idleStateHasZeroFootprintOnEveryScreen() {
+        for screen in [Self.notchedMacBook, Self.externalDisplay, Self.notchedFullscreenHiddenMenuBar] {
+            let layout = NotchSurfaceGeometry.layout(for: .idle, screen: screen)
+            #expect(layout.panelRect == .zero)
+            #expect(layout.leftWingWidth == 0)
+            #expect(layout.rightWingWidth == 0)
+            #expect(layout.dropDownHeight == 0)
+            #expect(layout.topEarWidth == 0)
+            #expect(!layout.isExpandedBelowNotch)
+        }
+    }
+
+    @Test
+    func everyActiveStateStaysWithinBoundsAndRespectsNotchGap() {
+        let kinds: [NotchSurfaceLayoutKind] = [
+            .listening,
+            .listeningWithLiveText,
+            .transcribing,
+            .confirmation,
+            .error,
+        ]
+        let notch = NotchSurfaceGeometry.notchRect(for: Self.notchedMacBook)
+
+        for kind in kinds {
+            let layout = NotchSurfaceGeometry.layout(for: kind, screen: Self.notchedMacBook)
+            #expect(layout.mode == .notch)
+            #expect(layout.panelRect.maxY == Self.notchedMacBook.frame.maxY)
+            #expect(layout.panelRect.minX >= Self.notchedMacBook.frame.minX)
+            #expect(layout.panelRect.maxX <= Self.notchedMacBook.frame.maxX)
+            #expect(layout.panelRect.minY >= Self.notchedMacBook.frame.minY)
+            #expect(layout.notchGapWidth == notch.width)
+            #expect(layout.notchBandHeight == notch.height)
+            #expect(layout.panelRect.width == layout.leftWingWidth + notch.width + layout.rightWingWidth + 2 * layout.topEarWidth)
+
+            let expectedExpanded = (kind == .listeningWithLiveText || kind == .error)
+            #expect(layout.isExpandedBelowNotch == expectedExpanded)
+            if expectedExpanded {
+                #expect(layout.panelRect.height > notch.height)
+            } else {
+                #expect(layout.panelRect.height == notch.height)
+            }
+        }
+    }
+
+    @Test
+    func clampsWingsInsideAuxiliaryAreasAndNarrowScreens() {
+        let layout = NotchSurfaceGeometry.layout(for: .listeningWithLiveText, screen: Self.narrowNotchedDisplay)
+        let metrics = NotchSurfaceMetrics.standard
+        let maxLeft = Self.narrowNotchedDisplay.auxiliaryTopLeftArea!.width - metrics.minimumAuxClearance - metrics.topEarRadius
+        let maxRight = Self.narrowNotchedDisplay.auxiliaryTopRightArea!.width - metrics.minimumAuxClearance - metrics.topEarRadius
+
+        #expect(layout.mode == .notch)
+        #expect(layout.leftWingWidth <= maxLeft)
+        #expect(layout.rightWingWidth <= maxRight)
+        #expect(layout.panelRect.minX >= Self.narrowNotchedDisplay.frame.minX)
+        #expect(layout.panelRect.maxX <= Self.narrowNotchedDisplay.frame.maxX)
+    }
+
+    @Test
+    func floatingCapsuleClampsInsideTinyExternalScreen() {
+        let tiny = NotchScreenDescriptor(
+            frame: CGRect(x: 0, y: 0, width: 220, height: 180),
+            visibleFrame: CGRect(x: 0, y: 0, width: 220, height: 180),
+            safeAreaInsetsTop: 0
+        )
+        let layout = NotchSurfaceGeometry.layout(for: .error, screen: tiny)
+        #expect(layout.mode == .floatingCapsule)
+        #expect(layout.panelRect.minX >= tiny.visibleFrame.minX)
+        #expect(layout.panelRect.maxX <= tiny.visibleFrame.maxX)
+        #expect(layout.panelRect.maxY <= tiny.visibleFrame.maxY)
+    }
+
+    @Test
+    func matchesDisplaysByCGDirectDisplayIDWithFallback() {
+        let builtIn: CGDirectDisplayID = 1
+        let external: CGDirectDisplayID = 2
+        let disconnected: CGDirectDisplayID = 99
+
+        #expect(
+            NotchSurfaceGeometry.matchingDisplayID(
+                preferredID: external,
+                availableIDs: [builtIn, external],
+                fallbackID: builtIn
+            ) == external
+        )
+        #expect(
+            NotchSurfaceGeometry.matchingDisplayID(
+                preferredID: disconnected,
+                availableIDs: [builtIn, external],
+                fallbackID: builtIn
+            ) == builtIn
+        )
+        #expect(
+            NotchSurfaceGeometry.matchingDisplayID(
+                preferredID: disconnected,
+                availableIDs: [external],
+                fallbackID: disconnected
+            ) == external
+        )
+        #expect(
+            NotchSurfaceGeometry.matchingDisplayID(
+                preferredID: nil,
+                availableIDs: [],
+                fallbackID: builtIn
+            ) == nil
+        )
+    }
+}
+
+@Suite
+struct NotchSurfaceStateTests {
+    @Test
+    func secureInputStrictlyHidesLiveText() {
+        let presentation = NotchSurfacePresentation.listening(
+            modeLabel: "Dictating",
+            elapsed: 12.7,
+            level: 1.8, // should clamp to 1.0
+            liveText: "super secret password",
+            isSecureInput: true
+        )
+        let (display, _) = presentation.extract()
+
+        #expect(display.visibleLiveText == nil)
+        #expect(display.layoutKind == .listening)
+        #expect(display.accessibilityLabel.contains("secure input"))
+        #expect(display.accessibilityValue.contains("live text hidden"))
+        if case let .listening(_, elapsedSeconds, level, liveText, isSecureInput, _) = display {
+            #expect(elapsedSeconds == 12)
+            #expect(level == 1.0)
+            #expect(liveText == nil)
+            #expect(isSecureInput)
+        } else {
+            Issue.record("Expected listening display state")
+        }
+    }
+
+    @Test
+    func quantizesAudioLevelsToSuppressRedundantTicks() {
+        #expect(NotchSurfaceDisplayState.quantizeLevel(-0.2) == 0.0)
+        #expect(NotchSurfaceDisplayState.quantizeLevel(1.4) == 1.0)
+        #expect(NotchSurfaceDisplayState.quantizeLevel(0.21) == 0.20)
+        #expect(NotchSurfaceDisplayState.quantizeLevel(0.22) == 0.20)
+        #expect(NotchSurfaceDisplayState.quantizeLevel(0.23) == 0.25)
+
+        let first = NotchSurfacePresentation.listening(
+            modeLabel: "Dictating",
+            elapsed: 3,
+            level: 0.21,
+            liveText: nil,
+            isSecureInput: false
+        ).extract().displayState
+        let second = NotchSurfacePresentation.listening(
+            modeLabel: "Dictating",
+            elapsed: 3,
+            level: 0.22,
+            liveText: nil,
+            isSecureInput: false
+        ).extract().displayState
+        #expect(first == second)
+    }
+
+    @Test
+    func liveTextExpandsLayoutOnlyWhenNonEmptyAndNotSecure() {
+        let withText = NotchSurfaceDisplayState.listening(
+            modeLabel: "Listening",
+            elapsedSeconds: 5,
+            level: 0.4,
+            liveText: "meeting notes draft",
+            isSecureInput: false
+        )
+        #expect(withText.visibleLiveText == "meeting notes draft")
+        #expect(withText.layoutKind == .listeningWithLiveText)
+
+        let whitespaceOnly = NotchSurfaceDisplayState.listening(
+            modeLabel: "Listening",
+            elapsedSeconds: 5,
+            level: 0.4,
+            liveText: "   \n  ",
+            isSecureInput: false
+        )
+        #expect(whitespaceOnly.visibleLiveText == nil)
+        #expect(whitespaceOnly.layoutKind == .listening)
+    }
+
+    @Test
+    func voiceMapperProtectsLiveTextDuringSecureInput() {
+        let mapped = NotchSurfaceVoiceMapper.displayState(
+            phase: .listening,
+            intent: .dictate,
+            elapsedSeconds: 8,
+            inputLevelRMS: 0.1,
+            livePartial: "secret phrase",
+            isSecureInput: true,
+            timeLimitWarningSeconds: nil,
+            isConfirmingCancel: false,
+            confirmCancelDurationSeconds: 0,
+            interruptionReason: .none,
+            lastFallbackReason: nil,
+            hasAccessibilityAccess: true,
+            fallbackNeedsCopy: false,
+            accessibilitySetupGuidance: false,
+            canRetryAudio: false,
+            awaitingMicrophonePermission: false
+        )
+        #expect(mapped.visibleLiveText == nil)
+        #expect(mapped.layoutKind == .listening)
+    }
+
+    @Test
+    func voiceMapperSharesExactTitlesAndActionsWithVoiceHUDPresentation() {
+        func map(
+            _ phase: VoiceCapture.Phase,
+            intent: VoiceCaptureIntent = .scratchpad,
+            fallbackReason: VoiceTextInsertion.Reason? = nil,
+            hasAccess: Bool = true,
+            needsCopy: Bool = false,
+            setupGuidance: Bool = false,
+            confirmingCancel: Bool = false
+        ) -> NotchSurfaceDisplayState {
+            NotchSurfaceVoiceMapper.displayState(
+                phase: phase,
+                intent: intent,
+                elapsedSeconds: 14,
+                inputLevelRMS: 0.05,
+                livePartial: "",
+                isSecureInput: false,
+                timeLimitWarningSeconds: nil,
+                isConfirmingCancel: confirmingCancel,
+                confirmCancelDurationSeconds: 42,
+                interruptionReason: .none,
+                lastFallbackReason: fallbackReason,
+                hasAccessibilityAccess: hasAccess,
+                fallbackNeedsCopy: needsCopy,
+                accessibilitySetupGuidance: setupGuidance,
+                canRetryAudio: true,
+                awaitingMicrophonePermission: false
+            )
+        }
+
+        #expect(map(.idle).isIdle)
+        #expect(map(.transcribing).layoutKind == .transcribing)
+        #expect(map(.ready) == .confirmation(label: "Thought saved"))
+        #expect(map(.inserted) == .confirmation(label: "Inserted"))
+        #expect(map(.copied) == .confirmation(label: "Copied"))
+        #expect(map(.copiedFallback, fallbackReason: .noAccessibilityPermission, hasAccess: false) ==
+            .error(message: "Accessibility needed — copied", actionTitle: "Allow…"))
+        #expect(map(.copiedFallback, fallbackReason: .noAccessibilityPermission, hasAccess: false, setupGuidance: true) ==
+            .error(message: "Enable Rasc in Accessibility", actionTitle: "Settings…"))
+        #expect(map(.copiedFallback, needsCopy: true) ==
+            .error(message: "Text ready — Copy", actionTitle: "Copy"))
+        #expect(map(.issue(.secureInputBlocked)) ==
+            .error(message: "Secure field active", actionTitle: nil))
+        #expect(map(.listening, confirmingCancel: true) ==
+            .error(message: "Discard 0:42?", actionTitle: "Discard ↵"))
+
+        let states: [NotchSurfaceDisplayState] = [
+            map(.listening, intent: .dictate),
+            map(.transcribing),
+            map(.inserted),
+            map(.issue(.permission)),
+        ]
+        for state in states {
+            #expect(!state.accessibilityLabel.isEmpty)
+        }
+    }
+
+    @Test
+    func formatsElapsedDurationsWithTabularFriendlyPrecision() {
+        #expect(NotchSurfaceDisplayState.formattedElapsed(-4) == "0:00")
+        #expect(NotchSurfaceDisplayState.formattedElapsed(7) == "0:07")
+        #expect(NotchSurfaceDisplayState.formattedElapsed(724) == "12:04")
+        #expect(NotchSurfaceDisplayState.formattedElapsed(3725) == "1:02:05")
+    }
+
+    @Test
+    func motionBudgetStaysWithin250ms() {
+        #expect(NotchSurfaceMotion.morphDuration <= 0.25)
+        #expect(NotchSurfaceMotion.reduceMotionFadeDuration <= 0.25)
+        #expect(NotchSurfaceMotion.reduceMotionFadeDuration < NotchSurfaceMotion.morphDuration)
+    }
+
+    @Test
+    func debugFeatureFlagDefaultsToFalse() {
+        let suiteName = "RascTests.NotchSurface.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        #expect(!NotchSurfaceFeatureFlag.isEnabled(in: defaults))
+        defaults.set(true, forKey: NotchSurfaceFeatureFlag.defaultsKey)
+        #if DEBUG
+        #expect(NotchSurfaceFeatureFlag.isEnabled(in: defaults))
+        #else
+        #expect(!NotchSurfaceFeatureFlag.isEnabled(in: defaults))
+        #endif
+    }
+
+    @Test
+    @MainActor
+    func clickThroughPassesMouseEventsWhenNoInteractiveActionExists() {
+        let listening = NotchSurfaceDisplayState.listening(
+            modeLabel: "Dictating",
+            elapsedSeconds: 3,
+            level: 0.2,
+            liveText: nil,
+            isSecureInput: false
+        )
+        let dismissOnly = NotchSurfaceActions(onDismiss: {})
+        #expect(NotchSurfaceHitTesting.shouldIgnoreMouseEvents(displayState: listening, actions: dismissOnly))
+        #expect(NotchSurfaceHitTesting.shouldIgnoreMouseEvents(displayState: .idle, actions: NotchSurfaceActions(onPrimaryAction: {})))
+
+        let withPrimary = NotchSurfaceActions(onPrimaryAction: {})
+        #expect(!NotchSurfaceHitTesting.shouldIgnoreMouseEvents(
+            displayState: .error(message: "Accessibility needed — copied", actionTitle: "Allow…"),
+            actions: withPrimary
+        ))
+
+        let withBodyTap = NotchSurfaceActions(onTapBody: {})
+        #expect(!NotchSurfaceHitTesting.shouldIgnoreMouseEvents(
+            displayState: .confirmation(label: "Thought saved"),
+            actions: withBodyTap
+        ))
+    }
+
+    @Test
+    @MainActor
+    func modelDedupsIdenticalUpdatesAndUpdatesActionsQuietly() {
+        let model = NotchSurfaceModel()
+        let state = NotchSurfaceDisplayState.listening(
+            modeLabel: "Listening",
+            elapsedSeconds: 4,
+            level: 0.25,
+            liveText: nil,
+            isSecureInput: false
+        )
+        let layout = NotchSurfaceLayout.idle
+
+        let firstChanged = model.apply(displayState: state, layout: layout, actions: .none)
+        #expect(firstChanged)
+
+        let secondChanged = model.apply(displayState: state, layout: layout, actions: .none)
+        #expect(!secondChanged)
+
+        var notifications = 0
+        let cancellable = model.objectWillChange.sink { _ in notifications += 1 }
+        defer { cancellable.cancel() }
+
+        var tapped = false
+        model.updateActions(NotchSurfaceActions(onTapBody: { tapped = true }))
+        #expect(notifications == 0)
+        model.actions.onTapBody?()
+        #expect(tapped)
+    }
+
+    @Test
+    @MainActor
+    func hideRetainsVisibleStateWhileAnimatingOrResetsImmediatelyAtIdle() {
+        let controller = NotchSurfaceController()
+        controller.hide()
+        #expect(controller.model.displayState.isIdle)
+        #expect(!controller.isVisible)
+
+        let initial = NotchSurfaceDisplayState.listening(
+            modeLabel: "Listening",
+            elapsedSeconds: 2,
+            level: 0.2,
+            liveText: nil,
+            isSecureInput: false
+        )
+        // Only exercise real AppKit panel display when an NSApplication instance is active.
+        guard NSApp != nil else { return }
+
+        controller.update(displayState: initial, actions: .none)
+        #expect(controller.panel?.ignoresMouseEvents == true)
+
+        controller.hide()
+        // Mouse events are always ignored during and after hide.
+        #expect(controller.panel?.ignoresMouseEvents == true)
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            #expect(controller.model.displayState.isIdle)
+        } else {
+            // During active fade-out, last visible state stays rendered until completion.
+            #expect(controller.model.displayState == initial)
+        }
+    }
+}
