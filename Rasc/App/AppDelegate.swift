@@ -98,6 +98,9 @@ extension KeyboardShortcuts.Name {
         "toggleHome",
         initial: .init(.backslash, modifiers: [.command, .option])
     )
+    #if DEBUG
+    static let startMeetingNotes = Self("startMeetingNotes")
+    #endif
 }
 
 @MainActor
@@ -109,15 +112,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     private nonisolated(unsafe) var globalShortcutObserver: (any NSObjectProtocol)?
     private nonisolated(unsafe) var appActiveObserver: (any NSObjectProtocol)?
     #if DEBUG
-    // W4 swap point: replace StubMeetingSessionController with W1–W3's live MeetingSession.
-    private lazy var meetingSession: StubMeetingSessionController = {
-        let controller = StubMeetingSessionController()
-        controller.onStateChanged = { [weak self] nextState in
-            self?.handleMeetingStateChanged(nextState)
-        }
-        return controller
-    }()
-    private var meetingElapsedTask: Task<Void, Never>?
+    private var meetingSession: MeetingSession?
+    private var meetingPostCallLoadTask: Task<Void, Never>?
     #endif
 #if RASC_SPARKLE
     private var updaterController: SPUStandardUpdaterController?
@@ -232,9 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             )
             #if DEBUG
             if MeetingUIFeatureFlag.isEnabled(), let panel = await bootstrap.awaitPanel() {
-                panel.scratchpadSession.meetingController = meetingSession
-                panel.onStartMeetingNotes = { [weak self] in self?.startMeetingNotes() }
-                panel.onStopMeetingNotes = { [weak self] in self?.stopMeetingNotes() }
+                self.configureMeetingNotes(on: panel)
             }
             #endif
             #if RASC_EFFICIENCY_BENCHMARK
@@ -264,6 +258,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             self?.triggerHomeShortcut()
         }
 
+        #if DEBUG
+        if MeetingUIFeatureFlag.isEnabled() {
+            KeyboardShortcuts.onKeyUp(for: .startMeetingNotes) { [weak self] in
+                self?.toggleMeetingNotesFromShortcut()
+            }
+        }
+        #endif
+
         globalShortcutObserver = NotificationCenter.default.addObserver(
             forName: GlobalShortcutStore.didChange,
             object: nil,
@@ -282,6 +284,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             MainActor.assumeIsolated {
                 VoiceCapture.shared.refreshAccessibilityStatus()
                 VoiceCapture.shared.refreshMicrophonePermissionStatusIfNeeded()
+                #if DEBUG
+                self?.meetingSession?.refreshPermissions()
+                #endif
                 self?.refreshGlobalModifierDispatcher()
             }
         }
@@ -507,6 +512,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             return .terminateCancel
         }
         Task { @MainActor [weak self] in
+            #if DEBUG
+            if let meeting = self?.meetingSession, meeting.state.isActive {
+                _ = await meeting.stopAndWait()
+            }
+            #endif
             let voiceFlushed = await VoiceCapture.shared.flushForTermination()
             let didFlush = await self?.bootstrap.panelIfReady()?.flushForTermination() ?? true
             if didFlush && voiceFlushed {
@@ -610,7 +620,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     }
 
     var menuBarIsMeetingActive: Bool {
-        meetingSession.state.isActive
+        meetingSession?.state.isActive == true
     }
 
     func menuBarStartMeetingNotes() {
@@ -621,82 +631,136 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         stopMeetingNotes()
     }
 
+    private func ensureMeetingSession(for panel: PanelController) -> MeetingSession {
+        if let existing = meetingSession {
+            return existing
+        }
+        let session = MeetingSession(
+            repository: panel.repository,
+            decoder: VoiceCapture.shared.makeMeetingDecoder(),
+            onOpenNote: { [weak self] noteID in
+                guard let panel = await self?.bootstrap.awaitPanel() else { return }
+                await panel.openNote(id: noteID)
+            },
+            onPostCallReady: { [weak self] postCall in
+                guard let panel = self?.bootstrap.panelIfReady() else { return }
+                if panel.scratchpadSession.currentNoteID == postCall.noteID {
+                    panel.scratchpadSession.activeMeetingPostCallInfo = postCall
+                }
+            },
+            onNotesMutated: { [weak self] in
+                self?.bootstrap.reloadHomeIfVisible()
+            }
+        )
+        meetingSession = session
+        return session
+    }
+
+    private func configureMeetingNotes(on panel: PanelController) {
+        let session = ensureMeetingSession(for: panel)
+        panel.scratchpadSession.meetingController = session
+        panel.scratchpadSession.onShapeMeeting = { [weak self, weak panel] targetNoteID in
+            guard let self, let panel else { return }
+            self.shapeMeetingNotes(noteID: targetNoteID, on: panel)
+        }
+        panel.scratchpadSession.onActiveNoteChanged = { [weak self, weak panel] note in
+            guard let self, let panel else { return }
+            self.loadPostCallInfoIfNeeded(for: note, on: panel)
+        }
+        panel.onStartMeetingNotes = { [weak self] in self?.startMeetingNotes() }
+        panel.onStopMeetingNotes = { [weak self] in self?.stopMeetingNotes() }
+
+        if panel.scratchpadSession.currentNoteOrigin == .meeting,
+           let id = panel.scratchpadSession.currentNoteID {
+            let currentNote = Note(
+                id: id,
+                content: panel.scratchpadSession.text,
+                createdAt: Date(),
+                updatedAt: Date(),
+                deletedAt: nil,
+                keptAt: panel.scratchpadSession.activeNoteKeptAt,
+                origin: .meeting
+            )
+            loadPostCallInfoIfNeeded(for: currentNote, on: panel)
+        }
+    }
+
+    private func loadPostCallInfoIfNeeded(for note: Note?, on panel: PanelController) {
+        meetingPostCallLoadTask?.cancel()
+        meetingPostCallLoadTask = nil
+        guard let note, note.origin == .meeting else {
+            return
+        }
+        guard let session = meetingSession else { return }
+        if session.state.isActive && session.activeNoteID == note.id {
+            return
+        }
+        let targetID = note.id
+        meetingPostCallLoadTask = Task { @MainActor [weak panel] in
+            let info = await session.loadPostCallInfo(for: targetID)
+            guard !Task.isCancelled,
+                  let panel,
+                  panel.scratchpadSession.currentNoteID == targetID
+            else { return }
+            panel.scratchpadSession.activeMeetingPostCallInfo = info
+        }
+    }
+
     private func startMeetingNotes() {
         guard MeetingUIFeatureFlag.isEnabled() else { return }
         Task { @MainActor [weak self] in
             guard let self, let panel = await self.bootstrap.awaitPanel() else { return }
-            panel.scratchpadSession.meetingController = self.meetingSession
-            panel.scratchpadSession.activeMeetingPostCallInfo = nil
-            // W5 swap point: connect onShapeMeeting to MeetingShapeService on macOS 26+.
-            panel.scratchpadSession.onShapeMeeting = { [weak panel] _ in
-                panel?.startRefinement()
-            }
-            panel.onStartMeetingNotes = { [weak self] in self?.startMeetingNotes() }
-            panel.onStopMeetingNotes = { [weak self] in self?.stopMeetingNotes() }
-            await panel.startNewScratch()
-            self.meetingSession.requestStart()
+            self.configureMeetingNotes(on: panel)
+            await panel.show()
+            self.meetingSession?.requestStart()
         }
     }
 
     private func stopMeetingNotes() {
-        let postCall = MeetingPostCallInfo(
-            noteID: meetingSession.activeNoteID,
-            durationSeconds: meetingSession.elapsedSeconds,
-            transcriptLines: meetingSession.transcriptLines
-        )
-        meetingSession.stop()
-        if let panel = bootstrap.panelIfReady() {
-            panel.scratchpadSession.activeMeetingPostCallInfo = postCall
+        meetingSession?.stop()
+    }
+
+    private func toggleMeetingNotesFromShortcut() {
+        guard MeetingUIFeatureFlag.isEnabled() else { return }
+        if meetingSession?.state.isActive == true {
+            stopMeetingNotes()
+        } else {
+            startMeetingNotes()
         }
     }
 
-    private func handleMeetingStateChanged(_ state: MeetingUIState) {
-        meetingElapsedTask?.cancel()
-        meetingElapsedTask = nil
-
-        guard state.showsNotchSurface else {
-            NotchSurfaceController.shared.hide()
-            return
-        }
-
-        syncMeetingNotchSurface()
-        guard state == .recording else { return }
-        meetingElapsedTask = Task { @MainActor [weak self] in
-            while let self, !Task.isCancelled, self.meetingSession.state == .recording {
-                try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled, self.meetingSession.state == .recording else { break }
-                self.meetingSession.setElapsedSeconds(self.meetingSession.elapsedSeconds + 1)
-                self.syncMeetingNotchSurface()
+    private func shapeMeetingNotes(noteID: UUID?, on panel: PanelController) {
+        guard let meetingSession else { return }
+        Task { @MainActor [weak panel] in
+            guard let panel else { return }
+            let scratchpad = panel.scratchpadSession
+            try? await scratchpad.flush()
+            guard let draft = scratchpad.beginMeetingShape() else { return }
+            let targetNoteID = noteID ?? draft.noteID
+            let outcome = await meetingSession.shapeMeeting(noteID: targetNoteID, currentNotes: draft.text)
+            switch outcome {
+            case let .preview(result, metadata, originalNotes):
+                scratchpad.presentMeetingShapeResult(
+                    result,
+                    metadata: metadata,
+                    for: draft.requestID,
+                    noteID: draft.noteID,
+                    expectedText: originalNotes,
+                    expectedRevision: draft.revision
+                )
+            case .noChange:
+                scratchpad.presentMeetingShapeResult(
+                    RefinementResult(decision: .noChange, kind: .alreadyGood, text: draft.text),
+                    metadata: RefinementMetadata(provider: "foundation-models", modelIdentifier: "system-language-model.default", promptVersion: MeetingShapePrompt.version),
+                    for: draft.requestID,
+                    noteID: draft.noteID,
+                    expectedText: draft.text,
+                    expectedRevision: draft.revision
+                )
+            case let .message(text):
+                scratchpad.finishMeetingShape(requestID: draft.requestID, message: text)
             }
         }
-    }
-
-    private func syncMeetingNotchSurface() {
-        let lastLine = meetingSession.transcriptLines.last
-        let warning = meetingSession.isSystemAudioDenied
-            ? MeetingCopy.systemAudioDeniedBanner
-            : (meetingSession.showsSilentOthersWarning ? MeetingCopy.silentOthersWarning : nil)
-        NotchSurfaceController.shared.setMeetingHoverContext(
-            lastSpeaker: lastLine?.speaker.label,
-            lastLine: lastLine?.text,
-            warningText: warning
-        )
-        NotchSurfaceController.shared.update(
-            presentation: .meetingCompact(
-                elapsed: TimeInterval(meetingSession.elapsedSeconds),
-                youLevel: meetingSession.levels.you,
-                othersLevel: meetingSession.levels.others,
-                isMutedOrSilentWarning: warning != nil,
-                onOpenNote: { [weak self] in
-                    Task { @MainActor in
-                        await self?.bootstrap.awaitPanel()?.show()
-                    }
-                },
-                onStop: { [weak self] in
-                    self?.stopMeetingNotes()
-                }
-            )
-        )
     }
     #endif
 }

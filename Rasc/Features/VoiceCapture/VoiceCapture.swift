@@ -171,6 +171,10 @@ final class VoiceCapture: ObservableObject {
         var startLive: @Sendable (UUID) async -> Bool = { _ in false }
         var previewLive: @Sendable (UUID, MicBuffer) async -> String? = { _, _ in nil }
         var endLive: @Sendable (UUID) async -> Void = { _ in }
+        /// Meeting Notes hooks reusing the app's single `VoiceModel` actor.
+        var acquireMeetingSession: @Sendable () async throws -> Void = { throw VoiceModel.PreparationError.unavailable }
+        var transcribeMeetingSegment: @Sendable ([Float]) async throws -> String = { _ in throw VoiceModel.PreparationError.unavailable }
+        var releaseMeetingSession: @Sendable () async -> Void = {}
 
         static func local() -> Self {
             // Keep Core ML ASR models unloaded at rest and release them 60s after
@@ -187,7 +191,10 @@ final class VoiceCapture: ObservableObject {
                         release: { await model.releaseForMemoryPressure() },
                         startLive: { await model.startLive(id: $0) },
                         previewLive: { await model.previewLive(id: $0, from: $1) },
-                        endLive: { await model.endLive(id: $0) })
+                        endLive: { await model.endLive(id: $0) },
+                        acquireMeetingSession: { try await model.acquireMeetingSession() },
+                        transcribeMeetingSegment: { try await model.transcribeMeetingSegment($0) },
+                        releaseMeetingSession: { await model.releaseMeetingSession() })
         }
     }
 
@@ -482,6 +489,10 @@ final class VoiceCapture: ObservableObject {
         operation = Task { await deliverTranscript(text, owner: token) }
     }
     #endif
+
+    func makeMeetingDecoder() -> any MeetingTranscriptDecoding {
+        SharedVoiceModelMeetingDecoder(speech: speech)
+    }
 
     func connect(repository: NoteRepository) {
         self.repository = repository

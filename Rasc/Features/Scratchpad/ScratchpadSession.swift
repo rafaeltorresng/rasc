@@ -127,6 +127,10 @@ final class ScratchpadSession {
     var activeMeetingPostCallInfo: MeetingPostCallInfo?
     /// Clean hook for W5's `MeetingShapeService` (macOS 26+). When nil, Shape Meeting stays hidden.
     var onShapeMeeting: (@MainActor (UUID?) -> Void)?
+    /// Notifies the host when the displayed note identity changes (e.g., to attach post-call meeting metadata).
+    var onActiveNoteChanged: (@MainActor (Note?) -> Void)?
+    var currentNoteID: UUID? { noteID }
+    var currentNoteOrigin: Note.Origin? { activeNoteOrigin }
     var onTextDidChange: ((String) -> Void)?
     var onSurfaceDidChange: ((Surface) -> Void)?
     var onMessageDidShow: ((RefinementMessage?) -> Void)?
@@ -182,6 +186,7 @@ final class ScratchpadSession {
     private(set) var completionFailure: CompletionFailure?
     private(set) var searchErrorMessage: String?
     private(set) var activeNoteKeptAt: Date?
+    private(set) var activeNoteOrigin: Note.Origin?
     private(set) var transientFeedback: String?
     private(set) var activeRefinementRequest: RefinementRequest?
     private(set) var refinementPreview: RefinementPreview?
@@ -935,6 +940,83 @@ final class ScratchpadSession {
         onShapeMeeting(activeMeetingPostCallInfo?.noteID ?? noteID)
     }
 
+    /// Transitions the scratchpad into the refining state while **Shape Meeting** runs.
+    /// Returns the captured snapshot token needed to safely present the preview if unchanged.
+    func beginMeetingShape() -> (noteID: UUID, text: String, revision: Int, requestID: UUID)? {
+        guard surface != .search, acceptanceTask == nil else { return nil }
+        guard document?.hasImages != true else {
+            showMessage(.containsImages)
+            return nil
+        }
+        guard let noteID else { return nil }
+        completionFailure = nil
+        cancelRefinement()
+        clearMessage(returnToEditor: false)
+        let requestID = UUID()
+        activeRefinementID = requestID
+        surface = .refining
+        return (noteID: noteID, text: text, revision: contentRevision, requestID: requestID)
+    }
+
+    /// Presents a guarded `MeetingShapeResult` inside the standard Refine preview so
+    /// Accept / Use Original / Undo / `refinement_revisions` work identically.
+    func presentMeetingShapeResult(
+        _ result: RefinementResult,
+        metadata: RefinementMetadata,
+        for requestID: UUID,
+        noteID targetNoteID: UUID,
+        expectedText: String,
+        expectedRevision: Int
+    ) {
+        guard activeRefinementID == requestID,
+              noteID == targetNoteID,
+              contentRevision == expectedRevision,
+              text == expectedText
+        else { return }
+
+        switch result.decision {
+        case .noChange:
+            finishRefinement(with: .alreadyUseful)
+        case .changed:
+            let request = RefinementRequest(
+                requestID: requestID,
+                snapshot: NoteSnapshot(
+                    noteID: targetNoteID,
+                    revision: expectedRevision,
+                    text: expectedText,
+                    selection: nil
+                ),
+                languagePolicy: languageSettings.resolveEffectivePreference().effectivePolicy,
+                instruction: nil
+            )
+            activeRefinementRequest = request
+            refinementPreview = RefinementPreview(
+                request: request,
+                result: result,
+                metadata: metadata
+            )
+            previewMode = .suggested
+            surface = .refinementPreview
+            refinementTask = nil
+        }
+    }
+
+    /// Ends an in-flight Shape Meeting run with a plain-language message without modifying the note.
+    func finishMeetingShape(requestID: UUID, message: String?) {
+        guard activeRefinementID == requestID else { return }
+        activeRefinementID = nil
+        activeRefinementRequest = nil
+        refinementPreview = nil
+        refinementTask = nil
+        if let message {
+            showTransientFeedback(message, duration: .seconds(4))
+        }
+        if surface == .refining {
+            surface = .editor
+            requestEditorFocus()
+        }
+    }
+
     func startRefinement() {
         startRefinement(selection: editorSelection)
     }
@@ -1626,7 +1708,12 @@ final class ScratchpadSession {
         documentWriteTask = nil
         text = document?.editorText ?? note.content
         activeNoteKeptAt = note.keptAt
+        activeNoteOrigin = note.origin
         activeNoteStore.noteID = note.id
+        if activeMeetingPostCallInfo?.noteID != note.id {
+            activeMeetingPostCallInfo = nil
+        }
+        onActiveNoteChanged?(note)
     }
 
     private func clearDisplayedIdentity() {
@@ -1641,7 +1728,10 @@ final class ScratchpadSession {
         persistedDocument = nil
         documentWriteTask = nil
         activeNoteKeptAt = nil
+        activeNoteOrigin = nil
+        activeMeetingPostCallInfo = nil
         activeNoteStore.noteID = nil
+        onActiveNoteChanged?(nil)
     }
 
     private func applySearchResults(_ results: [Note]) {

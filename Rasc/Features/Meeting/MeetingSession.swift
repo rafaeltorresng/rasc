@@ -1,0 +1,813 @@
+import Darwin
+import Foundation
+import Observation
+import OSLog
+import RascCore
+
+/// Testable boundary over `MeetingAudioCapture` so integration tests never open a microphone
+/// or Core Audio process tap.
+protocol MeetingAudioCapturing: AnyObject, Sendable {
+    var onEvent: (@Sendable (MeetingAudioCaptureEvent) -> Void)? { get set }
+    func start(aecEnabled: Bool) async throws
+    func stop()
+    func drainChunks() -> [MeetingAudioChunk]
+    func metricsSnapshot() -> MeetingAudioCaptureMetrics
+}
+
+extension MeetingAudioCapture: MeetingAudioCapturing {}
+
+/// Lightweight decoder adapter sharing `VoiceCapture.shared`'s single `VoiceModel` actor
+/// so Meeting Notes never loads a duplicate Core ML model.
+struct SharedVoiceModelMeetingDecoder: MeetingTranscriptDecoding {
+    private let speech: VoiceCapture.Speech
+
+    init(speech: VoiceCapture.Speech) {
+        self.speech = speech
+    }
+
+    func acquire() async throws {
+        try await speech.acquireMeetingSession()
+    }
+
+    func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String {
+        try await speech.transcribeMeetingSegment(samples)
+    }
+
+    func release() async {
+        await speech.releaseMeetingSession()
+    }
+}
+
+/// Result of running **Shape Meeting** on a saved meeting Thought.
+enum MeetingShapeActionOutcome: Sendable, Equatable {
+    case preview(RefinementResult, metadata: RefinementMetadata, originalNotes: String)
+    case noChange
+    case message(String)
+}
+
+/// End-to-end Meeting Notes session coordinator wiring:
+/// - W1 `MeetingAudioCapture` (in-memory mic + Core Audio process tap)
+/// - W2 `MeetingTranscriber` (segmentation, layered echo guard, cleanup, glossary)
+/// - W3 `NoteRepository` (incremental segment persistence + finalize + fetch)
+/// - W4 `NotchSurfaceController` & `MeetingSessionControlling` UI state
+/// - W5 `MeetingShapeService` (macOS 26+ stateless map-reduce)
+///
+/// Privacy invariants:
+/// - Zero audio is written to disk.
+/// - Logs contain only event counts, state transitions, and numeric diagnostics — never
+///   note content, transcript text, or audio.
+@MainActor
+@Observable
+final class MeetingSession: MeetingSessionControlling {
+    nonisolated private static let logger = Logger(subsystem: "app.rasc", category: "MeetingSession")
+
+    // MARK: - Observed UI State (`MeetingSessionControlling`)
+
+    private(set) var state: MeetingUIState = .idle
+    private(set) var elapsedSeconds: Int = 0
+    private(set) var levels: MeetingAudioLevels = .silent
+    private(set) var transcriptLines: [MeetingUITranscriptLine] = []
+    private(set) var permissionStatus: MeetingPermissionStatus = .unknown
+    private(set) var isSystemAudioDenied: Bool = false
+    private(set) var showsSilentOthersWarning: Bool = false
+    private(set) var remainingWarningMinutes: Int?
+    private(set) var activeNoteID: UUID?
+
+    /// Privacy-safe event counters (zero text or audio).
+    private(set) var systemRateChangeCount: Int = 0
+    private(set) var deviceChangeCount: Int = 0
+    private(set) var warningEventCount: Int = 0
+
+    // MARK: - Dependencies
+
+    @ObservationIgnored private let repository: NoteRepository
+    @ObservationIgnored private let makeCapture: @Sendable () -> any MeetingAudioCapturing
+    @ObservationIgnored private let decoder: any MeetingTranscriptDecoding
+    @ObservationIgnored private let shapeService: MeetingShapeService
+    @ObservationIgnored private let consentDefaults: UserDefaults
+    @ObservationIgnored private let microphonePermissionProvider: @Sendable () -> MeetingMicrophonePermissionStatus
+    @ObservationIgnored private let transcriberConfig: MeetingTranscriber.Config
+    @ObservationIgnored private let dictionaryLookupProvider: MeetingTranscriber.DictionaryLookupProvider?
+    @ObservationIgnored private let drainInterval: Duration
+    @ObservationIgnored private let tickInterval: Duration
+    @ObservationIgnored private let maxDurationSeconds: Int
+    @ObservationIgnored private let usesNotchSurface: Bool
+    @ObservationIgnored private let listensToMemoryPressure: Bool
+    @ObservationIgnored private let nowProvider: @Sendable () -> Date
+
+    @ObservationIgnored var onOpenNote: (@MainActor (UUID) async -> Void)?
+    @ObservationIgnored var onPostCallReady: (@MainActor (MeetingPostCallInfo) -> Void)?
+    @ObservationIgnored var onNotesMutated: (@MainActor () -> Void)?
+    @ObservationIgnored var onSyncNotch: (@MainActor (MeetingSession) -> Void)?
+
+    // MARK: - Active Session Internals
+
+    @ObservationIgnored private var activeSessionToken: UUID?
+    @ObservationIgnored private var activeCapture: (any MeetingAudioCapturing)?
+    @ObservationIgnored private var activeTranscriber: MeetingTranscriber?
+    @ObservationIgnored private var activeStartedAt: Date?
+    @ObservationIgnored private var activeStartClock: ContinuousClock.Instant?
+    @ObservationIgnored private var startTask: Task<Void, Never>?
+    @ObservationIgnored private var stopTask: Task<MeetingPostCallInfo?, Never>?
+    @ObservationIgnored private var drainTask: Task<Void, Never>?
+    @ObservationIgnored private var elapsedTask: Task<Void, Never>?
+    @ObservationIgnored private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
+    @ObservationIgnored private var hasSeenNonZeroOthers = false
+    @ObservationIgnored private var pendingSleepStop = false
+    @ObservationIgnored private var isStopping = false
+
+    init(
+        repository: NoteRepository,
+        makeCapture: @escaping @Sendable () -> any MeetingAudioCapturing = { MeetingAudioCapture() },
+        decoder: any MeetingTranscriptDecoding,
+        shapeService: MeetingShapeService = MeetingShapeService(),
+        defaults: UserDefaults = .standard,
+        microphonePermissionProvider: @escaping @Sendable () -> MeetingMicrophonePermissionStatus = {
+            MeetingAudioCapture.microphonePermissionStatus()
+        },
+        transcriberConfig: MeetingTranscriber.Config = .default,
+        dictionaryLookupProvider: MeetingTranscriber.DictionaryLookupProvider? = nil,
+        drainInterval: Duration = .milliseconds(100),
+        tickInterval: Duration = .seconds(1),
+        maxDurationSeconds: Int = MeetingUIConstants.maxDurationSeconds,
+        usesNotchSurface: Bool = true,
+        listensToMemoryPressure: Bool = true,
+        nowProvider: @escaping @Sendable () -> Date = { Date() },
+        onOpenNote: (@MainActor (UUID) async -> Void)? = nil,
+        onPostCallReady: (@MainActor (MeetingPostCallInfo) -> Void)? = nil,
+        onNotesMutated: (@MainActor () -> Void)? = nil,
+        onSyncNotch: (@MainActor (MeetingSession) -> Void)? = nil
+    ) {
+        self.repository = repository
+        self.makeCapture = makeCapture
+        self.decoder = decoder
+        self.shapeService = shapeService
+        self.consentDefaults = defaults
+        self.microphonePermissionProvider = microphonePermissionProvider
+        self.transcriberConfig = transcriberConfig
+        self.dictionaryLookupProvider = dictionaryLookupProvider
+        self.drainInterval = drainInterval
+        self.tickInterval = tickInterval
+        self.maxDurationSeconds = max(1, maxDurationSeconds)
+        self.usesNotchSurface = usesNotchSurface
+        self.listensToMemoryPressure = listensToMemoryPressure
+        self.nowProvider = nowProvider
+        self.onOpenNote = onOpenNote
+        self.onPostCallReady = onPostCallReady
+        self.onNotesMutated = onNotesMutated
+        self.onSyncNotch = onSyncNotch
+        refreshPermissions()
+    }
+
+    // MARK: - MeetingSessionControlling
+
+    func requestStart() {
+        guard !state.isActive, startTask == nil, stopTask == nil else { return }
+        if !MeetingConsentStore.hasAccepted(in: consentDefaults) {
+            refreshPermissions()
+            state = .firstRunConsent
+            return
+        }
+        beginSession()
+    }
+
+    func confirmFirstRunConsent() {
+        guard state == .firstRunConsent else { return }
+        MeetingConsentStore.markAccepted(in: consentDefaults)
+        beginSession()
+    }
+
+    func cancelFirstRunConsent() {
+        guard state == .firstRunConsent else { return }
+        state = .idle
+    }
+
+    func refreshPermissions() {
+        let micState: MeetingPermissionState = switch microphonePermissionProvider() {
+        case .authorized: .granted
+        case .notDetermined: .needsPrompt
+        case .denied, .restricted: .denied
+        }
+        let systemState: MeetingPermissionState = isSystemAudioDenied ? .denied : .needsPrompt
+        permissionStatus = MeetingPermissionStatus(microphone: micState, systemAudio: systemState)
+    }
+
+    func stop() {
+        Task { @MainActor [weak self] in
+            _ = await self?.stopAndWait()
+        }
+    }
+
+    // MARK: - Awaitable Helpers (Tests, Termination & Post-Call)
+
+    /// Starts the session immediately (when consent is already accepted) and waits until it
+    /// enters `.recording` or fails/stops.
+    @discardableResult
+    func startAndWait() async -> Bool {
+        requestStart()
+        if let startTask {
+            await startTask.value
+        }
+        return state == .recording
+    }
+
+    /// Stops any active or starting meeting, flushes remaining audio & transcript segments to
+    /// SQLite, finalizes the meeting duration, releases the ASR model, and hides the notch.
+    @discardableResult
+    func stopAndWait() async -> MeetingPostCallInfo? {
+        if let existing = stopTask {
+            return await existing.value
+        }
+        guard state.isActive || startTask != nil || activeCapture != nil || activeTranscriber != nil else {
+            return nil
+        }
+
+        let task = Task { @MainActor [weak self] () -> MeetingPostCallInfo? in
+            guard let self else { return nil }
+            defer {
+                self.stopTask = nil
+                self.isStopping = false
+            }
+            return await self.performStop()
+        }
+        isStopping = true
+        stopTask = task
+        return await task.value
+    }
+
+    /// Loads `MeetingPostCallInfo` for an existing saved `.meeting` Thought from SQLite.
+    /// Returns `nil` for non-meeting notes or missing/deleted rows.
+    func loadPostCallInfo(for noteID: UUID) async -> MeetingPostCallInfo? {
+        guard let record = try? await repository.fetchMeeting(noteID: noteID) else {
+            return nil
+        }
+        let segments = (try? await repository.fetchMeetingSegments(noteID: noteID)) ?? []
+        let durationSeconds: Int
+        if let duration = record.duration {
+            durationSeconds = max(0, Int(duration.rounded()))
+        } else if activeNoteID == noteID, state.isActive {
+            durationSeconds = elapsedSeconds
+        } else {
+            durationSeconds = 0
+        }
+        return MeetingPostCallInfo(
+            noteID: noteID,
+            durationSeconds: durationSeconds,
+            transcriptLines: Self.uiLines(from: segments)
+        )
+    }
+
+    /// Runs W5's stateless map-reduce `MeetingShapeService` against the current saved note
+    /// content and persisted meeting segments, returning a reversible `RefinementResult`.
+    func shapeMeeting(noteID: UUID, currentNotes: String) async -> MeetingShapeActionOutcome {
+        let segments: [MeetingSegment]
+        do {
+            segments = try await repository.fetchMeetingSegments(noteID: noteID)
+        } catch {
+            return .message("Couldn't load the meeting transcript right now.")
+        }
+
+        do {
+            let shaped = try await shapeService.shape(originalNotes: currentNotes, segments: segments)
+            let result = MeetingShapePlanner.makeRefinementResult(from: shaped)
+            switch result.decision {
+            case .noChange:
+                return .noChange
+            case .changed:
+                return .preview(result, metadata: shaped.metadata, originalNotes: shaped.originalNotes)
+            }
+        } catch is CancellationError {
+            return .noChange
+        } catch let error as MeetingShapeError {
+            return .message(error.message)
+        } catch {
+            return .message(MeetingShapeError.providerFailure.message)
+        }
+    }
+
+    /// Triggers one drain + transcription pass immediately (useful for deterministic tests).
+    func drainAndProcessNow() async {
+        guard let capture = activeCapture, let transcriber = activeTranscriber else { return }
+        await drainCycle(capture: capture, transcriber: transcriber, processReady: true)
+    }
+
+    // MARK: - Start / Stop Implementation
+
+    private func beginSession() {
+        let token = UUID()
+        activeSessionToken = token
+        elapsedSeconds = 0
+        levels = .silent
+        transcriptLines = []
+        isSystemAudioDenied = false
+        showsSilentOthersWarning = false
+        remainingWarningMinutes = nil
+        activeNoteID = nil
+        systemRateChangeCount = 0
+        deviceChangeCount = 0
+        warningEventCount = 0
+        hasSeenNonZeroOthers = false
+        pendingSleepStop = false
+        refreshPermissions()
+        state = .preparing
+        syncNotchSurface()
+
+        startTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.startTask = nil }
+            await self.performStart(token: token)
+        }
+    }
+
+    private func performStart(token: UUID) async {
+        let repo = repository
+        let onEmission: @Sendable (MeetingTranscriptEmission) async -> Void = { [weak self] emission in
+            guard !emission.droppedByEcho else { return }
+            let trimmed = emission.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return }
+            guard let self else { return }
+
+            let noteID = await MainActor.run { [weak self] () -> UUID? in
+                guard let self, self.activeSessionToken == token else { return nil }
+                return self.activeNoteID
+            }
+            guard let noteID else { return }
+
+            let persistedID: UUID
+            do {
+                _ = try await repo.appendMeetingSegment(
+                    noteID: noteID,
+                    track: emission.track.meetingTrack,
+                    startMs: Int64(max(0, emission.startMs)),
+                    endMs: Int64(max(emission.startMs, emission.endMs)),
+                    text: trimmed
+                )
+                persistedID = UUID()
+            } catch {
+                Self.logger.error("meeting segment persist failed")
+                return
+            }
+
+            let line = MeetingUITranscriptLine(
+                id: persistedID,
+                speaker: emission.track == .you ? .you : .others,
+                startMilliseconds: emission.startMs,
+                endMilliseconds: emission.endMs,
+                text: trimmed
+            )
+            await MainActor.run { [weak self] in
+                guard let self, self.activeSessionToken == token else { return }
+                self.transcriptLines.append(line)
+                self.transcriptLines.sort {
+                    if $0.startMilliseconds != $1.startMilliseconds {
+                        return $0.startMilliseconds < $1.startMilliseconds
+                    }
+                    return $0.endMilliseconds < $1.endMilliseconds
+                }
+                self.syncNotchSurface()
+            }
+        }
+
+        let transcriber: MeetingTranscriber
+        if let dictionaryLookupProvider {
+            transcriber = MeetingTranscriber(
+                decoder: decoder,
+                config: transcriberConfig,
+                onEmission: onEmission,
+                dictionaryLookupProvider: dictionaryLookupProvider
+            )
+        } else {
+            transcriber = MeetingTranscriber(
+                decoder: decoder,
+                config: transcriberConfig,
+                onEmission: onEmission
+            )
+        }
+
+        if let customWords = try? await repository.voiceCustomWords(), !customWords.isEmpty {
+            await transcriber.setCustomWords(customWords)
+        }
+
+        guard activeSessionToken == token, !isStopping else {
+            return
+        }
+
+        do {
+            try await transcriber.start()
+        } catch {
+            guard activeSessionToken == token, !isStopping else {
+                await transcriber.stop(nowMs: 0)
+                return
+            }
+            Self.logger.error("meeting ASR start failed")
+            failStart(message: Self.friendlyModelError(error))
+            return
+        }
+
+        guard activeSessionToken == token, !isStopping else {
+            await transcriber.stop(nowMs: 0)
+            return
+        }
+
+        let capture = makeCapture()
+        capture.onEvent = { [weak self] event in
+            Task { @MainActor [weak self] in
+                self?.handleCaptureEvent(event, sessionToken: token)
+            }
+        }
+
+        do {
+            try await capture.start(aecEnabled: true)
+        } catch {
+            await transcriber.stop(nowMs: 0)
+            guard activeSessionToken == token, !isStopping else { return }
+            Self.logger.error("meeting audio capture start failed")
+            refreshPermissions()
+            failStart(message: error.localizedDescription)
+            return
+        }
+
+        guard activeSessionToken == token, !isStopping else {
+            capture.stop()
+            await transcriber.stop(nowMs: 0)
+            return
+        }
+
+        let startedAt = nowProvider()
+        let note: Note
+        do {
+            (note, _) = try await repository.createMeetingNote(startedAt: startedAt, initialText: "")
+        } catch {
+            capture.stop()
+            await transcriber.stop(nowMs: 0)
+            guard activeSessionToken == token, !isStopping else { return }
+            Self.logger.error("meeting note create failed")
+            failStart(message: "Couldn't create a meeting note locally.")
+            return
+        }
+
+        guard activeSessionToken == token, !isStopping else {
+            capture.stop()
+            await transcriber.stop(nowMs: 0)
+            _ = try? await repository.finalizeMeeting(noteID: note.id, endedAt: nowProvider())
+            return
+        }
+
+        activeCapture = capture
+        activeTranscriber = transcriber
+        activeStartedAt = startedAt
+        activeStartClock = .now
+        activeNoteID = note.id
+
+        await onOpenNote?(note.id)
+        onNotesMutated?()
+
+        guard activeSessionToken == token, !isStopping else {
+            return
+        }
+
+        if listensToMemoryPressure {
+            installMemoryPressureObserver(for: transcriber, token: token)
+        }
+
+        state = .recording
+        Self.logger.info("meeting session started")
+        syncNotchSurface()
+        startLoops(token: token)
+
+        if pendingSleepStop {
+            pendingSleepStop = false
+            stop()
+        }
+    }
+
+    private func performStop() async -> MeetingPostCallInfo? {
+        drainTask?.cancel()
+        drainTask = nil
+        elapsedTask?.cancel()
+        elapsedTask = nil
+        cancelMemoryPressureObserver()
+
+        if let startTask {
+            await startTask.value
+        }
+
+        let token = activeSessionToken
+        let capture = activeCapture
+        let transcriber = activeTranscriber
+        let noteID = activeNoteID
+        let startedAt = activeStartedAt
+
+        guard capture != nil || transcriber != nil || noteID != nil else {
+            hideNotchSurface()
+            levels = .silent
+            remainingWarningMinutes = nil
+            activeSessionToken = nil
+            if state.isActive {
+                state = .idle
+            }
+            return nil
+        }
+
+        state = .finishing
+        syncNotchSurface()
+
+        // 1. Stop capture first so no new audio arrives (drainToOutputRing(finish: true) runs inside).
+        capture?.stop()
+
+        // 2. Push any trailing resampled audio into the transcriber before flushing.
+        if let capture, let transcriber {
+            await drainCycle(capture: capture, transcriber: transcriber, processReady: false)
+        }
+
+        // 3. Flush trailing speech, persist every remaining segment, and release the ASR model.
+        let nowMs = currentElapsedMs()
+        if let transcriber {
+            _ = await transcriber.stop(nowMs: nowMs)
+        }
+
+        // 4. Finalize duration in SQLite and build post-call metadata from persisted segments.
+        let endedAt = nowProvider()
+        var finalizedDuration = elapsedSeconds
+        if let noteID {
+            if let finalized = try? await repository.finalizeMeeting(noteID: noteID, endedAt: endedAt),
+               let duration = finalized.duration {
+                finalizedDuration = max(0, Int(duration.rounded()))
+            } else if let startedAt {
+                finalizedDuration = max(0, Int(endedAt.timeIntervalSince(startedAt).rounded()))
+            }
+        }
+
+        let finalLines: [MeetingUITranscriptLine]
+        if let noteID, let persistedSegments = try? await repository.fetchMeetingSegments(noteID: noteID) {
+            finalLines = Self.uiLines(from: persistedSegments)
+        } else {
+            finalLines = transcriptLines
+        }
+
+        let postCall = MeetingPostCallInfo(
+            noteID: noteID,
+            durationSeconds: finalizedDuration,
+            transcriptLines: finalLines
+        )
+
+        if activeSessionToken == token {
+            transcriptLines = finalLines
+            activeCapture = nil
+            activeTranscriber = nil
+            activeStartedAt = nil
+            activeStartClock = nil
+            activeSessionToken = nil
+            levels = .silent
+            remainingWarningMinutes = nil
+            state = .saved
+        }
+
+        hideNotchSurface()
+        onPostCallReady?(postCall)
+        onNotesMutated?()
+        Self.logger.info(
+            "meeting session saved durationSec=\(finalizedDuration, privacy: .public) segments=\(finalLines.count, privacy: .public) rateChanges=\(self.systemRateChangeCount, privacy: .public) deviceChanges=\(self.deviceChangeCount, privacy: .public) warnings=\(self.warningEventCount, privacy: .public)"
+        )
+        return postCall
+    }
+
+    private func failStart(message: String) {
+        cancelMemoryPressureObserver()
+        activeSessionToken = nil
+        activeCapture = nil
+        activeTranscriber = nil
+        activeStartedAt = nil
+        activeStartClock = nil
+        levels = .silent
+        remainingWarningMinutes = nil
+        hideNotchSurface()
+        state = .failed(message)
+    }
+
+    // MARK: - Loops, Events & Resource Guards
+
+    private func startLoops(token: UUID) {
+        drainTask?.cancel()
+        drainTask = Task { @MainActor [weak self] in
+            while let self, !Task.isCancelled, self.activeSessionToken == token, self.state == .recording {
+                await self.drainAndProcessNow()
+                do {
+                    try await Task.sleep(for: self.drainInterval)
+                } catch {
+                    return
+                }
+            }
+        }
+
+        elapsedTask?.cancel()
+        elapsedTask = Task { @MainActor [weak self] in
+            while let self, !Task.isCancelled, self.activeSessionToken == token, self.state == .recording {
+                do {
+                    try await Task.sleep(for: self.tickInterval)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, self.activeSessionToken == token, self.state == .recording else {
+                    return
+                }
+                self.advanceElapsedSecond()
+            }
+        }
+    }
+
+    private func drainCycle(
+        capture: any MeetingAudioCapturing,
+        transcriber: MeetingTranscriber,
+        processReady: Bool
+    ) async {
+        let chunks = capture.drainChunks()
+        let metrics = capture.metricsSnapshot()
+        let newLevels = MeetingAudioLevels(
+            you: Self.normalizedMeterLevel(fromRMS: metrics.micRMS),
+            others: Self.normalizedMeterLevel(fromRMS: metrics.systemRMS)
+        )
+        if newLevels != levels {
+            levels = newLevels
+            syncNotchSurface()
+        }
+
+        if metrics.systemRMS > 1e-5 {
+            hasSeenNonZeroOthers = true
+            if showsSilentOthersWarning {
+                showsSilentOthersWarning = false
+                syncNotchSurface()
+            }
+        }
+        if metrics.silentTapAlertTriggered && !isSystemAudioDenied {
+            isSystemAudioDenied = true
+            permissionStatus.systemAudio = .denied
+            syncNotchSurface()
+        }
+
+        let nowMs = currentElapsedMs()
+        for chunk in chunks {
+            let speaker: MeetingSpeaker = chunk.track == .you ? .you : .others
+            await transcriber.pushAudio(chunk.samples, track: speaker, enqueuedAtMs: nowMs)
+        }
+        if processReady {
+            _ = await transcriber.processReady(nowMs: nowMs)
+        }
+    }
+
+    private func advanceElapsedSecond() {
+        elapsedSeconds += 1
+        let remaining = maxDurationSeconds - elapsedSeconds
+        let warningThresholdSeconds = MeetingUIConstants.remainingWarningThresholdMinutes * 60
+        if remaining <= warningThresholdSeconds && remaining > 0 {
+            remainingWarningMinutes = max(1, (remaining + 59) / 60)
+        } else if remaining <= 0 {
+            remainingWarningMinutes = nil
+            stop()
+            return
+        }
+
+        if elapsedSeconds >= MeetingUIConstants.silentOthersWarningSeconds,
+           !hasSeenNonZeroOthers,
+           !isSystemAudioDenied,
+           !showsSilentOthersWarning {
+            showsSilentOthersWarning = true
+        }
+
+        syncNotchSurface()
+    }
+
+    private func handleCaptureEvent(_ event: MeetingAudioCaptureEvent, sessionToken: UUID) {
+        guard sessionToken == activeSessionToken else { return }
+        switch event {
+        case .silentTapDenied:
+            isSystemAudioDenied = true
+            permissionStatus.systemAudio = .denied
+            showsSilentOthersWarning = false
+            Self.logger.warning("meeting silent tap denied")
+            syncNotchSurface()
+        case .systemWillSleep:
+            Self.logger.info("meeting stopping for system sleep")
+            if state == .preparing {
+                pendingSleepStop = true
+            } else if state == .recording {
+                stop()
+            }
+        case .systemRateChanged:
+            systemRateChangeCount += 1
+        case .deviceChanged:
+            deviceChangeCount += 1
+        case .warning:
+            warningEventCount += 1
+        }
+    }
+
+    private func installMemoryPressureObserver(for transcriber: MeetingTranscriber, token: UUID) {
+        cancelMemoryPressureObserver()
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        source.setEventHandler { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.activeSessionToken == token else { return }
+                Self.logger.warning("meeting handling memory pressure")
+                await transcriber.handleMemoryPressure()
+            }
+        }
+        source.resume()
+        memoryPressureSource = source
+    }
+
+    private func cancelMemoryPressureObserver() {
+        memoryPressureSource?.cancel()
+        memoryPressureSource = nil
+    }
+
+    // MARK: - Notch Surface Sync
+
+    private func syncNotchSurface() {
+        if let onSyncNotch {
+            onSyncNotch(self)
+            return
+        }
+        guard usesNotchSurface else { return }
+        guard state.showsNotchSurface else {
+            NotchSurfaceController.shared.hide()
+            return
+        }
+
+        let lastLine = transcriptLines.last
+        let warning = isSystemAudioDenied
+            ? MeetingCopy.systemAudioDeniedBanner
+            : (showsSilentOthersWarning ? MeetingCopy.silentOthersWarning : nil)
+        NotchSurfaceController.shared.setMeetingHoverContext(
+            lastSpeaker: lastLine?.speaker.label,
+            lastLine: lastLine?.text,
+            warningText: warning
+        )
+        let targetNoteID = activeNoteID
+        NotchSurfaceController.shared.update(
+            presentation: .meetingCompact(
+                elapsed: TimeInterval(elapsedSeconds),
+                youLevel: levels.you,
+                othersLevel: levels.others,
+                isMutedOrSilentWarning: warning != nil,
+                onOpenNote: { [weak self] in
+                    guard let self, let noteID = targetNoteID ?? self.activeNoteID else { return }
+                    Task { @MainActor in
+                        await self.onOpenNote?(noteID)
+                    }
+                },
+                onStop: { [weak self] in
+                    self?.stop()
+                }
+            )
+        )
+    }
+
+    private func hideNotchSurface() {
+        if let onSyncNotch {
+            onSyncNotch(self)
+            return
+        }
+        guard usesNotchSurface else { return }
+        NotchSurfaceController.shared.hide()
+    }
+
+    // MARK: - Helpers
+
+    private func currentElapsedMs() -> Int {
+        guard let start = activeStartClock else {
+            return elapsedSeconds * 1_000
+        }
+        let duration = start.duration(to: .now)
+        return max(0, Int(Double(duration.components.seconds) * 1_000.0 + Double(duration.components.attoseconds) / 1e15))
+    }
+
+    private static func uiLines(from segments: [MeetingSegment]) -> [MeetingUITranscriptLine] {
+        segments.map { segment in
+            MeetingUITranscriptLine(
+                speaker: segment.track == .you ? .you : .others,
+                startMilliseconds: Int(segment.startMs),
+                endMilliseconds: Int(segment.endMs),
+                text: segment.text
+            )
+        }
+    }
+
+    private static func normalizedMeterLevel(fromRMS rms: Float) -> Double {
+        guard rms.isFinite, rms > 0 else { return 0 }
+        // Gentle dB-like curve mapped into [0, 1] for quiet neutral level bars.
+        let clamped = min(1.0, max(0.0, Double(rms) * 8.0))
+        return sqrt(clamped)
+    }
+
+    private static func friendlyModelError(_ error: Error) -> String {
+        switch error as? VoiceModel.PreparationError {
+        case .lowDiskSpace:
+            "Free up disk space before starting Meeting Notes."
+        case .unavailable:
+            "Download the local speech model in Settings → Voice first."
+        case nil:
+            "Couldn't load the local speech model."
+        }
+    }
+}
