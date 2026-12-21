@@ -1,0 +1,245 @@
+import AppKit
+import SwiftUI
+
+/// Settings for how the recorder looks, with a small drawing of the screen that always shows the result.
+struct VoiceRecorderSettingsSection: View {
+    @ObservedObject var capture: VoiceCapture
+    var hasNotch = NSScreen.screens.contains {
+        NotchSurfaceGeometry.hasUsableNotch(for: NotchScreenDescriptor(screen: $0))
+    }
+
+    private var positionDetail: String {
+        switch capture.recorderPosition {
+        case .top:
+            hasNotch
+                ? "Grows out of the notch. On other displays it sits under the menu bar. Point at it for controls."
+                : "Sits under the menu bar. Point at it for controls."
+        case .bottom:
+            "Floats above the Dock."
+        }
+    }
+
+    private var showsWordsRow: Bool {
+        capture.recorderPosition == .top || capture.recorderStyle == .full
+    }
+
+    var body: some View {
+        SettingsSectionCard(title: "Recorder") {
+            EmptyView()
+        } content: {
+            VoiceRecorderPreview(
+                position: capture.recorderPosition,
+                style: capture.recorderStyle,
+                showsWords: capture.recorderShowsWords,
+                hasNotch: hasNotch
+            )
+            .padding(10)
+
+            SettingsRowDivider()
+
+            SettingsRow(title: "Position", subtitle: positionDetail) {
+                Picker("Position", selection: Binding(
+                    get: { capture.recorderPosition },
+                    set: { capture.setRecorderPosition($0) }
+                )) {
+                    ForEach(VoiceRecorderPosition.allCases) { Text($0.title(hasNotch: hasNotch)).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityLabel("Recorder position")
+                .accessibilityHint(positionDetail)
+            }
+
+            if capture.recorderPosition == .bottom {
+                SettingsRowDivider()
+                SettingsRow(
+                    title: "Style",
+                    subtitle: capture.recorderStyle == .full
+                        ? "Shows the words, the time and the controls."
+                        : "Just the ink and the time. Point at it for controls."
+                ) {
+                    Picker("Style", selection: Binding(
+                        get: { capture.recorderStyle },
+                        set: { capture.setRecorderStyle($0) }
+                    )) {
+                        ForEach(VoiceRecorderStyle.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityLabel("Recorder style")
+                }
+            }
+
+            if showsWordsRow {
+                SettingsRowDivider()
+                SettingsRow(
+                    title: "Show words as you speak",
+                    subtitle: "A live draft while you talk. The final text can differ."
+                ) {
+                    Toggle("Show words as you speak", isOn: Binding(
+                        get: { capture.recorderShowsWords },
+                        set: { capture.setRecorderShowsWords($0) }
+                    ))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                }
+            }
+        }
+    }
+}
+
+/// Still by default; the ink moves while the pointer rests on it.
+struct VoiceRecorderPreview: View {
+    let position: VoiceRecorderPosition
+    let style: VoiceRecorderStyle
+    let showsWords: Bool
+    let hasNotch: Bool
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+    @StateObject private var model = NotchSurfaceModel()
+
+    private static let words = "send the revised proposal today"
+    private static let size = CGSize(width: 640, height: 190)
+    private static let scale: CGFloat = 0.74
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(palette.subtleFill(for: scheme))
+            screen
+                .frame(width: Self.size.width, height: Self.size.height)
+                .scaleEffect(Self.scale)
+                .frame(width: Self.size.width * Self.scale, height: Self.size.height * Self.scale)
+        }
+        .frame(height: Self.size.height * Self.scale)
+        .frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(palette.border(for: scheme).opacity(0.6), lineWidth: 1)
+        }
+        .rascDrawnFrozenTime(isHovered && !reduceMotion ? nil : 0.78)
+        .onHover { isHovered = $0 }
+        .onAppear(perform: sync)
+        .onChange(of: [position.rawValue, "\(showsWords)"]) { sync() }
+        .animation(RascMotion.morph(reduceMotion: reduceMotion), value: position)
+        .animation(RascMotion.morph(reduceMotion: reduceMotion), value: style)
+        .animation(RascMotion.morph(reduceMotion: reduceMotion), value: showsWords)
+        .allowsHitTesting(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Preview of the recorder")
+    }
+
+    private var screen: some View {
+        ZStack(alignment: .top) {
+            Color.clear
+            Rectangle()
+                .fill(palette.noteText(for: scheme).opacity(0.05))
+                .frame(height: 38)
+            if hasNotch {
+                UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10, style: .continuous)
+                    .fill(.black)
+                    .frame(width: 186, height: 38)
+            }
+            if position == .top {
+                NotchSurfaceView(model: model)
+                    .padding(.top, hasNotch ? 0 : 46)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            } else {
+                VStack {
+                    Spacer()
+                    bottomCapsule
+                        .padding(.bottom, 26)
+                }
+                .transition(.opacity)
+            }
+        }
+    }
+
+    private var bottomCapsule: some View {
+        HStack(spacing: 10) {
+            RascInkLine(level: 0.6, ink: palette.noteText(for: scheme), ghost: palette.secondaryText(for: scheme))
+                .frame(width: 42, height: 22)
+            if style == .full {
+                Text(showsWords ? Self.words : "Dictating")
+                    .font(.system(size: 13, weight: showsWords ? .regular : .semibold))
+                    .foregroundStyle(palette.noteText(for: scheme))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+            }
+            Text("0:12")
+                .font(.system(size: 12, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(palette.metadataText(for: scheme))
+            if style == .full {
+                RascInkGlyph(kind: .stop, ink: palette.noteText(for: scheme), size: 12)
+                    .frame(width: 28, height: 28)
+                    .background(palette.subtleFill(for: scheme), in: Circle())
+                RascInkGlyph(kind: .cross, ink: palette.secondaryText(for: scheme), size: 11)
+                    .frame(width: 20, height: 28)
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(width: style == .full ? 380 : nil, height: style == .full ? 48 : 40)
+        .fixedSize()
+        .recorderCapsuleChrome()
+    }
+
+    private func sync() {
+        let frame = CGRect(x: 0, y: 0, width: Self.size.width, height: 900)
+        let side = (Self.size.width - 186) / 2
+        let descriptor = hasNotch
+            ? NotchScreenDescriptor(
+                frame: frame, visibleFrame: frame.insetBy(dx: 0, dy: 38), safeAreaInsetsTop: 38,
+                auxiliaryTopLeftArea: CGRect(x: 0, y: 862, width: side, height: 38),
+                auxiliaryTopRightArea: CGRect(x: side + 186, y: 862, width: side, height: 38)
+            )
+            : NotchScreenDescriptor(frame: frame, visibleFrame: frame)
+        let state = NotchSurfaceDisplayState.listening(
+            modeLabel: "Dictating", elapsedSeconds: 12, level: 0.6,
+            liveText: showsWords ? Self.words : nil, isSecureInput: false
+        )
+        model.apply(
+            displayState: state,
+            layout: NotchSurfaceGeometry.layout(for: state.layoutKind, screen: descriptor),
+            actions: .none
+        )
+        model.setPresented(true)
+    }
+}
+
+/// Paper capsule shared by the bottom recorder and its preview.
+private struct RecorderCapsuleChrome: ViewModifier {
+    var borderColor: Color?
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let outline = Capsule(style: .continuous)
+        content
+            .clipShape(outline)
+            .background {
+                outline
+                    .fill(palette.raisedFill(for: scheme))
+                    .shadow(color: .black.opacity(scheme == .dark ? 0.34 : 0.13), radius: 10, y: 4)
+            }
+            .overlay {
+                outline
+                    .strokeBorder(borderColor ?? palette.border(for: scheme), lineWidth: contrast == .increased ? 2 : 1)
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
+extension View {
+    func recorderCapsuleChrome(borderColor: Color? = nil) -> some View {
+        modifier(RecorderCapsuleChrome(borderColor: borderColor))
+    }
+}

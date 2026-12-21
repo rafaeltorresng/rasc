@@ -1,30 +1,21 @@
 import Foundation
 import SwiftUI
 
-/// Debug-only gate for the shared notch surface prototype.
-/// Debug and Release share the defaults domain `com.rafaeltorres.rasc`; Release always ignores this key.
-enum NotchSurfaceFeatureFlag {
-    static let defaultsKey = "debug.notchSurfaceEnabled"
-
-    static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {
-        #if DEBUG
-        return defaults.bool(forKey: defaultsKey)
-        #else
-        return false
-        #endif
-    }
-}
-
 /// Shared motion timings for the notch surface.
 /// Every transition stays strictly within the 250 ms budget; Reduce Motion uses opacity cross-fade.
 enum NotchSurfaceMotion {
-    static let morphDuration: Double = 0.22
+    static let morphDuration: Double = 0.25
     static let reduceMotionFadeDuration: Double = 0.12
+    /// When the spring has visibly settled and the panel can shrink to the silhouette.
+    static let settleDuration: Double = 0.42
+    /// A pointer crossing the menu bar must not open the controls.
+    static let hoverOpenDelay: Double = 0.10
+    static let hoverCloseDelay: Double = 0.22
 
     static func animation(reduceMotion: Bool) -> Animation {
         reduceMotion
             ? .easeOut(duration: reduceMotionFadeDuration)
-            : .easeOut(duration: morphDuration)
+            : .spring(duration: morphDuration, bounce: 0.14)
     }
 }
 
@@ -32,6 +23,9 @@ enum NotchSurfaceMotion {
 struct NotchSurfaceActions {
     var onTapBody: (@MainActor () -> Void)?
     var onPrimaryAction: (@MainActor () -> Void)?
+    var onSecondaryAction: (@MainActor () -> Void)?
+    /// Runs when the warning line itself is clicked, e.g. to open System Settings.
+    var onWarningAction: (@MainActor () -> Void)?
     var onDismiss: (@MainActor () -> Void)?
     var onHoverChanged: (@MainActor (Bool) -> Void)?
 
@@ -44,11 +38,15 @@ struct NotchSurfaceActions {
     init(
         onTapBody: (@MainActor () -> Void)? = nil,
         onPrimaryAction: (@MainActor () -> Void)? = nil,
+        onSecondaryAction: (@MainActor () -> Void)? = nil,
+        onWarningAction: (@MainActor () -> Void)? = nil,
         onDismiss: (@MainActor () -> Void)? = nil,
         onHoverChanged: (@MainActor (Bool) -> Void)? = nil
     ) {
         self.onTapBody = onTapBody
         self.onPrimaryAction = onPrimaryAction
+        self.onSecondaryAction = onSecondaryAction
+        self.onWarningAction = onWarningAction
         self.onDismiss = onDismiss
         self.onHoverChanged = onHoverChanged
     }
@@ -67,7 +65,7 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
     )
     case transcribing(elapsedSeconds: Int, statusLabel: String = "Transcribing")
     case confirmation(label: String)
-    case error(message: String, actionTitle: String?)
+    case error(message: String, actionTitle: String?, secondaryTitle: String? = nil)
     case meetingCompact(
         elapsedSeconds: Int,
         youLevel: Double = 0,
@@ -108,6 +106,43 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return nil
         }
         return raw
+    }
+
+    /// Text beside the notch that decides how wide the wings must be.
+    var trailingLabel: String? {
+        switch self {
+        case let .transcribing(_, statusLabel): return Self.wingLabel(statusLabel)
+        case let .confirmation(label): return label
+        default: return nil
+        }
+    }
+
+    /// Keeps whole recent words that fit in `limit` characters, so live text never breaks mid-word.
+    static func recentWords(of text: String, limit: Int) -> [String] {
+        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        var kept: [String] = []
+        var length = 0
+        for word in words.reversed() {
+            guard kept.isEmpty || length + word.count + 1 <= limit else { break }
+            kept.append(word)
+            length += word.count + 1
+        }
+        kept.reverse()
+        if kept.count < words.count, !kept.isEmpty { kept[0] = "…" + kept[0] }
+        return kept
+    }
+
+    /// The settling ink already says "in progress", so the wing drops the ellipsis.
+    static func wingLabel(_ label: String) -> String {
+        label.hasSuffix("…") ? String(label.dropLast()) : label
+    }
+
+    /// States whose controls open when the pointer rests on the surface.
+    var opensOnHover: Bool {
+        switch self {
+        case .listening, .meetingCompact: return true
+        default: return false
+        }
     }
 
     var isMeetingState: Bool {
@@ -171,7 +206,7 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return statusLabel
         case let .confirmation(label):
             return label
-        case let .error(message, _):
+        case let .error(message, _, _):
             return message
         case let .meetingCompact(_, _, _, isMutedOrSilentWarning):
             return isMutedOrSilentWarning ? "Meeting Notes recording, warning" : "Meeting Notes recording"
@@ -198,8 +233,9 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return elapsedSeconds > 0 ? Self.spokenDuration(elapsedSeconds) : ""
         case .confirmation:
             return ""
-        case let .error(_, actionTitle):
-            return actionTitle.map { "Action available: \($0)" } ?? ""
+        case let .error(_, actionTitle, secondaryTitle):
+            let titles = [actionTitle, secondaryTitle].compactMap { $0 }
+            return titles.isEmpty ? "" : "Action available: \(titles.joined(separator: ", "))"
         case let .meetingCompact(elapsedSeconds, _, _, isMutedOrSilentWarning):
             let duration = Self.spokenDuration(elapsedSeconds)
             return isMutedOrSilentWarning ? "\(duration), others aren't being recorded" : duration
@@ -401,7 +437,7 @@ enum NotchSurfaceVoiceMapper {
         )
 
         if showsConfirmation {
-            return .error(message: title, actionTitle: primaryAction?.title)
+            return .error(message: title, actionTitle: primaryAction?.title, secondaryTitle: "Keep")
         }
 
         switch phase {

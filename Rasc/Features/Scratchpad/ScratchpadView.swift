@@ -93,7 +93,13 @@ struct ScratchpadView: View {
         .animation(RascMotion.micro(reduceMotion: reduceMotion), value: session.message)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if session.surface == .editor || session.surface == .message {
-                if let discardRestoreError = session.discardRestoreErrorMessage {
+                if let meeting = session.meetingController, case let .failed(message) = meeting.state {
+                    feedbackRow(message) {
+                        Button("Settings") { session.requestSettingsPresentation() }
+                        Button("Try again") { meeting.requestStart() }
+                        Button("Dismiss") { meeting.dismissFailure() }
+                    }
+                } else if let discardRestoreError = session.discardRestoreErrorMessage {
                     feedbackRow(discardRestoreError) {
                         Button("Retry") { Task { await session.undoDiscard() } }
                         Button("Dismiss") { session.dismissDiscardRestoreError() }
@@ -223,7 +229,7 @@ struct ScratchpadView: View {
 
     private var showsNewAction: Bool {
         (session.surface == .editor || session.surface == .message)
-            && (session.hasPersistableContent || session.isActiveNoteKept)
+            && (session.hasPersistableContent || session.hasMeetingTranscript || session.isActiveNoteKept)
     }
 
     private var showsRefineAction: Bool {
@@ -385,7 +391,7 @@ struct ScratchpadView: View {
     private var showsThoughtCompletionAction: Bool {
         (session.surface == .editor || session.surface == .message)
             && session.canPerformThoughtCompletion
-            && (session.isActiveNoteKept || session.hasPersistableContent)
+            && (session.isActiveNoteKept || session.hasPersistableContent || session.hasMeetingTranscript)
     }
 
     private func reservedChromeButton(
@@ -416,6 +422,14 @@ struct ScratchpadView: View {
         .accessibilityLabel("Open Rasc Home")
     }
 
+    /// Quotes go only into the meeting's own note, never into another note open beside the recording.
+    private var liveQuoteAction: ((MeetingUITranscriptLine) -> Void)? {
+        guard let noteID = session.currentNoteID, noteID == session.meetingController?.activeNoteID else { return nil }
+        return { line in
+            session.insertMeetingQuote(MeetingHeaderFormatting.formattedQuote(line), undoManager: undoManager)
+        }
+    }
+
     @ViewBuilder
     private var meetingContentContainer: some View {
         if let meeting = session.meetingController,
@@ -432,12 +446,7 @@ struct ScratchpadView: View {
                         MeetingTranscriptDrawerView(
                             lines: meeting.transcriptLines,
                             layoutStyle: .side,
-                            onInsertQuote: { line in
-                                session.insertMeetingQuote(
-                                    MeetingHeaderFormatting.formattedQuote(line),
-                                    undoManager: undoManager
-                                )
-                            }
+                            onInsertQuote: liveQuoteAction
                         )
                         .frame(width: drawerWidth)
                     }
@@ -446,12 +455,7 @@ struct ScratchpadView: View {
                         MeetingTranscriptDrawerView(
                             lines: meeting.transcriptLines,
                             layoutStyle: .stacked,
-                            onInsertQuote: { line in
-                                session.insertMeetingQuote(
-                                    MeetingHeaderFormatting.formattedQuote(line),
-                                    undoManager: undoManager
-                                )
-                            }
+                            onInsertQuote: liveQuoteAction
                         )
                         surfaceBodyContent
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -474,27 +478,17 @@ struct ScratchpadView: View {
             Spacer(minLength: 8)
 
             if #available(macOS 26.0, *), session.onShapeMeeting != nil {
-                Button {
+                Button(MeetingCopy.shapeMeetingAction) {
                     session.shapeActiveMeeting()
-                } label: {
-                    Text(MeetingCopy.shapeMeetingAction)
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(palette.secondaryText(for: colorScheme))
-                        .padding(.horizontal, 8)
-                        .frame(height: 22)
-                        .background {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(palette.subtleFill(for: colorScheme))
-                        }
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(palette.border(for: colorScheme).opacity(0.65), lineWidth: 1)
-                        }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MeetingBarButtonStyle(isOn: true))
                 .accessibilityLabel(MeetingCopy.shapeMeetingAction)
                 .accessibilityHint("Shapes notes and transcript into Summary, Decisions, Action items, and Open questions")
                 .help(MeetingCopy.shapeMeetingAction)
+            } else if !MeetingShapeAvailability.isSupportedOnCurrentOS {
+                Text(MeetingCopy.shapeNeedsNewerSystem)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(palette.metadataText(for: colorScheme))
             }
         }
         .padding(.horizontal, RascSurfaceLayout.horizontalInset)
@@ -918,7 +912,11 @@ private struct ScratchEditor: NSViewRepresentable {
             let ranges = editor.selectedRanges
             let range = editor.selectedRange()
             let selection = range.length > 0 ? Range(range, in: session.text) : nil
-            session.updateEditorSelection(selection, hasMultipleSelections: ranges.count > 1)
+            session.updateEditorSelection(
+                selection,
+                hasMultipleSelections: ranges.count > 1,
+                caretUTF16Offset: range.location
+            )
         }
     }
 }

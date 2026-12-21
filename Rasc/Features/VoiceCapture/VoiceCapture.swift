@@ -109,6 +109,9 @@ final class VoiceCapture: ObservableObject {
     static let dictationDeliveryPreferenceKey = "voiceDictationDelivery"
     static let dictationAlsoClipboardPreferenceKey = "voiceDictationAlsoCopiesToClipboard"
     static let dictationSaveCopyPreferenceKey = "voiceDictationSaveCopy"
+    static let recorderPositionPreferenceKey = "voiceRecorderPosition"
+    static let recorderStylePreferenceKey = "voiceRecorderStyle"
+    static let recorderShowsWordsPreferenceKey = "voiceRecorderShowsWords"
     nonisolated static let isSupported: Bool = {
         #if arch(arm64)
         return true
@@ -238,6 +241,9 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var output: VoiceCaptureOutput
     @Published private(set) var dictationDelivery: VoiceDictationDelivery
     @Published private(set) var dictationAlsoCopiesToClipboard: Bool
+    @Published private(set) var recorderPosition: VoiceRecorderPosition
+    @Published private(set) var recorderStyle: VoiceRecorderStyle
+    @Published private(set) var recorderShowsWords: Bool
     @Published private(set) var standaloneKeepsHistory: Bool
     /// The microphone chosen in Settings, by Core Audio UID; nil is the system default.
     @Published private(set) var inputDeviceUID: String?
@@ -425,6 +431,11 @@ final class VoiceCapture: ObservableObject {
         hasAccessibilityAccess = trusted
         let initialOutput = VoiceCaptureOutput(rawValue: preferences.string(forKey: Self.outputPreferenceKey) ?? "") ?? .scratchpad
         output = initialOutput
+        recorderPosition = preferences.string(forKey: Self.recorderPositionPreferenceKey)
+            .flatMap(VoiceRecorderPosition.init(rawValue:)) ?? .bottom
+        recorderStyle = preferences.string(forKey: Self.recorderStylePreferenceKey)
+            .flatMap(VoiceRecorderStyle.init(rawValue:)) ?? .full
+        recorderShowsWords = preferences.object(forKey: Self.recorderShowsWordsPreferenceKey) as? Bool ?? true
         if let storedDelivery = preferences.string(forKey: Self.dictationDeliveryPreferenceKey).flatMap(VoiceDictationDelivery.init(rawValue:)) {
             dictationDelivery = storedDelivery
         } else {
@@ -647,6 +658,24 @@ final class VoiceCapture: ObservableObject {
         guard value != dictationAlsoCopiesToClipboard else { return }
         dictationAlsoCopiesToClipboard = value
         preferences.set(value, forKey: Self.dictationAlsoClipboardPreferenceKey)
+    }
+
+    func setRecorderPosition(_ value: VoiceRecorderPosition) {
+        guard value != recorderPosition else { return }
+        recorderPosition = value
+        preferences.set(value.rawValue, forKey: Self.recorderPositionPreferenceKey)
+    }
+
+    func setRecorderStyle(_ value: VoiceRecorderStyle) {
+        guard value != recorderStyle else { return }
+        recorderStyle = value
+        preferences.set(value.rawValue, forKey: Self.recorderStylePreferenceKey)
+    }
+
+    func setRecorderShowsWords(_ value: Bool) {
+        guard value != recorderShowsWords else { return }
+        recorderShowsWords = value
+        preferences.set(value, forKey: Self.recorderShowsWordsPreferenceKey)
     }
 
     /// Chooses the microphone for the next recording; nil follows the system default.

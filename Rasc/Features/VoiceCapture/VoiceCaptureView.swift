@@ -40,7 +40,7 @@ enum VoiceFallbackPresentation {
 }
 
 /// Shared title, confirmation, and primary-action rules for Voice HUD surfaces
-/// (`VoiceStatusView` and the Debug-gated `NotchSurface`).
+/// (`VoiceStatusView` and `NotchSurfaceView`).
 enum VoiceHUDPresentation {
     struct PrimaryAction: Equatable, Sendable {
         enum Kind: Equatable, Sendable {
@@ -287,18 +287,10 @@ final class VoiceCaptureWindows {
     private var screenFrame: CGRect?
     private var visibilityGeneration = 0
     private var deferredReleaseTask: Task<Void, Never>?
-    #if DEBUG
     private var notchCancellables = Set<AnyCancellable>()
-    private var usesNotchSurface: Bool { NotchSurfaceFeatureFlag.isEnabled() }
-    #endif
 
     private var isStatusSurfaceVisible: Bool {
-        #if DEBUG
-        if usesNotchSurface && NotchSurfaceController.shared.isVisible {
-            return true
-        }
-        #endif
-        return status?.isVisible == true
+        NotchSurfaceController.shared.isShowing(.voice) || status?.isVisible == true
     }
 
     init(capture: VoiceCapture) {
@@ -308,18 +300,15 @@ final class VoiceCaptureWindows {
     var hasBlockingSheet: Bool { NSApp.modalWindow != nil || NSApp.keyWindow?.attachedSheet != nil }
 
     func showStatus() {
-        #if DEBUG
-        if usesNotchSurface {
-            let wasVisible = NotchSurfaceController.shared.isVisible
-            if !wasVisible {
-                capturePreviousFocus()
-            }
+        // A recording keeps the surface it started on, even if the setting changes meanwhile.
+        let isOnNotch = !notchCancellables.isEmpty
+        if isOnNotch || (capture.recorderPosition == .top && status?.isVisible != true) {
+            if !isOnNotch { capturePreviousFocus() }
             visibilityGeneration &+= 1
             showNotchSurface()
             restoreKeyboardFocusIfNeeded()
             return
         }
-        #endif
         deferredReleaseTask?.cancel()
         deferredReleaseTask = nil
         let panel: NSPanel
@@ -416,12 +405,10 @@ final class VoiceCaptureWindows {
         previousApp = nil
         previousKeyWindow = nil
         previousFirstResponder = nil
-        #if DEBUG
-        if !notchCancellables.isEmpty || NotchSurfaceController.shared.isVisible {
+        if !notchCancellables.isEmpty {
             hideNotchSurface()
             if status == nil { return }
         }
-        #endif
 
         guard let panel = status, panel.isVisible else {
             status?.orderOut(nil)
@@ -462,7 +449,6 @@ final class VoiceCaptureWindows {
         }
     }
 
-    #if DEBUG
     private func showNotchSurface() {
         if notchCancellables.isEmpty {
             capture.objectWillChange
@@ -483,7 +469,7 @@ final class VoiceCaptureWindows {
 
     private func hideNotchSurface() {
         notchCancellables.removeAll()
-        NotchSurfaceController.shared.hide()
+        NotchSurfaceController.shared.hide(owner: .voice)
     }
 
     private func syncNotchSurface() {
@@ -492,7 +478,7 @@ final class VoiceCaptureWindows {
             intent: capture.activeIntent,
             elapsedSeconds: capture.recordingElapsedSeconds,
             inputLevelRMS: capture.inputLevel.rms,
-            livePartial: capture.livePartial,
+            livePartial: capture.recorderShowsWords ? capture.livePartial : "",
             isSecureInput: VoiceTextInsertion.secureInputActive,
             timeLimitWarningSeconds: capture.timeLimitWarningSeconds,
             isConfirmingCancel: capture.isConfirmingCancel,
@@ -529,18 +515,24 @@ final class VoiceCaptureWindows {
         } else if let resolvedAction {
             onTapBody = nil
             primaryAction = { VoiceHUDPresentation.perform(resolvedAction.kind, on: capture) }
+        } else if capture.phase == .listening {
+            onTapBody = nil
+            primaryAction = { capture.finish() }
         } else {
             onTapBody = nil
             primaryAction = nil
         }
-        let actions = NotchSurfaceActions(
-            onTapBody: onTapBody,
-            onPrimaryAction: primaryAction,
-            onDismiss: { capture.requestCancel(fromEscape: false) }
-        )
-        NotchSurfaceController.shared.update(displayState: state, actions: actions)
+        let isSettled: Bool = switch capture.phase {
+        case .ready, .copied, .copiedFallback, .inserted, .insertedAndCopied, .issue: true
+        default: false
+        }
+        var actions = NotchSurfaceActions(onTapBody: onTapBody, onPrimaryAction: primaryAction)
+        if showsConfirmation { actions.onSecondaryAction = { capture.keepRecording() } }
+        actions.onDismiss = {
+            if isSettled { capture.cancel() } else { capture.requestCancel(fromEscape: false) }
+        }
+        NotchSurfaceController.shared.update(displayState: state, actions: actions, owner: .voice)
     }
-    #endif
 
     func announce(_ phase: VoiceCapture.Phase) {
         guard isStatusSurfaceVisible, let app = NSApp else { return }
@@ -625,7 +617,12 @@ struct VoiceStatusView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let outline = Capsule(style: .circular)
+    @State private var isHovered = false
+
+    /// Minimal shows only ink and time while recording, until the pointer rests on it.
+    private var isCollapsed: Bool {
+        capture.recorderStyle == .minimal && capture.phase == .listening && !showsConfirmation && !isHovered
+    }
 
     private var showsConfirmation: Bool {
         VoiceHUDPresentation.showsConfirmation(
@@ -645,7 +642,7 @@ struct VoiceStatusView: View {
     }
 
     private var surfaceAnimationKey: String {
-        "\(showsConfirmation)-\(capture.phase)-\(capture.fallbackNeedsCopy)"
+        "\(showsConfirmation)-\(capture.phase)-\(capture.fallbackNeedsCopy)-\(isCollapsed)"
     }
 
     private var actionSlotTransition: AnyTransition {
@@ -658,54 +655,42 @@ struct VoiceStatusView: View {
         HStack(spacing: 10) {
             leadingBadge
 
-            if let partial = livePartial {
-                // Display-only, newest words last; the committed text comes on Stop.
-                Text(partial)
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.secondaryText(for: scheme))
-                    .lineLimit(2)
-                    .truncationMode(.head)
-                    .layoutPriority(0)
-                    .accessibilityHidden(true)
-            } else {
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(palette.noteText(for: scheme))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .layoutPriority(0)
-                    .contentTransition(reduceMotion ? .identity : .opacity)
-                    .animation(RascMotion.micro(reduceMotion: reduceMotion), value: title)
-            }
+            if !isCollapsed {
+                if let partial = livePartial {
+                    // Display-only, newest words last; the committed text comes on Stop.
+                    Text(partial)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(palette.noteText(for: scheme))
+                        .lineLimit(2)
+                        .truncationMode(.head)
+                        .layoutPriority(0)
+                        .accessibilityHidden(true)
+                } else {
+                    Text(title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(palette.noteText(for: scheme))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .layoutPriority(0)
+                        .contentTransition(reduceMotion ? .identity : .opacity)
+                        .animation(RascMotion.micro(reduceMotion: reduceMotion), value: title)
+                }
 
-            Spacer(minLength: 4)
+                Spacer(minLength: 4)
+            }
 
             actions
                 .layoutPriority(1)
         }
-        .padding(.horizontal, 10)
-        .frame(minWidth: 288, maxWidth: 440, minHeight: 48, maxHeight: 48)
+        .padding(.leading, 14)
+        .padding(.trailing, isCollapsed ? 16 : 10)
+        .frame(minWidth: isCollapsed ? nil : 288, maxWidth: isCollapsed ? nil : 440)
+        .frame(height: isCollapsed ? 40 : 48)
         .fixedSize(horizontal: true, vertical: false)
-        .clipShape(outline)
-        .background {
-            outline
-                .fill(palette.raisedFill(for: scheme))
-                .shadow(color: .black.opacity(scheme == .dark ? 0.34 : 0.13), radius: 10, y: 4)
-        }
-        .overlay {
-            outline
-                .inset(by: 1)
-                .strokeBorder(innerHighlightGradient, lineWidth: 1)
-                .allowsHitTesting(false)
-        }
-        .overlay {
-            outline.strokeBorder(
-                borderColor,
-                lineWidth: contrast == .increased ? 2 : 1
-            )
-            .allowsHitTesting(false)
-        }
+        .recorderCapsuleChrome(borderColor: borderColor)
+        .contentShape(Capsule())
+        .onHover { isHovered = $0 }
         .animation(RascMotion.morph(reduceMotion: reduceMotion), value: surfaceAnimationKey)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -717,87 +702,38 @@ struct VoiceStatusView: View {
 
     /// Partial text replaces the title only while listening and outside the discard prompt.
     private var livePartial: String? {
-        guard capture.phase == .listening, !showsConfirmation, !capture.livePartial.isEmpty else { return nil }
+        guard capture.recorderShowsWords, capture.recorderStyle == .full,
+              capture.phase == .listening, !showsConfirmation, !capture.livePartial.isEmpty
+        else { return nil }
         return capture.livePartial
     }
 
     private var leadingBadge: some View {
-        ZStack {
+        Group {
             if isDrawnActive {
-                VoiceDrawnBadge(
-                    phase: capture.phase,
-                    input: capture.inputLevel
-                )
-                .transition(.opacity)
-                .accessibilityHidden(true)
+                VoiceInkBadge(phase: capture.phase, input: capture.inputLevel)
             } else {
-                Image(systemName: icon)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(badgeForeground)
-                    .frame(width: 28, height: 28)
-                    .background(badgeFill, in: Circle())
-                    .overlay {
-                        Circle().strokeBorder(badgeStroke, lineWidth: 1)
-                    }
-                    .transition(.opacity)
-                    .accessibilityHidden(true)
+                RascInkGlyph(kind: settledGlyph, ink: settledInk, size: 16, drawsOn: true)
+                    .frame(width: 24, height: 24)
+                    .id("\(settledGlyph)")
             }
         }
-        .frame(width: 28, height: 28)
+        .transition(.opacity)
+        .accessibilityHidden(true)
         .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isDrawnActive)
     }
 
-    private var badgeForeground: Color {
-        if showsConfirmation {
-            return palette.focus(for: scheme)
-        }
+    private var settledGlyph: RascInkGlyph.Kind {
+        if showsConfirmation { return .alert }
         switch capture.phase {
-        case .ready, .copied, .inserted, .insertedAndCopied:
-            return palette.focus(for: scheme)
-        case .issue:
-            return palette.destructiveText(for: scheme)
-        default:
-            return palette.secondaryText(for: scheme)
+        case .ready, .copied, .inserted, .insertedAndCopied: return .check
+        default: return .alert
         }
     }
 
-    private var badgeFill: Color {
-        if showsConfirmation {
-            return palette.focus(for: scheme).opacity(scheme == .dark ? 0.18 : 0.11)
-        }
-        switch capture.phase {
-        case .ready, .copied, .inserted, .insertedAndCopied:
-            return palette.focus(for: scheme).opacity(scheme == .dark ? 0.18 : 0.11)
-        case .issue:
-            return palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.18 : 0.10)
-        default:
-            return palette.subtleFill(for: scheme)
-        }
-    }
-
-    private var badgeStroke: Color {
-        if showsConfirmation {
-            return palette.focus(for: scheme).opacity(0.24)
-        }
-        switch capture.phase {
-        case .ready, .copied, .inserted, .insertedAndCopied:
-            return palette.focus(for: scheme).opacity(0.22)
-        case .issue:
-            return palette.destructiveText(for: scheme).opacity(0.20)
-        default:
-            return palette.border(for: scheme).opacity(0.45)
-        }
-    }
-
-    private var innerHighlightGradient: LinearGradient {
-        LinearGradient(
-            colors: [
-                Color.white.opacity(scheme == .dark ? 0.09 : 0.55),
-                Color.white.opacity(0)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
+    private var settledInk: Color {
+        if !showsConfirmation, case .issue = capture.phase { return palette.destructiveText(for: scheme) }
+        return palette.noteText(for: scheme)
     }
 
     private var borderColor: Color {
@@ -854,7 +790,7 @@ struct VoiceStatusView: View {
                     }
                     .transition(actionSlotTransition)
                 }
-                action("Dismiss", icon: "xmark") { capture.cancel() }
+                action("Dismiss", icon: .cross) { capture.cancel() }
                     .id("voice-hud-close")
             case .listening:
                 HStack(spacing: 10) {
@@ -874,22 +810,24 @@ struct VoiceStatusView: View {
                                 .contentTransition(reduceMotion ? .identity : .numericText())
                                 .accessibilityLabel("Recording duration \(capture.recordingElapsedSeconds) seconds")
                         }
-                        VoiceLevelMeter(input: capture.inputLevel)
                     }
-                    .padding(.trailing, 2)
-                    action(
-                        "Finish recording",
-                        icon: "stop.fill",
-                        accessibilityLabel: "Finish recording",
-                        foreground: palette.noteText(for: scheme),
-                        restingFill: palette.subtleFill(for: scheme)
-                    ) {
-                        capture.finish()
+                    if !isCollapsed {
+                        action(
+                            "Finish recording",
+                            icon: .stop,
+                            accessibilityLabel: "Finish recording",
+                            foreground: palette.noteText(for: scheme),
+                            restingFill: palette.subtleFill(for: scheme)
+                        ) {
+                            capture.finish()
+                        }
                     }
                 }
                 .transition(actionSlotTransition)
-                action("Cancel recording", icon: "xmark") { capture.requestCancel(fromEscape: false) }
-                    .id("voice-hud-close")
+                if !isCollapsed {
+                    action("Cancel recording", icon: .cross) { capture.requestCancel(fromEscape: false) }
+                        .id("voice-hud-close")
+                }
             case .issue(let issue):
                 if let primary = resolvedPrimaryAction {
                     action(
@@ -901,13 +839,13 @@ struct VoiceStatusView: View {
                     }
                     .transition(actionSlotTransition)
                 }
-                action(issue == .persistence ? "Discard capture" : "Dismiss", icon: "xmark") { capture.cancel() }
+                action(issue == .persistence ? "Discard capture" : "Dismiss", icon: .cross) { capture.cancel() }
                     .id("voice-hud-close")
             case .checking, .starting, .finishing, .waitingForModel, .transcribing:
-                action("Cancel recording", icon: "xmark") { capture.requestCancel(fromEscape: false) }
+                action("Cancel recording", icon: .cross) { capture.requestCancel(fromEscape: false) }
                     .id("voice-hud-close")
             case .copied, .inserted, .insertedAndCopied:
-                action("Dismiss", icon: "xmark") { capture.cancel() }
+                action("Dismiss", icon: .cross) { capture.cancel() }
                     .id("voice-hud-close")
             case .copiedFallback:
                 if capture.fallbackNeedsCopy {
@@ -930,7 +868,7 @@ struct VoiceStatusView: View {
                     }
                     .transition(actionSlotTransition)
                 }
-                action("Dismiss", icon: "xmark") { capture.cancel() }
+                action("Dismiss", icon: .cross) { capture.cancel() }
                     .id("voice-hud-close")
             default:
                 EmptyView()
@@ -965,39 +903,13 @@ struct VoiceStatusView: View {
         )
     }
 
-    private var icon: String {
-        if showsConfirmation {
-            return "exclamationmark"
-        }
-        switch capture.phase {
-        case .ready, .copied, .inserted, .insertedAndCopied:
-            return "checkmark"
-        case .copiedFallback:
-            return "doc.on.clipboard"
-        case .listening, .finishing:
-            return capture.activeIntent == .dictate ? "waveform" : "mic.fill"
-        case .waitingForModel, .transcribing, .saving, .opening:
-            return "ellipsis"
-        case .issue(.permission), .issue(.microphone):
-            return "mic.slash"
-        case .issue(.noSpeech):
-            return "waveform.slash"
-        case .issue(.secureInputBlocked):
-            return "lock.fill"
-        case .issue:
-            return "exclamationmark"
-        default:
-            return "mic"
-        }
-    }
-
     private func formattedDuration(_ seconds: Int) -> String {
         VoiceHUDPresentation.formattedDuration(seconds)
     }
 
     private func action(
         _ title: String,
-        icon: String? = nil,
+        icon: RascInkGlyph.Kind? = nil,
         accessibilityLabel: String? = nil,
         foreground: Color? = nil,
         isProminent: Bool = false,
@@ -1008,9 +920,12 @@ struct VoiceStatusView: View {
         Button(action: call) {
             Group {
                 if let icon {
-                    Image(systemName: icon)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .frame(width: 28, height: 28)
+                    RascInkGlyph(
+                        kind: icon,
+                        ink: foreground ?? palette.secondaryText(for: scheme),
+                        size: icon == .stop ? 13 : 12
+                    )
+                    .frame(width: 28, height: 28)
                 } else {
                     Text(title)
                         .font(.system(size: 12, weight: isProminent ? .semibold : .medium))
@@ -1080,94 +995,27 @@ final class VoiceInputLevel: ObservableObject {
     }
 }
 
-private struct VoiceDrawnBadge: View {
+private struct VoiceInkBadge: View {
     let phase: VoiceCapture.Phase
     @ObservedObject var input: VoiceInputLevel
 
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var smoothedLevel: Double = 0
 
-    private var rawNormalizedLevel: Double {
-        min(1, max(0, Double((20 * log10(max(input.rms, 0.00001)) + 56) / 40)))
-    }
-
-    private var drawnPhase: RascDrawnPhase {
-        let level = smoothedLevel > 0 || rawNormalizedLevel == 0 ? smoothedLevel : rawNormalizedLevel
+    var body: some View {
         switch phase {
         case .listening, .finishing:
-            return .listening(level: level)
+            RascInkLine(
+                level: NotchSurfaceVoiceMapper.normalizedLevel(fromRMS: input.rms),
+                ink: palette.noteText(for: scheme),
+                ghost: palette.secondaryText(for: scheme)
+            )
+            .frame(width: 42, height: 24)
         case .waitingForModel, .transcribing:
-            return .shaping
+            RascDrawnMark(phase: .shaping, pointSize: 28)
         default:
-            return .preparing
+            RascDrawnMark(phase: .preparing, pointSize: 22)
         }
-    }
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .fill(palette.subtleFill(for: scheme))
-            Circle()
-                .strokeBorder(palette.border(for: scheme).opacity(0.55), lineWidth: 1)
-            RascDrawnMark(phase: drawnPhase)
-        }
-        .frame(width: 28, height: 28)
-        .onChange(of: input.rms) { _, _ in
-            let next = rawNormalizedLevel
-            let duration = next > smoothedLevel ? 0.065 : 0.14
-            if reduceMotion {
-                smoothedLevel = next
-            } else {
-                withAnimation(.easeOut(duration: duration)) {
-                    smoothedLevel = next
-                }
-            }
-        }
-    }
-}
-
-private struct VoiceLevelMeter: View {
-    @ObservedObject var input: VoiceInputLevel
-    @Environment(\.rascPalette) private var palette
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var smoothedLevel: Double = 0
-
-    // Organic cadence echoing `voice-wave` drawn ink strokes from rasc.app
-    private static let barWeights: [Double] = [0.36, 0.68, 0.94, 0.72, 1.0, 0.62, 0.34]
-    private static let restingHeights: [Double] = [2.2, 2.9, 3.5, 3.0, 3.8, 2.8, 2.2]
-
-    var body: some View {
-        let normalized = min(1, max(0, Double((20 * log10(max(input.rms, 0.00001)) + 56) / 40)))
-        let level = smoothedLevel > 0 || normalized == 0 ? smoothedLevel : normalized
-        let isSpeaking = level > 0.14
-
-        HStack(spacing: 2) {
-            ForEach(0..<Self.barWeights.count, id: \.self) { index in
-                let weight = Self.barWeights[index]
-                let shaped = pow(level, 0.85) * weight
-                let barHeight = Self.restingHeights[index] + shaped * 13.5
-                Capsule(style: .continuous)
-                    .fill(isSpeaking ? palette.noteText(for: scheme) : palette.secondaryText(for: scheme))
-                    .frame(width: 1.75, height: barHeight)
-                    .opacity(isSpeaking ? 0.36 + shaped * 0.60 : 0.36)
-            }
-        }
-        .frame(width: 26, height: 18)
-        .onChange(of: input.rms) { _, _ in
-            let next = normalized
-            let duration = next > smoothedLevel ? 0.065 : 0.14
-            if reduceMotion {
-                smoothedLevel = next
-            } else {
-                withAnimation(.easeOut(duration: duration)) {
-                    smoothedLevel = next
-                }
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 
@@ -1284,6 +1132,8 @@ struct VoiceCaptureSettings: View {
                             .accessibilityHint("Keep dictated transcripts as unfinished thoughts inside Rasc.")
                         }
                     }
+
+                    VoiceRecorderSettingsSection(capture: capture)
 
                     VoiceCustomWordsSection(capture: capture)
 

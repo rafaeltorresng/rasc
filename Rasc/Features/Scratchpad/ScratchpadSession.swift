@@ -192,6 +192,7 @@ final class ScratchpadSession {
     private(set) var refinementPreview: RefinementPreview?
     private(set) var message: RefinementMessage?
     private(set) var editorSelection: Range<String.Index>?
+    private var editorCaretUTF16Offset: Int?
     private var editorHasMultipleSelections = false
 
     private let repository: NoteRepository
@@ -320,6 +321,12 @@ final class ScratchpadSession {
         document?.hasImages == true || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// A meeting with a transcript is worth keeping even when nothing was typed.
+    var hasMeetingTranscript: Bool {
+        guard let noteID, let info = activeMeetingPostCallInfo else { return false }
+        return info.noteID == noteID && info.hasTranscript
+    }
+
     var isActiveNoteKept: Bool {
         activeNoteKeptAt != nil
     }
@@ -376,7 +383,7 @@ final class ScratchpadSession {
     func keepActiveNote() async throws -> ThoughtCompletionOutcome {
         guard canPerformThoughtCompletion, !isActiveNoteKept else { return .none }
         try await prepareForThoughtCompletionAction()
-        guard hasPersistableContent, let noteID else { return .none }
+        guard hasPersistableContent || hasMeetingTranscript, let noteID else { return .none }
 
         _ = try await repository.keep(id: noteID)
         clearActiveScratchSession()
@@ -409,7 +416,7 @@ final class ScratchpadSession {
     }
 
     func activeThoughtForExport() async throws -> UUID? {
-        guard canPerformThoughtCompletion, hasPersistableContent || pendingImageImport != nil else { return nil }
+        guard canPerformThoughtCompletion, hasPersistableContent || hasMeetingTranscript || pendingImageImport != nil else { return nil }
         let epoch = sessionEpoch
         try await prepareForThoughtCompletionAction()
         guard epoch == sessionEpoch else { throw NoteExportError.thoughtChanged }
@@ -855,9 +862,11 @@ final class ScratchpadSession {
 
     func updateEditorSelection(
         _ selection: Range<String.Index>?,
-        hasMultipleSelections: Bool = false
+        hasMultipleSelections: Bool = false,
+        caretUTF16Offset: Int? = nil
     ) {
         editorHasMultipleSelections = hasMultipleSelections
+        editorCaretUTF16Offset = caretUTF16Offset
         editorSelection = NoteSnapshot(
             noteID: noteID ?? UUID(),
             revision: contentRevision,
@@ -866,7 +875,7 @@ final class ScratchpadSession {
         ).selection
     }
 
-    /// Inserts a formatted meeting quote (e.g., `> Others 12:04 — …`) at the caret or end of the note,
+    /// Inserts a formatted meeting quote (e.g., `> Others 12:04 — …`) below the caret's line or at the end of the note,
     /// preserving Undo, image attachments, and refocusing the editor so typing continues uninterrupted.
     func insertMeetingQuote(_ quote: String, undoManager: UndoManager? = nil) {
         let trimmed = quote.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -874,18 +883,22 @@ final class ScratchpadSession {
 
         let before = text
         let beforeDocument = document
-        let insertedRange: Range<String.Index>
-        if let selection = editorSelection,
-           selection.lowerBound <= before.endIndex,
-           selection.upperBound <= before.endIndex {
-            insertedRange = selection
+        // A quote never replaces or splits what was typed: it goes below the line holding the caret.
+        let anchor: String.Index
+        if let selection = editorSelection, selection.upperBound <= before.endIndex {
+            anchor = selection.upperBound
+        } else if let offset = editorCaretUTF16Offset,
+                  let caret = Range(NSRange(location: offset, length: 0), in: before) {
+            anchor = caret.lowerBound
         } else {
-            insertedRange = before.endIndex..<before.endIndex
+            anchor = before.endIndex
         }
+        let lineEnd = before[anchor...].firstIndex(of: "\n") ?? before.endIndex
+        let insertedRange = lineEnd..<lineEnd
 
         let prefix = before[..<insertedRange.lowerBound]
         let leading = prefix.isEmpty || prefix.hasSuffix("\n") ? "" : "\n"
-        let trailing = "\n"
+        let trailing = before[lineEnd...].hasPrefix("\n") ? "" : "\n"
         let inserted = "\(leading)\(trimmed)\(trailing)"
 
         if let beforeDocument {
@@ -1784,6 +1797,7 @@ final class ScratchpadSession {
         return PaletteCommand.availableCommands(
             isKept: isActiveNoteKept,
             hasPersistableContent: hasPersistableContent,
+            hasMeetingTranscript: hasMeetingTranscript,
             canPerformCompletion: canPerformThoughtCompletion,
             includesVoiceCapture: includesVoiceCapture(),
             includesShowOlderThanAWeek: returnSectionHidden(),

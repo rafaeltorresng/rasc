@@ -33,6 +33,8 @@ extension View {
 struct RascDrawnMark: View {
     let phase: RascDrawnPhase
     var pointSize: CGFloat = RascSurfaceLayout.orbSize
+    /// Overrides the palette ink on surfaces that are not paper, such as the notch.
+    var inkColor: Color?
 
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
@@ -62,8 +64,8 @@ struct RascDrawnMark: View {
     }
 
     private func drawnCanvas(t: Double) -> some View {
-        let ink = palette.noteText(for: colorScheme)
-        let ghost = palette.secondaryText(for: colorScheme)
+        let ink = inkColor ?? palette.noteText(for: colorScheme)
+        let ghost = inkColor ?? palette.secondaryText(for: colorScheme)
 
         return Canvas(rendersAsynchronously: false) { context, canvasSize in
             let side = min(canvasSize.width, canvasSize.height)

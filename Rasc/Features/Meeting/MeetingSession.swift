@@ -1,4 +1,5 @@
 import Darwin
+import AppKit
 import Foundation
 import Observation
 import OSLog
@@ -589,6 +590,10 @@ final class MeetingSession: MeetingSessionControlling {
         return postCall
     }
 
+    func dismissFailure() {
+        if case .failed = state { state = .idle }
+    }
+
     private func failStart(message: String) {
         cancelMemoryPressureObserver()
         activeSessionToken = nil
@@ -747,7 +752,7 @@ final class MeetingSession: MeetingSessionControlling {
         }
         guard usesNotchSurface else { return }
         guard state.showsNotchSurface else {
-            NotchSurfaceController.shared.hide()
+            NotchSurfaceController.shared.hide(owner: .meeting)
             return
         }
 
@@ -761,23 +766,27 @@ final class MeetingSession: MeetingSessionControlling {
             warningText: warning
         )
         let targetNoteID = activeNoteID
-        NotchSurfaceController.shared.update(
-            presentation: .meetingCompact(
-                elapsed: TimeInterval(elapsedSeconds),
-                youLevel: levels.you,
-                othersLevel: levels.others,
-                isMutedOrSilentWarning: warning != nil,
-                onOpenNote: { [weak self] in
-                    guard let self, let noteID = targetNoteID ?? self.activeNoteID else { return }
-                    Task { @MainActor in
-                        await self.onOpenNote?(noteID)
-                    }
-                },
-                onStop: { [weak self] in
-                    self?.stop()
+        var (display, actions) = NotchSurfacePresentation.meetingCompact(
+            elapsed: TimeInterval(elapsedSeconds),
+            youLevel: levels.you,
+            othersLevel: levels.others,
+            isMutedOrSilentWarning: warning != nil,
+            onOpenNote: { [weak self] in
+                guard let self, let noteID = targetNoteID ?? self.activeNoteID else { return }
+                Task { @MainActor in
+                    await self.onOpenNote?(noteID)
                 }
-            )
-        )
+            },
+            onStop: { [weak self] in
+                self?.stop()
+            }
+        ).extract()
+        if warning != nil {
+            actions.onWarningAction = {
+                if let url = MeetingUIConstants.screenRecordingSettingsURL { NSWorkspace.shared.open(url) }
+            }
+        }
+        NotchSurfaceController.shared.update(displayState: display, actions: actions, owner: .meeting)
     }
 
     private func hideNotchSurface() {
@@ -786,7 +795,7 @@ final class MeetingSession: MeetingSessionControlling {
             return
         }
         guard usesNotchSurface else { return }
-        NotchSurfaceController.shared.hide()
+        NotchSurfaceController.shared.hide(owner: .meeting)
     }
 
     // MARK: - Helpers

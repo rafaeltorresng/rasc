@@ -1165,7 +1165,14 @@ public actor NoteRepository {
                 guard !note.hasImages else { throw PersistenceError.staleContent }
                 hasImages = false
             }
-            guard hasImages || Self.hasMeaningfulContent(note.content) else {
+            // A meeting with a transcript is worth keeping even when nothing was typed.
+            let hasTranscript = try note.origin == .meeting
+                && Bool.fetchOne(
+                    database,
+                    sql: "SELECT EXISTS(SELECT 1 FROM meeting_segments WHERE note_id = ?)",
+                    arguments: [id]
+                ) == true
+            guard hasImages || hasTranscript || Self.hasMeaningfulContent(note.content) else {
                 throw PersistenceError.emptyContent
             }
             let now = Date()

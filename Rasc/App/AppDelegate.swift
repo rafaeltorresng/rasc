@@ -160,6 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         if RefineEvalLanguageResolverCommandLine.runIfRequested() { return }
         if RefineEvalCommandLine.runIfRequested() { return }
         if VoiceEvalCommandLine.runIfRequested() { return }
+        if UIGalleryCommandLine.runIfRequested() { return }
         #endif
 
         GlobalShortcutMigration.migrateFromPreviousDefaultIfNeeded()

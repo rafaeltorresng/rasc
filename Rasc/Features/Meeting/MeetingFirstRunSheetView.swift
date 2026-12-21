@@ -12,17 +12,22 @@ struct MeetingFirstRunSheetView: View {
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
 
+    private var ink: Color { palette.noteText(for: colorScheme) }
+    private var ghost: Color { palette.secondaryText(for: colorScheme) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 8) {
-                Image(systemName: "waveform.and.mic")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(palette.secondaryText(for: colorScheme))
-                    .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(spacing: 0) {
+                    RascInkLine(level: 0.62, ink: ink, ghost: ghost, weight: 1.9).frame(height: 20)
+                    RascInkLine(level: 0.3, ink: ink, ghost: ghost, seed: 1.9, weight: 1.9).frame(height: 20)
+                }
+                .frame(width: 92)
+                .rascDrawnFrozenTime(0.78)
 
                 Text(MeetingCopy.featureName)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(palette.noteText(for: colorScheme))
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(ink)
                     .accessibilityAddTraits(.isHeader)
             }
 
@@ -70,35 +75,12 @@ struct MeetingFirstRunSheetView: View {
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
 
-                Button(action: onCancel) {
-                    Text(MeetingCopy.firstRunCancel)
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(palette.secondaryText(for: colorScheme))
-                        .padding(.horizontal, 12)
-                        .frame(height: 28)
-                        .background {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(palette.subtleFill(for: colorScheme))
-                        }
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-                .accessibilityLabel(MeetingCopy.firstRunCancel)
-
-                Button(action: onContinue) {
-                    Text(MeetingCopy.firstRunContinue)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(palette.actionPrimaryLabel(for: colorScheme))
-                        .padding(.horizontal, 14)
-                        .frame(height: 28)
-                        .background {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(palette.actionPrimaryFill(for: colorScheme))
-                        }
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.defaultAction)
-                .accessibilityLabel(MeetingCopy.firstRunContinue)
+                Button(MeetingCopy.firstRunCancel, action: onCancel)
+                    .buttonStyle(MeetingBarButtonStyle())
+                    .keyboardShortcut(.cancelAction)
+                Button(MeetingCopy.firstRunContinue, action: onContinue)
+                    .buttonStyle(MeetingBarButtonStyle(isProminent: true))
+                    .keyboardShortcut(.defaultAction)
             }
             .padding(.top, 2)
         }
@@ -116,15 +98,15 @@ struct MeetingFirstRunSheetView: View {
         accessibilityHint: String
     ) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: state.systemImageName)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(
-                    state == .granted
-                        ? palette.noteText(for: colorScheme)
-                        : palette.secondaryText(for: colorScheme)
-                )
-                .frame(width: 16)
-                .accessibilityHidden(true)
+            Group {
+                switch state {
+                case .granted: RascInkGlyph(kind: .check, ink: ink, size: 14)
+                case .denied: RascInkGlyph(kind: .alert, ink: ink, size: 14)
+                case .needsPrompt: Circle().strokeBorder(ghost.opacity(0.7), lineWidth: 1.4).frame(width: 11, height: 11)
+                }
+            }
+            .frame(width: 16)
+            .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)

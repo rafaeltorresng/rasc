@@ -201,6 +201,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     static func availableCommands(
         isKept: Bool,
         hasPersistableContent: Bool,
+        hasMeetingTranscript: Bool = false,
         canPerformCompletion: Bool,
         includesVoiceCapture: Bool = false,
         includesShowOlderThanAWeek: Bool = false,
@@ -209,15 +210,17 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     ) -> [PaletteCommand] {
         var commands: [PaletteCommand] = []
 
-        if canPerformCompletion, hasPersistableContent || isKept {
+        if canPerformCompletion, hasPersistableContent || hasMeetingTranscript || isKept {
             if isKept {
                 commands.append(.unkeep)
-            } else if hasPersistableContent {
+            } else {
                 commands.append(.keep)
             }
             if hasPersistableContent {
                 commands.append(.copyNote)
                 commands.append(.shareNote)
+            }
+            if hasPersistableContent || hasMeetingTranscript {
                 commands.append(.exportThought)
             }
             commands.append(.discardNote)

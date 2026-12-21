@@ -50,24 +50,25 @@ enum MeetingCopy {
     static let firstRunBody =
         "Rasc transcribes your microphone and this Mac's audio on this Mac. Audio is never saved or sent. Let people in the call know you're taking notes."
     static let firstRunNoBotNote = "No bot joins the call."
-    static let firstRunContinue = "Continue"
+    static let firstRunContinue = "Start"
     static let firstRunCancel = "Cancel"
 
     static let permissionMicrophone = "Microphone"
     static let permissionSystemAudio = "System Audio"
     static let permissionAllowed = "Allowed"
     static let permissionDenied = "Not allowed"
-    static let permissionNeedsPrompt = "Ask on start"
+    static let permissionNeedsPrompt = "macOS asks when you start"
     static let openSettingsButton = "Open Settings"
 
     static let systemAudioDeniedBanner = "System audio isn't allowed · Open Settings"
     static let silentOthersWarning = "Others aren't being recorded · Open Settings"
-    static let transcriptEmptyState = "Transcript will appear here as people speak."
+    static let transcriptEmptyState = "Words appear here as people speak."
+    static let shapeNeedsNewerSystem = "Shape Meeting needs macOS 26"
     static let transcriptNoLiveLineYet = "Listening for speech…"
-    static let transcriptInsertQuoteHint = "Click a line to insert a quote"
+    static let transcriptInsertQuoteHint = "Click to quote"
     static let transcriptCopy = "Copy"
     static let transcriptCopied = "Copied"
-    static let transcriptJumpToLatest = "Jump to latest"
+    static let transcriptJumpToLatest = "Latest"
     static let preparingStatus = "Starting…"
     static let finishingStatus = "Saving…"
     static let stopButtonTitle = "Stop"
@@ -103,6 +104,7 @@ enum MeetingCopy {
         systemAudioDeniedBanner,
         silentOthersWarning,
         transcriptEmptyState,
+        shapeNeedsNewerSystem,
         transcriptNoLiveLineYet,
         transcriptInsertQuoteHint,
         transcriptCopy,
@@ -158,7 +160,7 @@ enum MeetingPermissionState: Equatable, Sendable {
     }
 
     var needsSettingsLink: Bool {
-        self != .granted
+        self == .denied
     }
 }
 
@@ -345,6 +347,7 @@ protocol MeetingSessionControlling: AnyObject {
     func requestStart()
     func confirmFirstRunConsent()
     func cancelFirstRunConsent()
+    func dismissFailure()
     func refreshPermissions()
     func stop()
 }
@@ -412,6 +415,10 @@ final class StubMeetingSessionController: MeetingSessionControlling {
             return
         }
         beginStubSession()
+    }
+
+    func dismissFailure() {
+        if isFailed { setState(.idle) }
     }
 
     func confirmFirstRunConsent() {
