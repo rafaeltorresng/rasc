@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 /// Debug-only gate for the shared notch surface prototype.
-/// Release builds never activate it and preserve existing capsule behavior unchanged.
+/// Debug and Release share the defaults domain `com.rafaeltorres.rasc`; Release always ignores this key.
 enum NotchSurfaceFeatureFlag {
     static let defaultsKey = "debug.notchSurfaceEnabled"
 
@@ -33,24 +33,26 @@ struct NotchSurfaceActions {
     var onTapBody: (@MainActor () -> Void)?
     var onPrimaryAction: (@MainActor () -> Void)?
     var onDismiss: (@MainActor () -> Void)?
-    var onHoverChanged: (@MainActor (Bool) -> Void)?
 
     static let none = Self()
+
+    var hasInteractiveAction: Bool {
+        onTapBody != nil || onPrimaryAction != nil
+    }
 
     init(
         onTapBody: (@MainActor () -> Void)? = nil,
         onPrimaryAction: (@MainActor () -> Void)? = nil,
-        onDismiss: (@MainActor () -> Void)? = nil,
-        onHoverChanged: (@MainActor (Bool) -> Void)? = nil
+        onDismiss: (@MainActor () -> Void)? = nil
     ) {
         self.onTapBody = onTapBody
         self.onPrimaryAction = onPrimaryAction
         self.onDismiss = onDismiss
-        self.onHoverChanged = onHoverChanged
     }
 }
 
-/// Equatable display model shared across Voice to Scratchpad, Dictate, and Meeting Notes.
+/// Equatable display model for Voice to Scratchpad and Dictate transient states.
+/// Meeting Notes states will be added in W4 when that feature consumes the surface.
 enum NotchSurfaceDisplayState: Equatable, Sendable {
     case idle
     case listening(
@@ -64,13 +66,16 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
     case transcribing(elapsedSeconds: Int, statusLabel: String = "Transcribing")
     case confirmation(label: String)
     case error(message: String, actionTitle: String?)
-    case meetingCompact(elapsedSeconds: Int, isMutedOrSilentWarning: Bool)
-    case meetingExpanded(
-        elapsedSeconds: Int,
-        lastSpeaker: String?,
-        lastLine: String?,
-        warningText: String?
-    )
+
+    static let levelQuantizationStep: Double = 0.05
+
+    /// Quantizes normalized audio levels to `step` increments to suppress redundant UI/panel updates.
+    static func quantizeLevel(_ level: Double, step: Double = levelQuantizationStep) -> Double {
+        let clamped = min(1, max(0, level))
+        guard step > 0 else { return clamped }
+        let quantized = (clamped / step).rounded() * step
+        return min(1, max(0, quantized))
+    }
 
     var isIdle: Bool {
         if case .idle = self { return true }
@@ -101,10 +106,6 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return .confirmation
         case .error:
             return .error
-        case .meetingCompact:
-            return .meetingCompact
-        case .meetingExpanded:
-            return .meetingExpanded
         }
     }
 
@@ -120,14 +121,6 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return label
         case let .error(message, _):
             return message
-        case let .meetingCompact(_, isMutedOrSilentWarning):
-            return isMutedOrSilentWarning
-                ? "Meeting Notes recording, audio warning"
-                : "Meeting Notes recording"
-        case let .meetingExpanded(_, _, _, warningText):
-            return warningText != nil
-                ? "Meeting Notes recording, audio warning"
-                : "Meeting Notes recording"
         }
     }
 
@@ -151,21 +144,6 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return ""
         case let .error(_, actionTitle):
             return actionTitle.map { "Action available: \($0)" } ?? ""
-        case let .meetingCompact(elapsedSeconds, isMutedOrSilentWarning):
-            let duration = Self.spokenDuration(elapsedSeconds)
-            return isMutedOrSilentWarning ? "\(duration), check system audio" : duration
-        case let .meetingExpanded(elapsedSeconds, lastSpeaker, lastLine, warningText):
-            let duration = Self.spokenDuration(elapsedSeconds)
-            if let warningText, !warningText.isEmpty {
-                return "\(duration), \(warningText)"
-            }
-            if let line = lastLine?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty {
-                if let speaker = lastSpeaker?.trimmingCharacters(in: .whitespacesAndNewlines), !speaker.isEmpty {
-                    return "\(duration), \(speaker): \(line)"
-                }
-                return "\(duration), \(line)"
-            }
-            return duration
         }
     }
 
@@ -195,7 +173,7 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
     }
 }
 
-/// Public presentation contract shared by Dictate, Voice to Scratchpad, and Meeting Notes (W4).
+/// Public presentation contract for transient Dictate and Voice to Scratchpad states.
 enum NotchSurfacePresentation {
     case idle
     case listening(
@@ -212,20 +190,6 @@ enum NotchSurfacePresentation {
         actionTitle: String?,
         action: (@MainActor () -> Void)?
     )
-    case meetingCompact(
-        elapsed: TimeInterval,
-        isMutedOrSilentWarning: Bool,
-        onOpenNote: (@MainActor () -> Void)?,
-        onStop: (@MainActor () -> Void)?
-    )
-    case meetingExpanded(
-        elapsed: TimeInterval,
-        lastSpeaker: String?,
-        lastLine: String?,
-        warningText: String?,
-        onOpenNote: (@MainActor () -> Void)?,
-        onStop: (@MainActor () -> Void)?
-    )
 
     func extract() -> (displayState: NotchSurfaceDisplayState, actions: NotchSurfaceActions) {
         switch self {
@@ -233,12 +197,11 @@ enum NotchSurfacePresentation {
             return (.idle, .none)
         case let .listening(modeLabel, elapsed, level, liveText, isSecureInput):
             let sanitizedLiveText = isSecureInput ? nil : liveText
-            let clampedLevel = min(1, max(0, level))
             return (
                 .listening(
                     modeLabel: modeLabel,
                     elapsedSeconds: max(0, Int(elapsed.rounded(.down))),
-                    level: clampedLevel,
+                    level: NotchSurfaceDisplayState.quantizeLevel(level),
                     liveText: sanitizedLiveText,
                     isSecureInput: isSecureInput,
                     timeLimitWarningSeconds: nil
@@ -260,38 +223,16 @@ enum NotchSurfacePresentation {
                 .error(message: message, actionTitle: actionTitle),
                 NotchSurfaceActions(onPrimaryAction: action)
             )
-        case let .meetingCompact(elapsed, isMutedOrSilentWarning, onOpenNote, onStop):
-            return (
-                .meetingCompact(
-                    elapsedSeconds: max(0, Int(elapsed.rounded(.down))),
-                    isMutedOrSilentWarning: isMutedOrSilentWarning
-                ),
-                NotchSurfaceActions(
-                    onTapBody: onOpenNote,
-                    onPrimaryAction: onStop
-                )
-            )
-        case let .meetingExpanded(elapsed, lastSpeaker, lastLine, warningText, onOpenNote, onStop):
-            return (
-                .meetingExpanded(
-                    elapsedSeconds: max(0, Int(elapsed.rounded(.down))),
-                    lastSpeaker: lastSpeaker,
-                    lastLine: lastLine,
-                    warningText: warningText
-                ),
-                NotchSurfaceActions(
-                    onTapBody: onOpenNote,
-                    onPrimaryAction: onStop
-                )
-            )
         }
     }
 }
 
 /// Pure mapper from VoiceCapture HUD state to the shared notch display state.
+/// Reuses `VoiceHUDPresentation` so titles and actions match `VoiceStatusView` without duplication.
 enum NotchSurfaceVoiceMapper {
     static func normalizedLevel(fromRMS rms: Float) -> Double {
-        min(1, max(0, Double((20 * log10(max(rms, 0.00001)) + 56) / 40)))
+        let raw = Double((20 * log10(max(rms, 0.00001)) + 56) / 40)
+        return NotchSurfaceDisplayState.quantizeLevel(raw)
     }
 
     static func displayState(
@@ -312,100 +253,61 @@ enum NotchSurfaceVoiceMapper {
         canRetryAudio: Bool,
         awaitingMicrophonePermission: Bool
     ) -> NotchSurfaceDisplayState {
-        if isConfirmingCancel {
-            switch phase {
-            case .listening, .finishing, .waitingForModel, .transcribing:
-                let duration = NotchSurfaceDisplayState.formattedElapsed(confirmCancelDurationSeconds)
-                return .error(
-                    message: "Discard \(duration) recording?",
-                    actionTitle: "Discard"
-                )
-            default:
-                break
-            }
+        let showsConfirmation = VoiceHUDPresentation.showsConfirmation(
+            phase: phase,
+            isConfirmingCancel: isConfirmingCancel
+        )
+        let title = VoiceHUDPresentation.title(
+            phase: phase,
+            intent: intent,
+            showsConfirmation: showsConfirmation,
+            confirmCancelDurationSeconds: confirmCancelDurationSeconds,
+            interruptionReason: interruptionReason,
+            lastFallbackReason: lastFallbackReason,
+            hasAccessibilityAccess: hasAccessibilityAccess,
+            fallbackNeedsCopy: fallbackNeedsCopy,
+            accessibilitySetupGuidance: accessibilitySetupGuidance,
+            awaitingMicrophonePermission: awaitingMicrophonePermission
+        )
+        let primaryAction = VoiceHUDPresentation.primaryAction(
+            phase: phase,
+            showsConfirmation: showsConfirmation,
+            lastFallbackReason: lastFallbackReason,
+            hasAccessibilityAccess: hasAccessibilityAccess,
+            fallbackNeedsCopy: fallbackNeedsCopy,
+            accessibilitySetupGuidance: accessibilitySetupGuidance,
+            canRetryAudio: canRetryAudio
+        )
+
+        if showsConfirmation {
+            return .error(message: title, actionTitle: primaryAction?.title)
         }
 
-        let reachedLimit = interruptionReason == .timeLimit
         switch phase {
         case .idle, .stopping:
             return .idle
         case .checking where awaitingMicrophonePermission:
-            return .error(message: "Allow microphone access", actionTitle: nil)
+            return .error(message: title, actionTitle: nil)
         case .checking, .starting:
-            return .transcribing(elapsedSeconds: 0, statusLabel: "Getting ready")
+            return .transcribing(elapsedSeconds: 0, statusLabel: title)
         case .listening:
-            let modeLabel = intent == .dictate ? "Dictating" : "Listening"
             let rawLive = livePartial.trimmingCharacters(in: .whitespacesAndNewlines)
             return .listening(
-                modeLabel: modeLabel,
+                modeLabel: title,
                 elapsedSeconds: max(0, elapsedSeconds),
                 level: normalizedLevel(fromRMS: inputLevelRMS),
                 liveText: isSecureInput || rawLive.isEmpty ? nil : rawLive,
                 isSecureInput: isSecureInput,
                 timeLimitWarningSeconds: timeLimitWarningSeconds
             )
-        case .finishing:
-            return .transcribing(elapsedSeconds: max(0, elapsedSeconds), statusLabel: "Finishing")
-        case .waitingForModel:
-            return .transcribing(elapsedSeconds: max(0, elapsedSeconds), statusLabel: "Preparing speech")
-        case .transcribing:
-            return .transcribing(elapsedSeconds: max(0, elapsedSeconds), statusLabel: "Transcribing")
-        case .saving:
-            return .transcribing(elapsedSeconds: 0, statusLabel: "Saving")
-        case .opening:
-            return .transcribing(elapsedSeconds: 0, statusLabel: "Opening")
-        case .ready:
-            return .confirmation(label: reachedLimit ? "Saved (5m)" : "Saved")
-        case .copied:
-            return .confirmation(label: reachedLimit ? "Copied (5m)" : "Copied")
-        case .inserted:
-            return .confirmation(label: reachedLimit ? "Inserted (5m)" : "Inserted")
-        case .insertedAndCopied:
-            return .confirmation(label: reachedLimit ? "Inserted (5m)" : "Inserted & copied")
-        case .copiedFallback:
-            let showsAccessibility = VoiceFallbackPresentation.showsAccessibilityAction(
-                reason: lastFallbackReason,
-                hasAccessibilityAccess: hasAccessibilityAccess
-            )
-            if fallbackNeedsCopy {
-                return .error(message: "Text ready — clipboard kept", actionTitle: "Copy")
-            }
-            let message = VoiceFallbackPresentation.fallbackTitle(
-                reason: lastFallbackReason,
-                hasAccessibilityAccess: hasAccessibilityAccess,
-                reachedLimit: reachedLimit,
-                needsManualGrant: accessibilitySetupGuidance
-            )
-            if showsAccessibility {
-                return .error(
-                    message: message,
-                    actionTitle: accessibilitySetupGuidance ? "Settings…" : "Allow…"
-                )
-            }
-            return .error(message: message, actionTitle: nil)
-        case .issue(let issue):
-            switch issue {
-            case .permission:
-                return .error(message: "Microphone access needed", actionTitle: "Settings…")
-            case .microphone:
-                return .error(message: "Microphone unavailable", actionTitle: "Retry")
-            case .noSpeech:
-                return .error(message: "No speech heard", actionTitle: nil)
-            case .modelUnavailable:
-                return .error(message: "Speech model unavailable", actionTitle: "Retry")
-            case .modelTimeout:
-                return .error(message: "Speech is taking too long", actionTitle: "Retry")
-            case .lowDiskSpace:
-                return .error(message: "Free up disk space", actionTitle: canRetryAudio ? "Retry" : nil)
-            case .transcription:
-                return .error(message: "Couldn’t transcribe", actionTitle: "Retry")
-            case .persistence:
-                return .error(message: "Couldn’t save thought", actionTitle: "Retry save")
-            case .blocked:
-                return .error(message: "Close the open dialog", actionTitle: nil)
-            case .secureInputBlocked:
-                return .error(message: "Secure field active", actionTitle: nil)
-            }
+        case .finishing, .waitingForModel, .transcribing:
+            return .transcribing(elapsedSeconds: max(0, elapsedSeconds), statusLabel: title)
+        case .saving, .opening:
+            return .transcribing(elapsedSeconds: 0, statusLabel: title)
+        case .ready, .copied, .inserted, .insertedAndCopied:
+            return .confirmation(label: title)
+        case .copiedFallback, .issue:
+            return .error(message: title, actionTitle: primaryAction?.title)
         }
     }
 }

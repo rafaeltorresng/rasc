@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import SwiftUI
 
 /// Observable display state driving `NotchSurfaceView` without recreating the hosting view.
@@ -6,27 +7,40 @@ import SwiftUI
 final class NotchSurfaceModel: ObservableObject {
     @Published private(set) var displayState: NotchSurfaceDisplayState = .idle
     @Published private(set) var layout: NotchSurfaceLayout = .idle
-    @Published private(set) var isHovered: Bool = false
-    var actions: NotchSurfaceActions = .none
+    private(set) var actions: NotchSurfaceActions = .none
 
+    /// Returns `true` when `displayState` or `layout` actually changed and SwiftUI was notified.
+    @discardableResult
     func apply(
         displayState: NotchSurfaceDisplayState,
         layout: NotchSurfaceLayout,
         actions: NotchSurfaceActions
-    ) {
+    ) -> Bool {
         self.actions = actions
-        if self.displayState != displayState {
+        let stateChanged = self.displayState != displayState
+        let layoutChanged = self.layout != layout
+        if stateChanged {
             self.displayState = displayState
         }
-        if self.layout != layout {
+        if layoutChanged {
             self.layout = layout
         }
+        return stateChanged || layoutChanged
     }
 
-    func setHovered(_ hovered: Bool) {
-        guard isHovered != hovered else { return }
-        isHovered = hovered
-        actions.onHoverChanged?(hovered)
+    /// Updates closures without triggering a SwiftUI body re-evaluation when display state is unchanged.
+    func updateActions(_ actions: NotchSurfaceActions) {
+        self.actions = actions
+    }
+}
+
+/// Pure helper deciding whether the panel should pass mouse events straight through to the menu bar.
+enum NotchSurfaceHitTesting {
+    static func shouldIgnoreMouseEvents(
+        displayState: NotchSurfaceDisplayState,
+        actions: NotchSurfaceActions
+    ) -> Bool {
+        displayState.isIdle || !actions.hasInteractiveAction
     }
 }
 
@@ -36,7 +50,7 @@ private final class NotchSurfacePanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// AppKit host for the shared notch surface used by Dictate, Voice to Scratchpad, and Meeting Notes.
+/// AppKit host for the shared notch surface used by Dictate and Voice to Scratchpad.
 ///
 /// Window level trade-off: uses `.statusBar` rather than `.screenSaver` so the surface renders in
 /// the menu bar / notch layer across Spaces and full-screen auxiliary windows without sitting above
@@ -48,13 +62,24 @@ final class NotchSurfaceController {
     private(set) var panel: NSPanel?
     let model = NotchSurfaceModel()
 
-    private var activeScreenDescriptor: NotchScreenDescriptor?
-    private var screenObserver: (any NSObjectProtocol)?
+    private var activeDisplayID: CGDirectDisplayID?
+    nonisolated(unsafe) private var defaultCenterObservers: [any NSObjectProtocol] = []
+    nonisolated(unsafe) private var workspaceObservers: [any NSObjectProtocol] = []
     private var visibilityGeneration = 0
+    private var isFadingOut = false
     private var deferredReleaseTask: Task<Void, Never>?
 
     var isVisible: Bool {
         panel?.isVisible == true
+    }
+
+    deinit {
+        for observer in defaultCenterObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        for observer in workspaceObservers {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        }
     }
 
     func update(presentation: NotchSurfacePresentation) {
@@ -73,19 +98,36 @@ final class NotchSurfaceController {
 
         deferredReleaseTask?.cancel()
         deferredReleaseTask = nil
-        installScreenObserverIfNeeded()
+        installObserversIfNeeded()
 
-        let screen = resolveScreen(preferExisting: isVisible)
+        let screen = resolveScreen(preferExisting: isVisible && !isFadingOut)
+        if let screen, let id = NotchSurfaceGeometry.displayID(for: screen) {
+            activeDisplayID = id
+        }
         let descriptor = screen.map(NotchScreenDescriptor.init(screen:)) ?? fallbackDescriptor()
-        activeScreenDescriptor = descriptor
-
         let targetLayout = NotchSurfaceGeometry.layout(for: displayState.layoutKind, screen: descriptor)
         let panel = ensurePanel()
         let wasVisible = panel.isVisible
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let wasFadingOut = isFadingOut
+        isFadingOut = false
 
         // Always keep shadow off so the notch silhouette stays flush with the bezel.
         panel.hasShadow = false
+        panel.ignoresMouseEvents = NotchSurfaceHitTesting.shouldIgnoreMouseEvents(
+            displayState: displayState,
+            actions: actions
+        )
+
+        // Skip redundant layout/frame updates when state and geometry are unchanged (e.g. quantized audio ticks).
+        if wasVisible && !wasFadingOut
+            && model.displayState == displayState
+            && model.layout == targetLayout
+            && panel.frame == targetLayout.panelRect {
+            model.updateActions(actions)
+            return
+        }
+
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         model.apply(displayState: displayState, layout: targetLayout, actions: actions)
 
         visibilityGeneration &+= 1
@@ -121,6 +163,14 @@ final class NotchSurfaceController {
                     panel.animator().alphaValue = 1
                 }
             }
+        } else if wasFadingOut {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = reduceMotion
+                    ? NotchSurfaceMotion.reduceMotionFadeDuration
+                    : NotchSurfaceMotion.morphDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().alphaValue = 1
+            }
         } else {
             panel.alphaValue = 1
             panel.orderFrontRegardless()
@@ -129,31 +179,45 @@ final class NotchSurfaceController {
 
     func hide() {
         visibilityGeneration &+= 1
-        model.setHovered(false)
-        model.apply(displayState: .idle, layout: .idle, actions: .none)
-        removeScreenObserver()
-        activeScreenDescriptor = nil
+        let generation = visibilityGeneration
+        removeObservers()
 
-        guard let panel else { return }
+        guard let panel else {
+            isFadingOut = false
+            activeDisplayID = nil
+            model.apply(displayState: .idle, layout: .idle, actions: .none)
+            return
+        }
+
         panel.hasShadow = false
+        // Disable hit-testing immediately so clicks pass through during fade-out.
+        panel.ignoresMouseEvents = true
 
         guard panel.isVisible else {
+            isFadingOut = false
+            activeDisplayID = nil
+            model.apply(displayState: .idle, layout: .idle, actions: .none)
             panel.orderOut(nil)
             panel.setFrame(.zero, display: false)
-            scheduleDeferredRelease(generation: visibilityGeneration)
+            scheduleDeferredRelease(generation: generation)
             return
         }
 
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let generation = visibilityGeneration
-
         if reduceMotion {
+            isFadingOut = false
+            activeDisplayID = nil
+            model.apply(displayState: .idle, layout: .idle, actions: .none)
             panel.orderOut(nil)
             panel.alphaValue = 1
             panel.setFrame(.zero, display: false)
             scheduleDeferredRelease(generation: generation)
             return
         }
+
+        // Retain the last visible display state and layout until fade-out finishes.
+        isFadingOut = true
+        model.updateActions(.none)
 
         NSAnimationContext.runAnimationGroup { context in
             context.duration = NotchSurfaceMotion.reduceMotionFadeDuration
@@ -162,9 +226,13 @@ final class NotchSurfaceController {
         } completionHandler: { [weak self, weak panel] in
             MainActor.assumeIsolated {
                 guard let self, let panel, self.visibilityGeneration == generation else { return }
+                self.isFadingOut = false
+                self.activeDisplayID = nil
+                self.model.apply(displayState: .idle, layout: .idle, actions: .none)
                 panel.orderOut(nil)
                 panel.alphaValue = 1
                 panel.hasShadow = false
+                panel.ignoresMouseEvents = true
                 panel.setFrame(.zero, display: false)
                 self.scheduleDeferredRelease(generation: generation)
             }
@@ -181,9 +249,12 @@ final class NotchSurfaceController {
             defer: true
         )
         created.title = "Rasc Notch Surface"
+        // Window backing stays transparent only so concave top-ear cutouts blend with the menu bar;
+        // the notch silhouette itself fills with strictly opaque Color.black.
         created.isOpaque = false
         created.backgroundColor = .clear
         created.hasShadow = false
+        created.ignoresMouseEvents = true
         created.hidesOnDeactivate = false
         created.isReleasedWhenClosed = false
         created.level = .statusBar
@@ -194,17 +265,28 @@ final class NotchSurfaceController {
     }
 
     private func resolveScreen(preferExisting: Bool) -> NSScreen? {
-        if preferExisting, let existingFrame = activeScreenDescriptor?.frame,
-           let matched = NSScreen.screens.first(where: { $0.frame == existingFrame }) {
-            return matched
-        }
-        let target = NSApp.isActive ? NSApp.keyWindow?.screen : nil
-        return target
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return nil }
+
+        let target = (NSApp?.isActive == true) ? NSApp?.keyWindow?.screen : nil
+        let fallback = target
             ?? WindowFramePlacement.targetPresentationScreen(
                 excludingProcessID: NSRunningApplication.current.processIdentifier
             )
             ?? NSScreen.main
-            ?? NSScreen.screens.first
+            ?? screens.first
+
+        let availableIDs = screens.compactMap(NotchSurfaceGeometry.displayID(for:))
+        let chosenID = NotchSurfaceGeometry.matchingDisplayID(
+            preferredID: preferExisting ? activeDisplayID : nil,
+            availableIDs: availableIDs,
+            fallbackID: fallback.flatMap(NotchSurfaceGeometry.displayID(for:))
+        )
+        if let chosenID,
+           let matched = screens.first(where: { NotchSurfaceGeometry.displayID(for: $0) == chosenID }) {
+            return matched
+        }
+        return fallback
     }
 
     private func fallbackDescriptor() -> NotchScreenDescriptor {
@@ -213,35 +295,58 @@ final class NotchSurfaceController {
         return NotchScreenDescriptor(frame: frame, visibleFrame: visible, isMenuBarHidden: true)
     }
 
-    private func installScreenObserverIfNeeded() {
-        guard screenObserver == nil else { return }
-        screenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.handleScreenParametersChanged()
+    private func installObserversIfNeeded() {
+        guard defaultCenterObservers.isEmpty && workspaceObservers.isEmpty else { return }
+
+        let relayout: @Sendable (Notification) -> Void = { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.relayoutForEnvironmentChange()
             }
         }
-    }
 
-    private func removeScreenObserver() {
-        if let screenObserver {
-            NotificationCenter.default.removeObserver(screenObserver)
-            self.screenObserver = nil
+        let defaultNames: [Notification.Name] = [
+            NSApplication.didChangeScreenParametersNotification,
+            NSWindow.didEnterFullScreenNotification,
+            NSWindow.didExitFullScreenNotification,
+        ]
+        defaultCenterObservers = defaultNames.map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main, using: relayout)
         }
+
+        workspaceObservers = [
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.activeSpaceDidChangeNotification,
+                object: nil,
+                queue: .main,
+                using: relayout
+            )
+        ]
     }
 
-    private func handleScreenParametersChanged() {
-        guard isVisible, !model.displayState.isIdle else { return }
+    private func removeObservers() {
+        for observer in defaultCenterObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        defaultCenterObservers.removeAll()
+
+        for observer in workspaceObservers {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        }
+        workspaceObservers.removeAll()
+    }
+
+    private func relayoutForEnvironmentChange() {
+        guard isVisible, !isFadingOut, !model.displayState.isIdle else { return }
         let screen = resolveScreen(preferExisting: true)
+        if let screen, let id = NotchSurfaceGeometry.displayID(for: screen) {
+            activeDisplayID = id
+        }
         let descriptor = screen.map(NotchScreenDescriptor.init(screen:)) ?? fallbackDescriptor()
-        activeScreenDescriptor = descriptor
         let updatedLayout = NotchSurfaceGeometry.layout(
             for: model.displayState.layoutKind,
             screen: descriptor
         )
+        guard model.layout != updatedLayout || panel?.frame != updatedLayout.panelRect else { return }
         model.apply(
             displayState: model.displayState,
             layout: updatedLayout,

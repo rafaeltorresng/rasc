@@ -53,7 +53,7 @@ struct NotchSilhouetteShape: Shape {
 }
 
 /// Shared neutral surface rendered inside `NotchSurfacePanel`.
-/// Invariants: pure black matching the notch, monochrome white/graphite inks only,
+/// Invariants: strictly opaque black fill in `.notch` mode, monochrome white/graphite inks only,
 /// zero copper, zero orb, zero decorative looping motion.
 struct NotchSurfaceView: View {
     @ObservedObject var model: NotchSurfaceModel
@@ -86,13 +86,6 @@ struct NotchSurfaceView: View {
                     floatingCapsuleBody(state: state, layout: layout)
                 }
             }
-            .contentShape(Rectangle())
-            .onHover { hovering in
-                model.setHovered(hovering)
-            }
-            .onTapGesture {
-                model.actions.onTapBody?()
-            }
             .animation(animation, value: state.layoutKind)
             .animation(animation, value: state)
             .accessibilityElement(children: .contain)
@@ -111,16 +104,18 @@ struct NotchSurfaceView: View {
 
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
-                notchLeftWing(state: state, width: layout.leftWingWidth)
+                notchLeftWing(state: state)
                     .frame(width: layout.leftWingWidth, height: layout.notchBandHeight, alignment: .trailing)
-                // Physical camera housing — never draw content here.
+                // Physical camera housing — never draw or hit-test content here.
                 Color.clear
                     .frame(width: layout.notchGapWidth, height: layout.notchBandHeight)
+                    .allowsHitTesting(false)
                     .accessibilityHidden(true)
-                notchRightWing(state: state, width: layout.rightWingWidth)
+                notchRightWing(state: state)
                     .frame(width: layout.rightWingWidth, height: layout.notchBandHeight, alignment: .leading)
             }
             .padding(.horizontal, layout.topEarWidth)
+            .allowsHitTesting(false)
 
             if layout.isExpandedBelowNotch {
                 dropDownContent(state: state)
@@ -136,7 +131,9 @@ struct NotchSurfaceView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
+            // Strictly opaque black fill matching the hardware notch bezel.
             shape.fill(Color.black)
+                .allowsHitTesting(false)
         }
         .overlay {
             if contrast == .increased {
@@ -149,7 +146,7 @@ struct NotchSurfaceView: View {
     }
 
     @ViewBuilder
-    private func notchLeftWing(state: NotchSurfaceDisplayState, width: CGFloat) -> some View {
+    private func notchLeftWing(state: NotchSurfaceDisplayState) -> some View {
         switch state {
         case let .listening(_, _, level, _, _, _):
             NotchLevelBars(level: level, reduceMotion: reduceMotion)
@@ -171,21 +168,13 @@ struct NotchSurfaceView: View {
                 .foregroundStyle(primaryInk)
                 .padding(.trailing, 8)
                 .accessibilityHidden(true)
-        case let .meetingCompact(_, isWarning):
-            meetingRecordingDot(hasWarning: isWarning)
-                .padding(.trailing, 8)
-                .accessibilityHidden(true)
-        case let .meetingExpanded(_, _, _, warningText):
-            meetingRecordingDot(hasWarning: warningText != nil)
-                .padding(.trailing, 8)
-                .accessibilityHidden(true)
         case .idle:
             EmptyView()
         }
     }
 
     @ViewBuilder
-    private func notchRightWing(state: NotchSurfaceDisplayState, width: CGFloat) -> some View {
+    private func notchRightWing(state: NotchSurfaceDisplayState) -> some View {
         switch state {
         case let .listening(_, elapsedSeconds, _, _, _, warningSeconds):
             if let warningSeconds {
@@ -212,23 +201,29 @@ struct NotchSurfaceView: View {
                 .padding(.leading, 8)
                 .accessibilityHidden(true)
         case let .confirmation(label):
-            Text(label)
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(primaryInk)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .padding(.leading, 8)
-                .accessibilityHidden(true)
-        case .error:
-            EmptyView()
-        case let .meetingCompact(elapsedSeconds, _), let .meetingExpanded(elapsedSeconds, _, _, _):
-            Text(NotchSurfaceDisplayState.formattedElapsed(elapsedSeconds))
-                .font(.system(size: 11.5, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(primaryInk)
-                .padding(.leading, 8)
-                .accessibilityHidden(true)
-        case .idle:
+            if let onTapBody = model.actions.onTapBody {
+                Button(action: onTapBody) {
+                    Text(label)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(primaryInk)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .padding(.leading, 8)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(label)
+                .accessibilityHint("Opens the captured thought")
+            } else {
+                Text(label)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(primaryInk)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .padding(.leading, 8)
+                    .accessibilityHidden(true)
+            }
+        case .error, .idle:
             EmptyView()
         }
     }
@@ -262,6 +257,7 @@ struct NotchSurfaceView: View {
                             .foregroundStyle(metadataInk)
                     }
                 }
+                .allowsHitTesting(false)
                 if let live = state.visibleLiveText {
                     Text(live)
                         .font(.system(size: 12))
@@ -269,6 +265,7 @@ struct NotchSurfaceView: View {
                         .lineLimit(2)
                         .truncationMode(.head)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
             case let .transcribing(elapsedSeconds, statusLabel):
@@ -287,8 +284,9 @@ struct NotchSurfaceView: View {
                             .foregroundStyle(metadataInk)
                     }
                 }
+                .allowsHitTesting(false)
             case let .confirmation(label):
-                HStack(spacing: 8) {
+                let content = HStack(spacing: 8) {
                     Image(systemName: "checkmark")
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(primaryInk)
@@ -298,37 +296,18 @@ struct NotchSurfaceView: View {
                         .foregroundStyle(primaryInk)
                         .lineLimit(1)
                 }
+                if let onTapBody = model.actions.onTapBody {
+                    Button(action: onTapBody) {
+                        content.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(label)
+                    .accessibilityHint("Opens the captured thought")
+                } else {
+                    content.allowsHitTesting(false)
+                }
             case let .error(message, actionTitle):
                 errorRow(message: message, actionTitle: actionTitle)
-            case let .meetingCompact(elapsedSeconds, isWarning):
-                HStack(spacing: 8) {
-                    meetingRecordingDot(hasWarning: isWarning)
-                        .accessibilityHidden(true)
-                    Text("Meeting")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(secondaryInk)
-                        .lineLimit(1)
-                    Spacer(minLength: 6)
-                    Text(NotchSurfaceDisplayState.formattedElapsed(elapsedSeconds))
-                        .font(.system(size: 12, weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(primaryInk)
-                }
-                .accessibilityHint("Click to open meeting note")
-            case let .meetingExpanded(elapsedSeconds, lastSpeaker, lastLine, warningText):
-                HStack(spacing: 8) {
-                    meetingRecordingDot(hasWarning: warningText != nil)
-                        .accessibilityHidden(true)
-                    Text("Meeting")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(secondaryInk)
-                    Spacer(minLength: 6)
-                    Text(NotchSurfaceDisplayState.formattedElapsed(elapsedSeconds))
-                        .font(.system(size: 12, weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(primaryInk)
-                }
-                meetingExpandedRow(lastSpeaker: lastSpeaker, lastLine: lastLine, warningText: warningText)
             case .idle:
                 EmptyView()
             }
@@ -339,8 +318,10 @@ struct NotchSurfaceView: View {
         .background {
             if reduceTransparency {
                 shape.fill(Color.black)
+                    .allowsHitTesting(false)
             } else {
                 shape.fill(Color.black.opacity(0.94))
+                    .allowsHitTesting(false)
             }
         }
         .overlay {
@@ -367,12 +348,11 @@ struct NotchSurfaceView: View {
                     .truncationMode(.head)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 4)
+                    .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
         case let .error(message, actionTitle):
             errorRow(message: message, actionTitle: actionTitle)
-        case let .meetingExpanded(_, lastSpeaker, lastLine, warningText):
-            meetingExpandedRow(lastSpeaker: lastSpeaker, lastLine: lastLine, warningText: warningText)
         default:
             EmptyView()
         }
@@ -386,6 +366,7 @@ struct NotchSurfaceView: View {
                 .lineLimit(2)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .allowsHitTesting(false)
 
             if let actionTitle {
                 actionButton(
@@ -397,65 +378,6 @@ struct NotchSurfaceView: View {
                 }
             }
         }
-    }
-
-    private func meetingExpandedRow(
-        lastSpeaker: String?,
-        lastLine: String?,
-        warningText: String?
-    ) -> some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                if let warningText, !warningText.isEmpty {
-                    Text(warningText)
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(primaryInk)
-                        .lineLimit(2)
-                } else if let line = lastLine?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty {
-                    if let speaker = lastSpeaker?.trimmingCharacters(in: .whitespacesAndNewlines), !speaker.isEmpty {
-                        Text(speaker)
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(metadataInk)
-                            .lineLimit(1)
-                    }
-                    Text(line)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(secondaryInk)
-                        .lineLimit(2)
-                        .truncationMode(.tail)
-                } else {
-                    Text("Recording in progress")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(secondaryInk)
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityHint("Click to open meeting note")
-
-            actionButton(
-                "Stop",
-                accessibilityLabel: "Stop Meeting Notes",
-                accessibilityHint: "Stops recording and saves the transcript"
-            ) {
-                model.actions.onPrimaryAction?()
-            }
-        }
-    }
-
-    private func meetingRecordingDot(hasWarning: Bool) -> some View {
-        ZStack {
-            if hasWarning {
-                Circle()
-                    .strokeBorder(primaryInk.opacity(0.9), lineWidth: 1.5)
-                    .frame(width: 8, height: 8)
-            } else {
-                Circle()
-                    .fill(primaryInk)
-                    .frame(width: 6.5, height: 6.5)
-            }
-        }
-        .frame(width: 10, height: 10)
     }
 
     private func actionButton(

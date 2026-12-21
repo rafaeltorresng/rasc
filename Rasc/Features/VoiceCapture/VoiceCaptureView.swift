@@ -39,6 +39,244 @@ enum VoiceFallbackPresentation {
     }
 }
 
+/// Shared title, confirmation, and primary-action rules for Voice HUD surfaces
+/// (`VoiceStatusView` and the Debug-gated `NotchSurface`).
+enum VoiceHUDPresentation {
+    struct PrimaryAction: Equatable, Sendable {
+        enum Kind: Equatable, Sendable {
+            case open
+            case discard
+            case copyClipboard
+            case openAccessibilitySettings
+            case requestAccessibility
+            case openMicrophoneSettings
+            case retry
+            case retrySave
+            case tryAgain
+        }
+
+        let title: String
+        let accessibilityLabel: String
+        let kind: Kind
+        let isProminent: Bool
+    }
+
+    static func showsConfirmation(
+        phase: VoiceCapture.Phase,
+        isConfirmingCancel: Bool
+    ) -> Bool {
+        guard isConfirmingCancel else { return false }
+        switch phase {
+        case .listening, .finishing, .waitingForModel, .transcribing:
+            return true
+        default:
+            return false
+        }
+    }
+
+    static func title(
+        phase: VoiceCapture.Phase,
+        intent: VoiceCaptureIntent,
+        showsConfirmation: Bool,
+        confirmCancelDurationSeconds: Int,
+        interruptionReason: VoiceCaptureInterruptionReason,
+        lastFallbackReason: VoiceTextInsertion.Reason?,
+        hasAccessibilityAccess: Bool,
+        fallbackNeedsCopy: Bool,
+        accessibilitySetupGuidance: Bool,
+        awaitingMicrophonePermission: Bool
+    ) -> String {
+        if showsConfirmation {
+            return "Discard \(formattedDuration(confirmCancelDurationSeconds))?"
+        }
+        let reachedLimit = interruptionReason == .timeLimit
+        switch phase {
+        case .checking where awaitingMicrophonePermission:
+            return "Allow microphone access"
+        case .idle, .checking, .starting:
+            return "Getting ready…"
+        case .listening:
+            return intent == .dictate ? "Dictating" : "Listening"
+        case .finishing:
+            return "Finishing…"
+        case .waitingForModel:
+            return "Preparing speech…"
+        case .transcribing:
+            return "Transcribing…"
+        case .stopping:
+            return "Cancelling…"
+        case .ready:
+            return reachedLimit ? "Saved (5 min limit)" : "Thought saved"
+        case .copied:
+            return reachedLimit ? "Copied (5 min limit)" : "Copied"
+        case .inserted, .insertedAndCopied:
+            if reachedLimit {
+                return "Inserted (5 min limit)"
+            }
+            return phase == .inserted ? "Inserted" : "Inserted & copied"
+        case .copiedFallback:
+            if fallbackNeedsCopy { return "Text ready — Copy" }
+            return VoiceFallbackPresentation.fallbackTitle(
+                reason: lastFallbackReason,
+                hasAccessibilityAccess: hasAccessibilityAccess,
+                reachedLimit: reachedLimit,
+                needsManualGrant: accessibilitySetupGuidance
+            )
+        case .saving:
+            return "Saving thought…"
+        case .opening:
+            return "Opening Scratchpad…"
+        case .issue(.permission), .issue(.microphone):
+            return phase == .issue(.permission) ? "Microphone access needed" : "Microphone unavailable"
+        case .issue(.noSpeech):
+            return "No speech heard"
+        case .issue(.modelUnavailable):
+            return "Speech model unavailable"
+        case .issue(.modelTimeout):
+            return "Speech is taking too long"
+        case .issue(.lowDiskSpace):
+            return "Free up disk space"
+        case .issue(.transcription):
+            return "Couldn’t transcribe"
+        case .issue(.persistence):
+            return "Couldn’t save thought"
+        case .issue(.blocked):
+            return "Close the open dialog"
+        case .issue(.secureInputBlocked):
+            return "Secure field active"
+        }
+    }
+
+    static func accessibilityFallbackAction(
+        lastFallbackReason: VoiceTextInsertion.Reason?,
+        hasAccessibilityAccess: Bool,
+        accessibilitySetupGuidance: Bool
+    ) -> PrimaryAction? {
+        guard VoiceFallbackPresentation.showsAccessibilityAction(
+            reason: lastFallbackReason,
+            hasAccessibilityAccess: hasAccessibilityAccess
+        ) else {
+            return nil
+        }
+        if accessibilitySetupGuidance {
+            return PrimaryAction(
+                title: "Settings…",
+                accessibilityLabel: "Open Accessibility Settings for Rasc",
+                kind: .openAccessibilitySettings,
+                isProminent: true
+            )
+        }
+        return PrimaryAction(
+            title: "Allow…",
+            accessibilityLabel: "Grant Accessibility access to Rasc",
+            kind: .requestAccessibility,
+            isProminent: true
+        )
+    }
+
+    static func primaryAction(
+        phase: VoiceCapture.Phase,
+        showsConfirmation: Bool,
+        lastFallbackReason: VoiceTextInsertion.Reason?,
+        hasAccessibilityAccess: Bool,
+        fallbackNeedsCopy: Bool,
+        accessibilitySetupGuidance: Bool,
+        canRetryAudio: Bool
+    ) -> PrimaryAction? {
+        if showsConfirmation {
+            return PrimaryAction(
+                title: "Discard ↵",
+                accessibilityLabel: "Discard recording, press Return or Escape to confirm",
+                kind: .discard,
+                isProminent: false
+            )
+        }
+        switch phase {
+        case .ready:
+            return PrimaryAction(
+                title: "Open",
+                accessibilityLabel: "Open Captured Thought in Scratchpad",
+                kind: .open,
+                isProminent: true
+            )
+        case .issue(let issue):
+            if issue == .secureInputBlocked {
+                return nil
+            }
+            if issue == .permission {
+                return PrimaryAction(
+                    title: "Settings",
+                    accessibilityLabel: "Open Microphone Settings",
+                    kind: .openMicrophoneSettings,
+                    isProminent: true
+                )
+            } else if canRetryAudio {
+                return PrimaryAction(
+                    title: "Retry",
+                    accessibilityLabel: "Retry transcription",
+                    kind: .retry,
+                    isProminent: true
+                )
+            } else if issue == .persistence {
+                return PrimaryAction(
+                    title: "Retry save",
+                    accessibilityLabel: "Retry saving thought",
+                    kind: .retrySave,
+                    isProminent: true
+                )
+            } else {
+                return PrimaryAction(
+                    title: "Try again",
+                    accessibilityLabel: "Try again",
+                    kind: .tryAgain,
+                    isProminent: true
+                )
+            }
+        case .copiedFallback:
+            if fallbackNeedsCopy {
+                return PrimaryAction(
+                    title: "Copy",
+                    accessibilityLabel: "Copy",
+                    kind: .copyClipboard,
+                    isProminent: true
+                )
+            }
+            return accessibilityFallbackAction(
+                lastFallbackReason: lastFallbackReason,
+                hasAccessibilityAccess: hasAccessibilityAccess,
+                accessibilitySetupGuidance: accessibilitySetupGuidance
+            )
+        default:
+            return nil
+        }
+    }
+
+    @MainActor
+    static func perform(_ kind: PrimaryAction.Kind, on capture: VoiceCapture) {
+        switch kind {
+        case .open:
+            capture.activate()
+        case .discard:
+            capture.confirmDiscard()
+        case .copyClipboard:
+            capture.copyPendingClipboardTranscript()
+        case .openAccessibilitySettings:
+            capture.openAccessibilitySettings()
+        case .requestAccessibility:
+            capture.requestAccessibilityForInsertion()
+        case .openMicrophoneSettings:
+            capture.openMicrophoneSettings()
+        case .retry, .retrySave, .tryAgain:
+            capture.recover()
+        }
+    }
+
+    static func formattedDuration(_ seconds: Int) -> String {
+        let clamped = max(0, seconds)
+        return "\(clamped / 60):\(String(format: "%02d", clamped % 60))"
+    }
+}
+
 @MainActor
 final class VoiceCaptureWindows {
     private unowned let capture: VoiceCapture
@@ -72,7 +310,13 @@ final class VoiceCaptureWindows {
     func showStatus() {
         #if DEBUG
         if usesNotchSurface {
+            let wasVisible = NotchSurfaceController.shared.isVisible
+            if !wasVisible {
+                capturePreviousFocus()
+            }
+            visibilityGeneration &+= 1
             showNotchSurface()
+            restoreKeyboardFocusIfNeeded()
             return
         }
         #endif
@@ -103,15 +347,7 @@ final class VoiceCaptureWindows {
         }
         let wasVisible = panel.isVisible
         if !wasVisible {
-            previousApp = NSWorkspace.shared.frontmostApplication
-            previousKeyWindow = NSApp.keyWindow
-            if let responder = previousKeyWindow?.firstResponder {
-                // Restore the editable field editor, not just the NSTextField
-                // that SwiftUI places in the responder chain.
-                previousFirstResponder = (responder as? NSTextField)?.currentEditor() ?? responder
-            } else {
-                previousFirstResponder = nil
-            }
+            capturePreviousFocus()
             let target = NSApp.isActive ? NSApp.keyWindow?.screen : nil
             screenFrame = (target ?? WindowFramePlacement.targetPresentationScreen(
                 excludingProcessID: NSRunningApplication.current.processIdentifier
@@ -140,6 +376,20 @@ final class VoiceCaptureWindows {
         restoreKeyboardFocusIfNeeded()
     }
 
+    /// Captures the frontmost app, key window, and editable field editor before ordering
+    /// either the legacy capsule or the notch surface in front.
+    private func capturePreviousFocus() {
+        previousApp = NSWorkspace.shared.frontmostApplication
+        previousKeyWindow = NSApp.keyWindow
+        if let responder = previousKeyWindow?.firstResponder {
+            // Restore the editable field editor, not just the NSTextField
+            // that SwiftUI places in the responder chain.
+            previousFirstResponder = (responder as? NSTextField)?.currentEditor() ?? responder
+        } else {
+            previousFirstResponder = nil
+        }
+    }
+
     /// Ordering a borderless panel in front must not displace the text field
     /// the user was typing in, including the onboarding Dictate practice field.
     private func restoreKeyboardFocusIfNeeded() {
@@ -162,16 +412,16 @@ final class VoiceCaptureWindows {
     }
 
     func hideStatus() {
+        visibilityGeneration &+= 1
+        previousApp = nil
+        previousKeyWindow = nil
+        previousFirstResponder = nil
         #if DEBUG
         if !notchCancellables.isEmpty || NotchSurfaceController.shared.isVisible {
             hideNotchSurface()
             if status == nil { return }
         }
         #endif
-        visibilityGeneration &+= 1
-        previousApp = nil
-        previousKeyWindow = nil
-        previousFirstResponder = nil
 
         guard let panel = status, panel.isVisible else {
             status?.orderOut(nil)
@@ -257,36 +507,31 @@ final class VoiceCaptureWindows {
         )
 
         let capture = self.capture
-        let primaryAction: (@MainActor () -> Void)? = if capture.isConfirmingCancel {
-            { capture.confirmDiscard() }
-        } else {
-            switch capture.phase {
-            case .copiedFallback where capture.fallbackNeedsCopy:
-                { capture.copyPendingClipboardTranscript() }
-            case .copiedFallback where VoiceFallbackPresentation.showsAccessibilityAction(
-                reason: capture.lastFallbackReason,
-                hasAccessibilityAccess: capture.hasAccessibilityAccess
-            ):
-                if capture.accessibilitySetupGuidance {
-                    { capture.openAccessibilitySettings() }
-                } else {
-                    { capture.requestAccessibilityForInsertion() }
-                }
-            case .issue(.permission):
-                { capture.openMicrophoneSettings() }
-            case .issue(.microphone), .issue(.modelUnavailable), .issue(.modelTimeout),
-                 .issue(.lowDiskSpace), .issue(.transcription), .issue(.persistence):
-                { capture.recover() }
-            default:
-                nil
-            }
-        }
+        let showsConfirmation = VoiceHUDPresentation.showsConfirmation(
+            phase: capture.phase,
+            isConfirmingCancel: capture.isConfirmingCancel
+        )
+        let resolvedAction = VoiceHUDPresentation.primaryAction(
+            phase: capture.phase,
+            showsConfirmation: showsConfirmation,
+            lastFallbackReason: capture.lastFallbackReason,
+            hasAccessibilityAccess: capture.hasAccessibilityAccess,
+            fallbackNeedsCopy: capture.fallbackNeedsCopy,
+            accessibilitySetupGuidance: capture.accessibilitySetupGuidance,
+            canRetryAudio: capture.canRetryAudio
+        )
 
         let onTapBody: (@MainActor () -> Void)?
-        if capture.phase == .ready {
-            onTapBody = { capture.activate() }
+        let primaryAction: (@MainActor () -> Void)?
+        if let resolvedAction, resolvedAction.kind == .open {
+            onTapBody = { VoiceHUDPresentation.perform(resolvedAction.kind, on: capture) }
+            primaryAction = nil
+        } else if let resolvedAction {
+            onTapBody = nil
+            primaryAction = { VoiceHUDPresentation.perform(resolvedAction.kind, on: capture) }
         } else {
             onTapBody = nil
+            primaryAction = nil
         }
         let actions = NotchSurfaceActions(
             onTapBody: onTapBody,
@@ -383,13 +628,10 @@ struct VoiceStatusView: View {
     private let outline = Capsule(style: .circular)
 
     private var showsConfirmation: Bool {
-        guard capture.isConfirmingCancel else { return false }
-        switch capture.phase {
-        case .listening, .finishing, .waitingForModel, .transcribing:
-            return true
-        default:
-            return false
-        }
+        VoiceHUDPresentation.showsConfirmation(
+            phase: capture.phase,
+            isConfirmingCancel: capture.isConfirmingCancel
+        )
     }
 
     private var isDrawnActive: Bool {
@@ -578,28 +820,40 @@ struct VoiceStatusView: View {
                 ) {
                     capture.keepRecording()
                 }
-                action(
-                    "Discard ↵",
-                    accessibilityLabel: "Discard recording, press Return or Escape to confirm",
-                    foreground: palette.destructiveText(for: scheme),
-                    restingFill: palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.14 : 0.08),
-                    hoverFill: palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.22 : 0.14)
+                if let discard = VoiceHUDPresentation.primaryAction(
+                    phase: capture.phase,
+                    showsConfirmation: true,
+                    lastFallbackReason: capture.lastFallbackReason,
+                    hasAccessibilityAccess: capture.hasAccessibilityAccess,
+                    fallbackNeedsCopy: capture.fallbackNeedsCopy,
+                    accessibilitySetupGuidance: capture.accessibilitySetupGuidance,
+                    canRetryAudio: capture.canRetryAudio
                 ) {
-                    capture.confirmDiscard()
+                    action(
+                        discard.title,
+                        accessibilityLabel: discard.accessibilityLabel,
+                        foreground: palette.destructiveText(for: scheme),
+                        restingFill: palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.14 : 0.08),
+                        hoverFill: palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.22 : 0.14)
+                    ) {
+                        VoiceHUDPresentation.perform(discard.kind, on: capture)
+                    }
                 }
             }
             .transition(actionSlotTransition)
         } else {
             switch capture.phase {
             case .ready:
-                action(
-                    "Open",
-                    accessibilityLabel: "Open Captured Thought in Scratchpad",
-                    isProminent: true
-                ) {
-                    capture.activate()
+                if let primary = resolvedPrimaryAction {
+                    action(
+                        primary.title,
+                        accessibilityLabel: primary.accessibilityLabel,
+                        isProminent: primary.isProminent
+                    ) {
+                        VoiceHUDPresentation.perform(primary.kind, on: capture)
+                    }
+                    .transition(actionSlotTransition)
                 }
-                .transition(actionSlotTransition)
                 action("Dismiss", icon: "xmark") { capture.cancel() }
                     .id("voice-hud-close")
             case .listening:
@@ -637,32 +891,18 @@ struct VoiceStatusView: View {
                 action("Cancel recording", icon: "xmark") { capture.requestCancel(fromEscape: false) }
                     .id("voice-hud-close")
             case .issue(let issue):
-                if issue == .secureInputBlocked {
-                    action("Dismiss", icon: "xmark") { capture.cancel() }
-                        .id("voice-hud-close")
-                } else {
-                    if issue == .permission {
-                        action("Settings", accessibilityLabel: "Open Microphone Settings", isProminent: true) {
-                            capture.openMicrophoneSettings()
-                        }
-                        .transition(actionSlotTransition)
-                    } else if capture.canRetryAudio {
-                        action("Retry", accessibilityLabel: "Retry transcription", isProminent: true) {
-                            capture.recover()
-                        }
-                        .transition(actionSlotTransition)
-                    } else if issue == .persistence {
-                        action("Retry save", accessibilityLabel: "Retry saving thought", isProminent: true) {
-                            capture.recover()
-                        }
-                        .transition(actionSlotTransition)
-                    } else {
-                        action("Try again", isProminent: true) { capture.recover() }
-                            .transition(actionSlotTransition)
+                if let primary = resolvedPrimaryAction {
+                    action(
+                        primary.title,
+                        accessibilityLabel: primary.accessibilityLabel,
+                        isProminent: primary.isProminent
+                    ) {
+                        VoiceHUDPresentation.perform(primary.kind, on: capture)
                     }
-                    action(issue == .persistence ? "Discard capture" : "Dismiss", icon: "xmark") { capture.cancel() }
-                        .id("voice-hud-close")
+                    .transition(actionSlotTransition)
                 }
+                action(issue == .persistence ? "Discard capture" : "Dismiss", icon: "xmark") { capture.cancel() }
+                    .id("voice-hud-close")
             case .checking, .starting, .finishing, .waitingForModel, .transcribing:
                 action("Cancel recording", icon: "xmark") { capture.requestCancel(fromEscape: false) }
                     .id("voice-hud-close")
@@ -671,32 +911,24 @@ struct VoiceStatusView: View {
                     .id("voice-hud-close")
             case .copiedFallback:
                 if capture.fallbackNeedsCopy {
-                    action("Copy", isProminent: true) { capture.copyPendingClipboardTranscript() }
-                        .transition(actionSlotTransition)
-                }
-                if VoiceFallbackPresentation.showsAccessibilityAction(
-                    reason: capture.lastFallbackReason,
-                    hasAccessibilityAccess: capture.hasAccessibilityAccess
-                ) {
-                    if capture.accessibilitySetupGuidance {
-                        action(
-                            "Settings…",
-                            accessibilityLabel: "Open Accessibility Settings for Rasc",
-                            isProminent: !capture.fallbackNeedsCopy
-                        ) {
-                            capture.openAccessibilitySettings()
-                        }
-                        .transition(actionSlotTransition)
-                    } else {
-                        action(
-                            "Allow…",
-                            accessibilityLabel: "Grant Accessibility access to Rasc",
-                            isProminent: !capture.fallbackNeedsCopy
-                        ) {
-                            capture.requestAccessibilityForInsertion()
-                        }
-                        .transition(actionSlotTransition)
+                    action("Copy", isProminent: true) {
+                        VoiceHUDPresentation.perform(.copyClipboard, on: capture)
                     }
+                    .transition(actionSlotTransition)
+                }
+                if let a11yAction = VoiceHUDPresentation.accessibilityFallbackAction(
+                    lastFallbackReason: capture.lastFallbackReason,
+                    hasAccessibilityAccess: capture.hasAccessibilityAccess,
+                    accessibilitySetupGuidance: capture.accessibilitySetupGuidance
+                ) {
+                    action(
+                        a11yAction.title,
+                        accessibilityLabel: a11yAction.accessibilityLabel,
+                        isProminent: !capture.fallbackNeedsCopy
+                    ) {
+                        VoiceHUDPresentation.perform(a11yAction.kind, on: capture)
+                    }
+                    .transition(actionSlotTransition)
                 }
                 action("Dismiss", icon: "xmark") { capture.cancel() }
                     .id("voice-hud-close")
@@ -706,66 +938,31 @@ struct VoiceStatusView: View {
         }
     }
 
+    private var resolvedPrimaryAction: VoiceHUDPresentation.PrimaryAction? {
+        VoiceHUDPresentation.primaryAction(
+            phase: capture.phase,
+            showsConfirmation: showsConfirmation,
+            lastFallbackReason: capture.lastFallbackReason,
+            hasAccessibilityAccess: capture.hasAccessibilityAccess,
+            fallbackNeedsCopy: capture.fallbackNeedsCopy,
+            accessibilitySetupGuidance: capture.accessibilitySetupGuidance,
+            canRetryAudio: capture.canRetryAudio
+        )
+    }
+
     private var title: String {
-        if showsConfirmation {
-            return "Discard \(formattedDuration(capture.confirmCancelDurationSeconds))?"
-        }
-        let reachedLimit = capture.interruptionReason == .timeLimit
-        switch capture.phase {
-        case .checking where capture.awaitingMicrophonePermission:
-            return "Allow microphone access"
-        case .idle, .checking, .starting:
-            return "Getting ready…"
-        case .listening:
-            return capture.activeIntent == .dictate ? "Dictating" : "Listening"
-        case .finishing:
-            return "Finishing…"
-        case .waitingForModel:
-            return "Preparing speech…"
-        case .transcribing:
-            return "Transcribing…"
-        case .stopping:
-            return "Cancelling…"
-        case .ready:
-            return reachedLimit ? "Saved (5 min limit)" : "Thought saved"
-        case .copied:
-            return reachedLimit ? "Copied (5 min limit)" : "Copied"
-        case .inserted, .insertedAndCopied:
-            if reachedLimit {
-                return "Inserted (5 min limit)"
-            }
-            return capture.phase == .inserted ? "Inserted" : "Inserted & copied"
-        case .copiedFallback:
-            if capture.fallbackNeedsCopy { return "Text ready — Copy" }
-            return VoiceFallbackPresentation.fallbackTitle(
-                reason: capture.lastFallbackReason,
-                hasAccessibilityAccess: capture.hasAccessibilityAccess,
-                reachedLimit: reachedLimit,
-                needsManualGrant: capture.accessibilitySetupGuidance
-            )
-        case .saving:
-            return "Saving thought…"
-        case .opening:
-            return "Opening Scratchpad…"
-        case .issue(.permission), .issue(.microphone):
-            return capture.phase == .issue(.permission) ? "Microphone access needed" : "Microphone unavailable"
-        case .issue(.noSpeech):
-            return "No speech heard"
-        case .issue(.modelUnavailable):
-            return "Speech model unavailable"
-        case .issue(.modelTimeout):
-            return "Speech is taking too long"
-        case .issue(.lowDiskSpace):
-            return "Free up disk space"
-        case .issue(.transcription):
-            return "Couldn’t transcribe"
-        case .issue(.persistence):
-            return "Couldn’t save thought"
-        case .issue(.blocked):
-            return "Close the open dialog"
-        case .issue(.secureInputBlocked):
-            return "Secure field active"
-        }
+        VoiceHUDPresentation.title(
+            phase: capture.phase,
+            intent: capture.activeIntent,
+            showsConfirmation: showsConfirmation,
+            confirmCancelDurationSeconds: capture.confirmCancelDurationSeconds,
+            interruptionReason: capture.interruptionReason,
+            lastFallbackReason: capture.lastFallbackReason,
+            hasAccessibilityAccess: capture.hasAccessibilityAccess,
+            fallbackNeedsCopy: capture.fallbackNeedsCopy,
+            accessibilitySetupGuidance: capture.accessibilitySetupGuidance,
+            awaitingMicrophonePermission: capture.awaitingMicrophonePermission
+        )
     }
 
     private var icon: String {
@@ -795,8 +992,7 @@ struct VoiceStatusView: View {
     }
 
     private func formattedDuration(_ seconds: Int) -> String {
-        let clamped = max(0, seconds)
-        return "\(clamped / 60):\(String(format: "%02d", clamped % 60))"
+        VoiceHUDPresentation.formattedDuration(seconds)
     }
 
     private func action(
