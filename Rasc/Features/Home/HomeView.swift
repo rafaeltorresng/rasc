@@ -623,6 +623,7 @@ struct HomeView: View {
                 HomeNoteCardView(
                     note: note,
                     meetingInfo: session.meetingInfo[note.id],
+                    transcriptSnippet: session.transcriptSnippets[note.id],
                     isSelected: showSelectionIndicators ? multiSelected : keyboardFocused,
                     isKeyboardFocused: keyboardFocused,
                     isSelectionMode: session.isSelectionMode,
@@ -659,6 +660,7 @@ struct HomeView: View {
                 HomeNoteRowView(
                     note: note,
                     meetingInfo: session.meetingInfo[note.id],
+                    transcriptSnippet: session.transcriptSnippets[note.id],
                     isSelected: showSelectionIndicators ? multiSelected : keyboardFocused,
                     isKeyboardFocused: keyboardFocused,
                     isSelectionMode: session.isSelectionMode,
@@ -907,6 +909,7 @@ struct ThoughtSearchField: View {
 private struct HomeNoteRowView: View {
     let note: Note
     var meetingInfo: MeetingRowInfo?
+    var transcriptSnippet: String?
     let isSelected: Bool
     var isKeyboardFocused: Bool = false
     var isSelectionMode: Bool = false
@@ -940,6 +943,7 @@ private struct HomeNoteRowView: View {
 
     private var rowExcerpt: String? {
         let isBrowsing = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if !isBrowsing, let transcriptSnippet { return transcriptSnippet }
         return HomeMeetingPresentation.excerpt(
             for: note,
             info: meetingInfo,
@@ -1446,6 +1450,7 @@ private struct HomeViewModeToggle: View {
 private struct HomeNoteCardView: View {
     let note: Note
     var meetingInfo: MeetingRowInfo?
+    var transcriptSnippet: String?
     let isSelected: Bool
     var isKeyboardFocused: Bool = false
     var isSelectionMode: Bool = false
@@ -1480,6 +1485,7 @@ private struct HomeNoteCardView: View {
 
     private var cardExcerpt: String? {
         let isBrowsing = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if !isBrowsing, let transcriptSnippet { return transcriptSnippet }
         return HomeMeetingPresentation.excerpt(
             for: note,
             info: meetingInfo,

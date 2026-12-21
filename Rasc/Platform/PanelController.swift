@@ -183,6 +183,9 @@ final class PanelController: NSObject, NSWindowDelegate {
             .environment(\.meetingRowInfoLoader) { [repository = self.repository] ids in
                 (try? await repository.fetchMeetingRowInfo(noteIDs: ids)) ?? [:]
             }
+            .environment(\.meetingSnippetLoader) { [repository = self.repository] ids, query in
+                (try? await repository.searchMeetingSnippets(for: ids, matching: query)) ?? [:]
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
 

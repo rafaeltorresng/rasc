@@ -662,7 +662,8 @@ public actor NoteRepository {
         }
     }
 
-    /// Returns the best matching transcript excerpt per meeting note for `query`.
+    /// Returns the best matching transcript excerpt per meeting note for `query`,
+    /// omitting notes whose own text already matches it.
     /// Intended for batch enrichment of search results without N+1 queries.
     public func searchMeetingSnippets(for noteIDs: [UUID], matching query: String) throws -> [UUID: String] {
         guard !noteIDs.isEmpty else { return [:] }
@@ -681,6 +682,7 @@ public actor NoteRepository {
                 let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ",")
                 var arguments: [any DatabaseValueConvertible] = [pattern]
                 arguments.append(contentsOf: chunk)
+                arguments.append(pattern)
                 let rows = try Row.fetchAll(
                     database,
                     sql: """
@@ -691,6 +693,7 @@ public actor NoteRepository {
                         WHERE meeting_segments_fts MATCH ?
                           AND notes.deleted_at IS NULL
                           AND ms.note_id IN (\(placeholders))
+                          AND notes.rowid NOT IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)
                         ORDER BY bm25(meeting_segments_fts) ASC, ms.start_ms ASC, ms.id ASC
                         """,
                     arguments: StatementArguments(arguments)

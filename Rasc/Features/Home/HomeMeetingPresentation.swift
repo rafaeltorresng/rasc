@@ -44,4 +44,5 @@ enum HomeMeetingPresentation {
 extension EnvironmentValues {
     /// Loads meeting row data for the Scratchpad's Quick Search, which has no repository of its own.
     @Entry var meetingRowInfoLoader: @Sendable ([UUID]) async -> [UUID: MeetingRowInfo] = { _ in [:] }
+    @Entry var meetingSnippetLoader: @Sendable ([UUID], String) async -> [UUID: String] = { _, _ in [:] }
 }

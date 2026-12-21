@@ -481,6 +481,28 @@ struct MeetingPersistenceTests {
         #expect(try await repository.fetchMeetingRowInfo(noteIDs: []).isEmpty)
     }
 
+    @Test
+    func transcriptSnippetsAreOmittedWhenTheNoteTextAlreadyMatches() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let repository = try NoteRepository(databaseURL: fixture.databaseURL)
+        defer { try? repository.closeForTesting() }
+
+        let (typed, _) = try await repository.createMeetingNote(initialText: "Budget review")
+        let (spoken, _) = try await repository.createMeetingNote()
+        for id in [typed.id, spoken.id] {
+            _ = try await repository.appendMeetingSegment(
+                noteID: id, track: .others, startMs: 1_000, endMs: 2_000, text: "The budget is approved"
+            )
+        }
+
+        let snippets = try await repository.searchMeetingSnippets(for: [typed.id, spoken.id], matching: "budg")
+        #expect(snippets == [spoken.id: "Others 00:01 — The budget is approved"])
+        // A match that exists only in the transcript of a meeting with typed notes is still shown.
+        let other = try await repository.searchMeetingSnippets(for: [typed.id], matching: "approved")
+        #expect(other[typed.id] != nil)
+    }
+
     private struct Fixture {
         let root: URL
         let databaseURL: URL

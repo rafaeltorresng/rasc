@@ -64,6 +64,13 @@ struct HistorySearchView: View {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.meetingRowInfoLoader) private var loadMeetingInfo
     @State private var meetingInfo: [UUID: MeetingRowInfo] = [:]
+    @Environment(\.meetingSnippetLoader) private var loadTranscriptSnippets
+    @State private var transcriptSnippets: [UUID: String] = [:]
+
+    private struct MeetingLoadKey: Equatable {
+        let query: String
+        let results: [Note]
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -81,11 +88,14 @@ struct HistorySearchView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .task(id: session.searchResults) {
+        .task(id: MeetingLoadKey(query: session.searchQuery, results: session.searchResults)) {
+            let query = session.searchQuery
             let ids = session.searchResults.filter { $0.origin == .meeting }.map(\.id)
             let loaded = ids.isEmpty ? [:] : await loadMeetingInfo(ids)
-            guard !Task.isCancelled else { return }
+            let snippets = ids.isEmpty ? [:] : await loadTranscriptSnippets(ids, query)
+            guard !Task.isCancelled, session.searchQuery == query else { return }
             meetingInfo = loaded
+            transcriptSnippets = snippets
         }
         .onExitCommand {
             session.closeSearch()
@@ -278,7 +288,8 @@ struct HistorySearchView: View {
     }
 
     private func excerpt(for note: Note) -> String? {
-        HomeMeetingPresentation.excerpt(
+        if !session.searchQuery.isEmpty, let snippet = transcriptSnippets[note.id] { return snippet }
+        return HomeMeetingPresentation.excerpt(
             for: note,
             info: meetingInfo[note.id],
             otherwise: note.retrievalSnippet(matching: session.searchQuery)
