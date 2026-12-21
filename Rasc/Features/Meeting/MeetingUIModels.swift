@@ -323,6 +323,12 @@ enum MeetingHeaderFormatting {
     }
 }
 
+/// A capture source that could not be restarted after a device change.
+enum MeetingCaptureWarning: Equatable, Sendable {
+    case microphoneLost
+    case systemAudioLost
+}
+
 /// Contract that W1–W3's live `MeetingSession` will conform to when swapped into `AppDelegate`.
 ///
 /// Swap point:
@@ -341,12 +347,17 @@ protocol MeetingSessionControlling: AnyObject {
     var showsSilentOthersWarning: Bool { get }
     var remainingWarningMinutes: Int? { get }
     var activeNoteID: UUID? { get }
+    var captureWarning: MeetingCaptureWarning? { get }
 
     func requestStart()
     func confirmFirstRunConsent()
     func cancelFirstRunConsent()
     func refreshPermissions()
     func stop()
+}
+
+extension MeetingSessionControlling {
+    var captureWarning: MeetingCaptureWarning? { nil }
 }
 
 /// Documentation stub for the optional global shortcut in Settings → Voice.
