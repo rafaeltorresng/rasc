@@ -16,6 +16,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     case refine
     case voiceCapture
     case dictate
+    case startMeetingNotes
+    case stopMeetingNotes
     case keyboardShortcuts
     case settings
 
@@ -51,6 +53,10 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Voice to Scratchpad"
         case .dictate:
             "Dictate"
+        case .startMeetingNotes:
+            MeetingCopy.startCommand
+        case .stopMeetingNotes:
+            MeetingCopy.stopCommand
         case .keyboardShortcuts:
             "Keyboard Shortcuts"
         case .settings:
@@ -88,6 +94,10 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "mic"
         case .dictate:
             "waveform"
+        case .startMeetingNotes:
+            "waveform.and.mic"
+        case .stopMeetingNotes:
+            "stop.fill"
         case .keyboardShortcuts:
             "keyboard"
         case .settings:
@@ -103,7 +113,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             ""
         case .copyNote:
             ""
-        case .shareNote, .exportThought, .exportThoughts, .voiceCapture, .dictate, .showOlderThanAWeek:
+        case .shareNote, .exportThought, .exportThoughts, .voiceCapture, .dictate, .startMeetingNotes, .stopMeetingNotes, .showOlderThanAWeek:
             ""
         case .discardNote:
             ""
@@ -177,6 +187,10 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Record a thought directly into Scratchpad"
         case .dictate:
             "Dictate into the active app or clipboard without opening Rasc"
+        case .startMeetingNotes:
+            "Start transcribing this meeting locally on this Mac"
+        case .stopMeetingNotes:
+            "Stop Meeting Notes and save the transcript"
         case .keyboardShortcuts:
             "Opens keyboard shortcut settings"
         case .settings:
@@ -189,7 +203,9 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         hasPersistableContent: Bool,
         canPerformCompletion: Bool,
         includesVoiceCapture: Bool = false,
-        includesShowOlderThanAWeek: Bool = false
+        includesShowOlderThanAWeek: Bool = false,
+        includesStartMeetingNotes: Bool = false,
+        includesStopMeetingNotes: Bool = false
     ) -> [PaletteCommand] {
         var commands: [PaletteCommand] = []
 
@@ -223,6 +239,11 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         ])
         if includesVoiceCapture, let index = commands.firstIndex(of: .newScratch) {
             commands.insert(contentsOf: [.voiceCapture, .dictate], at: index + 1)
+        }
+        if includesStopMeetingNotes, let index = commands.firstIndex(of: .newScratch) {
+            commands.insert(.stopMeetingNotes, at: index + 1)
+        } else if includesStartMeetingNotes, let index = commands.firstIndex(of: .newScratch) {
+            commands.insert(.startMeetingNotes, at: index + 1)
         }
         return commands
     }
