@@ -417,6 +417,19 @@ struct MeetingPersistenceTests {
     }
 
     @Test
+    func undoingADiscardDuringAMeetingRestoresItsEndTime() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let repository = try NoteRepository(databaseURL: fixture.databaseURL)
+        let start = Date(timeIntervalSince1970: 1_750_000_000)
+        let (note, _) = try await repository.createMeetingNote(startedAt: start)
+        let receipt = try #require(try await repository.delete(id: note.id))
+        #expect(try await repository.finalizeMeeting(noteID: note.id, endedAt: start.addingTimeInterval(90)) == nil)
+        _ = try await repository.restoreDiscard(receipt)
+        #expect(try await repository.fetchMeeting(noteID: note.id)?.duration == 90)
+    }
+
+    @Test
     func unkeptMeetingsAppearInOlderThanAWeekAndStayOutOfDictationHistory() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }

@@ -36,6 +36,7 @@ private final class FakeMeetingAudioCapture: MeetingAudioCapturing, @unchecked S
         set { state.withLock { $0.onEvent = newValue } }
     }
 
+    var pendingChunkCount: Int { state.withLock { $0.pendingChunks.count } }
     var startCount: Int { state.withLock { $0.startCount } }
     var stopCount: Int { state.withLock { $0.stopCount } }
 
@@ -534,11 +535,11 @@ struct MeetingSessionIntegrationTests {
         )
     }
 
-    private func speech(_ track: MeetingAudioTrack) -> MeetingAudioChunk {
+    private func speech(_ track: MeetingAudioTrack, hostTimeNs: UInt64 = 0) -> MeetingAudioChunk {
         MeetingAudioChunk(
             track: track,
             samples: toneSamples(durationMs: 1_200) + silenceSamples(durationMs: 900),
-            startHostTimeNs: 0,
+            startHostTimeNs: hostTimeNs,
             sampleRate: 16_000
         )
     }
@@ -675,12 +676,20 @@ struct MeetingSessionIntegrationTests {
 
         capture.emit(.warning(code: "mic_restart_failed"))
         #expect(await waitUntil { session.captureWarning == .microphoneLost })
+        // Audio from before the failure is still in the buffer; only new audio proves recovery.
         capture.enqueue(speech(.you))
+        capture.enqueue(speech(.you, hostTimeNs: MeetingHostTimeClock.nowNs()))
         #expect(await waitUntil { session.captureWarning == nil })
 
         capture.emit(.warning(code: "system_tap_restart_failed"))
         #expect(await waitUntil { session.captureWarning == .systemAudioLost })
         capture.enqueue(speech(.others))
+        #expect(await waitUntil { capture.pendingChunkCount == 0 })
+        // Cycles are serialized, so taking a second chunk means the first was handled.
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { capture.pendingChunkCount == 0 })
+        #expect(session.captureWarning == .systemAudioLost)
+        capture.enqueue(speech(.others, hostTimeNs: MeetingHostTimeClock.nowNs()))
         #expect(await waitUntil { session.captureWarning == nil })
         _ = await session.stopAndWait()
     }

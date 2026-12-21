@@ -1027,20 +1027,14 @@ public actor NoteRepository {
     }
 
     /// Sets `ended_at` for an active meeting note, clamping to `startedAt` so duration
-    /// is never negative. Returns `nil` as a no-op if the note is missing or was
-    /// discarded while recording, rather than treating discard as a save failure.
+    /// is never negative. A note discarded while recording also gets its end time, so Undo
+    /// restores a complete meeting. Returns `nil` when the note is missing or discarded.
     @discardableResult
     public func finalizeMeeting(noteID: UUID, endedAt: Date) throws -> MeetingRecord? {
         try database.write { database in
             guard let meeting = try MeetingRecord.fetchOne(
                 database,
-                sql: """
-                    SELECT meetings.*
-                    FROM meetings
-                    JOIN notes ON notes.id = meetings.note_id
-                    WHERE meetings.note_id = ?
-                      AND notes.deleted_at IS NULL
-                    """,
+                sql: "SELECT * FROM meetings WHERE note_id = ?",
                 arguments: [noteID]
             ) else {
                 return nil
@@ -1050,6 +1044,12 @@ public actor NoteRepository {
                 sql: "UPDATE meetings SET ended_at = ? WHERE note_id = ?",
                 arguments: [safeEndedAt, noteID]
             )
+            let isDiscarded = try Bool.fetchOne(
+                database,
+                sql: "SELECT deleted_at IS NOT NULL FROM notes WHERE id = ?",
+                arguments: [noteID]
+            ) ?? true
+            if isDiscarded { return nil }
             return MeetingRecord(noteID: meeting.noteID, startedAt: meeting.startedAt, endedAt: safeEndedAt)
         }
     }

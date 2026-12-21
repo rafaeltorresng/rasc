@@ -10,9 +10,9 @@ Dictate and Voice to Scratchpad use it only when the user picks **Settings → V
 - **Voice is ink.** A tapered ribbon with a faint echo moves with the voice, lies still in silence, and is drawn as two lines, You and Others, in a meeting. Confirmation, warning, cancel and stop are drawn glyphs from the same hand (`RascInk.swift`).
 - **Black in the notch, paper elsewhere.** The notch form is opaque black with white ink. The capsule form uses the theme's paper and ink. No copper, which stays with Keep and Kept.
 - **Centered on the camera.** Both wings always share one width.
-- **No clock before the microphone.** While the microphone opens the surface says so; the elapsed time appears only when recording starts.
+- **No clock before the microphone.** While the microphone opens the surface shows a preparing mark; the elapsed time appears only when recording starts.
 - **Never steals focus.** A non-activating `NSPanel` that cannot become key or main.
-- **Click-through.** The window ignores the mouse when a state has nothing to click.
+- **Click-through.** The window ignores the mouse when a state has nothing to click, and takes it whenever a button is drawn.
 - **Secure Input.** Live words are never shown while `IsSecureEventInputEnabled()` is true.
 - **Accessibility.** VoiceOver labels and values on every state and control. Reduce Motion replaces morphs with a 0.12 s fade and keeps the ink still, with its density following the voice. Increase Contrast adds a neutral border.
 - **Quiet updates.** Levels are quantized to `0.05` and an unchanged state is skipped.
@@ -21,10 +21,10 @@ Dictate and Voice to Scratchpad use it only when the user picks **Settings → V
 
 | State | Collapsed | Below the notch |
 |---|---|---|
-| `preparing` | Preparing mark, status label | none |
+| `preparing` | Preparing mark | Status and Cancel on hover |
 | `listening` | Ink line, elapsed time | Live words, newest four emphasized; Finish and Cancel on hover |
-| `transcribing` | Settling ink, status label | none |
-| `confirmation` | Drawn check, label | none |
+| `transcribing` | Settling ink, status label | Status and Cancel on hover |
+| `confirmation` | Drawn check, label | Dismiss and Open on hover, when there is a thought to open |
 | `error` | none | Message with up to two actions, such as Discard and Keep |
 | `meetingCompact` | You and Others ink lines, elapsed time | On hover: last line, open note, Stop, or the active warning |
 

@@ -46,7 +46,7 @@ enum NotchSurfaceHitTesting {
         displayState: NotchSurfaceDisplayState,
         actions: NotchSurfaceActions
     ) -> Bool {
-        displayState.isIdle || !actions.hasInteractiveAction
+        !displayState.isInteractive(with: actions)
     }
 }
 
@@ -156,11 +156,11 @@ final class NotchSurfaceController {
             warningText: meetingHoverContext?.warningText
         )
         var layoutKind = displayState.layoutKind
-        if isHovered, case .listening = displayState, rawActions.onPrimaryAction != nil {
+        if isHovered, displayState.hasHoverControls(with: rawActions) {
             layoutKind = .listeningControls
         }
         var actions = rawActions
-        if !rawDisplayState.opensOnHover {
+        if !rawDisplayState.opensOnHover(with: rawActions) {
             hoverTask?.cancel()
             isHovered = false
         } else {

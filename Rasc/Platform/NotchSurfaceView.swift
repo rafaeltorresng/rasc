@@ -117,13 +117,14 @@ struct NotchSurfaceView: View {
 
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
-                leading(state)
+                // The stacks hold each wing's width even when it has nothing to show.
+                ZStack { leading(state) }
                     .frame(width: layout.leftWingWidth, height: layout.notchBandHeight)
                 // Physical camera housing: nothing is drawn or clickable here.
                 Color.clear
                     .frame(width: layout.notchGapWidth, height: layout.notchBandHeight)
                     .accessibilityHidden(true)
-                trailing(state)
+                ZStack { trailing(state) }
                     .frame(width: layout.rightWingWidth, height: layout.notchBandHeight)
             }
             if layout.isExpandedBelowNotch {
@@ -228,6 +229,10 @@ struct NotchSurfaceView: View {
             } else {
                 clock(NotchSurfaceDisplayState.formattedElapsed(elapsed), ink: inks.metadata)
             }
+        case .transcribing where model.layout.kind == .listeningControls,
+             .confirmation where model.layout.kind == .listeningControls:
+            // The label moves below the notch, next to the controls.
+            EmptyView()
         case let .transcribing(_, label):
             Text(NotchSurfaceDisplayState.wingLabel(label))
                 .font(.system(size: 12, weight: .medium))
@@ -307,6 +312,22 @@ struct NotchSurfaceView: View {
                     }
                     if let onFinish = model.actions.onPrimaryAction {
                         actionButton("Finish", isProminent: true, label: "Finish recording", action: onFinish)
+                    }
+                }
+            }
+        case let .preparing(label), let .transcribing(_, label), let .confirmation(label):
+            if kind == .listeningControls {
+                HStack(spacing: 8) {
+                    Text(label)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(inks.primary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let onDismiss = model.actions.onDismiss {
+                        iconButton(.cross, label: model.actions.onTapBody == nil ? "Cancel recording" : "Dismiss", action: onDismiss)
+                    }
+                    if let onOpen = model.actions.onTapBody {
+                        actionButton("Open", isProminent: true, label: "Open thought", action: onOpen)
                     }
                 }
             }

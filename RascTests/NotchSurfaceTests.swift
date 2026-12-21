@@ -441,6 +441,17 @@ struct NotchSurfaceStateTests {
         #expect(NotchSurfaceHitTesting.shouldIgnoreMouseEvents(displayState: listening, actions: dismissOnly))
         #expect(NotchSurfaceHitTesting.shouldIgnoreMouseEvents(displayState: .idle, actions: NotchSurfaceActions(onPrimaryAction: {})))
 
+        // Whatever draws a button must receive the click.
+        for state: NotchSurfaceDisplayState in [
+            .error(message: "Secure field", actionTitle: nil),
+            .preparing(statusLabel: "Getting ready…"),
+            .transcribing(elapsedSeconds: 3)
+        ] {
+            #expect(!NotchSurfaceHitTesting.shouldIgnoreMouseEvents(displayState: state, actions: dismissOnly))
+            #expect(NotchSurfaceHitTesting.shouldIgnoreMouseEvents(displayState: state, actions: .none))
+        }
+        #expect(NotchSurfaceHitTesting.shouldIgnoreMouseEvents(displayState: .confirmation(label: "Inserted"), actions: dismissOnly))
+
         let withPrimary = NotchSurfaceActions(onPrimaryAction: {})
         #expect(!NotchSurfaceHitTesting.shouldIgnoreMouseEvents(
             displayState: .error(message: "Accessibility needed — copied", actionTitle: "Allow…"),

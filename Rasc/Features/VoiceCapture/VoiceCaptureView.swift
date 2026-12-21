@@ -1,8 +1,6 @@
 import RascCore
 import AppKit
-#if DEBUG
 import Combine
-#endif
 import SwiftUI
 
 /// Presentation rules for insertion fallbacks. Kept pure so the honesty of the
@@ -290,7 +288,8 @@ final class VoiceCaptureWindows {
     private var notchCancellables = Set<AnyCancellable>()
 
     private var isStatusSurfaceVisible: Bool {
-        NotchSurfaceController.shared.isShowing(.voice) || status?.isVisible == true
+        // A notch session counts from its start: the surface itself appears on the next run-loop turn.
+        !notchCancellables.isEmpty || status?.isVisible == true
     }
 
     init(capture: VoiceCapture) {
@@ -528,8 +527,12 @@ final class VoiceCaptureWindows {
         }
         var actions = NotchSurfaceActions(onTapBody: onTapBody, onPrimaryAction: primaryAction)
         if showsConfirmation { actions.onSecondaryAction = { capture.keepRecording() } }
-        actions.onDismiss = {
-            if isSettled { capture.cancel() } else { capture.requestCancel(fromEscape: false) }
+        switch capture.phase {
+        case .saving, .opening: break // Too late to cancel.
+        default:
+            actions.onDismiss = {
+                if isSettled { capture.cancel() } else { capture.requestCancel(fromEscape: false) }
+            }
         }
         NotchSurfaceController.shared.update(displayState: state, actions: actions, owner: .voice)
     }

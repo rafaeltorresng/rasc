@@ -74,6 +74,7 @@ final class MeetingSession: MeetingSessionControlling {
     private(set) var remainingWarningMinutes: Int?
     private(set) var activeNoteID: UUID?
     private(set) var captureWarning: MeetingCaptureWarning?
+    private var captureWarningRaisedAtNs: UInt64 = 0
 
     /// Privacy-safe event counters (zero text or audio).
     private(set) var systemRateChangeCount: Int = 0
@@ -565,6 +566,8 @@ final class MeetingSession: MeetingSessionControlling {
 
         // A note discarded mid-meeting, or one with nothing in it, has no post-call.
         if let noteID, await discardIfEmpty(noteID: noteID) {
+            // Undo can still bring it back, so it needs its end time.
+            _ = try? await repository.finalizeMeeting(noteID: noteID, endedAt: nowProvider())
             if activeSessionToken == token {
                 transcriptLines = []
                 activeNoteID = nil
@@ -762,7 +765,9 @@ final class MeetingSession: MeetingSessionControlling {
         wasVoiceRecording = voiceRecording
         for chunk in chunks {
             let speaker: MeetingSpeaker = chunk.track == .you ? .you : .others
-            if (chunk.track == .you && captureWarning == .microphoneLost)
+            // Audio buffered before the source was lost must not clear the warning.
+            if chunk.startHostTimeNs > captureWarningRaisedAtNs,
+               (chunk.track == .you && captureWarning == .microphoneLost)
                 || (chunk.track == .others && captureWarning == .systemAudioLost) {
                 captureWarning = nil
             }
@@ -823,8 +828,10 @@ final class MeetingSession: MeetingSessionControlling {
             warningEventCount += 1
             if code == "mic_restart_failed" {
                 captureWarning = .microphoneLost
+                captureWarningRaisedAtNs = MeetingHostTimeClock.nowNs()
             } else if code == "system_tap_restart_failed" {
                 captureWarning = .systemAudioLost
+                captureWarningRaisedAtNs = MeetingHostTimeClock.nowNs()
             }
         }
     }

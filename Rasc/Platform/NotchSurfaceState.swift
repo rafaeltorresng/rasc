@@ -140,11 +140,27 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
     }
 
     /// States whose controls open when the pointer rests on the surface.
-    var opensOnHover: Bool {
+    func opensOnHover(with actions: NotchSurfaceActions) -> Bool {
+        if case .meetingCompact = self { return true }
+        return hasHoverControls(with: actions)
+    }
+
+    /// Voice states that offer Cancel, Finish, Dismiss or Open below the notch.
+    func hasHoverControls(with actions: NotchSurfaceActions) -> Bool {
         switch self {
-        case .listening, .meetingCompact: return true
+        case .listening: return actions.onPrimaryAction != nil
+        case .preparing, .transcribing: return actions.onDismiss != nil
+        case .confirmation: return actions.onTapBody != nil
         default: return false
         }
+    }
+
+    /// Whether anything drawn, now or on hover, can be clicked.
+    func isInteractive(with actions: NotchSurfaceActions) -> Bool {
+        guard !isIdle else { return false }
+        if actions.hasInteractiveAction || hasHoverControls(with: actions) { return true }
+        if case .error(_, _, nil) = self { return actions.onDismiss != nil }
+        return false
     }
 
     var isMeetingState: Bool {
