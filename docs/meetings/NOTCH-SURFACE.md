@@ -21,9 +21,9 @@ Dictate and Voice to Scratchpad use it only when the user picks **Settings → V
 
 | State | Collapsed | Below the notch |
 |---|---|---|
-| `preparing` | Preparing mark | Status and Cancel on hover |
-| `listening` | Ink line, elapsed time | Live words, newest four emphasized; Finish and Cancel on hover |
-| `transcribing` | Settling ink, status label | Status and Cancel on hover |
+| `preparing` | Preparing mark | Cancel on hover, with the status in the notch |
+| `listening` | Ink line, elapsed time | Live words, newest four emphasized; Finish and Cancel on hover, beside the words |
+| `transcribing` | Settling ink, status label | Cancel on hover |
 | `confirmation` | Drawn check, label | Dismiss and Open on hover, when there is a thought to open |
 | `error` | none | Message with up to two actions, such as Discard and Keep |
 | `meetingCompact` | The Rasc mark and one ink line, or an alert mark when a source is missing. A click anywhere opens the live transcript | On hover: You and Others, elapsed time, last line or the active warning, Open, Stop |
@@ -44,7 +44,7 @@ Minimal style leaves out the live words. Pointing at the surface still opens its
 
 ## Motion
 
-One spring (`0.25s`, bounce `0.14`) moves the silhouette. What leaves disappears at once and what arrives fades in, so two labels never overlap. The window covers both shapes during a morph and shrinks to the new one after `0.42s`. Hover opens after `0.10s` and closes after `0.22s`.
+One spring (`0.25s`, no bounce) moves the silhouette, laid out again on every frame so it stays centered. What leaves fades in `0.06s` and what arrives follows it, so two labels never overlap. What stays (the mark, the clock, the words) does not move or wrap again: resting the pointer only adds room for the controls. In the capsule form they join the same row; in the notch they sit below the camera. The clock is measured with zeros, so a tick never changes the width. Under Reduce Motion the size changes at once and content fades. The window covers both shapes during a morph and shrinks to the new one after `0.42s`. Hover opens after `0.10s` and closes after `0.22s`.
 
 ## Window level
 

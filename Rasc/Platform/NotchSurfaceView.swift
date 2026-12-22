@@ -52,6 +52,35 @@ struct NotchSilhouetteShape: Shape {
     }
 }
 
+/// The outline of the surface on one frame of its motion.
+private struct SurfaceFrame {
+    var width: CGFloat
+    var height: CGFloat
+    var corner: CGFloat
+    var ear: CGFloat
+    var inset: CGFloat
+}
+
+/// Lays the surface out again on every animation frame. Animating a plain `.frame` moves the size but not
+/// the position, so a centered surface would jump to one side and grow from there.
+private struct MorphingSurface<Content: View>: View, Animatable {
+    var frame: SurfaceFrame
+    @ViewBuilder let content: (SurfaceFrame) -> Content
+
+    nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>> {
+        get { .init(.init(frame.width, frame.height), .init(frame.corner, .init(frame.ear, frame.inset))) }
+        set {
+            frame.width = newValue.first.first
+            frame.height = newValue.first.second
+            frame.corner = newValue.second.first
+            frame.ear = newValue.second.second.first
+            frame.inset = newValue.second.second.second
+        }
+    }
+
+    var body: some View { content(frame) }
+}
+
 /// Shared surface rendered inside `NotchSurfacePanel`: black continuing the camera housing on a notched
 /// display, a paper capsule under the menu bar elsewhere. Voice is always drawn as a line of ink.
 struct NotchSurfaceView: View {
@@ -65,8 +94,8 @@ struct NotchSurfaceView: View {
         let primary, secondary, metadata, ghost, control, controlHover, prominent, prominentLabel: Color
     }
 
-    /// What leaves goes at once and what arrives fades in, so two labels never overlap.
-    private static let swap = AnyTransition.asymmetric(insertion: .opacity, removal: .identity)
+    private static let swap = NotchSurfaceMotion.swap
+    private let metrics = NotchSurfaceMetrics.standard
 
     private var isNotch: Bool { model.layout.mode == .notch }
 
@@ -87,20 +116,15 @@ struct NotchSurfaceView: View {
 
         Group {
             if !state.isIdle {
-                Group {
-                    if isNotch {
-                        notchBody(state: state, layout: layout)
-                    } else {
-                        capsuleBody(state: state, layout: layout)
-                    }
-                }
+                surface(state: state, layout: layout)
                 .onHover { model.actions.onHoverChanged?($0) }
                 .onTapGesture {
                     // Anywhere on a running meeting opens it, not just the mark.
                     if state.isMeetingState { model.actions.onTapBody?() }
                 }
-                .animation(motion, value: layout)
+                .animation(reduceMotion ? nil : motion, value: layout)
                 .animation(motion, value: model.isPresented)
+                .animation(motion, value: contentKey)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(state.accessibilityLabel)
                 .accessibilityValue(state.accessibilityValue(
@@ -111,102 +135,101 @@ struct NotchSurfaceView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    // MARK: - Notch
-
-    private func notchBody(state: NotchSurfaceDisplayState, layout: NotchSurfaceLayout) -> some View {
-        let isOpen = model.isPresented
-        let size = isOpen ? layout.panelRect.size : NotchSurfaceGeometry.collapsedSize(for: layout)
-        let shape = NotchSilhouetteShape(
-            topEarRadius: isOpen ? layout.topEarWidth : 0,
-            bottomCornerRadius: layout.isExpandedBelowNotch ? 20 : NotchSurfaceMetrics.standard.bottomCornerRadius
-        )
-
-        return VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                // The stacks hold each wing's width even when it has nothing to show.
-                // With a body below, the band lines up with its text and buttons.
-                ZStack { leading(state) }
-                    .padding(.leading, layout.isExpandedBelowNotch ? 18 : 0)
-                    .frame(
-                        width: layout.leftWingWidth, height: layout.notchBandHeight,
-                        alignment: layout.isExpandedBelowNotch ? .leading : .center
-                    )
-                // Physical camera housing: nothing is drawn or clickable here.
-                Color.clear
-                    .frame(width: layout.notchGapWidth, height: layout.notchBandHeight)
-                    .accessibilityHidden(true)
-                ZStack { trailing(state) }
-                    .padding(.trailing, layout.isExpandedBelowNotch ? 18 : 0)
-                    .frame(
-                        width: layout.rightWingWidth, height: layout.notchBandHeight,
-                        alignment: layout.isExpandedBelowNotch ? .trailing : .center
-                    )
-            }
-            if layout.isExpandedBelowNotch {
-                detail(state, kind: layout.kind)
-                    .padding(.leading, 18)
-                    .padding(.trailing, 12)
-                    .padding(.bottom, 6)
-                    .frame(width: layout.panelRect.width - 2 * layout.topEarWidth, height: layout.dropDownHeight)
-                    .transition(.opacity)
-            }
-        }
-        .fixedSize()
-        .opacity(isOpen ? 1 : 0)
-        .frame(width: size.width, height: size.height, alignment: .top)
-        .background { shape.fill(Color.black) }
-        .overlay {
-            if contrast == .increased {
-                // Clipped below, so a 3 pt stroke leaves a crisp 1.5 pt inner border.
-                shape.stroke(.white.opacity(0.62), lineWidth: 3).allowsHitTesting(false)
-            }
-        }
-        .clipShape(shape)
-        .contentShape(shape)
+    /// Ticks and voice levels are left out: they redraw in place, without a transition.
+    private var contentKey: String {
+        "\(model.displayState.contentKey) \(model.isMeetingPaused) \(model.meetingWarning ?? "")"
     }
 
-    // MARK: - Capsule
+    // MARK: - Surface
 
-    private func capsuleBody(state: NotchSurfaceDisplayState, layout: NotchSurfaceLayout) -> some View {
+    private func surface(state: NotchSurfaceDisplayState, layout: NotchSurfaceLayout) -> some View {
         let isOpen = model.isPresented
-        let isCompact = layout.panelRect.height <= NotchSurfaceMetrics.standard.floatingCapsuleCompactHeight
-        let isError = layout.kind == .error || layout.kind == .callPrompt
-        let isMeeting = layout.kind == .meetingCompact
-        let shape = RoundedRectangle(cornerRadius: isCompact ? layout.panelRect.height / 2 : 18, style: .continuous)
+        // The question capsule is one row; everything else keeps its band and writes below it.
+        let isOneRow = !isNotch && (layout.kind == .error || layout.kind == .callPrompt)
+        let bandHeight = isNotch ? layout.notchBandHeight : min(layout.panelRect.height, metrics.floatingCapsuleCompactHeight)
+        let bodyWidth = layout.panelRect.width - 2 * layout.topEarWidth - 2 * metrics.bodyInset
+        let bodyHeight = isOneRow
+            ? layout.panelRect.height
+            : max(0, layout.panelRect.height - bandHeight - metrics.bodyBottomInset)
 
-        return VStack(spacing: 0) {
-            if !isError {
-                HStack(spacing: 10) {
-                    leading(state)
-                    if isCompact, state.trailingLabel != nil {
+        return MorphingSurface(frame: target(for: layout, isOpen: isOpen)) { frame in
+            ZStack(alignment: .topLeading) {
+                if !isOneRow {
+                    ZStack(alignment: .leading) {
+                        leading(state)
                         trailing(state)
-                    } else {
-                        Spacer(minLength: isMeeting ? 0 : 8)
-                        trailing(state)
+                        if !isNotch, layout.kind == .listeningControls {
+                            // Placed where they end up; the capsule widens and uncovers them.
+                            voiceControls(for: state)
+                                .frame(width: layout.panelRect.width - metrics.floatingCapsuleInset - metrics.controlsInset, alignment: .trailing)
+                                .transition(Self.swap)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, frame.ear + frame.inset)
+                    .frame(width: frame.width, height: bandHeight, alignment: .leading)
+                    .transition(Self.swap)
                 }
-                .frame(height: isCompact ? layout.panelRect.height : 38)
+                if layout.hasBody {
+                    // Laid out at its final width and pinned to the leading edge: the shape uncovers it,
+                    // and words never wrap again while it moves.
+                    detail(state, kind: layout.kind)
+                        .frame(width: bodyWidth, height: bodyHeight, alignment: .leading)
+                        .padding(.leading, frame.ear + frame.inset)
+                        .padding(.top, isOneRow ? 0 : bandHeight)
+                        .id(bodyKey(state))
+                        .transition(Self.swap)
+                }
             }
-            if !isCompact || isError {
-                detail(state, kind: layout.kind)
-                    .frame(maxHeight: .infinity)
-                    .padding(.bottom, isError ? 0 : 8)
-            }
+            // Growing out of the housing, the shape leads and its content follows. A capsule fades in whole.
+            .opacity(isOpen || !isNotch ? 1 : 0)
+            .animation(isOpen ? .easeOut(duration: 0.16).delay(0.06) : .easeOut(duration: 0.1), value: isOpen)
+            .frame(width: frame.width, height: frame.height, alignment: .topLeading)
+            // What is leaving stays put inside the moving surface instead of on the screen behind it.
+            .geometryGroup()
+            .modifier(SurfaceChrome(
+                isNotch: isNotch, frame: frame,
+                fill: isNotch ? .black : palette.raisedFill(for: scheme),
+                border: contrast == .increased
+                    ? (isNotch ? .white.opacity(0.62) : inks.primary)
+                    : (isNotch ? nil : palette.border(for: scheme)),
+                borderWidth: contrast == .increased ? 1.5 : 1
+            ))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // The frame above already moves; letting positions animate too would pull the surface sideways.
+            .transaction { $0.animation = nil }
         }
-        .padding(.horizontal, isMeeting ? 11 : 16)
-        .frame(width: layout.panelRect.width, height: layout.panelRect.height)
-        .background { shape.fill(palette.raisedFill(for: scheme)) }
-        .overlay {
-            shape.strokeBorder(
-                contrast == .increased ? inks.primary : palette.border(for: scheme),
-                lineWidth: contrast == .increased ? 1.5 : 1
+        .scaleEffect(isOpen || isNotch || reduceMotion ? 1 : 0.94, anchor: .top)
+    }
+
+    private func target(for layout: NotchSurfaceLayout, isOpen: Bool) -> SurfaceFrame {
+        if isNotch {
+            let closed = NotchSurfaceGeometry.collapsedSize(for: layout)
+            return SurfaceFrame(
+                width: isOpen ? layout.panelRect.width : closed.width,
+                height: isOpen ? layout.panelRect.height : closed.height,
+                corner: layout.hasBody && isOpen ? 20 : metrics.bottomCornerRadius,
+                ear: isOpen ? layout.topEarWidth : 0,
+                inset: layout.hasBody ? metrics.bodyInset : metrics.compactInset
             )
-            .allowsHitTesting(false)
         }
-        .clipShape(shape)
-        .contentShape(shape)
-        .opacity(isOpen ? 1 : 0)
-        .scaleEffect(isOpen || reduceMotion ? 1 : 0.94, anchor: .top)
+        let inset = switch layout.kind {
+        case .meetingCompact: metrics.meetingCapsuleInset
+        case _ where layout.hasBody: metrics.bodyInset
+        default: metrics.floatingCapsuleInset
+        }
+        return SurfaceFrame(
+            width: layout.panelRect.width, height: layout.panelRect.height,
+            corner: layout.hasBody ? 20 : layout.panelRect.height / 2, ear: 0, inset: inset
+        )
+    }
+
+    /// The same key keeps the same content in place; a new one swaps it.
+    private func bodyKey(_ state: NotchSurfaceDisplayState) -> String {
+        switch state {
+        case .meetingExpanded: "meeting"
+        default: state.contentKey
+        }
     }
 
     // MARK: - Band
@@ -216,23 +239,26 @@ struct NotchSurfaceView: View {
         switch state {
         case let .listening(_, _, level, _, _, _):
             RascInkLine(level: level, ink: inks.primary, ghost: inks.ghost)
-                .frame(width: 42, height: 20)
+                .frame(width: metrics.inkWidth, height: 20)
                 .transition(Self.swap)
         case .preparing:
             RascDrawnMark(phase: .preparing, pointSize: 20, inkColor: inks.primary)
+                // Alone in the capsule it sits in the middle; beside the camera, where the ink will be.
+                .frame(width: isNotch || model.layout.hasBody ? metrics.inkWidth : metrics.inkWidth + 12 + metrics.clockWidth)
                 .transition(Self.swap)
         case .transcribing:
             RascDrawnMark(phase: .shaping, pointSize: 44, inkColor: inks.primary, strokeScale: 0.5)
+                .frame(width: metrics.inkWidth, height: 20)
                 .transition(Self.swap)
         case .confirmation:
-            RascInkGlyph(kind: .check, ink: inks.primary, size: 15, drawsOn: true)
+            RascInkGlyph(kind: .check, ink: inks.primary, size: metrics.checkWidth, drawsOn: true)
                 .transition(Self.swap)
         case .callPrompt where isNotch:
             rascMark
         case .meetingCompact:
-            openTarget { rascMark }
+            openTarget { rascMark }.transition(Self.swap)
         case let .meetingExpanded(_, you, others, _, _, warning):
-            openTarget { meetingLines(you: you, others: others, showsWarning: warning != nil) }
+            openTarget { meetingLines(you: you, others: others, showsWarning: warning != nil) }.transition(Self.swap)
         case .error, .callPrompt, .idle:
             EmptyView()
         }
@@ -243,20 +269,25 @@ struct NotchSurfaceView: View {
         switch state {
         case let .listening(_, elapsed, _, _, _, remaining):
             if let remaining {
-                clock("\(max(0, remaining))s left", ink: inks.primary, weight: .semibold)
+                placed(clock(NotchSurfaceDisplayState.remainingLabel(remaining), ink: inks.primary, weight: .semibold), for: state)
+                    .transition(Self.swap)
             } else {
-                clock(NotchSurfaceDisplayState.formattedElapsed(elapsed), ink: inks.metadata)
+                placed(clock(NotchSurfaceDisplayState.formattedElapsed(elapsed), ink: inks.metadata), for: state)
+                    .transition(Self.swap)
             }
-        case .transcribing where model.layout.kind == .listeningControls,
-             .confirmation where model.layout.kind == .listeningControls:
+        case .transcribing where isNotch && model.layout.kind == .listeningControls,
+             .confirmation where isNotch && model.layout.kind == .listeningControls:
             // The label moves below the notch, next to the controls.
             EmptyView()
         case let .transcribing(_, label):
-            Text(NotchSurfaceDisplayState.wingLabel(label))
+            let text = Text(NotchSurfaceDisplayState.wingLabel(label))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(inks.secondary)
+                .monospacedDigit()
                 .lineLimit(1)
                 .contentTransition(.identity)
+            placed(text, for: state)
+                .id(Self.withoutDigits(label))
                 .transition(Self.swap)
                 .accessibilityHidden(true)
         case let .confirmation(label):
@@ -264,36 +295,51 @@ struct NotchSurfaceView: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(inks.primary)
                 .lineLimit(1)
-                .transition(Self.swap)
-            if let onTapBody = model.actions.onTapBody {
-                Button(action: onTapBody) { text.contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(label)
-                    .accessibilityHint("Opens the captured thought")
-            } else {
-                text.accessibilityHidden(true)
-            }
-        case let .meetingCompact(_, you, others, warning):
-            openTarget {
-                if model.isMeetingPaused {
-                    RascInkGlyph(kind: .pause, ink: inks.primary, size: 13)
-                } else if warning {
-                    RascInkGlyph(kind: .alert, ink: inks.primary, size: 13)
+            placed(Group {
+                if let onTapBody = model.actions.onTapBody {
+                    Button(action: onTapBody) { text.contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(label)
+                        .accessibilityHint("Opens the captured thought")
                 } else {
-                    RascInkLine(level: max(you, others), ink: inks.primary, ghost: inks.ghost, weight: 1.6)
-                        .frame(width: 26, height: 16)
+                    text.accessibilityHidden(true)
                 }
-            }
+            }, for: state)
+            .id(label)
+            .transition(Self.swap)
+        case let .meetingCompact(_, you, others, warning):
+            placed(openTarget {
+                ZStack {
+                    if model.isMeetingPaused {
+                        RascInkGlyph(kind: .pause, ink: inks.primary, size: 13).transition(Self.swap)
+                    } else if warning {
+                        RascInkGlyph(kind: .alert, ink: inks.primary, size: 13).transition(Self.swap)
+                    } else {
+                        RascInkLine(level: max(you, others), ink: inks.primary, ghost: inks.ghost, weight: 1.6)
+                            .transition(Self.swap)
+                    }
+                }
+                .frame(width: 24, height: 16)
+            }, for: state)
+            .transition(Self.swap)
         case let .meetingExpanded(elapsed, _, _, _, _, _):
-            openTarget {
-                clock(
-                    model.isMeetingPaused ? MeetingCopy.paused : NotchSurfaceDisplayState.formattedElapsed(elapsed),
-                    ink: model.isMeetingPaused ? inks.primary : inks.metadata
-                )
-            }
+            placed(openTarget {
+                clock(NotchSurfaceDisplayState.formattedElapsed(elapsed), ink: inks.metadata)
+            }, for: state)
+            .transition(Self.swap)
         case .error, .callPrompt, .idle, .preparing:
             EmptyView()
         }
+    }
+
+    /// Beside the camera and above a body, the second piece ends at the trailing edge. In a one-row capsule
+    /// it follows the mark at a fixed distance, so neither moves when the capsule widens for its controls.
+    private func placed(_ content: some View, for state: NotchSurfaceDisplayState) -> some View {
+        let followsMark = !isNotch && !model.layout.hasBody && !state.isMeetingState
+        return content
+            .fixedSize(horizontal: !isNotch, vertical: false)
+            .frame(maxWidth: .infinity, alignment: followsMark ? .leading : .trailing)
+            .padding(.leading, followsMark ? state.capsuleLabelOffset : 0)
     }
 
     private func clock(_ text: String, ink: Color, weight: Font.Weight = .medium) -> some View {
@@ -303,7 +349,6 @@ struct NotchSurfaceView: View {
             .foregroundStyle(ink)
             .lineLimit(1)
             .contentTransition(.identity)
-            .transition(Self.swap)
             .accessibilityHidden(true)
     }
 
@@ -321,21 +366,28 @@ struct NotchSurfaceView: View {
 
     /// You above, Others below: two hands on the same page.
     private func meetingLines(you: Double, others: Double, showsWarning: Bool) -> some View {
-        HStack(spacing: 5) {
+        ZStack(alignment: .leading) {
             if model.isMeetingPaused {
-                RascInkGlyph(kind: .pause, ink: inks.primary, size: 12)
-            } else if showsWarning {
-                RascInkGlyph(kind: .alert, ink: inks.primary, size: 12)
+                RascInkGlyph(kind: .pause, ink: inks.primary, size: 14).transition(Self.swap)
+            } else {
+                HStack(spacing: 6) {
+                    if showsWarning { RascInkGlyph(kind: .alert, ink: inks.primary, size: 13) }
+                    VStack(spacing: 0) {
+                        RascInkLine(level: you, ink: inks.primary, ghost: inks.ghost, weight: 1.5)
+                            .frame(height: 11)
+                        RascInkLine(level: others, ink: inks.primary, ghost: inks.ghost, seed: 1.9, weight: 1.5)
+                            .frame(height: 11)
+                    }
+                    .frame(width: metrics.inkWidth)
+                }
+                .transition(Self.swap)
             }
-            VStack(spacing: 0) {
-                RascInkLine(level: model.isMeetingPaused ? 0 : you, ink: inks.primary, ghost: inks.ghost, weight: 1.5)
-                    .frame(height: 11)
-                RascInkLine(level: model.isMeetingPaused ? 0 : others, ink: inks.primary, ghost: inks.ghost, seed: 1.9, weight: 1.5)
-                    .frame(height: 11)
-            }
-            .frame(width: showsWarning || model.isMeetingPaused ? 32 : 40)
         }
+        .frame(minWidth: metrics.inkWidth, alignment: .leading)
     }
+
+    /// A counting percentage updates in place; a different sentence is swapped.
+    private static func withoutDigits(_ label: String) -> String { label.filter { !$0.isNumber } }
 
     // MARK: - Detail
 
@@ -343,41 +395,23 @@ struct NotchSurfaceView: View {
     private func detail(_ state: NotchSurfaceDisplayState, kind: NotchSurfaceLayoutKind) -> some View {
         switch state {
         case let .listening(modeLabel, _, _, _, _, _):
+            let hasControls = kind == .listeningControls || kind == .liveTextControls
             HStack(spacing: 8) {
-                Group {
-                    if let live = state.visibleLiveText {
-                        liveText(live, limit: kind == .listeningControls ? 62 : 104)
-                    } else {
-                        Text(modeLabel)
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(inks.primary)
-                    }
+                if let live = state.visibleLiveText {
+                    // Starts at the top, so a second line arriving never lifts the first.
+                    liveText(live)
+                        .frame(width: metrics.liveTextColumnWidth, height: metrics.bodyRowHeight - 4, alignment: .topLeading)
+                } else {
+                    label(modeLabel)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if kind == .listeningControls {
-                    if let onDismiss = model.actions.onDismiss {
-                        iconButton(.cross, label: "Cancel recording", action: onDismiss)
-                    }
-                    if let onFinish = model.actions.onPrimaryAction {
-                        actionButton("Finish", isProminent: true, label: "Finish recording", action: onFinish)
-                    }
-                }
+                Spacer(minLength: 0)
+                if hasControls { voiceControls(for: state).transition(Self.swap) }
             }
-        case let .preparing(label), let .transcribing(_, label), let .confirmation(label):
-            if kind == .listeningControls {
-                HStack(spacing: 8) {
-                    Text(label)
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(inks.primary)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if let onDismiss = model.actions.onDismiss {
-                        iconButton(.cross, label: model.actions.onTapBody == nil ? "Cancel recording" : "Dismiss", action: onDismiss)
-                    }
-                    if let onOpen = model.actions.onTapBody {
-                        actionButton("Open", isProminent: true, label: "Open thought", action: onOpen)
-                    }
-                }
+        case let .preparing(text), let .transcribing(_, text), let .confirmation(text):
+            HStack(spacing: 8) {
+                label(text)
+                Spacer(minLength: 0)
+                voiceControls(for: state)
             }
         case let .error(message, actionTitle, secondaryTitle):
             HStack(spacing: 8) {
@@ -399,7 +433,7 @@ struct NotchSurfaceView: View {
             }
         case let .callPrompt(title, detail, decline, accept):
             HStack(spacing: 8) {
-                if !isNotch { rascMark }
+                if !isNotch { rascMark.padding(.trailing, 2) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
                         .font(.system(size: 12.5, weight: .semibold))
@@ -420,6 +454,8 @@ struct NotchSurfaceView: View {
         case let .meetingExpanded(_, _, _, speaker, line, warning):
             HStack(spacing: 8) {
                 meetingSummary(speaker: speaker, line: line, warning: warning.map { model.meetingWarning ?? $0 })
+                    .id("\(line ?? "") \(warning ?? "") \(model.isMeetingPaused)")
+                    .transition(Self.swap)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Paused, the next step is to carry on; a click anywhere else still opens the transcript.
                 let onResume = model.isMeetingPaused ? model.actions.onSecondaryAction : nil
@@ -427,8 +463,10 @@ struct NotchSurfaceView: View {
                     actionButton(
                         MeetingCopy.resumeButtonTitle, isProminent: true, label: MeetingCopy.resumeCommand, action: onResume
                     )
+                    .transition(Self.swap)
                 } else if let onOpen = model.actions.onTapBody {
                     actionButton("Open", label: "Open transcript", action: onOpen)
+                        .transition(Self.swap)
                 }
                 if let onStop = model.actions.onPrimaryAction {
                     actionButton("Stop", isProminent: onResume == nil, label: MeetingCopy.stopCommand, action: onStop)
@@ -439,9 +477,29 @@ struct NotchSurfaceView: View {
         }
     }
 
+    private func voiceControls(for state: NotchSurfaceDisplayState) -> some View {
+        let isDone = if case .confirmation = state { true } else { false }
+        return HStack(spacing: 8) {
+            if let onDismiss = model.actions.onDismiss {
+                iconButton(.cross, label: isDone ? "Dismiss" : "Cancel recording", action: onDismiss)
+            }
+            if let title = state.controlTitle, let action = isDone ? model.actions.onTapBody : model.actions.onPrimaryAction {
+                actionButton(title, isProminent: true, label: isDone ? "Open thought" : "Finish recording", action: action)
+            }
+        }
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12.5, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(inks.primary)
+            .lineLimit(1)
+    }
+
     /// The newest words carry full ink; earlier ones recede.
-    private func liveText(_ text: String, limit: Int) -> some View {
-        let words = NotchSurfaceDisplayState.recentWords(of: text, limit: limit)
+    private func liveText(_ text: String) -> some View {
+        let words = NotchSurfaceDisplayState.recentWords(of: text, limit: 78)
         let recent = words.suffix(4).joined(separator: " ")
         let earlier = words.dropLast(4).joined(separator: " ")
         let run = Text(earlier.isEmpty ? "" : earlier + " ").foregroundStyle(inks.metadata)
@@ -523,12 +581,10 @@ struct NotchSurfaceView: View {
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, 12)
-                .frame(height: 26)
         }
-        .buttonStyle(NotchControlButtonStyle(
+        .buttonStyle(RascCapsuleButtonStyle(
             fill: isProminent ? inks.prominent : inks.control,
-            hoverFill: isProminent ? inks.prominent.opacity(0.86) : inks.controlHover,
-            reduceMotion: reduceMotion
+            hoverFill: isProminent ? inks.prominent.opacity(0.84) : inks.controlHover
         ))
         .accessibilityLabel(label)
     }
@@ -536,26 +592,34 @@ struct NotchSurfaceView: View {
     private func iconButton(_ glyph: RascInkGlyph.Kind, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             RascInkGlyph(kind: glyph, ink: inks.primary, size: 11)
-                .frame(width: 26, height: 26)
         }
-        .buttonStyle(NotchControlButtonStyle(fill: inks.control, hoverFill: inks.controlHover, reduceMotion: reduceMotion))
+        .buttonStyle(RascCapsuleButtonStyle(fill: inks.control, hoverFill: inks.controlHover))
         .accessibilityLabel(label)
         .help(label)
     }
 }
 
-private struct NotchControlButtonStyle: ButtonStyle {
+/// Black continuing the housing in the notch, paper with a hairline elsewhere.
+private struct SurfaceChrome: ViewModifier {
+    let isNotch: Bool
+    let frame: SurfaceFrame
     let fill: Color
-    let hoverFill: Color
-    let reduceMotion: Bool
-    @State private var isHovered = false
+    let border: Color?
+    let borderWidth: CGFloat
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(isHovered || configuration.isPressed ? hoverFill : fill, in: Capsule(style: .continuous))
-            .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
-            .onHover { isHovered = $0 }
+    func body(content: Content) -> some View {
+        let shape = isNotch
+            ? AnyShape(NotchSilhouetteShape(topEarRadius: frame.ear, bottomCornerRadius: frame.corner))
+            : AnyShape(RoundedRectangle(cornerRadius: min(frame.corner, frame.height / 2), style: .continuous))
+        content
+            .background { shape.fill(fill) }
+            .overlay {
+                if let border {
+                    // Clipped below, so twice the width leaves a crisp inner line.
+                    shape.stroke(border, lineWidth: borderWidth * 2).allowsHitTesting(false)
+                }
+            }
+            .clipShape(shape)
+            .contentShape(shape)
     }
 }

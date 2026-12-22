@@ -94,6 +94,8 @@ final class NotchSurfaceController {
     private var isHovered = false
     private var hoverTask: Task<Void, Never>?
     private var settleTask: Task<Void, Never>?
+    /// Fixes the display shape for tests and the film harness; nil reads the real screen.
+    private let fixedScreen: NotchScreenDescriptor?
     private var meetingHoverContext: (lastSpeaker: String?, lastLine: String?, warningText: String?)?
 
     private var activeOwner: NotchSurfaceOwner? {
@@ -102,6 +104,10 @@ final class NotchSurfaceController {
 
     var isVisible: Bool {
         panel?.isVisible == true
+    }
+
+    init(fixedScreen: NotchScreenDescriptor? = nil) {
+        self.fixedScreen = fixedScreen
     }
 
     deinit {
@@ -170,7 +176,7 @@ final class NotchSurfaceController {
         )
         var layoutKind = displayState.layoutKind
         if isHovered, displayState.hasHoverControls(with: rawActions) {
-            layoutKind = .listeningControls
+            layoutKind = displayState.visibleLiveText == nil ? .listeningControls : .liveTextControls
         }
         var actions = rawActions
         if !rawDisplayState.opensOnHover(with: rawActions) {
@@ -192,11 +198,12 @@ final class NotchSurfaceController {
         if let screen, let id = NotchSurfaceGeometry.displayID(for: screen) {
             activeDisplayID = id
         }
-        let descriptor = screen.map(NotchScreenDescriptor.init(screen:)) ?? fallbackDescriptor()
+        let descriptor = fixedScreen ?? screen.map(NotchScreenDescriptor.init(screen:)) ?? fallbackDescriptor()
         let targetLayout = NotchSurfaceGeometry.layout(
             for: layoutKind,
             screen: descriptor,
-            labelWidth: Self.labelWidth(for: displayState)
+            labelWidth: Self.labelWidth(for: displayState),
+            rowWidth: Self.controlsRowWidth(for: displayState, actions: actions)
         )
         let panel = ensurePanel()
         let wasVisible = panel.isVisible
@@ -235,11 +242,14 @@ final class NotchSurfaceController {
             model.setPresented(false)
             model.apply(displayState: displayState, layout: targetLayout, actions: actions)
             panel.setFrame(targetLayout.panelRect, display: true)
-            panel.alphaValue = reduceMotion ? 0 : 1
+            // The capsule fades as a window, so its shadow arrives with it. The notch needs no fade: it
+            // is already black behind the housing.
+            let fades = reduceMotion || targetLayout.mode == .floatingCapsule
+            panel.alphaValue = fades ? 0 : 1
             panel.orderFrontRegardless()
+            if fades { fade(panel, to: 1) }
             if reduceMotion {
                 model.setPresented(true)
-                fade(panel, to: 1)
             } else {
                 let generation = visibilityGeneration
                 DispatchQueue.main.async { [weak self] in
@@ -286,8 +296,31 @@ final class NotchSurfaceController {
     }
 
     static func labelWidth(for state: NotchSurfaceDisplayState) -> CGFloat {
-        guard let label = state.trailingLabel else { return 0 }
-        return (label as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium)]).width
+        let label: String
+        switch state {
+        // Measured with zeros, so a ticking clock never nudges the surface.
+        case .preparing: label = "0:00"
+        case let .listening(_, elapsed, _, _, _, remaining):
+            label = (remaining.map(NotchSurfaceDisplayState.remainingLabel) ?? NotchSurfaceDisplayState.formattedElapsed(elapsed))
+                .replacing(/\d/, with: "0")
+        default:
+            guard let trailing = state.trailingLabel else { return 0 }
+            label = trailing
+        }
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        return (label as NSString).size(withAttributes: [.font: font]).width
+    }
+
+    /// The capsule's whole row once its controls are out: what it already said, then the buttons.
+    static func controlsRowWidth(for state: NotchSurfaceDisplayState, actions: NotchSurfaceActions) -> CGFloat {
+        guard state.hasHoverControls(with: actions) else { return 0 }
+        let metrics = NotchSurfaceMetrics.standard
+        let titles = state.controlTitle.map { [$0] } ?? []
+        let widths = titles.map { title in
+            ceil((title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold)]).width) + 24
+        } + (actions.onDismiss == nil ? [] : [RascCapsuleButtonStyle.height])
+        let controls = widths.reduce(0, +) + CGFloat(max(0, widths.count - 1)) * 8
+        return state.capsuleLabelOffset + max(metrics.clockWidth, ceil(labelWidth(for: state))) + metrics.controlsGap + controls
     }
 
     func hide(owner: NotchSurfaceOwner = .voice) {
@@ -312,7 +345,6 @@ final class NotchSurfaceController {
             return
         }
 
-        panel.hasShadow = false
         // Disable hit-testing immediately so clicks pass through during fade-out.
         panel.ignoresMouseEvents = true
 
@@ -332,7 +364,8 @@ final class NotchSurfaceController {
 
         // The silhouette slides back behind the camera housing; then the window goes away.
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if reduceMotion { fade(panel, to: 0) } else { model.setPresented(false) }
+        if reduceMotion || model.layout.mode == .floatingCapsule { fade(panel, to: 0) }
+        if !reduceMotion { model.setPresented(false) }
         let duration = reduceMotion ? NotchSurfaceMotion.fadeDuration : NotchSurfaceMotion.morphDuration
         settleTask = Task { @MainActor [weak self] in
             do { try await Task.sleep(for: .seconds(duration + 0.05)) } catch { return }
@@ -459,11 +492,12 @@ final class NotchSurfaceController {
         if let screen, let id = NotchSurfaceGeometry.displayID(for: screen) {
             activeDisplayID = id
         }
-        let descriptor = screen.map(NotchScreenDescriptor.init(screen:)) ?? fallbackDescriptor()
+        let descriptor = fixedScreen ?? screen.map(NotchScreenDescriptor.init(screen:)) ?? fallbackDescriptor()
         let updatedLayout = NotchSurfaceGeometry.layout(
             for: model.layout.kind,
             screen: descriptor,
-            labelWidth: Self.labelWidth(for: model.displayState)
+            labelWidth: Self.labelWidth(for: model.displayState),
+            rowWidth: Self.controlsRowWidth(for: model.displayState, actions: model.actions)
         )
         guard model.layout != updatedLayout || panel?.frame != updatedLayout.panelRect else { return }
         model.apply(

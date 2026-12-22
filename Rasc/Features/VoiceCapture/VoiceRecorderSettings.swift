@@ -181,7 +181,7 @@ struct VoiceRecorderPreview: View {
     private var bottomCapsule: some View {
         HStack(spacing: 10) {
             RascInkLine(level: 0.6, ink: palette.noteText(for: scheme), ghost: palette.secondaryText(for: scheme))
-                .frame(width: 42, height: 22)
+                .frame(width: RecorderCapsuleMetrics.markWidth, height: 22)
             if style == .full {
                 Text(showsWords ? Self.words : "Dictating")
                     .font(.system(size: showsWords ? RecorderCapsuleMetrics.wordsSize : RecorderCapsuleMetrics.titleSize, weight: showsWords ? .regular : .semibold))
@@ -194,15 +194,17 @@ struct VoiceRecorderPreview: View {
                 .monospacedDigit()
                 .foregroundStyle(palette.metadataText(for: scheme))
             if style == .full {
-                RascInkGlyph(kind: .stop, ink: palette.noteText(for: scheme), size: 13)
-                    .frame(width: 28, height: 28)
-                    .background(palette.subtleFill(for: scheme), in: Circle())
-                RascInkGlyph(kind: .cross, ink: palette.secondaryText(for: scheme), size: 12)
-                    .frame(width: 20, height: 28)
+                HStack(spacing: 6) {
+                    ForEach([RascInkGlyph.Kind.stop, .cross], id: \.self) { kind in
+                        RascInkGlyph(kind: kind, ink: kind == .stop ? palette.noteText(for: scheme) : palette.secondaryText(for: scheme), size: kind == .stop ? 12 : 11)
+                            .frame(width: RascCapsuleButtonStyle.height, height: RascCapsuleButtonStyle.height)
+                            .background(palette.subtleFill(for: scheme), in: Circle())
+                    }
+                }
             }
         }
         .padding(.leading, RecorderCapsuleMetrics.leading)
-        .padding(.trailing, style == .full ? RecorderCapsuleMetrics.trailing : RecorderCapsuleMetrics.leading)
+        .padding(.trailing, style == .full ? RecorderCapsuleMetrics.trailing : RecorderCapsuleMetrics.compactTrailing)
         .frame(width: style == .full ? 380 : nil, height: style == .full ? 48 : 40)
         .fixedSize()
         .recorderCapsuleChrome()
@@ -237,7 +239,11 @@ enum RecorderCapsuleMetrics {
     static let wordsSize: CGFloat = 12.5
     static let timeSize: CGFloat = 11.5
     static let leading: CGFloat = 14
-    static let trailing: CGFloat = 10
+    /// Leaves the last round button concentric with the end of the capsule.
+    static let trailing: CGFloat = 11
+    static let compactTrailing: CGFloat = 16
+    static let markWidth: CGFloat = 34
+    static let maximumWidth: CGFloat = 440
 }
 
 /// Paper capsule shared by the bottom recorder and its preview.

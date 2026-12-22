@@ -20,7 +20,6 @@ enum UIGalleryCommandLine {
                 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
                 var count = try UIGallery.renderAll(to: output)
                 count += try await UIGallery.renderCompositions(to: output)
-                count += try await UIGallery.recordNotchMorphs(to: output)
                 print("Rendered \(count) images to \(output.path)")
                 exit(0)
             } catch {
@@ -81,7 +80,7 @@ enum UIGallery {
                 }
                 if name == "listening" || name == "live" {
                     try save("\(hasNotch ? "notch" : "capsule")-\(name)-hover", CGSize(width: 640, height: 150), .light) {
-                        surface(state, hasNotch: hasNotch, kind: .listeningControls)
+                        surface(state, hasNotch: hasNotch, kind: state.visibleLiveText == nil ? .listeningControls : .liveTextControls)
                     }
                 }
             }
@@ -400,65 +399,13 @@ enum UIGallery {
         return count
     }
 
-    /// Drives the real controller and window through a dictation, saving what the window draws every
-    /// 40 ms, so growth, morphs and the retreat behind the camera housing can be inspected as frames.
-    static func recordNotchMorphs(to directory: URL) async throws -> Int {
-        let controller = NotchSurfaceController()
-        let folder = directory.appending(path: "morph")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var index = 0
-        var log: [String] = []
-        func film(_ label: String, frames: Int = 11) async throws {
-            for _ in 0..<frames {
-                try await Task.sleep(for: .milliseconds(40))
-                guard let panel = controller.panel, panel.isVisible, let view = panel.contentView,
-                      let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)
-                else {
-                    log.append("\(index) \(label) hidden")
-                    index += 1
-                    continue
-                }
-                view.cacheDisplay(in: view.bounds, to: rep)
-                try rep.representation(using: .png, properties: [:])?.write(to: folder.appending(path: String(format: "%03d-%@.png", index, label)))
-                log.append("\(index) \(label) \(panel.frame) ignoresMouse=\(panel.ignoresMouseEvents)")
-                index += 1
-            }
-        }
-        let actions = NotchSurfaceActions(onPrimaryAction: {}, onDismiss: {})
-        func listening(_ seconds: Int, _ text: String?) -> NotchSurfaceDisplayState {
-            .listening(modeLabel: "Dictating", elapsedSeconds: seconds, level: 0.6, liveText: text, isSecureInput: false)
-        }
-        controller.update(displayState: listening(0, nil), actions: actions)
-        try await film("open")
-        controller.update(displayState: listening(2, "send the revised proposal today"), actions: actions)
-        try await film("words")
-        controller.model.actions.onHoverChanged?(true)
-        try await film("hover", frames: 14)
-        controller.model.actions.onHoverChanged?(false)
-        try await film("unhover", frames: 16)
-        controller.update(displayState: .transcribing(elapsedSeconds: 3, statusLabel: "Transcribing…"), actions: actions)
-        try await film("transcribing")
-        controller.model.actions.onHoverChanged?(true)
-        try await film("transcribing-hover")
-        controller.update(displayState: .confirmation(label: "Inserted"))
-        try await film("done")
-        controller.update(displayState: .confirmation(label: "Thought saved"), actions: NotchSurfaceActions(onTapBody: {}, onDismiss: {}))
-        try await film("saved", frames: 6)
-        controller.model.actions.onHoverChanged?(true)
-        try await film("saved-hover")
-        controller.hide()
-        try await film("close")
-        try log.joined(separator: "\n").write(to: folder.appending(path: "frames.txt"), atomically: true, encoding: .utf8)
-        return index
-    }
-
     /// The surface over a mock wallpaper and menu bar, with the camera housing drawn in.
     private static func surface(_ state: NotchSurfaceDisplayState, hasNotch: Bool, kind: NotchSurfaceLayoutKind? = nil, paused: Bool = false) -> some View {
         let descriptor = hasNotch ? screen : NotchScreenDescriptor(frame: screen.frame, visibleFrame: screen.visibleFrame)
         let model = NotchSurfaceModel()
-        let layout = NotchSurfaceGeometry.layout(for: kind ?? state.layoutKind, screen: descriptor, labelWidth: NotchSurfaceController.labelWidth(for: state))
         var actions = NotchSurfaceActions(onPrimaryAction: {}, onSecondaryAction: {}, onDismiss: {})
         if state.isMeetingState { actions.onTapBody = {} }
+        let layout = NotchSurfaceGeometry.layout(for: kind ?? state.layoutKind, screen: descriptor, labelWidth: NotchSurfaceController.labelWidth(for: state), rowWidth: NotchSurfaceController.controlsRowWidth(for: state, actions: actions))
         model.apply(displayState: state, layout: layout, actions: actions)
         model.setMeetingStatus(isPaused: paused, warning: nil)
         model.setPresented(true)

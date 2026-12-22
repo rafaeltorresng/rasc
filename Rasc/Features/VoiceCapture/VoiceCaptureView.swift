@@ -98,7 +98,7 @@ enum VoiceHUDPresentation {
         case .listening:
             return intent == .dictate ? "Dictating" : "Listening"
         case .finishing:
-            return "Finishing…"
+            return "Transcribing…"
         case .waitingForModel:
             return "Preparing speech…"
         case .transcribing:
@@ -303,6 +303,9 @@ final class VoiceCaptureWindows {
     private var visibilityGeneration = 0
     private var deferredReleaseTask: Task<Void, Never>?
     private var notchCancellables = Set<AnyCancellable>()
+    private var isLeaving = false
+    private let session = VoiceStatusSession()
+    private static let rise: CGFloat = 8
 
     private var isStatusSurfaceVisible: Bool {
         // A notch session counts from its start: the surface itself appears on the next run-loop turn.
@@ -338,8 +341,8 @@ final class VoiceCaptureWindows {
                 backing: .buffered,
                 defer: true
             )
-            let capture = self.capture
-            panel.contentView = NSHostingView(rootView: RascAppearanceView { VoiceStatusView(capture: capture) })
+            let (capture, session) = (self.capture, self.session)
+            panel.contentView = NSHostingView(rootView: RascAppearanceView { VoiceStatusView(capture: capture, session: session) })
             panel.title = "Voice"
             panel.isOpaque = false
             panel.backgroundColor = .clear
@@ -362,23 +365,39 @@ final class VoiceCaptureWindows {
         if screenFrame == nil || !visibleFrames.contains(where: { $0 == screenFrame }) {
             screenFrame = NSScreen.main?.visibleFrame ?? visibleFrames.first
         }
-        if let frame = screenFrame {
-            panel.setFrameOrigin(CGPoint(x: frame.midX - panel.frame.width / 2, y: frame.minY + 18))
-        }
+        let origin = screenFrame.map { CGPoint(x: ($0.midX - panel.frame.width / 2).rounded(), y: $0.minY + 18) }
+            ?? panel.frame.origin
+        let animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         visibilityGeneration &+= 1
-        if !wasVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            panel.alphaValue = 0
-            panel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = RascMotion.microDuration
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                panel.animator().alphaValue = 1
+        if animates && (!wasVisible || isLeaving) {
+            if !wasVisible {
+                panel.alphaValue = 0
+                panel.setFrameOrigin(CGPoint(x: origin.x, y: origin.y - Self.rise))
             }
+            panel.orderFrontRegardless()
+            move(panel, to: origin, alpha: 1, duration: 0.2, timing: .easeOut)
         } else {
+            panel.setFrameOrigin(origin)
             panel.alphaValue = 1
             panel.orderFrontRegardless()
         }
+        isLeaving = false
         restoreKeyboardFocusIfNeeded()
+    }
+
+    /// The capsule comes up a little as it appears and sinks the same way as it leaves.
+    private func move(
+        _ panel: NSPanel, to origin: CGPoint, alpha: CGFloat, duration: Double,
+        timing: CAMediaTimingFunctionName, completion: (@MainActor @Sendable () -> Void)? = nil
+    ) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = duration
+            context.timingFunction = CAMediaTimingFunction(name: timing)
+            panel.animator().alphaValue = alpha
+            panel.animator().setFrame(CGRect(origin: origin, size: panel.frame.size), display: false)
+        } completionHandler: {
+            MainActor.assumeIsolated { completion?() }
+        }
     }
 
     /// Captures the frontmost app, key window, and editable field editor before ordering
@@ -434,22 +453,22 @@ final class VoiceCaptureWindows {
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             panel.orderOut(nil)
             panel.alphaValue = 1
+            session.number += 1
             scheduleDeferredStatusRelease(generation: visibilityGeneration)
             return
         }
 
         let generation = visibilityGeneration
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = RascMotion.microDuration * 0.85
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            panel.animator().alphaValue = 0
-        } completionHandler: { [weak self, weak panel] in
-            MainActor.assumeIsolated {
-                guard let self, let panel, self.visibilityGeneration == generation else { return }
-                panel.orderOut(nil)
-                panel.alphaValue = 1
-                self.scheduleDeferredStatusRelease(generation: generation)
-            }
+        isLeaving = true
+        let origin = CGPoint(x: panel.frame.minX, y: panel.frame.minY - Self.rise / 2)
+        move(panel, to: origin, alpha: 0, duration: 0.14, timing: .easeIn) { [weak self, weak panel] in
+            guard let self, let panel, self.visibilityGeneration == generation else { return }
+            self.isLeaving = false
+            panel.orderOut(nil)
+            // Out of sight, so the next recording never opens on the last one's words.
+            self.session.number += 1
+            panel.alphaValue = 1
+            self.scheduleDeferredStatusRelease(generation: generation)
         }
     }
 
@@ -633,12 +652,35 @@ private final class VoiceStatusPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
+@MainActor
+final class VoiceStatusSession: ObservableObject {
+    @Published var number = 0
+}
+
 struct VoiceStatusView: View {
     @ObservedObject var capture: VoiceCapture
+    @ObservedObject var session = VoiceStatusSession()
+
+    var body: some View {
+        VoiceStatusCapsule(capture: capture, isEnding: capture.phase == .idle || capture.phase == .stopping)
+            .equatable()
+            .id(session.number)
+    }
+}
+
+/// While the capsule fades away its recording is already over, so it keeps its last words instead of
+/// drawing the state of a recording that has not started.
+private struct VoiceStatusCapsule: View, @MainActor Equatable {
+    let capture: VoiceCapture
+    let isEnding: Bool
+
+    static func == (_: Self, new: Self) -> Bool { new.isEnding }
+
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isPointerInside = false
     @State private var isHovered = false
 
     /// Minimal shows only ink and time from start to transcript, until the pointer rests on it.
@@ -656,22 +698,35 @@ struct VoiceStatusView: View {
     private var isDrawnActive: Bool {
         guard !showsConfirmation else { return false }
         switch capture.phase {
-        case .listening, .finishing, .waitingForModel, .transcribing, .checking, .starting, .saving, .opening:
+        // Idle is only ever drawn as the first frame of a recording about to start.
+        case .idle, .listening, .finishing, .waitingForModel, .transcribing, .checking, .starting, .saving, .opening:
             return true
         default:
             return false
         }
     }
 
-    private var surfaceAnimationKey: String {
-        "\(showsConfirmation)-\(capture.phase)-\(capture.fallbackNeedsCopy)-\(isCollapsed)"
+    /// Good news needs no buttons: the capsule closes around it, and resting the pointer brings Dismiss back.
+    private var isSettledQuietly: Bool {
+        guard !showsConfirmation, !isHovered else { return false }
+        switch capture.phase {
+        case .copied, .inserted, .insertedAndCopied: return true
+        default: return false
+        }
     }
 
-    private var actionSlotTransition: AnyTransition {
-        reduceMotion
-            ? .opacity
-            : .opacity.combined(with: .scale(scale: 0.94, anchor: .trailing))
+    private var isCompact: Bool { isCollapsed || isSettledQuietly }
+
+    private var width: CGFloat? {
+        if isCompact { return nil }
+        return livePartial == nil ? nil : RecorderCapsuleMetrics.maximumWidth
     }
+
+    private var surfaceAnimationKey: String {
+        "\(showsConfirmation)-\(capture.phase)-\(capture.fallbackNeedsCopy)-\(isCompact)-\(isHovered)-\(livePartial == nil)"
+    }
+
+    private var actionSlotTransition: AnyTransition { NotchSurfaceMotion.swap }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -685,7 +740,8 @@ struct VoiceStatusView: View {
                         .foregroundStyle(palette.noteText(for: scheme))
                         .lineLimit(2)
                         .truncationMode(.head)
-                        .layoutPriority(0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .transition(NotchSurfaceMotion.swap)
                         .accessibilityHidden(true)
                 } else {
                     Text(title)
@@ -694,26 +750,35 @@ struct VoiceStatusView: View {
                         .monospacedDigit()
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .layoutPriority(0)
-                        .contentTransition(reduceMotion ? .identity : .opacity)
-                        .animation(RascMotion.micro(reduceMotion: reduceMotion), value: title)
+                        .contentTransition(.identity)
+                        .id(title.filter { !$0.isNumber })
+                        .transition(NotchSurfaceMotion.swap)
+                    if !isCompact { Spacer(minLength: 4) }
                 }
-
-                Spacer(minLength: 4)
             }
 
-            actions
+            HStack(spacing: 6) { actions }
                 .layoutPriority(1)
         }
         .padding(.leading, RecorderCapsuleMetrics.leading)
-        .padding(.trailing, isCollapsed ? RecorderCapsuleMetrics.leading : RecorderCapsuleMetrics.trailing)
-        .frame(minWidth: isCollapsed ? nil : 288, maxWidth: isCollapsed ? nil : 440)
-        .frame(height: isCollapsed ? 40 : 48)
+        .padding(.trailing, isCompact ? RecorderCapsuleMetrics.compactTrailing : RecorderCapsuleMetrics.trailing)
+        .frame(minWidth: isCompact ? nil : 288, maxWidth: isCompact ? nil : RecorderCapsuleMetrics.maximumWidth)
+        .frame(width: width)
+        .frame(height: isCompact ? 40 : 48)
         .fixedSize(horizontal: true, vertical: false)
+        // Children are placed inside the capsule as it is on this frame, not as it will end up.
+        .geometryGroup()
         .recorderCapsuleChrome(borderColor: borderColor)
         .contentShape(Capsule())
-        .onHover { isHovered = $0 }
-        .animation(RascMotion.morph(reduceMotion: reduceMotion), value: surfaceAnimationKey)
+        .onHover { isPointerInside = $0 }
+        .task(id: isPointerInside) {
+            // The same patience as the notch: crossing it does nothing, leaving it has a little grace.
+            guard isHovered != isPointerInside else { return }
+            let delay = isPointerInside ? NotchSurfaceMotion.hoverOpenDelay : NotchSurfaceMotion.hoverCloseDelay
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            isHovered = isPointerInside
+        }
+        .animation(reduceMotion ? nil : NotchSurfaceMotion.animation(reduceMotion: false), value: surfaceAnimationKey)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -731,18 +796,18 @@ struct VoiceStatusView: View {
     }
 
     private var leadingBadge: some View {
-        Group {
+        ZStack {
             if isDrawnActive {
                 VoiceInkBadge(phase: capture.phase, input: capture.inputLevel)
             } else {
                 RascInkGlyph(kind: settledGlyph, ink: settledInk, size: 16, drawsOn: true)
-                    .frame(width: 24, height: 24)
                     .id("\(settledGlyph)")
+                    .transition(NotchSurfaceMotion.swap)
             }
         }
-        .transition(.opacity)
+        // One column for every mark, so the title never moves from state to state.
+        .frame(width: isSettledQuietly ? 18 : RecorderCapsuleMetrics.markWidth, height: 24)
         .accessibilityHidden(true)
-        .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isDrawnActive)
     }
 
     private var settledGlyph: RascInkGlyph.Kind {
@@ -765,7 +830,7 @@ struct VoiceStatusView: View {
         if case .issue = capture.phase {
             return palette.destructiveText(for: scheme).opacity(scheme == .dark ? 0.36 : 0.28)
         }
-        return palette.border(for: scheme)
+        return contrast == .increased ? palette.noteText(for: scheme) : palette.border(for: scheme)
     }
 
     @ViewBuilder private var actions: some View {
@@ -815,21 +880,19 @@ struct VoiceStatusView: View {
                 action("Dismiss", icon: .cross) { capture.cancel() }
                     .id("voice-hud-close")
             case .listening:
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     HStack(spacing: 8) {
                         if let remaining = capture.timeLimitWarningSeconds {
                             Text("\(remaining)s left")
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(palette.focus(for: scheme))
-                                .contentTransition(reduceMotion ? .identity : .numericText())
                                 .accessibilityLabel("\(remaining) seconds remaining")
                         } else {
                             Text(formattedDuration(capture.recordingElapsedSeconds))
                                 .font(.system(size: RecorderCapsuleMetrics.timeSize, weight: .medium))
                                 .monospacedDigit()
                                 .foregroundStyle(palette.metadataText(for: scheme))
-                                .contentTransition(reduceMotion ? .identity : .numericText())
                                 .accessibilityLabel("Recording duration \(capture.recordingElapsedSeconds) seconds")
                         }
                     }
@@ -863,14 +926,16 @@ struct VoiceStatusView: View {
                 }
                 action(issue == .persistence ? "Discard capture" : "Dismiss", icon: .cross) { capture.cancel() }
                     .id("voice-hud-close")
-            case .checking, .starting, .finishing, .waitingForModel, .transcribing:
+            case .idle, .checking, .starting, .finishing, .waitingForModel, .transcribing:
                 if !isCollapsed {
                     action("Cancel recording", icon: .cross) { capture.requestCancel(fromEscape: false) }
                         .id("voice-hud-close")
                 }
             case .copied, .inserted, .insertedAndCopied:
-                action("Dismiss", icon: .cross) { capture.cancel() }
-                    .id("voice-hud-close")
+                if !isSettledQuietly {
+                    action("Dismiss", icon: .cross) { capture.cancel() }
+                        .id("voice-hud-close")
+                }
             case .copiedFallback:
                 if capture.fallbackNeedsCopy {
                     action("Copy", isProminent: true) {
@@ -943,72 +1008,32 @@ struct VoiceStatusView: View {
         hoverFill: Color? = nil,
         call: @escaping () -> Void
     ) -> some View {
-        Button(action: call) {
-            Group {
-                if let icon {
-                    RascInkGlyph(
-                        kind: icon,
-                        ink: foreground ?? palette.secondaryText(for: scheme),
-                        size: icon == .stop ? 13 : 12
-                    )
-                    .frame(width: 28, height: 28)
-                } else {
-                    Text(title)
-                        .font(.system(size: 12, weight: isProminent ? .semibold : .medium))
-                        .padding(.horizontal, 11)
-                        .frame(height: 28)
-                }
+        let ink = foreground ?? (isProminent
+            ? palette.actionPrimaryLabel(for: scheme)
+            : (icon == nil ? palette.noteText(for: scheme) : palette.secondaryText(for: scheme)))
+        return Button(action: call) {
+            if let icon {
+                RascInkGlyph(kind: icon, ink: ink, size: icon == .stop ? 12 : 11)
+            } else {
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(ink)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 12)
             }
-            .foregroundStyle(
-                foreground
-                    ?? (isProminent
-                        ? palette.actionPrimaryLabel(for: scheme)
-                        : (icon == nil ? palette.noteText(for: scheme) : palette.secondaryText(for: scheme)))
-            )
-            .background {
-                Capsule(style: .continuous)
-                    .fill(
-                        isProminent
-                            ? palette.actionPrimaryFill(for: scheme)
-                            : (restingFill ?? .clear)
-                    )
-            }
-            .frame(minWidth: icon == nil ? 44 : 30, minHeight: 34)
-            .contentShape(Capsule())
         }
-        .buttonStyle(
-            VoiceStatusButton(
-                hoverFill: hoverFill ?? (
-                    isProminent
-                        ? palette.actionPrimaryFill(for: scheme).opacity(0.86)
-                        : palette.subtleFill(for: scheme)
-                ),
-                reduceMotion: reduceMotion
-            )
-        )
+        .buttonStyle(RascCapsuleButtonStyle(
+            fill: isProminent
+                ? palette.actionPrimaryFill(for: scheme)
+                : (restingFill ?? palette.subtleFill(for: scheme)),
+            hoverFill: hoverFill ?? (isProminent
+                ? palette.actionPrimaryFill(for: scheme).opacity(0.84)
+                : palette.border(for: scheme))
+        ))
+        .transition(NotchSurfaceMotion.swap)
         .accessibilityLabel(accessibilityLabel ?? title)
         .help(accessibilityLabel ?? title)
-    }
-}
-
-private struct VoiceStatusButton: ButtonStyle {
-    let hoverFill: Color
-    let reduceMotion: Bool
-    @State private var isHovered = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background {
-                if configuration.isPressed || isHovered {
-                    Capsule(style: .continuous)
-                        .fill(hoverFill)
-                        .frame(height: 28)
-                }
-            }
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
-            .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: configuration.isPressed)
-            .onHover { isHovered = $0 }
     }
 }
 
@@ -1036,11 +1061,15 @@ private struct VoiceInkBadge: View {
                 ink: palette.noteText(for: scheme),
                 ghost: palette.secondaryText(for: scheme)
             )
-            .frame(width: 42, height: 24)
+            .frame(width: RecorderCapsuleMetrics.markWidth, height: 22)
+            .transition(NotchSurfaceMotion.swap)
         case .waitingForModel, .transcribing:
-            RascDrawnMark(phase: .shaping, pointSize: 28)
+            RascDrawnMark(phase: .shaping, pointSize: 38, strokeScale: 0.58)
+                .frame(width: RecorderCapsuleMetrics.markWidth, height: 22)
+                .transition(NotchSurfaceMotion.swap)
         default:
-            RascDrawnMark(phase: .preparing, pointSize: 22)
+            RascDrawnMark(phase: .preparing, pointSize: 20)
+                .transition(NotchSurfaceMotion.swap)
         }
     }
 }
