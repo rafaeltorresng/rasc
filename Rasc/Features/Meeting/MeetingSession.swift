@@ -112,6 +112,9 @@ final class MeetingSession: MeetingSessionControlling {
     private(set) var remainingWarningMinutes: Int?
     private(set) var activeNoteID: UUID?
     private(set) var captureWarning: MeetingCaptureWarning?
+    private(set) var isPaused = false
+    private(set) var ownNotes = ""
+    private(set) var speakers = MeetingSpeakers()
     private var captureWarningRaisedAtNs: UInt64 = 0
 
     /// Privacy-safe event counters (zero text or audio).
@@ -236,6 +239,12 @@ final class MeetingSession: MeetingSessionControlling {
         let systemState: MeetingPermissionState = isSystemAudioDenied ? .denied : .needsPrompt
         permissionStatus = MeetingPermissionStatus(microphone: micState, systemAudio: systemState)
     }
+
+    func pause() {}
+    func resume() {}
+    func setOwnNotes(_ text: String) { ownNotes = text }
+    func nameSpeaker(_ speaker: Int, as name: String) { speakers.names[speaker] = MeetingSpeakers.normalizedName(name) }
+    func discard() {}
 
     func stop() {
         Task { @MainActor [weak self] in

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import RascCore
 
 /// Debug-only gate for the Meeting UI shell (W4).
 /// Debug and Release share the defaults domain `com.rafaeltorres.rasc`; Release always ignores this key.
@@ -90,6 +91,9 @@ enum MeetingCopy {
     static let microphoneLostWarning = "Your microphone stopped. Check your audio input."
     static let systemAudioLostWarning = "This Mac's audio stopped. Others aren't being recorded."
 
+    static let notSavingWarning = "Rasc can't save this transcript. Check your free disk space."
+    static let notTranscribingWarning = "Rasc hears the call but can't transcribe it right now."
+
     /// The one warning worth showing. A lost source outranks a permission hint.
     static func activeWarning(
         capture: MeetingCaptureWarning?,
@@ -98,6 +102,8 @@ enum MeetingCopy {
         switch capture {
         case .microphoneLost: microphoneLostWarning
         case .systemAudioLost: systemAudioLostWarning
+        case .notSaving: notSavingWarning
+        case .notTranscribing: notTranscribingWarning
         case nil where isSystemAudioDenied: systemAudioDeniedBanner
         case nil: nil
         }
@@ -143,6 +149,8 @@ enum MeetingCopy {
         olderNotes,
         microphoneLostWarning,
         systemAudioLostWarning,
+        notSavingWarning,
+        notTranscribingWarning,
         transcriptCopy,
         transcriptCopied,
         transcriptJumpToLatest,
@@ -326,6 +334,10 @@ enum MeetingHeaderFormatting {
 enum MeetingCaptureWarning: Equatable, Sendable {
     case microphoneLost
     case systemAudioLost
+    /// Lines are on screen but the database refuses them.
+    case notSaving
+    /// Speech is heard but can't be read into words.
+    case notTranscribing
 }
 
 /// What the meeting window needs from a session. The gallery and UI tests use the in-memory stub below.
@@ -341,8 +353,20 @@ protocol MeetingSessionControlling: AnyObject {
     var remainingWarningMinutes: Int? { get }
     var activeNoteID: UUID? { get }
     var captureWarning: MeetingCaptureWarning? { get }
+    /// The microphone and this Mac's audio are closed until `resume()`. The meeting is still `.recording`.
+    var isPaused: Bool { get }
+    /// What the person typed about this meeting. Theirs alone, saved as they type.
+    var ownNotes: String { get }
+    var speakers: MeetingSpeakers { get }
 
     func requestStart()
+    func pause()
+    func resume()
+    func setOwnNotes(_ text: String)
+    /// Names one voice for this meeting. An empty name gives back the default one.
+    func nameSpeaker(_ speaker: Int, as name: String)
+    /// Ends the meeting and discards it with everything in it.
+    func discard()
     func confirmFirstRunConsent()
     func cancelFirstRunConsent()
     func dismissFailure()
@@ -376,6 +400,9 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     private(set) var isSystemAudioDenied: Bool
     private(set) var remainingWarningMinutes: Int?
     private(set) var activeNoteID: UUID?
+    private(set) var isPaused: Bool
+    private(set) var ownNotes: String
+    private(set) var speakers: MeetingSpeakers
 
     @ObservationIgnored
     private let consentDefaults: UserDefaults
@@ -395,6 +422,9 @@ final class StubMeetingSessionController: MeetingSessionControlling {
         isSystemAudioDenied: Bool = false,
         remainingWarningMinutes: Int? = nil,
         activeNoteID: UUID? = nil,
+        isPaused: Bool = false,
+        ownNotes: String = "",
+        speakers: MeetingSpeakers = .init(),
         entersPreparingBeforeRecording: Bool = false
     ) {
         self.consentDefaults = defaults
@@ -407,6 +437,9 @@ final class StubMeetingSessionController: MeetingSessionControlling {
         self.isSystemAudioDenied = isSystemAudioDenied || permissionStatus.isSystemAudioDenied
         self.remainingWarningMinutes = remainingWarningMinutes
         self.activeNoteID = activeNoteID
+        self.isPaused = isPaused
+        self.ownNotes = ownNotes
+        self.speakers = speakers
         self.entersPreparingBeforeRecording = entersPreparingBeforeRecording
     }
 
@@ -443,6 +476,25 @@ final class StubMeetingSessionController: MeetingSessionControlling {
         setState(.finishing)
         setState(.saved)
         levels = .silent
+    }
+
+    func pause() {
+        guard state == .recording else { return }
+        isPaused = true
+        levels = .silent
+    }
+
+    func resume() { isPaused = false }
+
+    func setOwnNotes(_ text: String) { ownNotes = text }
+
+    func nameSpeaker(_ speaker: Int, as name: String) {
+        speakers.names[speaker] = MeetingSpeakers.normalizedName(name)
+    }
+
+    func discard() {
+        guard state.isActive else { return }
+        reset()
     }
 
     // MARK: - Deterministic Stub Controls (Tests & Previews)
@@ -491,6 +543,9 @@ final class StubMeetingSessionController: MeetingSessionControlling {
 
     func reset() {
         elapsedSeconds = 0
+        isPaused = false
+        ownNotes = ""
+        speakers = .init()
         levels = .silent
         transcriptLines = []
         isSystemAudioDenied = permissionStatus.isSystemAudioDenied
@@ -507,6 +562,9 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     private func beginStubSession() {
         activeNoteID = UUID()
         elapsedSeconds = 0
+        isPaused = false
+        ownNotes = ""
+        speakers = .init()
         isSystemAudioDenied = permissionStatus.isSystemAudioDenied
         remainingWarningMinutes = nil
         transcriptLines = []
