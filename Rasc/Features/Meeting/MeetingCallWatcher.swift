@@ -24,7 +24,9 @@ final class MeetingCallWatcher {
 
     static let pollInterval: Duration = .seconds(2)
     /// An unanswered offer leaves on its own. The end-of-call question stays: a recording is still running.
-    static let offerDuration: TimeInterval = 20
+    static let offerDuration: TimeInterval = 45
+    /// A meeting nobody answers about is saved after this long without the call's microphone or a word.
+    static let forgottenAfter: TimeInterval = 600
 
     private let session: any MeetingSessionControlling
     private let processes: @Sendable () async -> [CallAudioProcess]
@@ -37,6 +39,9 @@ final class MeetingCallWatcher {
     private var accepted: CallApp?
     private var keepsGoing = false
     private var lastOthersAt: TimeInterval = 0
+    private var lastSpeechAt: TimeInterval = 0
+    private var microphoneReleasedAt: TimeInterval?
+    private var lineCount = 0
     private(set) var prompt: Prompt? {
         didSet { if prompt != oldValue { onPrompt(prompt) } }
     }
@@ -72,6 +77,9 @@ final class MeetingCallWatcher {
         call = nil
         prompt = nil
     }
+
+    /// The app whose offer was accepted, for the meeting that is starting.
+    var acceptedAppName: String? { accepted?.name }
 
     func accept() {
         if case let .started(app) = prompt { accepted = app }
@@ -115,28 +123,47 @@ final class MeetingCallWatcher {
         // The offer is moot for a call already being transcribed, also after it is stopped by hand.
         while tracker.takeOffer() != nil {}
         if session.levels.others > 0.05 || call == nil { lastOthersAt = time }
-        if call == nil { call = accepted ?? tracker.current }
+        if call == nil {
+            call = accepted ?? tracker.current
+            lastSpeechAt = time
+            microphoneReleasedAt = nil
+        }
         guard let call, session.state == .recording else {
             prompt = nil
             return
         }
+        // A pause says nothing about who is talking, so it never counts as silence.
+        if session.isPaused || session.levels.others > 0.05 || !session.liveLines.isEmpty
+            || session.transcriptLines.count != lineCount {
+            lastSpeechAt = time
+        }
+        lineCount = session.transcriptLines.count
+        microphoneReleasedAt = tracker.usesMicrophone(call) ? nil : microphoneReleasedAt ?? time
         if tracker.hasEnded(call, silentFor: time - lastOthersAt) {
             if !keepsGoing { prompt = .ended(call) }
         } else {
             prompt = nil
+        }
+        if case .ended = prompt, let released = microphoneReleasedAt,
+           time - max(released, lastSpeechAt) >= Self.forgottenAfter {
+            prompt = nil
+            if let meeting = session as? MeetingSession { meeting.stop(reason: .callEnded) } else { session.stop() }
         }
     }
 
     private func offerIfCallStarted(at time: TimeInterval) {
         call = nil
         keepsGoing = false
+        microphoneReleasedAt = nil
+        lineCount = 0
         if session.state != .idle { accepted = nil }
         if case .ended = prompt { prompt = nil }
         if case let .started(app) = prompt {
             if time - promptedAt >= Self.offerDuration || tracker.hasEnded(app, silentFor: .infinity) { prompt = nil }
             return
         }
-        guard canOffer(), let app = tracker.takeOffer() else { return }
+        // `canOffer` looks at the disk, so it is asked only when there is a call to offer.
+        guard tracker.hasOffer, canOffer(), let app = tracker.takeOffer() else { return }
         promptedAt = time
         prompt = .started(app)
     }

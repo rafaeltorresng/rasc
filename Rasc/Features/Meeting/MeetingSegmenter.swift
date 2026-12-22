@@ -147,6 +147,17 @@ struct MeetingSegmenter: Sendable {
         return makeSegment(from: activeBuffer, startSample: activeStartSampleIndex, enqueuedAtMs: 0)
     }
 
+    /// How many samples have been fed: where the next one belongs on the meeting's timeline.
+    var position: Int64 { pendingStartSampleIndex + Int64(pendingSamples.count - pendingReadOffset) }
+
+    /// Like `flush`, but what comes next is still counted from where this left off.
+    mutating func cut(enqueuedAtMs: Int) -> [MeetingSpeechSegment] {
+        let end = position
+        let segments = flush(enqueuedAtMs: enqueuedAtMs)
+        pendingStartSampleIndex = end
+        return segments
+    }
+
     /// Feeds new 16 kHz mono samples and returns any completed segments.
     mutating func push(
         _ samples: [Float],

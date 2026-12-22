@@ -389,6 +389,22 @@ struct MeetingTranscriptionTests {
     }
 
     @Test
+    func aSecondReadingNeverDropsANegation() {
+        for (first, second) in [
+            ("we should not ship it on friday", "we should ship it friday"),
+            ("a gente não vai lançar isso na sexta", "a gente vai lançar isso sexta"),
+            ("We can't do that.", "We can do that."),
+        ] {
+            #expect(!MeetingTranscriber.keepsTheWords(of: first, in: second))
+        }
+        #expect(MeetingTranscriber.keepsTheWords(of: "we do not know", in: "we don't know"))
+        #expect(MeetingTranscriber.keepsTheWords(of: "Fechamos a pinta.", in: "Fechamos na quinta."))
+        // A tie keeps the reading that did not lose a phrase; one word fewer can be the correction.
+        #expect(MeetingTranscriber.consensus(of: ["Vamos fechar isso na quinta.", "Vamos na quinta."]) == "Vamos fechar isso na quinta.")
+        #expect(MeetingTranscriber.consensus(of: ["Come on", "Como"]) == "Como")
+    }
+
+    @Test
     func wordsAreReadBeforeTheSentenceEndsAndThenBecomeTheLine() async throws {
         let decoder = FakeDecoder { _, samples, _ in samples.count < 16_000 * 4 ? "Fechamos na." : "Fechamos na quinta." }
         let transcriber = MeetingTranscriber(decoder: decoder, dictionaryLookupProvider: Self.fixedDictionary([]))

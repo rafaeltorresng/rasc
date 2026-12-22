@@ -349,7 +349,7 @@ struct NotchSurfaceStateTests {
         #expect(map(.issue(.secureInputBlocked)) ==
             .error(message: "Secure field active", actionTitle: nil))
         #expect(map(.listening, confirmingCancel: true) ==
-            .error(message: "Discard 0:42?", actionTitle: "Discard ↵", secondaryTitle: "Keep"))
+            .error(message: "Discard 0:42?", actionTitle: "Discard ↵", secondaryTitle: "Resume"))
 
         let states: [NotchSurfaceDisplayState] = [
             map(.listening, intent: .dictate),
@@ -516,7 +516,10 @@ struct NotchSurfaceStateTests {
         )
         #expect(compact.layoutKind == .meetingCompact)
         #expect(compact.isMeetingState)
-        #expect(compact.accessibilityValue.contains("others aren't being recorded"))
+        // The warning's own words are read, whichever source it is about.
+        let spoken = compact.accessibilityValue(isMeetingPaused: false, meetingWarning: MeetingCopy.microphoneLostWarning)
+        #expect(spoken.contains("microphone"))
+        #expect(!spoken.contains("Others"))
 
         // Quiet jitter in both tracks quantizes to identical state so SwiftUI skips redraws.
         let tickA = NotchSurfacePresentation.meetingCompact(
@@ -556,7 +559,7 @@ struct NotchSurfaceStateTests {
             othersLevel: 0.65,
             lastSpeakerLabel: "Others",
             lastLine: "Let's review the roadmap.",
-            warningText: "Others aren't being recorded"
+            warningText: "Check the meeting"
         ))
     }
 

@@ -98,9 +98,6 @@ extension KeyboardShortcuts.Name {
         "toggleHome",
         initial: .init(.backslash, modifiers: [.command, .option])
     )
-    #if DEBUG
-    static let startMeeting = Self("startMeetingNotes")
-    #endif
 }
 
 @MainActor
@@ -111,11 +108,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     private let servicesProvider = RascServicesProvider()
     private nonisolated(unsafe) var globalShortcutObserver: (any NSObjectProtocol)?
     private nonisolated(unsafe) var appActiveObserver: (any NSObjectProtocol)?
-    #if DEBUG
     private var meetingSession: MeetingSession?
     private var meetingWindow: MeetingWindowController?
     private var meetingCallWatcher: MeetingCallWatcher?
-    #endif
+    private var meetingObserver: MeetingStatusObserver?
+    private let meetingRelaunchGate = MeetingRelaunchGate()
 #if RASC_SPARKLE
     private var updaterController: SPUStandardUpdaterController?
 #endif
@@ -229,11 +226,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 bootstrap: bootstrap,
                 forceReset: forceResetOnboarding
             )
-            #if DEBUG
-            if MeetingUIFeatureFlag.isEnabled(), let panel = await bootstrap.awaitPanel() {
+            if let panel = await bootstrap.awaitPanel() {
                 self.configureMeeting(on: panel)
             }
-            #endif
             #if RASC_EFFICIENCY_BENCHMARK
             if EfficiencyBenchmarkCommandLine.isRequested {
                 EfficiencyBenchmarkCommandLine.scheduleRun(bootstrap: bootstrap)
@@ -261,14 +256,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             self?.triggerHomeShortcut()
         }
 
-        #if DEBUG
-        if MeetingUIFeatureFlag.isEnabled() {
-            KeyboardShortcuts.onKeyUp(for: .startMeeting) { [weak self] in
-                self?.toggleMeetingFromShortcut()
-            }
-        }
-        #endif
-
         globalShortcutObserver = NotificationCenter.default.addObserver(
             forName: GlobalShortcutStore.didChange,
             object: nil,
@@ -287,9 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             MainActor.assumeIsolated {
                 VoiceCapture.shared.refreshAccessibilityStatus()
                 VoiceCapture.shared.refreshMicrophonePermissionStatusIfNeeded()
-                #if DEBUG
                 self?.meetingSession?.refreshPermissions()
-                #endif
                 self?.refreshGlobalModifierDispatcher()
             }
         }
@@ -514,16 +499,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             alert.runModal()
             return .terminateCancel
         }
+        let isSystemQuit = MeetingQuit.isSystemQuit(reason: MeetingQuit.currentReason)
+        let meetingDecision = MeetingQuit.decision(
+            isMeetingActive: meetingSession?.state.isActive == true,
+            isSystemQuit: isSystemQuit
+        )
+        if meetingDecision == .ask {
+            NSApp.activate(ignoringOtherApps: true)
+            if MeetingQuit.alert().runModal() == .alertFirstButtonReturn { return .terminateCancel }
+        }
         Task { @MainActor [weak self] in
-            #if DEBUG
-            await self?.meetingWindow?.model.saveTitle()
-            if let meeting = self?.meetingSession, meeting.state.isActive {
-                _ = await meeting.stopAndWait()
-            }
-            #endif
+            let meetingSaved = await self?.saveMeetingForTermination(bounded: isSystemQuit) ?? true
             let voiceFlushed = await VoiceCapture.shared.flushForTermination()
             let didFlush = await self?.bootstrap.panelIfReady()?.flushForTermination() ?? true
-            if didFlush && voiceFlushed {
+            if didFlush && voiceFlushed && meetingSaved {
                 await self?.bootstrap.checkpointForTermination()
                 sender.reply(toApplicationShouldTerminate: true)
             } else {
@@ -622,17 +611,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     func menuBarResetOnboarding() {
         onboardingCoordinator.resetOnboardingStateOnly()
     }
+    #endif
 
-    var menuBarIsMeetingActive: Bool {
-        meetingSession?.state.isActive == true
+    var menuBarMeeting: MeetingMenuState {
+        guard let session = meetingSession else { return .idle }
+        return MeetingMenuState(
+            state: session.state, isPaused: session.isPaused, elapsedSeconds: session.elapsedSeconds,
+            hasUnsavedLines: session.hasUnsavedLines
+        )
     }
 
-    func menuBarStartMeeting() {
-        startMeeting()
+    func menuBarMeeting(_ command: MeetingMenuState.Command) {
+        switch command {
+        case .start: startMeeting()
+        case .showTranscript: meetingWindow?.showLive(takingFocus: true)
+        case .pause: meetingSession?.pause()
+        case .resume: meetingSession?.resume()
+        case .stop: stopMeeting()
+        }
     }
 
-    func menuBarStopMeeting() {
-        stopMeeting()
+    /// Stops a running meeting and writes what the window holds. False keeps the app open, unless the
+    /// system is shutting down, which is never held.
+    private func saveMeetingForTermination(bounded: Bool) async -> Bool {
+        var saved = await meetingWindow?.model.flush() ?? true
+        guard let meeting = meetingSession else { return saved || bounded }
+        // What was typed during a meeting that already ended may still be waiting out its pause.
+        await meeting.flushOwnNotes()
+        if meeting.state.isActive {
+            if bounded {
+                Task { _ = await meeting.stopAndWait() }
+                let deadline = ContinuousClock.now + .seconds(10)
+                while meeting.state.isActive, ContinuousClock.now < deadline {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+            } else {
+                _ = await meeting.stopAndWait()
+            }
+        }
+        if meeting.hasUnsavedLines, await !meeting.retrySaving(), meetingWindow?.model.didCopyUnsaved != true {
+            saved = false
+            // The alert that follows needs the lines in reach.
+            if !bounded { meetingWindow?.showLive(takingFocus: true) }
+        }
+        return saved || bounded
     }
 
     private func ensureMeetingSession(for panel: PanelController) -> MeetingSession {
@@ -662,7 +684,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             try? await panel.repository.finishInterruptedMeetings(startedBefore: launchedAt)
             self?.bootstrap.reloadHomeIfVisible()
         }
-        let model = MeetingWindowModel(session: session, repository: panel.repository)
+        let model = MeetingWindowModel(session: session, repository: panel.repository, voice: VoiceCapture.shared)
         model.onChanged = { [weak self] in self?.bootstrap.reloadHomeIfVisible() }
         model.onExport = { [weak self, weak panel] id in
             guard let panel, let window = self?.meetingWindow?.window else { return }
@@ -670,30 +692,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         }
         meetingWindow = MeetingWindowController(model: model)
         session.isTranscriptVisible = { [weak self] in self?.meetingWindow?.showsLiveTranscript == true }
+        meetingObserver = MeetingStatusObserver(session: session) { [weak self] old, new in
+            self?.meetingChanged(from: old, to: new)
+        }
         return session
     }
 
     private func configureMeeting(on panel: PanelController) {
         let session = ensureMeetingSession(for: panel)
         panel.scratchpadSession.meetingController = session
-        panel.scratchpadSession.onOpenMeeting = { [weak self] id in
+        panel.scratchpadSession.onOpenMeeting = { [weak self] id, find in
             Task { @MainActor in
                 guard let self else { return }
                 if let panel = self.bootstrap.panelIfReady(), panel.panel.isVisible {
                     await panel.hide(restorePreviousApplication: false)
                 }
-                await self.meetingWindow?.open(noteID: id)
+                await self.meetingWindow?.open(noteID: id, find: find)
             }
         }
         panel.onStartMeeting = { [weak self] in self?.startMeeting() }
         panel.onStopMeeting = { [weak self] in self?.stopMeeting() }
+        panel.onMeetingCommand = { [weak self] command in self?.menuBarMeeting(command) }
         watchForCalls(session)
     }
 
     private func watchForCalls(_ session: MeetingSession) {
         guard meetingCallWatcher == nil else { return }
         let watcher = MeetingCallWatcher(session: session)
-        watcher.canOffer = { MeetingCallOfferStore.isEnabled() && VoiceCapture.shared.setup == .installed }
+        watcher.canOffer = { MeetingCallOfferStore.isEnabled() && VoiceCapture.shared.hasSpeechModel }
         watcher.onPrompt = { [weak self] prompt in self?.show(prompt) }
         meetingCallWatcher = watcher
         watcher.start()
@@ -711,7 +737,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             accept = { [weak self] in
                 guard let self, let session = self.meetingSession, let window = self.meetingWindow else { return }
                 self.meetingCallWatcher?.accept()
-                Task { await window.startQuietly(session) }
+                let callApp = self.meetingCallWatcher?.acceptedAppName
+                Task { await window.startQuietly(session, callApp: callApp) }
             }
         case .ended:
             accept = { [weak self] in
@@ -732,7 +759,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     }
 
     private func startMeeting() {
-        guard MeetingUIFeatureFlag.isEnabled() else { return }
         Task { @MainActor [weak self] in
             guard let self, let panel = await self.bootstrap.awaitPanel() else { return }
             self.configureMeeting(on: panel)
@@ -746,19 +772,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         meetingWindow?.showLive(takingFocus: NSApp.isActive)
     }
 
-    private func toggleMeetingFromShortcut() {
-        guard MeetingUIFeatureFlag.isEnabled() else { return }
-        if meetingSession?.state.isActive == true {
-            stopMeeting()
-        } else {
-            startMeeting()
+    private func meetingChanged(from old: MeetingStatus, to new: MeetingStatus) {
+        menuBarController?.refreshStatusButtonAppearance()
+        NotchSurfaceController.shared.setMeetingStatus(isPaused: new.isPaused, warning: new.warning)
+        if let announcement = MeetingStatus.announcement(from: old, to: new) {
+            RascAccessibility.announce(announcement)
         }
+        meetingRelaunchGate.meetingChanged(isActive: new.holdsRelaunch)
     }
-    #endif
 }
 
 #if RASC_SPARKLE
 extension AppDelegate: SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
+    /// An update never relaunches in the middle of a meeting.
+    func updater(
+        _ updater: SPUUpdater,
+        shouldPostponeRelaunchForUpdate item: SUAppcastItem,
+        untilInvokingBlock installHandler: @escaping () -> Void
+    ) -> Bool {
+        meetingRelaunchGate.postpone(
+            isMeetingActive: meetingSession.map { MeetingStatus($0).holdsRelaunch } == true,
+            relaunch: installHandler
+        )
+    }
+
     nonisolated var supportsGentleScheduledUpdateReminders: Bool { true }
 
     nonisolated func standardUserDriverShouldHandleShowingScheduledUpdate(

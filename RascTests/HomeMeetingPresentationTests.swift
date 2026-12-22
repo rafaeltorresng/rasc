@@ -16,10 +16,11 @@ struct HomeMeetingPresentationTests {
     }
 
     @Test
-    func onlyAMeetingWithoutTypedNotesGetsADatedTitle() {
+    func onlyAMeetingWithoutANameGetsADerivedTitle() {
         let title = HomeMeetingPresentation.title(for: note(" \n"), locale: locale, timeZone: utc)
-        #expect(title.hasPrefix("Meeting, Oct 9, 2025"))
-        #expect(title.contains("8:53"))
+        #expect(title.hasPrefix("Meeting, 8:53"))
+        let called = MeetingRowInfo(duration: 60, callApp: "Zoom")
+        #expect(HomeMeetingPresentation.title(for: note(""), info: called, locale: locale, timeZone: utc).hasPrefix("Zoom, 8:53"))
         #expect(HomeMeetingPresentation.title(for: note("Roadmap\nmore")) == "Roadmap")
         #expect(HomeMeetingPresentation.title(for: note("", hasImages: true)) == "Image")
         #expect(HomeMeetingPresentation.title(for: note("", origin: .scratch)) == "Empty thought")
@@ -39,6 +40,9 @@ struct HomeMeetingPresentationTests {
         #expect(HomeMeetingPresentation.excerpt(for: note("Named"), info: info, otherwise: "body") == "Others: Ship it Friday")
         #expect(HomeMeetingPresentation.excerpt(for: note("Typed", origin: .scratch), info: info, otherwise: "body") == "body")
         #expect(HomeMeetingPresentation.excerpt(for: note(""), info: MeetingRowInfo(duration: 60), otherwise: "x") == nil)
+
+        let named = MeetingRowInfo(duration: 60, firstTrack: .others, firstText: "Hi", firstName: "Marina")
+        #expect(HomeMeetingPresentation.excerpt(for: note(""), info: named, otherwise: nil) == "Marina: Hi")
 
         let long = MeetingRowInfo(duration: 60, firstTrack: .you, firstText: String(repeating: "a", count: 200))
         #expect(HomeMeetingPresentation.excerpt(for: note(""), info: long, otherwise: nil)?.count == 120)

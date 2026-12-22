@@ -117,7 +117,10 @@ struct MeetingCallDetectorTests {
         let scene = Scene(StubMeetingSessionController())
         await scene.pass(6, [Self.process(Self.zoom)])
         #expect(scene.watcher.prompt == .started(CallApp(name: "Zoom")))
-        await scene.pass(24, [Self.process(Self.zoom)])
+        // Still there for someone who needs a while to reach it.
+        await scene.pass(30, [Self.process(Self.zoom)])
+        #expect(scene.watcher.prompt != nil)
+        await scene.pass(20, [Self.process(Self.zoom)])
         #expect(scene.watcher.prompt == nil)
 
         await scene.pass(30, [])
@@ -137,6 +140,68 @@ struct MeetingCallDetectorTests {
         scene.watcher.dismiss()
         await scene.pass(8, [Self.process(Self.zen), Self.process(Self.zoom)])
         #expect(scene.watcher.prompt == .started(CallApp(name: "Zoom")))
+    }
+
+    @Test
+    @MainActor
+    func anUnansweredMeetingIsSavedAfterTenQuietMinutesWithoutTheCallsMicrophone() async throws {
+        let (defaults, cleanup) = Self.consentedDefaults()
+        defer { cleanup() }
+        let session = StubMeetingSessionController(defaults: defaults)
+        let scene = Scene(session)
+        await scene.pass(6, [Self.process(Self.zoom)])
+        scene.watcher.accept()
+        #expect(scene.watcher.acceptedAppName == "Zoom")
+        session.requestStart()
+        await scene.pass(6, [Self.process(Self.zoom)])
+
+        await scene.pass(400, [])
+        #expect(scene.watcher.prompt == .ended(CallApp(name: "Zoom")))
+        // A word starts the ten minutes over, and so does the app taking the microphone back.
+        session.appendLine(MeetingUITranscriptLine(speaker: .you, startMilliseconds: 0, endMilliseconds: 1, text: "Still here"))
+        await scene.pass(400, [])
+        #expect(session.state == .recording)
+        await scene.pass(10, [Self.process(Self.zoom)])
+        await scene.pass(590, [])
+        #expect(session.state == .recording)
+        await scene.pass(30, [])
+        #expect(session.state == .saved)
+        #expect(scene.watcher.prompt == nil)
+    }
+
+    @Test
+    @MainActor
+    func aPausedOrKeptGoingOrHandStartedMeetingIsNeverStoppedByItself() async {
+        let (defaults, cleanup) = Self.consentedDefaults()
+        defer { cleanup() }
+        let byHand = StubMeetingSessionController(defaults: defaults)
+        byHand.requestStart()
+        await Scene(byHand).pass(1_200, [])
+        #expect(byHand.state == .recording)
+
+        let paused = StubMeetingSessionController(defaults: defaults)
+        let pausedScene = Scene(paused)
+        paused.requestStart()
+        await pausedScene.pass(6, [Self.process(Self.zoom)])
+        paused.pause()
+        await pausedScene.pass(1_200, [])
+        #expect(paused.state == .recording)
+
+        let kept = StubMeetingSessionController(defaults: defaults)
+        let keptScene = Scene(kept)
+        kept.requestStart()
+        await keptScene.pass(6, [Self.process(Self.zoom)])
+        await keptScene.pass(100, [])
+        keptScene.watcher.dismiss()
+        await keptScene.pass(1_200, [])
+        #expect(kept.state == .recording)
+    }
+
+    private static func consentedDefaults() -> (UserDefaults, () -> Void) {
+        let suite = "RascTests.MeetingWatcher.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        MeetingConsentStore.markAccepted(in: defaults)
+        return (defaults, { defaults.removePersistentDomain(forName: suite) })
     }
 
     @Test

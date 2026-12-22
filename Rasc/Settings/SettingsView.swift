@@ -93,6 +93,7 @@ struct SettingsView: View {
     @AppStorage(NoteTextSize.preferenceKey) private var noteTextSize: NoteTextSize = .standard
 
     @State private var selectedTab: SettingsTab
+    @State private var scrollTarget: String?
     @Namespace private var tabBarNamespace
     @State private var customDraft: CustomTheme
     @State private var customEditingScheme: ColorScheme?
@@ -423,7 +424,7 @@ struct SettingsView: View {
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
                         .frame(width: 22)
 
-                    Text("Your thoughts live locally in SQLite on this Mac. Capture works instantaneously without AI.")
+                    Text("Your thoughts live locally in SQLite on this Mac. Capture works instantly, with or without Refine.")
                         .font(.system(size: 12))
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
                         .fixedSize(horizontal: false, vertical: true)
@@ -441,7 +442,7 @@ struct SettingsView: View {
                         if let update = updaterState.availableUpdate {
                             SettingsStatusBadge(
                                 text: "v\(update.displayVersion) available",
-                                tone: .warm
+                                tone: .neutral
                             )
                             Button("Update…") {
                                 updaterState.checkForUpdates()
@@ -710,8 +711,18 @@ struct SettingsView: View {
     // MARK: - Voice
 
     private var voiceTab: some View {
-        settingsPage {
-            VoiceCaptureSettings(capture: voiceCapture)
+        ScrollViewReader { proxy in
+            settingsPage {
+                VoiceCaptureSettings(capture: voiceCapture)
+            }
+            // The list loads with the tab, so the section exists a turn after the reveal.
+            .task(id: scrollTarget) {
+                guard let target = scrollTarget else { return }
+                try? await Task.sleep(for: .milliseconds(80))
+                guard !Task.isCancelled else { return }
+                proxy.scrollTo(target, anchor: .top)
+                scrollTarget = nil
+            }
         }
         .id(SettingsNavigation.voiceCaptureID)
     }
@@ -796,8 +807,6 @@ struct SettingsView: View {
         switch refineAvailability {
         case .available:
             .positive
-        case .unavailable(.modelNotReady):
-            .warm
         case .none, .unavailable:
             .neutral
         }
@@ -812,6 +821,9 @@ struct SettingsView: View {
             selectedTab = .shortcuts
         case SettingsNavigation.voiceCaptureID:
             selectedTab = .voice
+        case SettingsNavigation.customWordsID:
+            selectedTab = .voice
+            scrollTarget = target
         default:
             break
         }
@@ -1635,7 +1647,6 @@ struct SettingsRowDivider: View {
 struct SettingsStatusBadge: View {
     enum Tone {
         case positive
-        case warm
         case neutral
     }
 
@@ -1647,58 +1658,25 @@ struct SettingsStatusBadge: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Circle()
-                .fill(dotColor)
-                .frame(width: 5.5, height: 5.5)
+            if tone == .positive {
+                RascInkGlyph(kind: .check, ink: palette.noteText(for: colorScheme), size: 10)
+                    .accessibilityHidden(true)
+            } else {
+                Circle()
+                    .fill(palette.metadataText(for: colorScheme))
+                    .frame(width: 5.5, height: 5.5)
+            }
             Text(text)
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(textColor)
+                .foregroundStyle(palette.noteText(for: colorScheme))
                 .lineLimit(1)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 3.5)
-        .background(fillColor, in: Capsule(style: .continuous))
+        .background(palette.subtleFill(for: colorScheme), in: Capsule(style: .continuous))
         .overlay {
             Capsule(style: .continuous)
-                .strokeBorder(borderColor, lineWidth: 1)
-        }
-    }
-
-    private var dotColor: Color {
-        switch tone {
-        case .positive:
-            colorScheme == .dark ? Color(red: 0.42, green: 0.80, blue: 0.56) : Color(red: 0.16, green: 0.56, blue: 0.32)
-        case .warm:
-            palette.keepAccent(for: colorScheme)
-        case .neutral:
-            palette.metadataText(for: colorScheme)
-        }
-    }
-
-    private var textColor: Color {
-        switch tone {
-        case .warm:
-            palette.keepAccent(for: colorScheme)
-        case .positive, .neutral:
-            palette.noteText(for: colorScheme)
-        }
-    }
-
-    private var fillColor: Color {
-        switch tone {
-        case .warm:
-            palette.keepFill(for: colorScheme)
-        case .positive, .neutral:
-            palette.subtleFill(for: colorScheme)
-        }
-    }
-
-    private var borderColor: Color {
-        switch tone {
-        case .warm:
-            palette.keepAccent(for: colorScheme).opacity(0.24)
-        case .positive, .neutral:
-            palette.border(for: colorScheme).opacity(0.55)
+                .strokeBorder(palette.border(for: colorScheme).opacity(0.55), lineWidth: 1)
         }
     }
 }

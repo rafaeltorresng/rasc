@@ -45,7 +45,7 @@ enum ExternalCommandError: Error, Equatable {
         case .voiceModelNotReady:
             "The speech model isn't ready yet. Finish setting up Voice in Rasc Settings first."
         case .voiceBusy:
-            "Voice Capture is already in progress. Finish or dismiss it first."
+            "Voice is already in use. Finish or dismiss it first."
         case .notReady:
             "Rasc is still starting. Try again in a moment."
         }

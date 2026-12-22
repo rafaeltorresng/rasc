@@ -178,8 +178,8 @@ can import that same directory through **Choose Model Folder…**.
   insertion.
   Accessibility trust is re-read when Rasc becomes active, before capture, and before delivery,
   so the **Allow…** action appears only while this running app lacks permission. **Allow…**
-  prompts for macOS Accessibility access and, if trust has not changed, opens Accessibility
-  Settings once with clear instructions to enable Rasc.
+  shows the macOS Accessibility prompt; choosing it again opens Accessibility Settings with
+  instructions to enable Rasc.
 - Standard Rasc distributions do not bundle the 622 MiB speech model. When you
   enable Voice Capture and choose **Download Speech Model**, an embedded
   sandboxed XPC helper (`com.rafaeltorres.rasc.VoiceModelDownloader.xpc`,
@@ -230,6 +230,13 @@ can import that same directory through **Choose Model Folder…**.
   Captures are capped at **300 s (5 minutes)** with streaming `16 kHz` chunk compaction (`MicBuffer`).
   [Long-form follow-up](../Experiments/VoiceCapture/Round5/REPORT.md#reliability-follow-up-after-5c4e5ad),
   [300 s re-check](../Experiments/VoiceCapture/Round5/REPORT.md#300-s-re-check-after-the-leveled-whole-window-retry-2026-12-09)
+- Each window is read on its own, so the model can close one with a period, or open the next with a
+  capital, in the middle of a sentence. A lowercase next word removes the period. Otherwise the 14 s
+  around the cut is read once more, and only that reading can change the period or the capital;
+  words never change. Over 56 joins of continuous speech, wrong periods fell from 33 to 3 and wrong
+  capitals from 25 to 3; over 71 joins of speech with pauses, from 31 to 2 and from 28 to 4. None of
+  the 119 real sentence ends was lost, and word errors did not change. The cost is one extra decode
+  for each doubtful join; the time it adds at Stop has not been measured.
 - A clip that fits one window and decodes to no words, although it holds
   audio above the silence floor, is decoded twice more with 200 ms and 1 s of
   leading silence. Rasc keeps the result only when both retries produce the

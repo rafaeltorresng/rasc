@@ -87,6 +87,8 @@ actor MeetingTranscriber {
     private var youQueue: [MeetingSpeechSegment] = []
     private var isStarted = false
     private var metricsState = MeetingTranscriptionMetrics()
+    /// Utterances in a row that could not be read, each after its second try.
+    private(set) var consecutiveFailures = 0
     private var rawOthersSampleCursor: Int64 = 0
     /// The latest utterances of each track, at most one model window, so short ones are heard in context.
     private var conversation: [MeetingSpeaker: [HeardUtterance]] = [:]
@@ -247,6 +249,25 @@ actor MeetingTranscriber {
         return next.map { youQueue.remove(at: $0) }
     }
 
+    /// Ends what is being said without ending the meeting. Nothing is decoded here; the cut utterances
+    /// wait for the next `processReady`. Both tracks carry on from the same moment.
+    func interrupt(nowMs: Int) {
+        let behind = othersSegmenter.position - youSegmenter.position
+        var missing = Int(abs(behind))
+        while missing > 0 {
+            let block = min(missing, config.sampleRate)
+            pushAudio([Float](repeating: 0, count: block), track: behind > 0 ? .you : .others, enqueuedAtMs: nowMs)
+            missing -= block
+        }
+        for segment in othersSegmenter.cut(enqueuedAtMs: nowMs) {
+            echoGuard.recordOthersAudio(segment.samples, startMs: segment.startMs)
+            othersQueue.append(segment)
+        }
+        // Already past their deferral: the meeting's clock stands still while it is paused.
+        youQueue += youSegmenter.cut(enqueuedAtMs: nowMs - config.youDeferralMs)
+        previews.removeAll()
+    }
+
     /// Flushes both segmenters and drains every queued segment (`Others` first, then `You`,
     /// ignoring deferral so trailing speech is never lost).
     @discardableResult
@@ -351,11 +372,27 @@ actor MeetingTranscriber {
         let words = readings.map { $0.lowercased().split { !$0.isLetter && !$0.isNumber } }
         let disagreement = words.map { one in words.reduce(0) { $0 + one.difference(from: $1).count } }
         guard let least = disagreement.min() else { return nil }
-        return disagreement.lastIndex(of: least).map { readings[$0] }
+        // Two readings always tie. The later one wins, unless it lost a phrase: two words or more. One
+        // word fewer is often the correction itself ("come on" → "como").
+        let tied = readings.indices.filter { disagreement[$0] == least }
+        guard let latest = tied.last, let fullest = tied.max(by: { words[$0].count < words[$1].count }) else { return nil }
+        return readings[words[fullest].count - words[latest].count >= 2 ? fullest : latest]
     }
 
-    /// A second reading corrects words; one that loses many of them is a worse reading.
-    private static func keepsTheWords(of old: String, in new: String) -> Bool {
+    private static let negations: Set<String> = [
+        "não", "nem", "nunca", "nenhum", "nenhuma", "jamais", "not", "no", "never", "cannot",
+    ]
+
+    private static func negationCount(_ text: String) -> Int {
+        text.lowercased().split(whereSeparator: \.isWhitespace).count { word in
+            let word = word.trimmingCharacters(in: .punctuationCharacters)
+            return negations.contains(word) || word.hasSuffix("n't") || word.hasSuffix("n’t")
+        }
+    }
+
+    /// A second reading corrects words; one that loses many of them, or any negation, is a worse reading.
+    static func keepsTheWords(of old: String, in new: String) -> Bool {
+        guard negationCount(new) >= negationCount(old) else { return false }
         let before = old.split(whereSeparator: \.isWhitespace).count
         let after = new.split(whereSeparator: \.isWhitespace).count
         return after > 0 && before - after <= max(1, before * 2 / 5)
@@ -369,7 +406,9 @@ actor MeetingTranscriber {
             let latest = await cleanTranscript(reading)
             guard Self.keepsTheWords(of: heard[index].text, in: latest) else { continue }
             heard[index].readings.append(latest)
-            guard let revised = Self.consensus(of: heard[index].readings), revised != heard[index].text else { continue }
+            guard let revised = Self.consensus(of: heard[index].readings), revised != heard[index].text,
+                  Self.negationCount(revised) >= Self.negationCount(heard[index].text)
+            else { continue }
             heard[index].text = revised
             let earlier = heard[index].segment
             if earlier.track == .others { echoGuard.reviseOthersTranscript(text: revised, startMs: earlier.startMs) }
@@ -404,9 +443,11 @@ actor MeetingTranscriber {
             decoded = try await decode(segment)
         } catch {
             metricsState.failedSegments += 1
+            consecutiveFailures += 1
             Self.logger.error("Others segment decode failed")
             return nil
         }
+        consecutiveFailures = 0
         let decodeMs = Self.ms(start.duration(to: .now))
         let rtf = decodeMs / audioMs
         recordDecodeTiming(decodeMs: decodeMs, audioMs: audioMs, rtf: rtf)
@@ -464,9 +505,11 @@ actor MeetingTranscriber {
             decoded = try await decode(segment)
         } catch {
             metricsState.failedSegments += 1
+            consecutiveFailures += 1
             Self.logger.error("You segment decode failed")
             return nil
         }
+        consecutiveFailures = 0
         let decodeMs = Self.ms(start.duration(to: .now))
         let rtf = decodeMs / audioMs
         recordDecodeTiming(decodeMs: decodeMs, audioMs: audioMs, rtf: rtf)
@@ -550,6 +593,7 @@ actor MeetingTranscriber {
         conversation.removeAll()
         previews.removeAll()
         rawOthersSampleCursor = 0
+        consecutiveFailures = 0
         metricsState = MeetingTranscriptionMetrics()
     }
 

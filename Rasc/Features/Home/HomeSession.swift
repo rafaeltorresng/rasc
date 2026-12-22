@@ -23,11 +23,6 @@ final class HomeSession {
         }
 
         var title: String { scope.title }
-
-        /// Meetings stay out of the way until the feature is on.
-        static func available(meetings: Bool = MeetingUIFeatureFlag.isEnabled()) -> [Self] {
-            meetings ? allCases : [.thoughts, .dictationHistory]
-        }
     }
 
     static let searchResultLimit = 500
@@ -425,6 +420,7 @@ final class HomeSession {
     }
 
     func discardNote(id: UUID, undoManager: UndoManager? = nil) async throws {
+        let isMeeting = meetingInfo[id] != nil
         let receipt = try await repository.delete(id: id)
         if let receipt {
             lastDiscard = receipt
@@ -433,7 +429,9 @@ final class HomeSession {
             selectedNoteIDs.remove(id)
             if selectionAnchorID == id { selectionAnchorID = nil }
             if let undoManager {
-                let registration = DiscardUndoRegistration(manager: undoManager) { [weak self] in
+                let registration = DiscardUndoRegistration(
+                    manager: undoManager, actionName: isMeeting ? MeetingCopy.discardCommand : "Discard Thought"
+                ) { [weak self] in
                     Task { await self?.undoDiscard(receipt) }
                 }
                 discardUndoRegistrations.removeValue(forKey: receipt.id)?.invalidate()
@@ -489,16 +487,20 @@ final class HomeSession {
         return document
     }
 
-    /// Copying a meeting copies what was said, under its name when it has one.
+    /// Copying a meeting copies its name, your notes and what was said.
     private func copyableDocument(id: UUID) async throws -> NoteDocument? {
         guard let document = try await repository.fetchDocument(id: id), !document.hasImages else {
             return try await repository.fetchDocument(id: id)
         }
         let segments = try await repository.fetchMeetingSegments(noteID: id)
-        guard !segments.isEmpty else { return document }
+        let notes = try await repository.fetchMeeting(noteID: id)?.notes.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !segments.isEmpty || !notes.isEmpty else { return document }
         let title = document.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let transcript = MeetingTranscriptFormatter.plainText(for: segments)
-        return NoteDocument(parts: [.text(title.isEmpty ? transcript : "\(title)\n\n\(transcript)")])
+        let transcript = MeetingTranscriptFormatter.plainText(
+            for: segments, speakers: try await repository.fetchMeetingSpeakers(noteID: id)
+        )
+        let body = notes.isEmpty ? [transcript] : ["Notes\n\(notes)", transcript.isEmpty ? "" : "Transcript\n\(transcript)"]
+        return NoteDocument(parts: [.text(([title] + body).filter { !$0.isEmpty }.joined(separator: "\n\n"))])
     }
 
     func duplicateNote(id: UUID) async throws -> Note {

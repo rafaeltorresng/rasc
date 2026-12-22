@@ -105,7 +105,16 @@ enum RascTransientFieldCommand: Equatable {
     case moveUp
     case moveDown
     case execute
+    /// ⌘↩, the second thing a surface can do with its selection.
+    case alternate
     case close
+
+    init?(keyEquivalent event: NSEvent) {
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        // Return and keypad Enter.
+        guard flags == .command, [36, 76].contains(event.keyCode) else { return nil }
+        self = .alternate
+    }
 
     init?(commandSelector: Selector) {
         switch commandSelector {
@@ -142,6 +151,9 @@ struct RascTransientInputTextField: NSViewRepresentable {
     func makeNSView(context: Context) -> NSTextField {
         let textField = FocusRetryingTextField()
         textField.delegate = context.coordinator
+        textField.onKeyEquivalent = { [weak coordinator = context.coordinator] command in
+            coordinator?.parent.onCommand(command)
+        }
         textField.onWindowAttached = { [weak coordinator = context.coordinator, weak textField] in
             guard let coordinator, let textField else { return }
             coordinator.retryPendingFocusIfNeeded(on: textField)
@@ -159,6 +171,15 @@ struct RascTransientInputTextField: NSViewRepresentable {
 
     private final class FocusRetryingTextField: NSTextField {
         var onWindowAttached: (() -> Void)?
+        var onKeyEquivalent: ((RascTransientFieldCommand) -> Void)?
+
+        override func performKeyEquivalent(with event: NSEvent) -> Bool {
+            if currentEditor() != nil, let command = RascTransientFieldCommand(keyEquivalent: event) {
+                onKeyEquivalent?(command)
+                return true
+            }
+            return super.performKeyEquivalent(with: event)
+        }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()

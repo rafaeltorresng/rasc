@@ -7,11 +7,17 @@ public struct MeetingRecord: Codable, Equatable, FetchableRecord, PersistableRec
     public let noteID: UUID
     public let startedAt: Date
     public var endedAt: Date?
+    /// What the person typed during or after the meeting. Theirs alone: never mixed into the transcript.
+    public var notes: String
+    /// The app the call was in, when Rasc knows it. Names a meeting nobody has named.
+    public var callApp: String?
 
-    public init(noteID: UUID, startedAt: Date, endedAt: Date? = nil) {
+    public init(noteID: UUID, startedAt: Date, endedAt: Date? = nil, notes: String = "", callApp: String? = nil) {
         self.noteID = noteID
         self.startedAt = startedAt
         self.endedAt = endedAt
+        self.notes = notes
+        self.callApp = callApp
     }
 
     public var duration: TimeInterval? {
@@ -23,12 +29,16 @@ public struct MeetingRecord: Codable, Equatable, FetchableRecord, PersistableRec
         case noteID = "note_id"
         case startedAt = "started_at"
         case endedAt = "ended_at"
+        case notes
+        case callApp = "call_app"
     }
 
     private enum CodingKeys: String, CodingKey {
         case noteID = "note_id"
         case startedAt = "started_at"
         case endedAt = "ended_at"
+        case notes
+        case callApp = "call_app"
     }
 }
 
@@ -44,6 +54,32 @@ public enum MeetingTrack: String, Codable, Equatable, Sendable, CaseIterable {
     }
 }
 
+/// Who is who in one meeting. `You` is always you; everyone else is one voice called Others until they are
+/// told apart or given a name.
+public struct MeetingSpeakers: Equatable, Sendable {
+    /// The whole other side of the call, before or without telling voices apart.
+    public static let everyoneElse = 0
+    public static let longestName = 60
+
+    public var names: [Int: String]
+
+    public init(names: [Int: String] = [:]) {
+        self.names = names
+    }
+
+    public func name(of track: MeetingTrack, speaker: Int?) -> String {
+        guard track == .others else { return track.displayName }
+        let speaker = speaker ?? Self.everyoneElse
+        // A voice told apart from the others always carries a name; without one it is one of the others.
+        return names[speaker] ?? track.displayName
+    }
+
+    public static func normalizedName(_ raw: String) -> String? {
+        let name = String(raw.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(longestName))
+        return name.isEmpty ? nil : name
+    }
+}
+
 public struct MeetingSegment: Codable, Equatable, Identifiable, FetchableRecord, MutablePersistableRecord, Sendable {
     public static let databaseTableName = "meeting_segments"
 
@@ -53,6 +89,8 @@ public struct MeetingSegment: Codable, Equatable, Identifiable, FetchableRecord,
     public let startMs: Int64
     public let endMs: Int64
     public let text: String
+    /// Which voice on the others' side, from 1. `nil` when voices were not told apart.
+    public var speaker: Int?
 
     public init(
         id: Int64? = nil,
@@ -60,7 +98,8 @@ public struct MeetingSegment: Codable, Equatable, Identifiable, FetchableRecord,
         track: MeetingTrack,
         startMs: Int64,
         endMs: Int64,
-        text: String
+        text: String,
+        speaker: Int? = nil
     ) {
         self.id = id
         self.noteID = noteID
@@ -68,6 +107,7 @@ public struct MeetingSegment: Codable, Equatable, Identifiable, FetchableRecord,
         self.startMs = startMs
         self.endMs = endMs
         self.text = text
+        self.speaker = speaker
     }
 
     public mutating func didInsert(_ inserted: InsertionSuccess) {
@@ -89,6 +129,7 @@ public struct MeetingSegment: Codable, Equatable, Identifiable, FetchableRecord,
         case startMs = "start_ms"
         case endMs = "end_ms"
         case text
+        case speaker
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -98,6 +139,7 @@ public struct MeetingSegment: Codable, Equatable, Identifiable, FetchableRecord,
         case startMs = "start_ms"
         case endMs = "end_ms"
         case text
+        case speaker
     }
 }
 
@@ -107,11 +149,19 @@ public struct MeetingRowInfo: Equatable, Sendable {
     public let duration: TimeInterval?
     public let firstTrack: MeetingTrack?
     public let firstText: String?
+    public let callApp: String?
+    /// The name given to whoever spoke first, when there is one.
+    public let firstName: String?
 
-    public init(duration: TimeInterval?, firstTrack: MeetingTrack? = nil, firstText: String? = nil) {
+    public init(
+        duration: TimeInterval?, firstTrack: MeetingTrack? = nil, firstText: String? = nil, callApp: String? = nil,
+        firstName: String? = nil
+    ) {
         self.duration = duration
         self.firstTrack = firstTrack
         self.firstText = firstText
+        self.callApp = callApp
+        self.firstName = firstName
     }
 }
 
@@ -127,11 +177,14 @@ public struct MeetingTurn: Equatable, Identifiable, Sendable {
 
     public let id: ID
     public let track: MeetingTrack
+    public var speaker: Int?
     public let startMs: Int64
     public var endMs: Int64
     public var text: String
     /// Words of a sentence that has not ended. Only on screen while the meeting runs.
     public var saying = ""
+    /// The saved lines this paragraph is made of.
+    public var segmentIDs: [Int64] = []
 }
 
 public enum MeetingTranscriptFormatter {
@@ -143,26 +196,30 @@ public enum MeetingTranscriptFormatter {
         for segment in segments {
             let text = singleLine(segment.text)
             guard !text.isEmpty else { continue }
-            if var last = turns.last, last.track == segment.track, segment.startMs - last.startMs < longestTurnMs {
+            if var last = turns.last, last.track == segment.track, last.speaker == segment.speaker, segment.startMs - last.startMs < longestTurnMs {
                 last.text += " " + text
                 last.endMs = max(last.endMs, segment.endMs)
+                if let id = segment.id { last.segmentIDs.append(id) }
                 turns[turns.count - 1] = last
             } else {
                 let repeated = turns.reversed().prefix { $0.startMs == segment.startMs }.count { $0.track == segment.track }
                 let id = MeetingTurn.ID(track: segment.track, startMs: segment.startMs, repeated: repeated)
-                turns.append(MeetingTurn(id: id, track: segment.track, startMs: segment.startMs, endMs: segment.endMs, text: text))
+                turns.append(MeetingTurn(
+                    id: id, track: segment.track, speaker: segment.speaker, startMs: segment.startMs,
+                    endMs: segment.endMs, text: text, segmentIDs: segment.id.map { [$0] } ?? []
+                ))
             }
         }
         return turns
     }
 
     /// The transcript as plain text, one paragraph per turn, ready to paste anywhere.
-    public static func plainText(for segments: [MeetingSegment]) -> String {
-        turns(for: segments).map(formatTurn).joined(separator: "\n\n")
+    public static func plainText(for segments: [MeetingSegment], speakers: MeetingSpeakers = .init()) -> String {
+        turns(for: segments).map { formatTurn($0, speakers: speakers) }.joined(separator: "\n\n")
     }
 
-    static func formatTurn(_ turn: MeetingTurn) -> String {
-        "\(turn.track.displayName) \(formatTimestamp(milliseconds: turn.startMs)) — \(turn.text)"
+    static func formatTurn(_ turn: MeetingTurn, speakers: MeetingSpeakers) -> String {
+        "\(speakers.name(of: turn.track, speaker: turn.speaker)) \(formatTimestamp(milliseconds: turn.startMs)) — \(turn.text)"
     }
 
     private static func singleLine(_ text: String) -> String {
@@ -187,16 +244,24 @@ public enum MeetingTranscriptFormatter {
         "\(segment.track.displayName) \(formatTimestamp(milliseconds: segment.startMs)) — \(singleLine(segment.text))"
     }
 
-    public static func markdownSection(for segments: [MeetingSegment]) -> String {
-        guard !segments.isEmpty else { return "" }
-        return "## Transcript\n\n\(plainText(for: segments))"
+    /// What the person typed, then what was said. Either may be missing.
+    public static func markdownSection(
+        for segments: [MeetingSegment], speakers: MeetingSpeakers = .init(), notes: String = ""
+    ) -> String {
+        let notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        var sections: [String] = []
+        if !notes.isEmpty { sections.append("## Notes\n\n\(notes)") }
+        if !segments.isEmpty { sections.append("## Transcript\n\n\(plainText(for: segments, speakers: speakers))") }
+        return sections.joined(separator: "\n\n")
     }
 
-    /// Returns a copy of `noteText` with a `## Transcript` section appended when
-    /// `segments` is non-empty. Non-meeting text (`segments.isEmpty`) is returned verbatim.
-    public static func appendingMarkdownSection(to noteText: String, segments: [MeetingSegment]) -> String {
-        guard !segments.isEmpty else { return noteText }
-        let section = markdownSection(for: segments)
+    /// Returns `noteText` with the meeting's own notes and transcript after it. Text that is not from a
+    /// meeting is returned verbatim.
+    public static func appendingMarkdownSection(
+        to noteText: String, segments: [MeetingSegment], speakers: MeetingSpeakers = .init(), notes: String = ""
+    ) -> String {
+        let section = markdownSection(for: segments, speakers: speakers, notes: notes)
+        guard !section.isEmpty else { return noteText }
         if noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return section
         }
@@ -218,9 +283,16 @@ public enum MeetingTranscriptFormatter {
     }
 
     /// Builds a search snippet around the matched query terms in `segment`.
-    public static func searchSnippet(for segment: MeetingSegment, matching query: String) -> String {
-        let prefix = "\(segment.track.displayName) \(formatTimestamp(milliseconds: segment.startMs)) — "
-        let content = segment.text
+    public static func searchSnippet(
+        for segment: MeetingSegment, matching query: String, speakers: MeetingSpeakers = .init()
+    ) -> String {
+        let name = speakers.name(of: segment.track, speaker: segment.speaker)
+        return searchSnippet(
+            in: segment.text, matching: query, prefix: "\(name) \(formatTimestamp(milliseconds: segment.startMs)) — "
+        )
+    }
+
+    static func searchSnippet(in content: String, matching query: String, prefix: String) -> String {
         let terms = query.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         let matches = terms.compactMap { term in
             content.range(of: term, options: [.caseInsensitive, .diacriticInsensitive])

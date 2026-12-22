@@ -1,21 +1,21 @@
-# Meeting
+# Meetings
 
-Status: in development. Debug builds only, behind `debug.meetingNotesEnabled`:
-
-```bash
-defaults write com.rafaeltorres.rasc debug.meetingNotesEnabled -bool true
-```
+Status: on `main`, not in a release yet.
 
 It needs the speech model from Settings → Voice, Microphone access, and System Audio Recording, which macOS asks for on the first start.
 
-A meeting is a transcript, not a note. Rasc writes down what **You** (microphone) and **Others** (this Mac's audio) say, on this Mac, so it can be read, searched, copied or exported later. No bot joins the call, audio is never saved or sent, and Refine does not touch it.
+A meeting is a transcript, not a note. Rasc writes down what **You** (microphone) and **Others** (this Mac's audio) say, on this Mac, so it can be read, searched, copied or exported later. Your own notes sit in the margin beside it. No bot joins the call, audio is never saved or sent, and Refine does not touch it. There is no summary: the ones tried on this Mac stated things nobody had said.
 
 ## Flow
 
 1. **Start.** When a call app or browser uses the microphone and plays sound for a few seconds, Rasc asks "Transcribe this call?". Each call is asked about once. Home → Meetings, the Command Palette and the menu bar start one at any time.
-2. **During.** From the question, it starts without a window. A small mark and an ink line sit beside the notch, or in a small capsule under the menu bar; a click opens the live transcript. Closing the window never stops the recording.
-3. **End.** Stop, or answer "Did the call end?" when the call app lets go of the microphone and nobody has been heard for a while. That question is asked once and never stops anything by itself.
-4. **After.** The window shows the saved transcript: name it, Copy (⌘⇧C), Export, Find (⌘F). It stays in Home → Meetings. A meeting without a word is not saved.
+2. **During.** From the question, it starts without a window. A small mark and an ink line sit beside the notch, or in a small capsule under the menu bar; a click opens the live transcript. Closing the window never stops the recording. **Pause** closes the microphone and this Mac's audio until you resume. **Notes for yourself**, in the margin, are saved with the meeting and never mixed into the transcript.
+3. **End.** Stop, or answer "Did the call end?" when the call app lets go of the microphone and nobody has been heard for a while. That question is asked once. Unanswered, the meeting stops by itself only after the call app has let go of the microphone and ten minutes have passed in silence.
+4. **After.** The window shows the saved transcript: name it, Copy (⌘⇧C), Export, Find (⌘F). Keep moves it to Kept. It stays in Home → Meetings. A meeting without a word is not saved. Discard finishes writing what was heard first, so Undo brings all of it back.
+
+## Who said what
+
+**You** is the microphone and **Others** is this Mac's audio. Click a name to say who it was: for everyone else in the call at any time, or for one paragraph only once it is saved. Rasc does not tell the others apart by voice: tried on recorded conversations, it gave 83–90% of the time to the right person, but merged two people into one in 22–33% of the conversations with two, and in half of those with three. A wrong name is worse than "Others".
 
 ## Call detection
 
@@ -63,7 +63,7 @@ Measured on 22 December 2026 on an M3 Pro with recorded speech played as the oth
 
 | | Target | Measured |
 |---|---|---|
-| Word error | No worse than Dictate | 7.0% / 6.9%, Dictate 7.0% (recordings not used for tuning) |
+| Word error | No worse than Dictate | 6.9% / 6.8%, Dictate 7.0% (recordings not used for tuning) |
 | First words of a sentence, transcript visible | Under 2 s | 1.7 s (12–13 s before, in speech without a pause) |
 | New words after that | Every 3 s | 2.5 s at most |
 | App energy, no transcript on screen | Under 50 mW | 23 mW, 31 mW with the notch |
@@ -88,8 +88,8 @@ Word error on sixteen simulated conversations (FLEURS clips cut into phrases wit
 
 | | Dictate | Before (Others / You) | Now (Others / You) |
 |---|---|---|---|
-| All sixteen | 6.7% | 7.2% / 7.2% | 6.5% / 6.7% |
-| Seven not used to choose the method | 7.0% | 7.4% / 7.1% | 7.0% / 6.9% |
+| All sixteen | 6.7% | 7.2% / 7.2% | 6.6% / 6.7% |
+| Seven not used to choose the method | 7.0% | 7.4% / 7.1% | 6.9% / 6.8% |
 
 Levelling the volume of each voice and adding silence between utterances were tried and did not help.
 

@@ -24,6 +24,7 @@ Start with [current product](docs/CURRENT-PRODUCT.md), [Voice Capture and Dictat
 
 * Speech recognition runs on-device (FluidAudio / Core ML). The speech model is an explicit opt-in download handled by the sandboxed `VoiceModelDownloader.xpc`; the app ships without it.
 * Open the microphone only while recording. Re-check microphone and Accessibility authorization on each explicit start.
+* A meeting hears the microphone and this Mac's audio only between an explicit start and Pause or Stop. Call detection reads which app uses the microphone, never audio, window titles or addresses. A meeting is a transcript with the person's own notes: no summary and no guessed speaker names.
 * Dictate inserts into the field focused when the transcript is ready (not a target captured when recording began), never activates another app, refuses Secure Input fields, and falls back to the clipboard without losing the user's previous clipboard contents.
 * Release the model under memory pressure and on sleep; idle cost matters as much as latency.
 
@@ -45,7 +46,7 @@ Start with [current product](docs/CURRENT-PRODUCT.md), [Voice Capture and Dictat
 * Follow the design system: keep the writing surface solid, use neutral focus and selection, and reserve copper for Keep and Kept. Materials such as Liquid Glass on macOS 26 are progressive enhancement; preserve readability and fall back on older macOS.
 * Do not add UI, settings, or interactions merely because they are easy to implement.
 * Respect standard macOS behavior unless a documented product requirement intentionally differs.
-* Use the product's names consistently: Scratchpad, Keep/Kept, Thoughts, Home, Quick Search, Command Palette, Refine, Voice to Scratchpad, Dictate, Dictation History, Settings.
+* Use the product's names consistently: Scratchpad, Keep/Kept, Thoughts, Home, Quick Search, Command Palette, Refine, Voice to Scratchpad, Dictate, Dictation History, Meetings, Settings.
 
 ## Workflow
 

@@ -82,6 +82,14 @@ struct MeetingTrackClock {
     }
 }
 
+/// Why the last meeting stopped.
+enum MeetingEndReason: Equatable, Sendable {
+    case stopped
+    case sleep
+    case timeLimit
+    case callEnded
+}
+
 /// Records one meeting at a time and turns it into a saved transcript:
 /// - W1 `MeetingAudioCapture` (in-memory mic + Core Audio process tap)
 /// - W2 `MeetingTranscriber` (segmentation, layered echo guard, cleanup, glossary)
@@ -106,12 +114,34 @@ final class MeetingSession: MeetingSessionControlling {
     /// Words of utterances that have not ended. They are shown, never saved.
     private(set) var liveLines: [MeetingUITranscriptLine] = []
     @ObservationIgnored private var segmentIDs: [UUID: Int64] = [:]
-    @ObservationIgnored private var unsavedLineIDs: [UUID] = []
+    /// Lines on screen whose words the database has not taken yet.
+    private var unsavedLineIDs: [UUID] = []
+    private var notesNotSaved = false
+    @ObservationIgnored private var savedNotes = ""
     private(set) var permissionStatus: MeetingPermissionStatus = .unknown
     private(set) var isSystemAudioDenied: Bool = false
     private(set) var remainingWarningMinutes: Int?
     private(set) var activeNoteID: UUID?
-    private(set) var captureWarning: MeetingCaptureWarning?
+    /// A capture source that is gone.
+    private var sourceWarning: MeetingCaptureWarning?
+    private var isNotTranscribing = false
+    private var isMicrophoneSilent = false
+    var captureWarning: MeetingCaptureWarning? {
+        if let sourceWarning { return sourceWarning }
+        if hasUnsavedLines { return .notSaving }
+        if isNotTranscribing { return .notTranscribing }
+        return isMicrophoneSilent ? .microphoneSilent : nil
+    }
+    /// Words or typed notes are only in memory. After Stop the state is `.failed` until `retrySaving()` succeeds.
+    var hasUnsavedLines: Bool { !unsavedLineIDs.isEmpty || notesNotSaved }
+    /// Some speech of the last meeting could not be read, so an empty transcript does not mean silence.
+    private(set) var endedWithFailedTranscription = false
+    private(set) var endReason: MeetingEndReason?
+    /// Lets the meeting `discard()` threw away be brought back.
+    private(set) var lastDiscardReceipt: NoteDiscardReceipt?
+    private(set) var isPaused = false
+    private(set) var ownNotes = ""
+    private(set) var speakers = MeetingSpeakers()
     private var captureWarningRaisedAtNs: UInt64 = 0
 
     /// Privacy-safe event counters (zero text or audio).
@@ -134,6 +164,16 @@ final class MeetingSession: MeetingSessionControlling {
     @ObservationIgnored private let usesNotchSurface: Bool
     @ObservationIgnored private let listensToMemoryPressure: Bool
     @ObservationIgnored private let nowProvider: @Sendable () -> Date
+    @ObservationIgnored private let clockProvider: @Sendable () -> ContinuousClock.Instant
+    @ObservationIgnored private let sleepNotifications: NotificationCenter
+
+    /// A real microphone never delivers less than its own noise, about -90 dBFS at the very quietest, so a
+    /// peak under -120 dBFS means muted or dead hardware, not a quiet room.
+    private static let noSignal: Float = 0.000_001
+    private static let silentMicrophoneAfterMs = 20_000
+    /// Utterances in a row, each tried twice, before saying so.
+    private static let failuresBeforeWarning = 3
+    private static let ticksBetweenSaveRetries = 5
 
     /// Brings the live transcript forward, for example from the notch.
     @ObservationIgnored var onShowTranscript: (@MainActor (_ takingFocus: Bool) -> Void)?
@@ -159,11 +199,28 @@ final class MeetingSession: MeetingSessionControlling {
     @ObservationIgnored private var processingTask: Task<Void, Never>?
     @ObservationIgnored private var elapsedTask: Task<Void, Never>?
     @ObservationIgnored private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
-    @ObservationIgnored private var pendingSleepStop = false
+    @ObservationIgnored private var sleepObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var resumeTask: Task<Void, Never>?
+    @ObservationIgnored private var saveChain: Task<Void, Never>?
+    @ObservationIgnored private var notesDebounce: Task<Void, Never>?
+    /// Changes whenever the microphone is closed or reopened, so a late capture knows it is not wanted.
+    @ObservationIgnored private var captureGeneration = 0
+    @ObservationIgnored private var discardedToken: UUID?
+    /// Discard was confirmed: what was heard is still written first, so Undo brings all of it back.
+    @ObservationIgnored private var discardWhenStopped = false
+    @ObservationIgnored private var isAwaitingSave = false
+    @ObservationIgnored private var pendingEndedAt: Date?
+    @ObservationIgnored private var callApp: String?
+    @ObservationIgnored private var pausedSince: ContinuousClock.Instant?
+    @ObservationIgnored private var pausedTotal: Duration = .zero
+    /// When Stop was asked for, on both clocks: the Mac may sleep before the meeting is written out.
+    @ObservationIgnored private var stopRequest: (date: Date, clock: ContinuousClock.Instant)?
+    @ObservationIgnored private var microphoneCheckStartMs = 0
+    @ObservationIgnored private var didHearMicrophone = false
+    @ObservationIgnored private var didHearOthers = false
     @ObservationIgnored private var isStopping = false
     @ObservationIgnored private var wasVoiceRecording = false
     @ObservationIgnored private var trackClock = MeetingTrackClock()
-    @ObservationIgnored private var didFailToPersistSegment = false
 
     init(
         repository: NoteRepository,
@@ -181,7 +238,9 @@ final class MeetingSession: MeetingSessionControlling {
         usesNotchSurface: Bool = true,
         listensToMemoryPressure: Bool = true,
         nowProvider: @escaping @Sendable () -> Date = { Date() },
-                onNotesMutated: (@MainActor () -> Void)? = nil,
+        clockProvider: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
+        sleepNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter,
+        onNotesMutated: (@MainActor () -> Void)? = nil,
         onShowTranscript: (@MainActor (_ takingFocus: Bool) -> Void)? = nil,
         onSyncNotch: (@MainActor (MeetingSession) -> Void)? = nil
     ) {
@@ -198,6 +257,8 @@ final class MeetingSession: MeetingSessionControlling {
         self.usesNotchSurface = usesNotchSurface
         self.listensToMemoryPressure = listensToMemoryPressure
         self.nowProvider = nowProvider
+        self.clockProvider = clockProvider
+        self.sleepNotifications = sleepNotifications
         self.onShowTranscript = onShowTranscript
         self.onNotesMutated = onNotesMutated
         self.onSyncNotch = onSyncNotch
@@ -207,7 +268,18 @@ final class MeetingSession: MeetingSessionControlling {
     // MARK: - MeetingSessionControlling
 
     func requestStart() {
+        requestStart(callApp: nil)
+    }
+
+    /// `callApp` names the call this meeting is for, when one was detected.
+    func requestStart(callApp: String?) {
         guard !state.isActive, startTask == nil, stopTask == nil else { return }
+        // Starting over would drop the words still only in memory: save those first.
+        if isAwaitingSave {
+            Task { @MainActor [weak self] in _ = await self?.retrySaving() }
+            return
+        }
+        self.callApp = callApp
         if !MeetingConsentStore.hasAccepted(in: consentDefaults) {
             refreshPermissions()
             state = .firstRunConsent
@@ -237,10 +309,168 @@ final class MeetingSession: MeetingSessionControlling {
         permissionStatus = MeetingPermissionStatus(microphone: micState, systemAudio: systemState)
     }
 
+    /// Closes the microphone and the system-audio tap at once. The meeting stays `.recording`.
+    func pause() {
+        guard state == .recording, !isPaused, activeSessionToken != nil else { return }
+        isPaused = true
+        captureGeneration += 1
+        if pausedSince == nil { pausedSince = clockProvider() }
+        sourceWarning = nil
+        isMicrophoneSilent = false
+        drainTask?.cancel()
+        drainTask = nil
+        let capture = activeCapture
+        activeCapture = nil
+        capture?.stop()
+        levels = .silent
+        liveLines = []
+        if let capture, let transcriber = activeTranscriber {
+            let nowMs = currentElapsedMs()
+            let previous = drainChain
+            let cut = Task { @MainActor [weak self] in
+                await previous?.value
+                await self?.drainCycle(capture: capture, transcriber: transcriber)
+                await transcriber.interrupt(nowMs: nowMs)
+            }
+            drainChain = cut
+            Task { @MainActor [weak self] in
+                await cut.value
+                await self?.waitForProcessing()
+                self?.processInBackground()
+            }
+        }
+        syncNotchSurface()
+    }
+
+    func resume() {
+        guard state == .recording, isPaused, let token = activeSessionToken else { return }
+        isPaused = false
+        sourceWarning = nil
+        captureGeneration += 1
+        let generation = captureGeneration
+        let previous = resumeTask
+        resumeTask = Task { @MainActor [weak self] in
+            await previous?.value
+            await self?.reopenCapture(token: token, generation: generation)
+        }
+        syncNotchSurface()
+    }
+
+    func setOwnNotes(_ text: String) {
+        ownNotes = text
+        notesDebounce?.cancel()
+        notesDebounce = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            await self?.saveOwnNotes()
+        }
+    }
+
+    /// Saves what was typed without waiting for the pause in typing.
+    func flushOwnNotes() async {
+        notesDebounce?.cancel()
+        notesDebounce = nil
+        await saveOwnNotes()
+    }
+
+    func nameSpeaker(_ speaker: Int, as name: String) {
+        speakers.names[speaker] = MeetingSpeakers.normalizedName(name)
+        guard let noteID = activeNoteID else { return }
+        Task { @MainActor [weak self] in await self?.saveSpeakerName(speaker, as: name, noteID: noteID) }
+    }
+
+    /// Stops listening now and discards the meeting. `lastDiscardReceipt` brings it back.
+    func discard() {
+        if state == .firstRunConsent {
+            cancelFirstRunConsent()
+            return
+        }
+        if state == .recording || state == .finishing || (state == .preparing && stopTask != nil) {
+            discardWhenStopped = true
+            if stopTask == nil { stop() }
+            return
+        }
+        guard stopTask == nil, state.isActive || isAwaitingSave else { return }
+        discardedToken = activeSessionToken
+        activeSessionToken = nil
+        captureGeneration += 1
+        cancelLoops()
+        let capture = activeCapture
+        let transcriber = activeTranscriber
+        activeCapture = nil
+        activeTranscriber = nil
+        capture?.stop()
+        removeSleepObserver()
+        levels = .silent
+        liveLines = []
+        remainingWarningMinutes = nil
+        isPaused = false
+        isAwaitingSave = false
+        state = .idle
+        hideNotchSurface()
+
+        isStopping = true
+        stopTask = Task { @MainActor [weak self] () -> MeetingPostCallInfo? in
+            guard let self else { return nil }
+            defer {
+                self.stopTask = nil
+                self.isStopping = false
+            }
+            await self.startTask?.value
+            await self.resumeTask?.value
+            if let noteID = self.activeNoteID {
+                // Saved first, so that bringing it back brings everything.
+                await self.saveUnsaved()
+                await self.flushOwnNotes()
+                await self.discardNote(noteID, endedAt: self.endedAt(stoppedAt: self.nowProvider()))
+            }
+            self.notesDebounce?.cancel()
+            self.activeNoteID = nil
+            self.activeStartedAt = nil
+            self.activeStartClock = nil
+            self.transcriptLines = []
+            self.unsavedLineIDs = []
+            self.notesNotSaved = false
+            self.ownNotes = ""
+            await self.waitForProcessing()
+            await transcriber?.handleSystemSleep()
+            self.onNotesMutated?()
+            return nil
+        }
+    }
+
+    /// Tries again to save what Stop could not. True when nothing is left only in memory.
+    @discardableResult
+    func retrySaving() async -> Bool {
+        await saveUnsaved()
+        await saveOwnNotes()
+        if let noteID = activeNoteID, let endedAt = pendingEndedAt,
+           (try? await repository.finalizeMeeting(noteID: noteID, endedAt: endedAt)) != nil {
+            pendingEndedAt = nil
+        }
+        guard !hasUnsavedLines else { return false }
+        if isAwaitingSave {
+            isAwaitingSave = false
+            state = .saved
+            onNotesMutated?()
+        }
+        return true
+    }
+
     func stop() {
+        stop(reason: .stopped)
+    }
+
+    func stop(reason: MeetingEndReason) {
+        if state.isActive { noteStopRequest(reason) }
         Task { @MainActor [weak self] in
             _ = await self?.stopAndWait()
         }
+    }
+
+    private func noteStopRequest(_ reason: MeetingEndReason) {
+        guard stopRequest == nil else { return }
+        endReason = reason
+        stopRequest = (nowProvider(), clockProvider())
     }
 
     // MARK: - Awaitable Helpers (Tests, Termination & Post-Call)
@@ -267,6 +497,7 @@ final class MeetingSession: MeetingSessionControlling {
             return nil
         }
 
+        noteStopRequest(.stopped)
         let task = Task { @MainActor [weak self] () -> MeetingPostCallInfo? in
             guard let self else { return nil }
             defer {
@@ -335,6 +566,8 @@ final class MeetingSession: MeetingSessionControlling {
     private func beginSession() {
         let token = UUID()
         activeSessionToken = token
+        // Notes typed for a meeting that never got as far as a note carry over to this one.
+        if activeNoteID != nil { ownNotes = "" }
         elapsedSeconds = 0
         levels = .silent
         transcriptLines = []
@@ -347,11 +580,24 @@ final class MeetingSession: MeetingSessionControlling {
         systemRateChangeCount = 0
         deviceChangeCount = 0
         warningEventCount = 0
-        pendingSleepStop = false
-        captureWarning = nil
+        sourceWarning = nil
+        isNotTranscribing = false
+        notesNotSaved = false
+        savedNotes = ""
+        speakers = .init()
+        isPaused = false
+        pausedSince = nil
+        pausedTotal = .zero
+        stopRequest = nil
+        pendingEndedAt = nil
+        endReason = nil
+        endedWithFailedTranscription = false
+        lastDiscardReceipt = nil
+        discardWhenStopped = false
+        restartMicrophoneCheck(atMs: 0)
         wasVoiceRecording = false
         trackClock = MeetingTrackClock()
-        didFailToPersistSegment = false
+        observeSleep()
         refreshPermissions()
         state = .preparing
         syncNotchSurface()
@@ -364,7 +610,7 @@ final class MeetingSession: MeetingSessionControlling {
     }
 
     /// A line gets a better reading once what follows it was heard. Both the screen and the saved
-    /// transcript take it; if saving fails they both keep the first reading.
+    /// transcript take it; a save that fails is tried again.
     private func revise(_ emission: MeetingTranscriptEmission, text: String, noteID: UUID, token: UUID) async {
         let speaker: MeetingUISpeaker = emission.track == .you ? .you : .others
         guard activeSessionToken == token,
@@ -372,6 +618,7 @@ final class MeetingSession: MeetingSessionControlling {
                   $0.speaker == speaker && $0.startMilliseconds == emission.startMs
               })
         else { return }
+        var failed = false
         do {
             // A line still waiting to be saved is saved with its new words.
             if let segmentID = segmentIDs[line.id] {
@@ -379,8 +626,7 @@ final class MeetingSession: MeetingSessionControlling {
             }
         } catch {
             Self.logger.error("meeting segment revision failed")
-            noteSegmentPersistFailure(token)
-            return
+            failed = true
         }
         guard activeSessionToken == token,
               let index = transcriptLines.firstIndex(where: { $0.id == line.id })
@@ -389,25 +635,72 @@ final class MeetingSession: MeetingSessionControlling {
             id: line.id, speaker: line.speaker,
             startMilliseconds: line.startMilliseconds, endMilliseconds: line.endMilliseconds, text: text
         )
+        if failed, !unsavedLineIDs.contains(line.id) { unsavedLineIDs.append(line.id) }
+        if !failed, segmentIDs[line.id] != nil { unsavedLineIDs.removeAll { $0 == line.id } }
         syncNotchSurface()
     }
 
-    /// A line the database refused stays on screen and is offered to it again.
-    private func saveUnsavedLines(noteID: UUID) async {
-        for id in unsavedLineIDs {
-            guard let line = transcriptLines.first(where: { $0.id == id }),
-                  let saved = try? await repository.appendMeetingSegment(
-                      noteID: noteID,
-                      track: line.speaker == .you ? .you : .others,
-                      startMs: Int64(max(0, line.startMilliseconds)),
-                      endMs: Int64(max(line.startMilliseconds, line.endMilliseconds)),
-                      text: line.text
-                  )
-            else { return }
-            segmentIDs[id] = saved.id
-            unsavedLineIDs.removeAll { $0 == id }
+    /// Lines the database refused stay on screen and are offered to it again, one writer at a time.
+    private func saveUnsaved() async {
+        let previous = saveChain
+        let next = Task { @MainActor [weak self] in
+            await previous?.value
+            await self?.writeUnsavedLines()
         }
-        didFailToPersistSegment = false
+        saveChain = next
+        await next.value
+    }
+
+    private func writeUnsavedLines() async {
+        guard let noteID = activeNoteID else { return }
+        for id in unsavedLineIDs {
+            guard let line = transcriptLines.first(where: { $0.id == id }) else { continue }
+            do {
+                if let segmentID = segmentIDs[id] {
+                    _ = try await repository.reviseMeetingSegment(id: segmentID, noteID: noteID, text: line.text)
+                } else {
+                    segmentIDs[id] = try await repository.appendMeetingSegment(
+                        noteID: noteID,
+                        track: line.speaker == .you ? .you : .others,
+                        startMs: Int64(max(0, line.startMilliseconds)),
+                        endMs: Int64(max(line.startMilliseconds, line.endMilliseconds)),
+                        text: line.text
+                    ).id
+                }
+            } catch NoteRepository.PersistenceError.staleContent {
+                // Discarded elsewhere: there is nowhere left to put them.
+                unsavedLineIDs = []
+                return
+            } catch {
+                return
+            }
+            // A better reading may have arrived while this one was written.
+            if transcriptLines.first(where: { $0.id == id })?.text == line.text {
+                unsavedLineIDs.removeAll { $0 == id }
+            }
+        }
+    }
+
+    private func saveOwnNotes() async {
+        guard let noteID = activeNoteID, ownNotes != savedNotes else { return }
+        let text = ownNotes
+        do {
+            _ = try await repository.setMeetingNotes(text, noteID: noteID)
+            guard activeNoteID == noteID else { return }
+            savedNotes = text
+            notesNotSaved = false
+        } catch {
+            Self.logger.error("meeting notes save failed")
+            if activeNoteID == noteID { notesNotSaved = true }
+        }
+    }
+
+    private func saveSpeakerName(_ speaker: Int, as name: String, noteID: UUID) async {
+        do {
+            _ = try await repository.nameMeetingSpeaker(speaker, as: name, noteID: noteID)
+        } catch {
+            Self.logger.error("meeting speaker name save failed")
+        }
     }
 
     private func performStart(token: UUID) async {
@@ -429,7 +722,7 @@ final class MeetingSession: MeetingSessionControlling {
                 return
             }
 
-            await self.saveUnsavedLines(noteID: noteID)
+            await self.saveUnsaved()
             var segment: MeetingSegment?
             do {
                 segment = try await repo.appendMeetingSegment(
@@ -445,7 +738,6 @@ final class MeetingSession: MeetingSessionControlling {
                 return
             } catch {
                 Self.logger.error("meeting segment persist failed")
-                await self.noteSegmentPersistFailure(token)
             }
 
             let line = MeetingUITranscriptLine(
@@ -511,12 +803,8 @@ final class MeetingSession: MeetingSessionControlling {
             return
         }
 
-        let capture = makeCapture()
-        capture.onEvent = { [weak self] event in
-            Task { @MainActor [weak self] in
-                self?.handleCaptureEvent(event, sessionToken: token)
-            }
-        }
+        captureGeneration += 1
+        let capture = makeWiredCapture(token: token, generation: captureGeneration)
 
         do {
             try await capture.start(aecEnabled: true)
@@ -538,7 +826,7 @@ final class MeetingSession: MeetingSessionControlling {
         let startedAt = nowProvider()
         let note: Note
         do {
-            (note, _) = try await repository.createMeetingNote(startedAt: startedAt, initialText: "")
+            (note, _) = try await repository.createMeetingNote(startedAt: startedAt, initialText: "", callApp: callApp)
         } catch {
             capture.stop()
             await transcriber.stop(nowMs: 0)
@@ -551,7 +839,10 @@ final class MeetingSession: MeetingSessionControlling {
         guard activeSessionToken == token, !isStopping else {
             capture.stop()
             await transcriber.stop(nowMs: 0)
-            if await !discardIfEmpty(noteID: note.id) {
+            if !ownNotes.isEmpty { _ = try? await repository.setMeetingNotes(ownNotes, noteID: note.id) }
+            if discardedToken == token || discardWhenStopped {
+                await discardNote(note.id, endedAt: nowProvider())
+            } else if await !discardIfEmpty(noteID: note.id) {
                 _ = try? await repository.finalizeMeeting(noteID: note.id, endedAt: nowProvider())
             }
             return
@@ -560,8 +851,12 @@ final class MeetingSession: MeetingSessionControlling {
         activeCapture = capture
         activeTranscriber = transcriber
         activeStartedAt = startedAt
-        activeStartClock = .now
+        activeStartClock = clockProvider()
         activeNoteID = note.id
+        await saveOwnNotes()
+        for (speaker, name) in speakers.names {
+            await saveSpeakerName(speaker, as: name, noteID: note.id)
+        }
 
         onNotesMutated?()
 
@@ -577,23 +872,17 @@ final class MeetingSession: MeetingSessionControlling {
         Self.logger.info("meeting session started")
         syncNotchSurface()
         startLoops(token: token)
-
-        if pendingSleepStop {
-            pendingSleepStop = false
-            stop()
-        }
     }
 
     private func performStop() async -> MeetingPostCallInfo? {
-        drainTask?.cancel()
-        drainTask = nil
-        elapsedTask?.cancel()
-        elapsedTask = nil
-        cancelMemoryPressureObserver()
+        cancelLoops()
+        removeSleepObserver()
 
         if let startTask {
             await startTask.value
         }
+        await resumeTask?.value
+        captureGeneration += 1
 
         let token = activeSessionToken
         let capture = activeCapture
@@ -606,15 +895,22 @@ final class MeetingSession: MeetingSessionControlling {
             levels = .silent
             remainingWarningMinutes = nil
             activeSessionToken = nil
+            isPaused = false
             if state.isActive {
                 state = .idle
             }
             return nil
         }
 
+        if let activeStartClock { elapsedSeconds = recordedSeconds(since: activeStartClock) }
+        let endedAt = endedAt(stoppedAt: stopRequest?.date ?? nowProvider())
+        let nowMs = currentElapsedMs()
         state = .finishing
+        isPaused = false
         levels = .silent
         syncNotchSurface()
+
+        await drainChain?.value
 
         // 1. Stop capture first so no new audio arrives (drainToOutputRing(finish: true) runs inside).
         capture?.stop()
@@ -626,53 +922,51 @@ final class MeetingSession: MeetingSessionControlling {
         await waitForProcessing()
 
         // 3. Flush trailing speech, persist every remaining segment, and release the ASR model.
-        let nowMs = currentElapsedMs()
         if let transcriber {
             _ = await transcriber.stop(nowMs: nowMs)
+            endedWithFailedTranscription = await transcriber.metrics.failedSegments > 0
         }
 
         if activeSessionToken == token { liveLines = [] }
 
-        if let noteID, !unsavedLineIDs.isEmpty { await saveUnsavedLines(noteID: noteID) }
+        await saveUnsaved()
+        await flushOwnNotes()
 
         // A note discarded mid-meeting, or one with nothing in it, has no post-call.
+        if let noteID, await discardIfAsked(noteID, endedAt: endedAt) {
+            leaveDiscarded(token: token)
+            return nil
+        }
         if let noteID, await discardIfEmpty(noteID: noteID) {
             // Undo can still bring it back, so it needs its end time.
-            _ = try? await repository.finalizeMeeting(noteID: noteID, endedAt: nowProvider())
-            if activeSessionToken == token {
-                transcriptLines = []
-                activeNoteID = nil
-                activeCapture = nil
-                activeTranscriber = nil
-                activeStartedAt = nil
-                activeStartClock = nil
-                activeSessionToken = nil
-                levels = .silent
-                remainingWarningMinutes = nil
-                state = .idle
-            }
-            hideNotchSurface()
-            onNotesMutated?()
+            _ = try? await repository.finalizeMeeting(noteID: noteID, endedAt: endedAt)
+            leaveDiscarded(token: token)
             return nil
         }
 
         // 4. Finalize duration in SQLite and build post-call metadata from persisted segments.
-        let endedAt = nowProvider()
         var finalizedDuration = elapsedSeconds
         if let noteID {
             if let finalized = try? await repository.finalizeMeeting(noteID: noteID, endedAt: endedAt),
                let duration = finalized.duration {
                 finalizedDuration = max(0, Int(duration.rounded()))
-            } else if let startedAt {
-                finalizedDuration = max(0, Int(endedAt.timeIntervalSince(startedAt).rounded()))
+            } else {
+                pendingEndedAt = endedAt
+                if let startedAt { finalizedDuration = max(0, Int(endedAt.timeIntervalSince(startedAt).rounded())) }
             }
         }
 
-        let finalLines: [MeetingUITranscriptLine]
-        if let noteID, let persistedSegments = try? await repository.fetchMeetingSegments(noteID: noteID) {
-            finalLines = Self.uiLines(from: persistedSegments)
-        } else {
-            finalLines = transcriptLines
+        // The database's list replaces the one on screen only when it has all of it.
+        var finalLines = transcriptLines
+        if !hasUnsavedLines, let noteID,
+           let persisted = try? await repository.fetchMeetingSegments(noteID: noteID), persisted.count >= finalLines.count {
+            finalLines = Self.uiLines(from: persisted)
+        }
+
+        // Discard may have been confirmed while the end was being written.
+        if let noteID, await discardIfAsked(noteID, endedAt: endedAt) {
+            leaveDiscarded(token: token)
+            return nil
         }
 
         let postCall = MeetingPostCallInfo(
@@ -682,7 +976,8 @@ final class MeetingSession: MeetingSessionControlling {
         )
 
         if activeSessionToken == token {
-            transcriptLines = finalLines
+            // Unsaved lines keep their identities: saving them again goes by those.
+            if !hasUnsavedLines { transcriptLines = finalLines }
             activeCapture = nil
             activeTranscriber = nil
             activeStartedAt = nil
@@ -690,7 +985,8 @@ final class MeetingSession: MeetingSessionControlling {
             activeSessionToken = nil
             levels = .silent
             remainingWarningMinutes = nil
-            state = .saved
+            isAwaitingSave = hasUnsavedLines
+            state = isAwaitingSave ? .failed(MeetingCopy.transcriptNotSaved) : .saved
         }
 
         hideNotchSurface()
@@ -699,6 +995,33 @@ final class MeetingSession: MeetingSessionControlling {
             "meeting session saved durationSec=\(finalizedDuration, privacy: .public) segments=\(finalLines.count, privacy: .public) rateChanges=\(self.systemRateChangeCount, privacy: .public) deviceChanges=\(self.deviceChangeCount, privacy: .public) warnings=\(self.warningEventCount, privacy: .public)"
         )
         return postCall
+    }
+
+    /// False when nobody asked, or when the database refused: the meeting then stays.
+    private func discardIfAsked(_ noteID: UUID, endedAt: Date) async -> Bool {
+        guard discardWhenStopped else { return false }
+        await discardNote(noteID, endedAt: endedAt)
+        return lastDiscardReceipt != nil
+    }
+
+    private func leaveDiscarded(token: UUID?) {
+        if activeSessionToken == token {
+            transcriptLines = []
+            unsavedLineIDs = []
+            notesNotSaved = false
+            ownNotes = ""
+            activeNoteID = nil
+            activeCapture = nil
+            activeTranscriber = nil
+            activeStartedAt = nil
+            activeStartClock = nil
+            activeSessionToken = nil
+            levels = .silent
+            remainingWarningMinutes = nil
+            state = .idle
+        }
+        hideNotchSurface()
+        onNotesMutated?()
     }
 
     func dismissFailure() {
@@ -710,27 +1033,33 @@ final class MeetingSession: MeetingSessionControlling {
         stop()
     }
 
-    private func noteSegmentPersistFailure(_ token: UUID) {
-        guard activeSessionToken == token else { return }
-        didFailToPersistSegment = true
-    }
-
     /// Whether the meeting note is gone, either already discarded or discarded here because it
     /// never received text or speech. Any doubt keeps it.
     private func discardIfEmpty(noteID: UUID) async -> Bool {
         do {
             guard try await repository.fetch(id: noteID) != nil else { return true }
-            guard !didFailToPersistSegment else { return false }
+            guard unsavedLineIDs.isEmpty, !notesNotSaved, !endedWithFailedTranscription else { return false }
             guard let note = try await repository.fetch(id: noteID) else { return true }
             guard note.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   !note.hasImages,
                   note.keptAt == nil,
+                  try await repository.fetchMeeting(noteID: noteID)?.notes
+                      .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true,
                   try await repository.fetchMeetingSegments(noteID: noteID).isEmpty
             else { return false }
             return try await repository.delete(id: noteID) != nil
         } catch {
             Self.logger.error("meeting empty note check failed")
             return false
+        }
+    }
+
+    private func discardNote(_ noteID: UUID, endedAt: Date) async {
+        _ = try? await repository.finalizeMeeting(noteID: noteID, endedAt: endedAt)
+        do {
+            lastDiscardReceipt = try await repository.delete(id: noteID)
+        } catch {
+            Self.logger.error("meeting discard failed")
         }
     }
 
@@ -747,6 +1076,7 @@ final class MeetingSession: MeetingSessionControlling {
 
     private func failStart(message: String) {
         cancelMemoryPressureObserver()
+        removeSleepObserver()
         activeSessionToken = nil
         activeCapture = nil
         activeTranscriber = nil
@@ -761,6 +1091,32 @@ final class MeetingSession: MeetingSessionControlling {
     // MARK: - Loops, Events & Resource Guards
 
     private func startLoops(token: UUID) {
+        startDrainLoop(token: token)
+        elapsedTask?.cancel()
+        elapsedTask = Task { @MainActor [weak self] in
+            var ticks = 0
+            while let self, !Task.isCancelled, self.activeSessionToken == token, self.state == .recording {
+                do {
+                    try await Task.sleep(for: self.tickInterval)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, self.activeSessionToken == token, self.state == .recording else {
+                    return
+                }
+                self.updateElapsed()
+                ticks += 1
+                if self.hasUnsavedLines, ticks % Self.ticksBetweenSaveRetries == 0 {
+                    await self.saveUnsaved()
+                    await self.saveOwnNotes()
+                    self.syncNotchSurface()
+                }
+                await self.stopIfActiveNoteWasDiscarded(token: token)
+            }
+        }
+    }
+
+    private func startDrainLoop(token: UUID) {
         drainTask?.cancel()
         drainTask = Task { @MainActor [weak self] in
             while let self, !Task.isCancelled, self.activeSessionToken == token, self.state == .recording {
@@ -772,21 +1128,86 @@ final class MeetingSession: MeetingSessionControlling {
                 }
             }
         }
+    }
 
+    private func cancelLoops() {
+        drainTask?.cancel()
+        drainTask = nil
         elapsedTask?.cancel()
-        elapsedTask = Task { @MainActor [weak self] in
-            while let self, !Task.isCancelled, self.activeSessionToken == token, self.state == .recording {
-                do {
-                    try await Task.sleep(for: self.tickInterval)
-                } catch {
-                    return
-                }
-                guard !Task.isCancelled, self.activeSessionToken == token, self.state == .recording else {
-                    return
-                }
-                self.advanceElapsedSecond()
-                await self.stopIfActiveNoteWasDiscarded(token: token)
+        elapsedTask = nil
+        cancelMemoryPressureObserver()
+    }
+
+    private func makeWiredCapture(token: UUID, generation: Int) -> any MeetingAudioCapturing {
+        let capture = makeCapture()
+        capture.onEvent = { [weak self] event in
+            Task { @MainActor [weak self] in
+                self?.handleCaptureEvent(event, sessionToken: token, generation: generation)
             }
+        }
+        return capture
+    }
+
+    private func reopenCapture(token: UUID, generation: Int) async {
+        func isWanted() -> Bool { activeSessionToken == token && captureGeneration == generation && !isStopping }
+        guard isWanted() else { return }
+        let capture = makeWiredCapture(token: token, generation: generation)
+        do {
+            try await capture.start(aecEnabled: true)
+        } catch {
+            capture.stop()
+            guard isWanted() else { return }
+            Self.logger.error("meeting audio capture resume failed")
+            refreshPermissions()
+            // Still paused, with the transcript as it was, so that resuming can be tried again.
+            isPaused = true
+            if case .systemTapFailed = error as? MeetingAudioCaptureError {
+                sourceWarning = .systemAudioLost
+            } else {
+                sourceWarning = .microphoneLost
+            }
+            syncNotchSurface()
+            return
+        }
+        // What was said before the pause goes in first.
+        await drainChain?.value
+        guard isWanted() else {
+            capture.stop()
+            return
+        }
+        trackClock = MeetingTrackClock()
+        if let pausedSince { pausedTotal += pausedSince.duration(to: clockProvider()) }
+        pausedSince = nil
+        activeCapture = capture
+        restartMicrophoneCheck(atMs: currentElapsedMs())
+        await activeTranscriber?.microphoneChanged()
+        guard isWanted() else { return }
+        startDrainLoop(token: token)
+        syncNotchSurface()
+    }
+
+    private func restartMicrophoneCheck(atMs: Int) {
+        microphoneCheckStartMs = atMs
+        didHearMicrophone = false
+        didHearOthers = false
+        isMicrophoneSilent = false
+    }
+
+    private func checkMicrophone(_ chunks: [MeetingAudioChunk], systemRMS: Float) {
+        guard !didHearMicrophone else { return }
+        if chunks.contains(where: { $0.track == .you && $0.samples.contains { abs($0) > Self.noSignal } }) {
+            didHearMicrophone = true
+            if isMicrophoneSilent {
+                isMicrophoneSilent = false
+                syncNotchSurface()
+            }
+            return
+        }
+        if systemRMS > 0.001 { didHearOthers = true }
+        if didHearOthers, !isMicrophoneSilent,
+           currentElapsedMs() - microphoneCheckStartMs >= Self.silentMicrophoneAfterMs {
+            isMicrophoneSilent = true
+            syncNotchSurface()
         }
     }
 
@@ -800,7 +1221,7 @@ final class MeetingSession: MeetingSessionControlling {
             you: Self.normalizedMeterLevel(fromRMS: metrics.micRMS),
             others: Self.normalizedMeterLevel(fromRMS: metrics.systemRMS)
         )
-        if newLevels != levels {
+        if !isPaused, newLevels != levels {
             levels = newLevels
             syncNotchSurface()
         }
@@ -813,14 +1234,15 @@ final class MeetingSession: MeetingSessionControlling {
         let voiceRecording = isVoiceRecording()
         let mutesYou = voiceRecording || wasVoiceRecording
         wasVoiceRecording = voiceRecording
+        checkMicrophone(chunks, systemRMS: metrics.systemRMS)
         trackClock.start(with: chunks)
         for chunk in chunks {
             let speaker: MeetingSpeaker = chunk.track == .you ? .you : .others
             // Audio buffered before the source was lost must not clear the warning.
             if chunk.startHostTimeNs > captureWarningRaisedAtNs,
-               (chunk.track == .you && captureWarning == .microphoneLost)
-                || (chunk.track == .others && captureWarning == .systemAudioLost) {
-                captureWarning = nil
+               (chunk.track == .you && sourceWarning == .microphoneLost)
+                || (chunk.track == .others && sourceWarning == .systemAudioLost) {
+                sourceWarning = nil
             }
             var samples = speaker == .you && mutesYou
                 ? [Float](repeating: 0, count: chunk.samples.count)
@@ -843,6 +1265,11 @@ final class MeetingSession: MeetingSessionControlling {
         processingTask = Task { @MainActor [weak self] in
             guard let self else { return }
             _ = await transcriber.processReady(nowMs: self.currentElapsedMs())
+            let failing = await transcriber.consecutiveFailures >= Self.failuresBeforeWarning
+            if self.activeTranscriber === transcriber, failing != self.isNotTranscribing {
+                self.isNotTranscribing = failing
+                self.syncNotchSurface()
+            }
             if self.readsAhead { await transcriber.previewSpeech() }
             self.show(await transcriber.speechInProgress)
             self.processingTask = nil
@@ -851,7 +1278,7 @@ final class MeetingSession: MeetingSessionControlling {
 
     private var readsAhead: Bool {
         let system = ProcessInfo.processInfo
-        return state == .recording && isTranscriptVisible() && !isVoiceRecording()
+        return state == .recording && !isPaused && isTranscriptVisible() && !isVoiceRecording()
             && !system.isLowPowerModeEnabled && system.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
     }
 
@@ -871,19 +1298,57 @@ final class MeetingSession: MeetingSessionControlling {
         while let processingTask { await processingTask.value }
     }
 
-    private func advanceElapsedSecond() {
-        elapsedSeconds += 1
+    /// Time actually recorded, read from the clock so it cannot drift from the transcript's timestamps.
+    private func recordedDuration(since start: ContinuousClock.Instant) -> Duration {
+        start.duration(to: pausedSince ?? stopRequest?.clock ?? clockProvider()) - pausedTotal
+    }
+
+    private func recordedSeconds(since start: ContinuousClock.Instant) -> Int {
+        max(0, Int(recordedDuration(since: start).components.seconds))
+    }
+
+    /// The end a meeting is saved with, so that its length leaves out the pauses.
+    private func endedAt(stoppedAt: Date) -> Date {
+        var paused = pausedTotal
+        if let pausedSince { paused += pausedSince.duration(to: stopRequest?.clock ?? clockProvider()) }
+        return stoppedAt.addingTimeInterval(-Double(paused.components.seconds) - Double(paused.components.attoseconds) / 1e18)
+    }
+
+    private func updateElapsed() {
+        guard let activeStartClock, !isPaused else { return }
+        elapsedSeconds = recordedSeconds(since: activeStartClock)
         let remaining = maxDurationSeconds - elapsedSeconds
         let warningThresholdSeconds = MeetingUIConstants.remainingWarningThresholdMinutes * 60
         if remaining <= warningThresholdSeconds && remaining > 0 {
             remainingWarningMinutes = max(1, (remaining + 59) / 60)
         } else if remaining <= 0 {
             remainingWarningMinutes = nil
-            stop()
+            stop(reason: .timeLimit)
             return
         }
 
         syncNotchSurface()
+    }
+
+    private func observeSleep() {
+        removeSleepObserver()
+        sleepObserver = sleepNotifications.addObserver(
+            forName: MeetingAudioCapture.sleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.systemWillSleep() }
+        }
+    }
+
+    private func removeSleepObserver() {
+        if let sleepObserver { sleepNotifications.removeObserver(sleepObserver) }
+        sleepObserver = nil
+    }
+
+    /// Sleep ends a meeting that is starting or listening. A paused one is already closed, so it waits.
+    private func systemWillSleep() {
+        guard state == .preparing || (state == .recording && !isPaused) else { return }
+        Self.logger.info("meeting stopping for system sleep")
+        stop(reason: .sleep)
     }
 
     private func setSystemAudio(denied: Bool) {
@@ -892,20 +1357,17 @@ final class MeetingSession: MeetingSessionControlling {
         syncNotchSurface()
     }
 
-    private func handleCaptureEvent(_ event: MeetingAudioCaptureEvent, sessionToken: UUID) {
+    private func handleCaptureEvent(_ event: MeetingAudioCaptureEvent, sessionToken: UUID, generation: Int) {
         guard sessionToken == activeSessionToken else { return }
+        // A capture that has been closed has nothing more to say.
+        guard generation == captureGeneration else { return }
         switch event {
         case .systemAudioDenied:
             setSystemAudio(denied: true)
         case .systemAudioAllowed:
             setSystemAudio(denied: false)
         case .systemWillSleep:
-            Self.logger.info("meeting stopping for system sleep")
-            if state == .preparing {
-                pendingSleepStop = true
-            } else if state == .recording {
-                stop()
-            }
+            systemWillSleep()
         case .systemRateChanged:
             systemRateChangeCount += 1
         case let .deviceChanged(track):
@@ -914,10 +1376,10 @@ final class MeetingSession: MeetingSessionControlling {
         case let .warning(code):
             warningEventCount += 1
             if code == "mic_restart_failed" {
-                captureWarning = .microphoneLost
+                sourceWarning = .microphoneLost
                 captureWarningRaisedAtNs = MeetingHostTimeClock.nowNs()
             } else if code == "system_tap_restart_failed" {
-                captureWarning = .systemAudioLost
+                sourceWarning = .systemAudioLost
                 captureWarningRaisedAtNs = MeetingHostTimeClock.nowNs()
             }
         }
@@ -978,6 +1440,7 @@ final class MeetingSession: MeetingSessionControlling {
                 self?.onShowTranscript?(false)
             }
         ).extract()
+        if isPaused { actions.onSecondaryAction = { [weak self] in self?.resume() } }
         if warning != nil, captureWarning == nil {
             actions.onWarningAction = {
                 if let url = MeetingUIConstants.systemAudioSettingsURL { NSWorkspace.shared.open(url) }
@@ -1001,7 +1464,7 @@ final class MeetingSession: MeetingSessionControlling {
         guard let start = activeStartClock else {
             return elapsedSeconds * 1_000
         }
-        let duration = start.duration(to: .now)
+        let duration = recordedDuration(since: start)
         return max(0, Int(Double(duration.components.seconds) * 1_000.0 + Double(duration.components.attoseconds) / 1e15))
     }
 

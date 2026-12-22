@@ -35,6 +35,8 @@ final class NoteExportController {
                         document,
                         note: snapshot.note,
                         meetingSegments: snapshot.meetingSegments,
+                        meetingSpeakers: snapshot.meetingSpeakers,
+                        meetingNotes: snapshot.meetingNotes,
                         to: destination
                     )
                     return destination

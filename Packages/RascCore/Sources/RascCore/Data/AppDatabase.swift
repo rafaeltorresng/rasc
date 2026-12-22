@@ -232,6 +232,29 @@ public enum AppDatabase {
             }
         }
 
+        migrator.registerMigration("v14_meeting_notes_and_speakers") { database in
+            try database.alter(table: MeetingRecord.databaseTableName) { table in
+                table.add(column: "notes", .text).notNull().defaults(to: "")
+                table.add(column: "call_app", .text)
+            }
+            try database.alter(table: MeetingSegment.databaseTableName) { table in
+                table.add(column: "speaker", .integer)
+            }
+            try database.create(table: "meeting_speakers") { table in
+                table.column("note_id", .text).notNull()
+                    .references(Note.databaseTableName, onDelete: .cascade)
+                table.column("speaker", .integer).notNull()
+                table.column("name", .text).notNull()
+                table.primaryKey(["note_id", "speaker"])
+            }
+            try database.create(virtualTable: "meeting_own_notes_fts", using: FTS5()) { table in
+                table.synchronize(withTable: MeetingRecord.databaseTableName)
+                table.tokenizer = .unicode61(diacritics: .remove)
+                table.prefixes = [2, 3, 4]
+                table.column("notes")
+            }
+        }
+
         return migrator
     }
 }

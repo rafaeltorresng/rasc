@@ -7,6 +7,7 @@ import SwiftUI
 enum SettingsNavigation {
     static let keyboardShortcutsID = "keyboard-shortcuts"
     static let voiceCaptureID = "voice-capture"
+    static let customWordsID = "custom-words"
     static let revealNotification = Notification.Name("RascSettingsRevealKeyboardShortcuts")
     private static var pendingSection: String?
 
@@ -21,6 +22,11 @@ enum SettingsNavigation {
 
     static func revealVoiceCapture() {
         reveal(voiceCaptureID)
+        SettingsWindowPresentation.present()
+    }
+
+    static func revealCustomWords() {
+        reveal(customWordsID)
         SettingsWindowPresentation.present()
     }
 

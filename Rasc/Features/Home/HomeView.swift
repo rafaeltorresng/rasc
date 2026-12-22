@@ -194,7 +194,7 @@ struct HomeView: View {
                 }
             } else if session.hasUndoableDiscard {
                 homeFeedbackBanner(
-                    session.lastDiscardBatch.count > 1 ? "\(session.lastDiscardBatch.count) thoughts discarded." : "Thought discarded.",
+                    session.lastDiscardBatch.count > 1 ? "\(session.lastDiscardBatch.count) thoughts discarded." : discardedNoun + " discarded.",
                     foreground: palette.secondaryText(for: colorScheme)
                 ) {
                     Button("Undo") { Task { await session.undoDiscard() } }
@@ -227,7 +227,7 @@ struct HomeView: View {
         .onChange(of: session.selectedNoteID) { _, selectedID in
             guard let selectedID,
                   let note = session.displayedNotes.first(where: { $0.id == selectedID }) else { return }
-            RascAccessibility.announce(HomeMeetingPresentation.title(for: note))
+            RascAccessibility.announce(HomeMeetingPresentation.title(for: note, info: session.meetingInfo[note.id]))
         }
         .onChange(of: session.actionErrorMessage) { _, message in
             if let message { RascAccessibility.announce(message) }
@@ -243,12 +243,12 @@ struct HomeView: View {
             }
         }
         .onChange(of: session.lastDiscard) { _, receipt in
-            if receipt != nil { RascAccessibility.announce("Thought discarded. Undo is available.") }
+            if receipt != nil { RascAccessibility.announce("\(discardedNoun) discarded. Undo is available.") }
         }
         .onChange(of: session.lastDiscardBatch) { _, batch in
             guard !batch.isEmpty else { return }
             let message = batch.count == 1
-                ? "Thought discarded. Undo is available."
+                ? "\(discardedNoun) discarded. Undo is available."
                 : "\(batch.count) thoughts discarded. Undo is available."
             RascAccessibility.announce(message)
         }
@@ -671,6 +671,8 @@ struct HomeView: View {
         }
     }
 
+    private var discardedNoun: String { session.browseView == .meetings ? "Meeting" : "Thought" }
+
     private func noteList(
         for notes: [Note],
         showsKeptIndicator: Bool = true
@@ -1042,7 +1044,7 @@ private struct HomeNoteRowView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2.5) {
-                    Text(RascSearchMatch.highlighted(HomeMeetingPresentation.title(for: note), query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
+                    Text(RascSearchMatch.highlighted(HomeMeetingPresentation.title(for: note, info: meetingInfo), query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
                         .font(.system(size: noteTextSize.points(13.5), weight: .semibold))
                         .foregroundStyle(palette.noteText(for: colorScheme, fallback: .primary.opacity(0.92)))
                         .lineLimit(1)
@@ -1138,13 +1140,13 @@ private struct HomeNoteRowView: View {
         } else if HomeMeetingPresentation.canKeep(note, info: meetingInfo) {
             Button("Keep", action: onKeep)
         }
-        Button("Copy content", action: onCopy)
+        Button("Copy", action: onCopy)
         Button("Export Thought…", action: onExport)
         if note.origin != .meeting {
             Button("Duplicate", action: onDuplicate)
                 .disabled(!note.hasMeaningfulContent)
         }
-        Button("Discard Note", role: .destructive, action: onDiscard)
+        Button(note.origin == .meeting ? MeetingCopy.discardCommand : "Discard Note", role: .destructive, action: onDiscard)
     }
 
     private func handleClick() {
@@ -1157,7 +1159,7 @@ private struct HomeNoteRowView: View {
     }
 
     private var accessibilityLabel: String {
-        var components = [HomeMeetingPresentation.title(for: note)]
+        var components = [HomeMeetingPresentation.title(for: note, info: meetingInfo)]
         if note.isKept {
             components.append("Kept")
         }
@@ -1400,7 +1402,7 @@ private struct HomeBrowseScopeToggle: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(HomeSession.BrowseView.available()) { option in
+            ForEach(HomeSession.BrowseView.allCases) { option in
                 let isSelected = selection == option
                 Button {
                     selection = option
@@ -1643,7 +1645,7 @@ private struct HomeNoteCardView: View {
                         .accessibilityHidden(true)
                 }
 
-                Text(RascSearchMatch.highlighted(HomeMeetingPresentation.title(for: note), query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
+                Text(RascSearchMatch.highlighted(HomeMeetingPresentation.title(for: note, info: meetingInfo), query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
                     .font(.system(size: noteTextSize.points(HomeLayout.cardTitleFontSize), weight: .semibold))
                     .foregroundStyle(palette.noteText(for: colorScheme, fallback: .primary.opacity(0.92)))
                     .lineLimit(2)
@@ -1745,13 +1747,13 @@ private struct HomeNoteCardView: View {
         } else if HomeMeetingPresentation.canKeep(note, info: meetingInfo) {
             Button("Keep", action: onKeep)
         }
-        Button("Copy content", action: onCopy)
+        Button("Copy", action: onCopy)
         Button("Export Thought…", action: onExport)
         if note.origin != .meeting {
             Button("Duplicate", action: onDuplicate)
                 .disabled(!note.hasMeaningfulContent)
         }
-        Button("Discard Note", role: .destructive, action: onDiscard)
+        Button(note.origin == .meeting ? MeetingCopy.discardCommand : "Discard Note", role: .destructive, action: onDiscard)
     }
 
     private func handleClick() {
@@ -1764,7 +1766,7 @@ private struct HomeNoteCardView: View {
     }
 
     private var accessibilityLabel: String {
-        var components = [HomeMeetingPresentation.title(for: note)]
+        var components = [HomeMeetingPresentation.title(for: note, info: meetingInfo)]
         if note.isKept {
             components.append("Kept")
         }

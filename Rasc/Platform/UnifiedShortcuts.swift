@@ -550,8 +550,18 @@ final class ActiveCaptureEscapeInterceptor {
     func start(onEscape: @escaping () -> Void, onReturn: (() -> Bool)? = nil) {
         self.onEscape = onEscape
         self.onReturn = onReturn
-        guard !isActive else { return }
+        registerGlobalHotKey()
+        guard localMonitor == nil else { return }
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let handled = MainActor.assumeIsolated {
+                self?.handleLocalKeyDown(event) ?? false
+            }
+            return handled ? nil : event
+        }
+    }
 
+    private func registerGlobalHotKey() {
+        guard hotKeyRef == nil else { return }
         var eventType = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard),
             eventKind: UInt32(kEventHotKeyPressed)
@@ -583,20 +593,10 @@ final class ActiveCaptureEscapeInterceptor {
         if registerStatus == noErr {
             hotKeyRef = registeredHotKey
         }
-
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            let handled = MainActor.assumeIsolated {
-                self?.handleLocalKeyDown(event) ?? false
-            }
-            return handled ? nil : event
-        }
     }
 
-    func stop() {
-        if let localMonitor {
-            NSEvent.removeMonitor(localMonitor)
-        }
-        localMonitor = nil
+    /// Gives Escape back to other apps while keeping it inside Rasc.
+    func releaseGlobalHotKey() {
         if let hotKeyRef {
             UnregisterEventHotKey(hotKeyRef)
         }
@@ -605,6 +605,14 @@ final class ActiveCaptureEscapeInterceptor {
             RemoveEventHandler(handlerRef)
         }
         handlerRef = nil
+    }
+
+    func stop() {
+        if let localMonitor {
+            NSEvent.removeMonitor(localMonitor)
+        }
+        localMonitor = nil
+        releaseGlobalHotKey()
         onEscape = nil
         onReturn = nil
         lastTriggerAt = nil

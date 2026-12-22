@@ -62,7 +62,7 @@
 		</dict>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Rasc uses the microphone when you start Voice Capture to transcribe your thought on this Mac.</string>
+	<string>Rasc uses the microphone when you start Voice Capture or a meeting transcript, to transcribe what you say on this Mac.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Rasc transcribes the other people in your call on this Mac. Audio is never saved or sent.</string>
 	<key>LSUIElement</key>

@@ -37,6 +37,19 @@ struct DictateTextFitTests {
         #expect(Self.fit("GitHub caiu.", "Hoje o ") == "GitHub caiu.")
     }
 
+    @Test func keepsEnglishMonthsAndLanguagesButLowersOrdinaryWordsAfterAnArticle() {
+        let fit = { (text: String, field: String) in
+            VoiceTextInsertion.textFittedToInsertionPoint(
+                text, in: field, location: field.utf16.count, length: 0, isOrdinaryWord: { _ in true }
+            )
+        }
+        #expect(fit("April we ship.", "Ship it before ") == "April we ship.")
+        #expect(fit("English only.", "I think ") == "English only.")
+        #expect(fit("May work.", "I think it ") == "may work.")
+        #expect(fit("Meeting is at nine.", "Tell them the ") == "meeting is at nine.")
+        #expect(fit("Deploy feito.", "Vi o ") == "deploy feito.")
+    }
+
     @Test func beforeMoreTextDropsTheClosingPeriod() {
         let field = "Eu acho que agora."
         #expect(Self.fit("Devemos fazer.", field, cursor: field.index(field.startIndex, offsetBy: 12)) == "devemos fazer ")
@@ -56,12 +69,35 @@ struct DictateTextFitTests {
     }
 
     @Test(arguments: [
+        ("Mm, I think so.", "I think so."),
+        ("Mmm, não sei.", "Não sei."),
+        ("Ahm, vamos lá.", "Vamos lá."),
+        ("Ãhn, qual era a pergunta?", "Qual era a pergunta?"),
+        ("Eee, deixa pra lá.", "Deixa pra lá."),
+        ("Uh uh, never.", "Uh uh, never."),
+        ("Uh, uh, I think so.", "I think so."),
+        ("Use 5 mm, depois corte.", "Use 5 mm, depois corte."),
+        ("Aceitamos px, mm, e polegadas.", "Aceitamos px, mm, e polegadas."),
+        ("Formato DD, MM, AAAA.", "Formato DD, MM, AAAA."),
+        ("Mm, cm e km.", "Mm, cm e km."),
+        ("The EEE program.", "The EEE program."),
+        ("Er sagt nein.", "Er sagt nein."),
+    ])
+    func dropsHesitationsButNotWords(input: String, expected: String) {
+        #expect(VoiceTranscriptSanitizer.clean(input) == expected)
+    }
+
+    @Test(arguments: [
         ("O o problema é aqui.", "O problema é aqui."),
         ("The the bug is here.", "The bug is here."),
         ("Eu eu acho que sim.", "Eu acho que sim."),
         ("Faz o o o deploy.", "Faz o deploy."),
         ("Abre um um PR.", "Abre um PR."),
         ("Usa el el servidor.", "Usa el servidor."),
+        ("We we should go.", "We should go."),
+        ("Com com certeza.", "Com certeza."),
+        ("Mas mas e o prazo?", "Mas e o prazo?"),
+        ("It's it's broken.", "It's broken."),
     ])
     func dropsStutters(input: String, expected: String) {
         #expect(VoiceTranscriptSanitizer.clean(input) == expected)
@@ -77,6 +113,8 @@ struct DictateTextFitTests {
         "O, o problema.",
         "Vamos vamos lá.",
         "o_o",
+        "Go to rasc.com com certeza.",
+        "Más mas no.",
         "Bora bora.",
     ])
     func keepsDeliberateRepeats(input: String) {

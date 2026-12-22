@@ -579,6 +579,111 @@ struct MeetingPersistenceTests {
         #expect(other[typed.id] != nil)
     }
 
+    @Test
+    func meetingsRecordedBeforeNotesAndSpeakersKeepEverything() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let id = UUID()
+        let start = Date(timeIntervalSince1970: 1_750_000_000)
+        do {
+            let queue = try DatabaseQueue(path: fixture.databaseURL.path)
+            try AppDatabase.migrator.migrate(queue, upTo: "v13_meeting_notes")
+            try await queue.write { db in
+                try db.execute(
+                    sql: "INSERT INTO notes (id, content, created_at, updated_at, origin) VALUES (?, 'Weekly', ?, ?, 'meeting')",
+                    arguments: [id, start, start]
+                )
+                try db.execute(
+                    sql: "INSERT INTO meetings (note_id, started_at, ended_at) VALUES (?, ?, ?)",
+                    arguments: [id, start, start.addingTimeInterval(60)]
+                )
+                try db.execute(
+                    sql: "INSERT INTO meeting_segments (note_id, track, start_ms, end_ms, text) VALUES (?, 'others', 0, 900, 'Good morning')",
+                    arguments: [id]
+                )
+            }
+            try queue.close()
+        }
+
+        let repository = try NoteRepository(databaseURL: fixture.databaseURL)
+        defer { try? repository.closeForTesting() }
+        let meeting = try #require(try await repository.fetchMeeting(noteID: id))
+        #expect(meeting.duration == 60)
+        #expect(meeting.notes.isEmpty)
+        #expect(meeting.callApp == nil)
+        let segments = try await repository.fetchMeetingSegments(noteID: id)
+        #expect(segments.map(\.text) == ["Good morning"])
+        #expect(segments.map(\.speaker) == [nil])
+        #expect(try await repository.setMeetingNotes("Ask about the budget", noteID: id))
+        #expect(try await repository.search("budget", limit: 10).map(\.id) == [id])
+    }
+
+    @Test
+    func ownNotesAreSearchedExportedAndNeverMixedIntoTheTranscript() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let repository = try NoteRepository(databaseURL: fixture.databaseURL)
+        defer { try? repository.closeForTesting() }
+        let (note, _) = try await repository.createMeetingNote(callApp: "Zoom")
+        try await repository.appendMeetingSegment(
+            noteID: note.id, track: .others, startMs: 1_000, endMs: 2_000, text: "Hello there"
+        )
+
+        #expect(try await repository.setMeetingNotes("Pergunte sobre o orçamento", noteID: note.id))
+        #expect(try await repository.search("orcamento", limit: 10).map(\.id) == [note.id])
+        let snippets = try await repository.searchMeetingSnippets(for: [note.id], matching: "orcamento")
+        #expect(snippets[note.id] == "Notes — Pergunte sobre o orçamento")
+        #expect(try await repository.fetchMeetingRowInfo(noteIDs: [note.id])[note.id]?.callApp == "Zoom")
+
+        let snapshot = try #require(try await repository.exportSnapshot(for: .selected([note.id])).first)
+        #expect(MeetingTranscriptFormatter.markdownSection(
+            for: snapshot.meetingSegments, speakers: snapshot.meetingSpeakers, notes: snapshot.meetingNotes
+        ) == "## Notes\n\nPergunte sobre o orçamento\n\n## Transcript\n\nOthers 00:01 — Hello there")
+
+        _ = try await repository.delete(id: note.id)
+        #expect(try await repository.setMeetingNotes("Late", noteID: note.id) == false)
+    }
+
+    @Test
+    func namingAVoiceNamesItEverywhereAndAnEmptyNameTakesItBack() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let repository = try NoteRepository(databaseURL: fixture.databaseURL)
+        defer { try? repository.closeForTesting() }
+        let (note, _) = try await repository.createMeetingNote()
+        let first = try await repository.appendMeetingSegment(
+            noteID: note.id, track: .others, startMs: 0, endMs: 900, text: "Hello"
+        )
+        let second = try await repository.appendMeetingSegment(
+            noteID: note.id, track: .others, startMs: 1_000, endMs: 2_000, text: "Goodbye"
+        )
+        let mine = try await repository.appendMeetingSegment(
+            noteID: note.id, track: .you, startMs: 3_000, endMs: 4_000, text: "Thanks"
+        )
+        #expect(try await repository.nameMeetingSpeaker(MeetingSpeakers.everyoneElse, as: "  Ana   Lima ", noteID: note.id))
+        var segments = try await repository.fetchMeetingSegments(noteID: note.id)
+        var speakers = try await repository.fetchMeetingSpeakers(noteID: note.id)
+        #expect(MeetingTranscriptFormatter.plainText(for: segments, speakers: speakers)
+            == "Ana Lima 00:00 — Hello Goodbye\n\nYou 00:03 — Thanks")
+
+        let ids = try [first, second, mine].map { try #require($0.id) }
+        #expect(try await repository.assignMeetingSpeakers([ids[0]: 1, ids[1]: 2, ids[2]: 1], noteID: note.id))
+        #expect(try await repository.nameMeetingSpeaker(2, as: "Bruno", noteID: note.id))
+        segments = try await repository.fetchMeetingSegments(noteID: note.id)
+        speakers = try await repository.fetchMeetingSpeakers(noteID: note.id)
+        #expect(segments.map(\.speaker) == [1, 2, nil])
+        #expect(MeetingTranscriptFormatter.plainText(for: segments, speakers: speakers)
+            == "Others 00:00 — Hello\n\nBruno 00:01 — Goodbye\n\nYou 00:03 — Thanks")
+
+        #expect(try await repository.nameMeetingSpeaker(2, as: " ", noteID: note.id))
+        #expect(try await repository.fetchMeetingSpeakers(noteID: note.id).names[2] == nil)
+        // A voice without a name is one of the others again.
+        #expect(try await repository.fetchMeetingSegments(noteID: note.id).map(\.speaker) == [1, nil, nil])
+        #expect(try await repository.unassignMeetingSpeakers([ids[0]], noteID: note.id))
+        #expect(try await repository.fetchMeetingSegments(noteID: note.id).map(\.speaker) == [nil, nil, nil])
+        #expect(try await repository.fetchMeetingRowInfo(noteIDs: [note.id])[note.id]?.firstName == "Ana Lima")
+    }
+
     private struct Fixture {
         let root: URL
         let databaseURL: URL

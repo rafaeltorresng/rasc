@@ -30,6 +30,7 @@ struct OnboardingView: View {
     @FocusState private var focusedTarget: FocusTarget?
     @FocusState private var dictationPracticeFocused: Bool
     @State private var dictationPracticeDraft = ""
+    @State private var dictationDelivered = false
     @State private var shortcutRevision = 0
 
     init(coordinator: OnboardingCoordinator) {
@@ -617,12 +618,16 @@ struct OnboardingView: View {
 
                     if dictateHasText {
                         HStack(spacing: 10) {
-                            Label("Inserted", systemImage: "checkmark.circle.fill")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(palette.keepAccent(for: colorScheme))
+                            // Typed text is not a delivery.
+                            if dictationDelivered {
+                                Label("Inserted", systemImage: "checkmark.circle.fill")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(palette.noteText(for: colorScheme))
+                            }
 
                             Button("Clear") {
                                 dictationPracticeDraft = ""
+                                dictationDelivered = false
                                 dictationPracticeFocused = true
                             }
                             .buttonStyle(.borderless)
@@ -702,15 +707,22 @@ struct OnboardingView: View {
                     HStack(spacing: 8) {
                         ProgressView()
                             .controlSize(.small)
-                        Text("Preparing on-device speech engine…")
+                        Text("Preparing the speech model…")
                             .font(.caption)
                             .foregroundStyle(secondaryText)
                     }
                 case .failed, .downloadFailed, .lowDiskSpace:
-                    Text("Speech engine couldn't be prepared right now. You can retry later in Settings.")
-                        .font(.caption)
-                        .foregroundStyle(Color.red.opacity(0.9))
-                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("The speech model couldn’t be prepared.")
+                            .font(.caption)
+                            .foregroundStyle(palette.destructiveText(for: colorScheme))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Button("Retry") { voiceCapture.enableAndDownloadIfMissing() }
+                            .buttonStyle(.borderless)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.noteText(for: colorScheme))
+                    }
                 case .unchecked, .missing, .installed:
                     EmptyView()
                 @unknown default:
@@ -749,6 +761,9 @@ struct OnboardingView: View {
                                     dictationPracticeFocused = true
                                 }
                             }
+                        }
+                        .onChange(of: voiceCapture.phase) { _, phase in
+                            if phase == .inserted || phase == .insertedAndCopied { dictationDelivered = true }
                         }
                         .onChange(of: dictationPracticeFocused) { _, focused in
                             if focused { focusedTarget = nil }

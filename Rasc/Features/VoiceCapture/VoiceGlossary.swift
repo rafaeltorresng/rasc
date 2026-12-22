@@ -8,9 +8,10 @@ extension VoiceCustomWord {
         let term = normalized(rawTerm)
         let alias = normalized(rawAlias)
         let termKey = VoiceGlossary.letters(term)
+        let spellingKey = duplicateKey(term)
         guard !termKey.isEmpty else { throw .empty }
         guard term.count <= maximumLength, alias.count <= maximumLength else { throw .tooLong }
-        if let match = existing.first(where: { VoiceGlossary.letters($0.term) == termKey }) {
+        if let match = existing.first(where: { duplicateKey($0.term) == spellingKey }) {
             throw .duplicate(match.term)
         }
         guard existing.count < maximumCount else { throw .limitReached }
@@ -21,6 +22,13 @@ extension VoiceCustomWord {
             alias: aliasKey.isEmpty || aliasKey == termKey ? nil : alias,
             createdAt: now
         )
+    }
+
+    /// Case, accents, spacing and hyphens aside; symbols count, so C, C++ and C# can all be listed.
+    static func duplicateKey(_ term: String) -> String {
+        term.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .lowercased()
+            .filter { !$0.isWhitespace && !"-_'’".contains($0) }
     }
 
     private static func normalized(_ text: String) -> String {
@@ -42,6 +50,8 @@ struct VoiceGlossary: Sendable {
         let words: Int
         /// Built-in vocabulary: letters must be close on their own, and an inflected form stays.
         let strict: Bool
+        /// The "Sounds like" the user typed: it asks for that word to be replaced, ordinary or not.
+        let explicit: Bool
     }
 
     private struct Word {
@@ -59,6 +69,8 @@ struct VoiceGlossary: Sendable {
         let count: Int
         let key: Int
         let score: Double
+        /// A plural ending heard after the term, kept after it.
+        var plural = 0
     }
 
     private static let pluralEndings: Set<[UInt32]> = [Self.scalars("s"), Self.scalars("es")]
@@ -82,7 +94,7 @@ struct VoiceGlossary: Sendable {
 
     private static func keys(_ entry: (word: VoiceCustomWord, strict: Bool)) -> [Key] {
         let word = entry.word
-        return ([word.term] + (word.alias.map { [$0] } ?? [])).compactMap { spelling -> Key? in
+        return ([word.term] + (word.alias.map { [$0] } ?? [])).enumerated().compactMap { index, spelling -> Key? in
                 let letters = Self.letters(spelling)
                 guard !letters.isEmpty else { return nil }
                 return Key(
@@ -90,7 +102,8 @@ struct VoiceGlossary: Sendable {
                     letters: Self.scalars(letters),
                     phonetic: Self.scalars(Self.phonetic(letters)),
                     words: spelling.split(whereSeparator: { $0 == " " || $0 == "-" }).count,
-                    strict: entry.strict
+                    strict: entry.strict,
+                    explicit: index > 0 && !entry.strict
                 )
             }
     }
@@ -125,7 +138,16 @@ struct VoiceGlossary: Sendable {
                 for (keyIndex, key) in keys.enumerated() where count >= key.words - 1 && count <= key.words + 2 {
                     let ratio = Double(letters.count) / Double(key.letters.count)
                     guard ratio >= 0.6, ratio <= 1.6 else { continue }
-                    if let score = match(words, span, letters: letters, phonetic: &phonetic, key: key, isDictionary: isDictionary) {
+                    let ending = key.strict ? 0 : Self.pluralLength(words, span, letters: letters, key: key)
+                    if ending > 0 {
+                        // The same guard as the term itself: a dictionary word is left as it is.
+                        // Across words, "de nos" is not a plural of "Deno".
+                        let joinsOrdinaryWords = span.count > 1
+                            && (words[span.lowerBound].isStopword || words[span.upperBound - 1].isStopword)
+                        if !joinsOrdinaryWords, !(span.count == 1 && isDictionary(span.lowerBound)) {
+                            candidates.append(Candidate(start: start, count: count, key: keyIndex, score: 0.99, plural: ending))
+                        }
+                    } else if let score = match(words, span, letters: letters, phonetic: &phonetic, key: key, isDictionary: isDictionary) {
                         candidates.append(Candidate(start: start, count: count, key: keyIndex, score: score))
                     }
                 }
@@ -155,11 +177,22 @@ struct VoiceGlossary: Sendable {
             var end = last.range.upperBound
             if last.possessive { end = text.index(end, offsetBy: -2) }
             let range = first.range.lowerBound..<end
-            let term = keys[candidate.key].term
+            var term = keys[candidate.key].term
+            if candidate.plural > 0 { term += text[range].suffix(candidate.plural).lowercased() }
             guard text[range] != term else { continue }
             output.replaceSubrange(range, with: term)
         }
         return output
+    }
+
+    /// The length of the "s" or "es" after a term heard whole ("datadogs"), else zero.
+    private static func pluralLength(_ words: [Word], _ span: Range<Int>, letters: [UInt32], key: Key) -> Int {
+        let ending = letters.count - key.letters.count
+        guard ending > 0, letters.starts(with: key.letters),
+              pluralEndings.contains(Array(letters.dropFirst(key.letters.count))),
+              words[span.upperBound - 1].letters.count > ending
+        else { return 0 }
+        return ending
     }
 
     private func match(
@@ -181,6 +214,7 @@ struct VoiceGlossary: Sendable {
             // Same letters: only spacing, hyphenation, case or accents differ.
             // A dictionary word already spells them, so leave its case alone
             // ("Merge" stays Merge; "Github" can still become GitHub).
+            if key.explicit { return 1 }
             if span.count == 1, isDictionary(span.lowerBound) {
                 return nil
             }
@@ -189,6 +223,9 @@ struct VoiceGlossary: Sendable {
             return 1
         }
         guard !edgeStopword, !span.allSatisfy({ words[$0].isStopword }) else { return nil }
+        // "Rafaela" is not a misheard "Rafael", nor "Fernanda" "Fernando": a final a or o tells two
+        // names apart. A "Sounds like" still corrects one into the other.
+        if !key.strict, !key.explicit, span.count == 1, Self.differByFinalVowel(letters, key.letters) { return nil }
         // A built-in term of three letters or fewer (Git, API, PR) only fixes case and spacing:
         // with so few letters, one changed letter is another word ("jit" is not Git).
         if key.strict, key.letters.count <= 3 { return nil }
@@ -199,6 +236,13 @@ struct VoiceGlossary: Sendable {
         // only for a word about to be replaced.
         if key.strict, span.count == 1, SystemWordList.contains(words[span.lowerBound].lowered) { return nil }
         return similarity
+    }
+
+    private static func differByFinalVowel(_ a: [UInt32], _ b: [UInt32]) -> Bool {
+        let (short, long) = a.count < b.count ? (a, b) : (b, a)
+        if long.count == short.count + 1 { return long.last == scalars("a")[0] && long.dropLast().elementsEqual(short) }
+        return a.count == b.count && a.dropLast().elementsEqual(b.dropLast())
+            && Set([a.last, b.last]) == Set([scalars("a")[0], scalars("o")[0]])
     }
 
     private func fuzzySimilarity(
@@ -305,7 +349,11 @@ struct VoiceGlossary: Sendable {
             unknown = unknown.map { $0.intersection(flagged) } ?? flagged
         }
         // No dictionary available: treat every word as ordinary, the most conservative choice.
-        return unknown ?? []
+        guard var result = unknown else { return [] }
+        // Judge "cleiton's" by "cleiton" too: the glossary looks the word up without its ending.
+        let stems = result.filter { $0.hasSuffix("'s") || $0.hasSuffix("’s") }.map { String($0.dropLast(2)) }
+        if !stems.isEmpty { result.formUnion(unknownWords(in: stems.joined(separator: " "))) }
+        return result
     }
 
     // MARK: - Text helpers

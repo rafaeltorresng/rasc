@@ -347,6 +347,21 @@ struct HomeSessionTests {
 
     @Test
     @MainActor
+    func copyingAMeetingIncludesYourNotes() async throws {
+        let repository = try makeRepository()
+        let (note, _) = try await repository.createMeetingNote(startedAt: Date(), initialText: "Workshop")
+        _ = try await repository.setMeetingNotes("Bring aprons", noteID: note.id)
+        let session = HomeSession(repository: repository)
+        #expect(try await session.documentForCopy(id: note.id).text == "Workshop\n\nNotes\nBring aprons")
+
+        _ = try await repository.appendMeetingSegment(noteID: note.id, track: .you, startMs: 0, endMs: 900, text: "Thursday works.")
+        let copied = try await session.documentForCopy(id: note.id).text
+        #expect(copied.hasPrefix("Workshop\n\nNotes\nBring aprons\n\nTranscript\n"))
+        #expect(copied.contains("Thursday works."))
+    }
+
+    @Test
+    @MainActor
     func duplicateWaitsForImagePasteAndCopiesTheCurrentDocument() async throws {
         let repository = try makeRepository()
         let note = try await repository.createScratch(content: "active thought")
