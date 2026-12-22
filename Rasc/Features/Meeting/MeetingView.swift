@@ -503,7 +503,7 @@ struct MeetingSavedTranscriptView: View {
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, width.horizontalPadding)
                         .padding(.top, 8)
                 }
                 MeetingTurnList(
@@ -713,29 +713,31 @@ struct MeetingUnsavedView: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
-                HStack(spacing: 8) {
-                    Button(MeetingCopy.retrySave) { Task { await model.retrySaving() } }
-                        .buttonStyle(MeetingButtonStyle(isProminent: true))
-                    Button(didCopy ? MeetingCopy.transcriptCopied : MeetingCopy.transcriptCopy) {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(model.unsavedCopyText(), forType: .string)
-                        didCopy = true
-                        RascAccessibility.announce("Transcript copied")
+                // One question at a time: asking about Discard takes the place of the other buttons.
+                if !model.isConfirmingDiscard {
+                    HStack(spacing: 8) {
+                        Button(MeetingCopy.retrySave) { Task { await model.retrySaving() } }
+                            .buttonStyle(MeetingButtonStyle(isProminent: true))
+                        Button(didCopy ? MeetingCopy.transcriptCopied : MeetingCopy.transcriptCopy) {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(model.unsavedCopyText(), forType: .string)
+                            didCopy = true
+                            RascAccessibility.announce("Transcript copied")
+                        }
+                        .buttonStyle(MeetingButtonStyle(isOn: true))
+                        Spacer(minLength: 0)
+                        Button(MeetingCopy.discardConfirm + "…") { model.isConfirmingDiscard = true }
+                            .buttonStyle(MeetingButtonStyle())
                     }
-                    .buttonStyle(MeetingButtonStyle(isOn: true))
-                    Spacer(minLength: 0)
-                    Button(model.isConfirmingDiscard ? MeetingCopy.discardKeep : MeetingCopy.discardConfirm + "…") {
-                        model.isConfirmingDiscard.toggle()
-                    }
-                    .buttonStyle(MeetingButtonStyle())
-                }
-                .padding(.leading, 24)
-                if model.isConfirmingDiscard {
+                    .padding(.leading, 24)
+                } else {
                     HStack(spacing: 8) {
                         Text(MeetingCopy.discardQuestion + " " + MeetingCopy.discardUnsavedDetail)
                             .font(.system(size: 12))
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
+                        Button(MeetingCopy.discardKeep) { model.isConfirmingDiscard = false }
+                            .buttonStyle(MeetingButtonStyle(isOn: true))
                         Button(MeetingCopy.discardConfirm) { model.discardLive() }
                             .buttonStyle(MeetingButtonStyle(isProminent: true))
                     }

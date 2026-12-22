@@ -97,7 +97,7 @@ struct MeetingMarginView: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .accessibilityLabel(MeetingCopy.marginPlaceholder)
+                .accessibilityLabel(MeetingCopy.marginTitle)
             if let error {
                 Text(error)
                     .font(.system(size: 11.5, weight: .medium))

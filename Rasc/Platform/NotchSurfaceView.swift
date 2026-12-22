@@ -421,11 +421,17 @@ struct NotchSurfaceView: View {
             HStack(spacing: 8) {
                 meetingSummary(speaker: speaker, line: line, warning: warning.map { model.meetingWarning ?? $0 })
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let onOpen = model.actions.onTapBody {
+                // Paused, the next step is to carry on; a click anywhere else still opens the transcript.
+                let onResume = model.isMeetingPaused ? model.actions.onSecondaryAction : nil
+                if let onResume {
+                    actionButton(
+                        MeetingCopy.resumeButtonTitle, isProminent: true, label: MeetingCopy.resumeCommand, action: onResume
+                    )
+                } else if let onOpen = model.actions.onTapBody {
                     actionButton("Open", label: "Open transcript", action: onOpen)
                 }
                 if let onStop = model.actions.onPrimaryAction {
-                    actionButton("Stop", isProminent: true, label: MeetingCopy.stopCommand, action: onStop)
+                    actionButton("Stop", isProminent: onResume == nil, label: MeetingCopy.stopCommand, action: onStop)
                 }
             }
         default:

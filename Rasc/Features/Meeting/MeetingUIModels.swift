@@ -88,8 +88,8 @@ enum MeetingCopy {
     static let resumeCommand = "Resume Transcribing"
     static let showTranscriptCommand = "Show Transcript"
 
-    static let marginTitle = "In the margin"
-    static let marginPlaceholder = "Notes for yourself"
+    static let marginTitle = "Notes for yourself"
+    static let marginPlaceholder = "Write here"
     static let marginTab = "Notes"
     static let showMargin = "Show notes"
     static let hideMargin = "Hide notes"

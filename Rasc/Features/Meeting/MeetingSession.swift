@@ -1417,6 +1417,7 @@ final class MeetingSession: MeetingSessionControlling {
                 self?.onShowTranscript?(false)
             }
         ).extract()
+        if isPaused { actions.onSecondaryAction = { [weak self] in self?.resume() } }
         if warning != nil, captureWarning == nil {
             actions.onWarningAction = {
                 if let url = MeetingUIConstants.systemAudioSettingsURL { NSWorkspace.shared.open(url) }
