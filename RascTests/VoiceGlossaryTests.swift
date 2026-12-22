@@ -160,6 +160,19 @@ struct VoiceGlossaryTests {
         #expect(isDictionary("team"))
     }
 
+    @Test(arguments: [
+        ("Os datadogs da vida.", "Os Datadogs da vida."),
+        ("Two data dogs.", "Two Datadogs."),
+        ("Write the Docker files.", "Write the Dockerfiles."),
+        ("Check the data dog dashboard.", "Check the Datadog dashboard."),
+        // A dictionary word keeps its own spelling.
+        ("We need bears.", "We need bears."),
+    ])
+    func pluralsKeepTheirEnding(input: String, expected: String) {
+        let glossary = VoiceGlossary(words: Self.words)
+        #expect(glossary.correct(input) { Self.dictionary.union(["bears"]).contains($0) } == expected)
+    }
+
     // MARK: - Entries
 
     @Test func entriesAreTrimmedValidatedAndLimited() throws {

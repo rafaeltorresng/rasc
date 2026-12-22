@@ -61,6 +61,8 @@ struct VoiceGlossary: Sendable {
         let count: Int
         let key: Int
         let score: Double
+        /// A plural ending heard after the term, kept after it.
+        var plural = 0
     }
 
     private static let pluralEndings: Set<[UInt32]> = [Self.scalars("s"), Self.scalars("es")]
@@ -128,7 +130,13 @@ struct VoiceGlossary: Sendable {
                 for (keyIndex, key) in keys.enumerated() where count >= key.words - 1 && count <= key.words + 2 {
                     let ratio = Double(letters.count) / Double(key.letters.count)
                     guard ratio >= 0.6, ratio <= 1.6 else { continue }
-                    if let score = match(words, span, letters: letters, phonetic: &phonetic, key: key, isDictionary: isDictionary) {
+                    let ending = key.strict ? 0 : Self.pluralLength(words, span, letters: letters, key: key)
+                    if ending > 0 {
+                        // The same guard as the term itself: a dictionary word is left as it is.
+                        if !(span.count == 1 && isDictionary(span.lowerBound)) {
+                            candidates.append(Candidate(start: start, count: count, key: keyIndex, score: 0.99, plural: ending))
+                        }
+                    } else if let score = match(words, span, letters: letters, phonetic: &phonetic, key: key, isDictionary: isDictionary) {
                         candidates.append(Candidate(start: start, count: count, key: keyIndex, score: score))
                     }
                 }
@@ -158,11 +166,22 @@ struct VoiceGlossary: Sendable {
             var end = last.range.upperBound
             if last.possessive { end = text.index(end, offsetBy: -2) }
             let range = first.range.lowerBound..<end
-            let term = keys[candidate.key].term
+            var term = keys[candidate.key].term
+            if candidate.plural > 0 { term += text[range].suffix(candidate.plural).lowercased() }
             guard text[range] != term else { continue }
             output.replaceSubrange(range, with: term)
         }
         return output
+    }
+
+    /// The length of the "s" or "es" after a term heard whole ("datadogs"), else zero.
+    private static func pluralLength(_ words: [Word], _ span: Range<Int>, letters: [UInt32], key: Key) -> Int {
+        let ending = letters.count - key.letters.count
+        guard ending > 0, letters.starts(with: key.letters),
+              pluralEndings.contains(Array(letters.dropFirst(key.letters.count))),
+              words[span.upperBound - 1].letters.count > ending
+        else { return 0 }
+        return ending
     }
 
     private func match(
