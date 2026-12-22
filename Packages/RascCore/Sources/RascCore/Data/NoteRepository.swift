@@ -363,11 +363,17 @@ public actor NoteRepository {
                 }
             }
             let segmentsByNote = try Self.fetchMeetingSegmentsByNoteID(for: meetingIDs, in: db)
-            return entries.map { entry in
-                NoteExportSnapshot(
+            let speakersByNote = try Self.fetchMeetingSpeakers(for: meetingIDs, in: db)
+            return try entries.map { entry in
+                let notes = entry.note.origin == .meeting
+                    ? try String.fetchOne(db, sql: "SELECT notes FROM meetings WHERE note_id = ?", arguments: [entry.note.id])
+                    : nil
+                return NoteExportSnapshot(
                     note: entry.note,
                     documentRevision: entry.revision,
-                    meetingSegments: segmentsByNote[entry.note.id] ?? []
+                    meetingSegments: segmentsByNote[entry.note.id] ?? [],
+                    meetingSpeakers: speakersByNote[entry.note.id] ?? .init(),
+                    meetingNotes: notes ?? ""
                 )
             }
         }
@@ -600,6 +606,27 @@ public actor NoteRepository {
                 arguments: [pattern, limit]
             )
 
+            let ownNoteRows = try Row.fetchAll(
+                database,
+                sql: """
+                    SELECT meetings.note_id AS note_id,
+                           notes.rowid AS sort_rowid,
+                           notes.updated_at AS updated_at,
+                           bm25(meeting_own_notes_fts)
+                             + 0.1
+                             - CASE WHEN notes.kept_at IS NOT NULL THEN 0.15 ELSE 0.05 END AS sort_rank
+                    FROM meeting_own_notes_fts
+                    JOIN meetings ON meetings.rowid = meeting_own_notes_fts.rowid
+                    JOIN notes ON notes.id = meetings.note_id
+                    WHERE meeting_own_notes_fts MATCH ?
+                      AND notes.deleted_at IS NULL
+                      \(scopeClause)
+                    ORDER BY sort_rank ASC
+                    LIMIT ?
+                    """,
+                arguments: [pattern, limit]
+            )
+
             struct Candidate {
                 let id: UUID
                 let rank: Double
@@ -626,7 +653,7 @@ public actor NoteRepository {
                 bestByID[note.id] = candidate
             }
 
-            for row in segmentRows {
+            for row in segmentRows + ownNoteRows {
                 let id: UUID = row["note_id"]
                 let candidate = Candidate(
                     id: id,
@@ -683,6 +710,7 @@ public actor NoteRepository {
             for chunkStart in stride(from: 0, to: noteIDs.count, by: 500) {
                 let chunk = Array(noteIDs[chunkStart..<min(chunkStart + 500, noteIDs.count)])
                 let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+                let speakers = try Self.fetchMeetingSpeakers(for: chunk, in: database)
                 var arguments: [any DatabaseValueConvertible] = [pattern]
                 arguments.append(contentsOf: chunk)
                 arguments.append(pattern)
@@ -706,9 +734,29 @@ public actor NoteRepository {
                     if result[segment.noteID] == nil {
                         result[segment.noteID] = MeetingTranscriptFormatter.searchSnippet(
                             for: segment,
-                            matching: normalizedQuery
+                            matching: normalizedQuery,
+                            speakers: speakers[segment.noteID] ?? .init()
                         )
                     }
+                }
+                let ownNotes = try Row.fetchAll(
+                    database,
+                    sql: """
+                        SELECT meetings.note_id, meetings.notes
+                        FROM meeting_own_notes_fts
+                        JOIN meetings ON meetings.rowid = meeting_own_notes_fts.rowid
+                        JOIN notes ON notes.id = meetings.note_id
+                        WHERE meeting_own_notes_fts MATCH ?
+                          AND notes.deleted_at IS NULL
+                          AND meetings.note_id IN (\(placeholders))
+                          AND notes.rowid NOT IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)
+                        """,
+                    arguments: StatementArguments(arguments)
+                )
+                for row in ownNotes where result[row["note_id"]] == nil {
+                    result[row["note_id"]] = MeetingTranscriptFormatter.searchSnippet(
+                        in: row["notes"], matching: normalizedQuery, prefix: "Notes — "
+                    )
                 }
             }
             return result
@@ -943,7 +991,8 @@ public actor NoteRepository {
 
     public func createMeetingNote(
         startedAt: Date = Date(),
-        initialText: String = ""
+        initialText: String = "",
+        callApp: String? = nil
     ) throws -> (note: Note, meeting: MeetingRecord) {
         #if DEBUG
         testGate?.enter()
@@ -959,7 +1008,7 @@ public actor NoteRepository {
                 origin: .meeting
             )
             try note.insert(database)
-            let meeting = MeetingRecord(noteID: note.id, startedAt: startedAt, endedAt: nil)
+            let meeting = MeetingRecord(noteID: note.id, startedAt: startedAt, callApp: callApp)
             try meeting.insert(database)
             return (note, meeting)
         }
@@ -1016,6 +1065,85 @@ public actor NoteRepository {
             )
             return database.changesCount > 0
         }
+    }
+
+    /// Saves what the person typed about a meeting. Returns false when it is missing or discarded.
+    @discardableResult
+    public func setMeetingNotes(_ text: String, noteID: UUID) throws -> Bool {
+        try updateMeetingNote(noteID) { database in
+            try database.execute(sql: "UPDATE meetings SET notes = ? WHERE note_id = ?", arguments: [text, noteID])
+        }
+    }
+
+    public func fetchMeetingSpeakers(noteID: UUID) throws -> MeetingSpeakers {
+        try database.read { try Self.fetchMeetingSpeakers(for: [noteID], in: $0)[noteID] ?? .init() }
+    }
+
+    /// Names one voice, everywhere it speaks in this meeting. An empty name gives back the default one.
+    @discardableResult
+    public func nameMeetingSpeaker(_ speaker: Int, as name: String, noteID: UUID) throws -> Bool {
+        try updateMeetingNote(noteID) { database in
+            guard let name = MeetingSpeakers.normalizedName(name) else {
+                try database.execute(
+                    sql: "DELETE FROM meeting_speakers WHERE note_id = ? AND speaker = ?", arguments: [noteID, speaker]
+                )
+                return
+            }
+            try database.execute(
+                sql: """
+                    INSERT INTO meeting_speakers (note_id, speaker, name) VALUES (?, ?, ?)
+                    ON CONFLICT (note_id, speaker) DO UPDATE SET name = excluded.name
+                    """,
+                arguments: [noteID, speaker, name]
+            )
+        }
+    }
+
+    /// Tells voices apart on the others' side: segment id to speaker, from 1.
+    @discardableResult
+    public func assignMeetingSpeakers(_ speakers: [Int64: Int], noteID: UUID) throws -> Bool {
+        try updateMeetingNote(noteID) { database in
+            let statement = try database.makeStatement(
+                sql: "UPDATE meeting_segments SET speaker = ? WHERE id = ? AND note_id = ? AND track = 'others'"
+            )
+            for (segment, speaker) in speakers {
+                try statement.execute(arguments: [speaker, segment, noteID])
+            }
+        }
+    }
+
+    private func updateMeetingNote(_ noteID: UUID, _ change: (Database) throws -> Void) throws -> Bool {
+        try database.write { database in
+            try database.execute(
+                sql: """
+                    UPDATE notes SET updated_at = MAX(updated_at, ?)
+                    WHERE id = ? AND deleted_at IS NULL AND id IN (SELECT note_id FROM meetings)
+                    """,
+                arguments: [Date(), noteID]
+            )
+            guard database.changesCount > 0 else { return false }
+            try change(database)
+            return true
+        }
+    }
+
+    private nonisolated static func fetchMeetingSpeakers(
+        for noteIDs: [UUID], in database: Database
+    ) throws -> [UUID: MeetingSpeakers] {
+        var result: [UUID: MeetingSpeakers] = [:]
+        for start in stride(from: 0, to: noteIDs.count, by: 500) {
+            let chunk = Array(noteIDs[start..<min(start + 500, noteIDs.count)])
+            let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+            let rows = try Row.fetchAll(
+                database,
+                sql: "SELECT note_id, speaker, name FROM meeting_speakers WHERE note_id IN (\(placeholders))",
+                arguments: StatementArguments(chunk)
+            )
+            for row in rows {
+                result[row["note_id"], default: .init()].names[row["speaker"]] = row["name"]
+            }
+        }
+        return result
     }
 
     public func fetchMeeting(noteID: UUID) throws -> MeetingRecord? {
@@ -1075,7 +1203,9 @@ public actor NoteRepository {
                 arguments: [noteID]
             ) ?? true
             if isDiscarded { return nil }
-            return MeetingRecord(noteID: meeting.noteID, startedAt: meeting.startedAt, endedAt: safeEndedAt)
+            var finished = meeting
+            finished.endedAt = safeEndedAt
+            return finished
         }
     }
 
@@ -1087,7 +1217,7 @@ public actor NoteRepository {
                 sql: """
                     UPDATE notes SET deleted_at = ?
                     WHERE origin = ? AND content = '' AND has_images = 0 AND kept_at IS NULL AND deleted_at IS NULL
-                      AND id IN (SELECT note_id FROM meetings WHERE ended_at IS NULL AND started_at < ?)
+                      AND id IN (SELECT note_id FROM meetings WHERE ended_at IS NULL AND notes = '' AND started_at < ?)
                       AND id NOT IN (SELECT note_id FROM meeting_segments)
                     """,
                 arguments: [Date(), Note.Origin.meeting.rawValue, date]
@@ -1168,7 +1298,8 @@ public actor NoteRepository {
                     result[record.noteID] = MeetingRowInfo(
                         duration: record.duration,
                         firstTrack: track.flatMap(MeetingTrack.init(rawValue:)),
-                        firstText: row["text"]
+                        firstText: row["text"],
+                        callApp: record.callApp
                     )
                 }
             }

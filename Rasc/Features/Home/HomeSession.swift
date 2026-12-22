@@ -497,7 +497,9 @@ final class HomeSession {
         let segments = try await repository.fetchMeetingSegments(noteID: id)
         guard !segments.isEmpty else { return document }
         let title = document.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let transcript = MeetingTranscriptFormatter.plainText(for: segments)
+        let transcript = MeetingTranscriptFormatter.plainText(
+            for: segments, speakers: try await repository.fetchMeetingSpeakers(noteID: id)
+        )
         return NoteDocument(parts: [.text(title.isEmpty ? transcript : "\(title)\n\n\(transcript)")])
     }
 
