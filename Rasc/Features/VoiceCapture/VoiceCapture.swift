@@ -2243,7 +2243,9 @@ final class VoiceCapture: ObservableObject {
         if presentWindows { windows.announce(next) }
         // An error with nothing to recover leaves by itself.
         if case .issue(let issue) = next, issue != .persistence, !canRetryAudio {
-            scheduleDeliveryDismiss(next, after: issueDismissDelay)
+            // One that offers a button stays long enough to be read and clicked.
+            let offersButton = [.permission, .speechModelNeeded].contains(issue)
+            scheduleDeliveryDismiss(next, after: offersButton ? issueDismissDelay * 2 : issueDismissDelay)
         }
     }
 
