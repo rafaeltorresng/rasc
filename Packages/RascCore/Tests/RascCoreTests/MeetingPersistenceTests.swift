@@ -437,6 +437,25 @@ struct MeetingPersistenceTests {
     }
 
     @Test
+    func aRevisedSegmentIsFoundByItsNewWordsOnly() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "RascRevise-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let repository = try NoteRepository(databaseURL: directory.appending(path: "rasc.sqlite"))
+        let (note, _) = try await repository.createMeetingNote()
+        let segment = try await repository.appendMeetingSegment(
+            noteID: note.id, track: .others, startMs: 0, endMs: 900, text: "zebra"
+        )
+        let id = try #require(segment.id)
+        #expect(try await repository.reviseMeetingSegment(id: id, noteID: note.id, text: "girafa"))
+        #expect(try await repository.search("zebra", limit: 5, scope: .meetings).isEmpty)
+        #expect(try await repository.search("girafa", limit: 5, scope: .meetings).map(\.id) == [note.id])
+
+        _ = try await repository.delete(id: note.id)
+        #expect(try await !repository.reviseMeetingSegment(id: id, noteID: note.id, text: "leão"))
+    }
+
+    @Test
     func undoingADiscardDuringAMeetingRestoresItsEndTime() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }

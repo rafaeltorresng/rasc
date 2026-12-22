@@ -37,10 +37,36 @@ Word error, 14 FLEURS clips joined into one speaker, same model, fixed -42 dBFS 
 
 This is read speech, not conversation. The microphone track keeps a higher floor, so it does not pick up this Mac's own speakers.
 
+A word that lasts a quarter of a second ("sim") is kept; the click of a key is not.
+
+## Accuracy: Dictate is the reference
+
+Dictate hears a whole recording at once. A meeting is cut into utterances, and a few words heard alone are misread, sometimes as another language. So:
+
+- An utterance under 6 s is decoded in one model window (15 s) with the ones before it on the same track, and words are given to utterances by their time. The model always runs a full window, so this costs nothing extra.
+- That second hearing also corrects the lines before it, on screen and in the database, unless it would lose words.
+- The microphone is the one chosen in Settings → Voice. Echo cancellation, which reshapes the voice, only runs when sound comes out of speakers; with headphones the microphone is heard as Dictate hears it.
+- When you talk over a loud echo, your words are kept once your usual level is known.
+- Both tracks share one timeline (`MeetingTrackClock`), so a source that starts late or is switched does not put lines out of order.
+
+Word error on ten simulated conversations (FLEURS clips cut into phrases with pauses, 3,156 words, four of them from clips not used for tuning):
+
+| | Dictate | Meeting before | Meeting now |
+|---|---|---|---|
+| All ten | 6.0% | 9.2% | 6.5% |
+| Short phrases, Portuguese | 5.6% | 11.6% | 7.9% |
+| Short phrases, English | 7.0% | 14.7% | 8.7% |
+| Short phrases, Portuguese, unseen clips | 7.3% | 10.3% | 8.2% |
+| Short phrases, English, unseen clips | 7.4% | 13.9% | 7.7% |
+| Alternating Portuguese and English | 10.7% | 12.3% | 9.1% |
+| Long speech, Portuguese | 2.3% | 2.3% | 2.3% |
+
+This is still read speech. Real calls add codecs, people talking at once and room noise, which it does not measure. Someone who changes language within a sentence can still be misheard, as in Dictate.
+
 ## Checks
 
 - `Rasc --ui-gallery <folder>` renders every state.
 - `Rasc --meeting-audio-check <folder> --play <file> --expect "<words>" [--others-only]` runs the real capture, model and database (temporary) with real audio.
-- `Rasc --meeting-audio-check <folder> --segments <manifest.json>` compares segment limits on a corpus.
+- `Rasc --meeting-audio-check <folder> --against-dictate <manifest.json>` runs the same recordings through Dictate and through a meeting and compares their word error. Public recordings only.
 
-Not verified by hand: the call question in each call app, device switching, sleep, Spaces, full screen, an external display, VoiceOver, macOS 15.
+Not verified by hand: accuracy in a real call, the microphone track with a real microphone, the call question in each call app, device switching, sleep, Spaces, full screen, an external display, VoiceOver, macOS 15.

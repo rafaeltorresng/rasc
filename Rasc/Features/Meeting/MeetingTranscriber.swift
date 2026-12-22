@@ -15,7 +15,11 @@ struct VoiceModelMeetingDecoder: MeetingTranscriptDecoding {
     }
 
     func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String {
-        try await model.transcribeMeetingSegment(samples)
+        try await model.transcribeMeetingSegment(samples).text
+    }
+
+    func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment {
+        try await model.transcribeMeetingSegment(samples, after: earlier)
     }
 
     func release() async {
@@ -84,6 +88,13 @@ actor MeetingTranscriber {
     private var isStarted = false
     private var metricsState = MeetingTranscriptionMetrics()
     private var rawOthersSampleCursor: Int64 = 0
+    /// The latest utterances of each track, at most one model window, so short ones are heard in context.
+    private var conversation: [MeetingSpeaker: [HeardUtterance]] = [:]
+
+    private struct HeardUtterance {
+        let segment: MeetingSpeechSegment
+        var text: String
+    }
 
     init(
         decoder: any MeetingTranscriptDecoding,
@@ -238,6 +249,7 @@ actor MeetingTranscriber {
         othersSegmenter.reset()
         othersQueue.removeAll(keepingCapacity: false)
         youQueue.removeAll(keepingCapacity: false)
+        conversation.removeAll()
         logSessionSummary()
         return emissions
     }
@@ -251,6 +263,7 @@ actor MeetingTranscriber {
         othersSegmenter.reset()
         othersQueue.removeAll(keepingCapacity: false)
         youQueue.removeAll(keepingCapacity: false)
+        conversation.removeAll()
         await decoder.release()
     }
 
@@ -261,10 +274,50 @@ actor MeetingTranscriber {
         othersSegmenter.reset()
         othersQueue.removeAll(keepingCapacity: false)
         youQueue.removeAll(keepingCapacity: false)
+        conversation.removeAll()
         await decoder.release()
     }
 
     // MARK: - Internal Processing
+
+    /// Long utterances carry their own context, and joining them only adds places to go wrong.
+    private static let longSamples = 16_000 * 6
+    /// One model window, the same Dictate uses.
+    private static let windowSamples = 16_000 * 15
+    private static let conversationGapMs = 30_000
+
+    private func decode(_ segment: MeetingSpeechSegment) async throws -> MeetingDecodedSegment {
+        var heard = conversation[segment.track] ?? []
+        if segment.samples.count >= Self.longSamples
+            || heard.last.map({ segment.startMs - $0.segment.endMs > Self.conversationGapMs }) == true { heard = [] }
+        while heard.reduce(segment.samples.count, { $0 + $1.segment.samples.count }) > Self.windowSamples { heard.removeFirst() }
+        conversation[segment.track] = heard
+        return try await decoder.transcribe(segment.samples, after: heard.map(\.segment.samples), track: segment.track)
+    }
+
+    /// A second reading corrects words; one that loses many of them is a worse reading.
+    private static func keepsTheWords(of old: String, in new: String) -> Bool {
+        let before = old.split(whereSeparator: \.isWhitespace).count
+        let after = new.split(whereSeparator: \.isWhitespace).count
+        return after > 0 && before - after <= max(1, before * 2 / 5)
+    }
+
+    /// Adopts the second reading of earlier lines, then remembers the new one.
+    private func revise(with readings: [String?], adding segment: MeetingSpeechSegment, text: String) async {
+        var heard = conversation[segment.track] ?? []
+        for (index, reading) in readings.enumerated() where heard.indices.contains(index) {
+            guard let reading else { continue }
+            let revised = await cleanTranscript(reading)
+            guard revised != heard[index].text, Self.keepsTheWords(of: heard[index].text, in: revised) else { continue }
+            heard[index].text = revised
+            let earlier = heard[index].segment
+            if earlier.track == .others { echoGuard.reviseOthersTranscript(text: revised, startMs: earlier.startMs) }
+            await onEmission?(MeetingTranscriptEmission(
+                track: earlier.track, startMs: earlier.startMs, endMs: earlier.endMs, text: revised, isRevision: true
+            ))
+        }
+        conversation[segment.track] = heard + [HeardUtterance(segment: segment, text: text)]
+    }
 
     private func drainOthersQueue(into emissions: inout [MeetingTranscriptEmission]) async {
         guard !othersQueue.isEmpty else { return }
@@ -285,9 +338,9 @@ actor MeetingTranscriber {
         metricsState.totalSegments += 1
         let audioMs = max(1.0, Double(segment.samples.count) * 1_000.0 / Double(config.sampleRate))
         let start = ContinuousClock.now
-        let rawText: String
+        let decoded: MeetingDecodedSegment
         do {
-            rawText = try await decoder.transcribe(segment.samples, track: .others)
+            decoded = try await decode(segment)
         } catch {
             metricsState.failedSegments += 1
             Self.logger.error("Others segment decode failed")
@@ -297,7 +350,7 @@ actor MeetingTranscriber {
         let rtf = decodeMs / audioMs
         recordDecodeTiming(decodeMs: decodeMs, audioMs: audioMs, rtf: rtf)
 
-        let cleaned = await cleanTranscript(rawText)
+        let cleaned = await cleanTranscript(decoded.text)
         guard !cleaned.isEmpty else {
             metricsState.emptyDecodedSegments += 1
             return nil
@@ -316,6 +369,7 @@ actor MeetingTranscriber {
             echoReason: nil
         )
         await onEmission?(emission)
+        await revise(with: decoded.earlier, adding: segment, text: cleaned)
         return emission
     }
 
@@ -341,9 +395,9 @@ actor MeetingTranscriber {
 
         let audioMs = max(1.0, Double(segment.samples.count) * 1_000.0 / Double(config.sampleRate))
         let start = ContinuousClock.now
-        let rawText: String
+        let decoded: MeetingDecodedSegment
         do {
-            rawText = try await decoder.transcribe(segment.samples, track: .you)
+            decoded = try await decode(segment)
         } catch {
             metricsState.failedSegments += 1
             Self.logger.error("You segment decode failed")
@@ -353,7 +407,7 @@ actor MeetingTranscriber {
         let rtf = decodeMs / audioMs
         recordDecodeTiming(decodeMs: decodeMs, audioMs: audioMs, rtf: rtf)
 
-        let cleaned = await cleanTranscript(rawText)
+        let cleaned = await cleanTranscript(decoded.text)
         guard !cleaned.isEmpty else {
             metricsState.emptyDecodedSegments += 1
             return nil
@@ -390,6 +444,7 @@ actor MeetingTranscriber {
             echoReason: nil
         )
         await onEmission?(emission)
+        await revise(with: decoded.earlier, adding: segment, text: cleaned)
         return emission
     }
 
@@ -425,6 +480,7 @@ actor MeetingTranscriber {
         echoGuard.reset(releaseAudioMemory: releaseAudioMemory)
         othersQueue.removeAll(keepingCapacity: false)
         youQueue.removeAll(keepingCapacity: false)
+        conversation.removeAll()
         rawOthersSampleCursor = 0
         metricsState = MeetingTranscriptionMetrics()
     }

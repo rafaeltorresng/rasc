@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import AVFoundation
+import os
 import RascCore
 import SwiftUI
 
@@ -30,44 +31,65 @@ enum MeetingAudioCheckCommandLine {
         return true
     }
 
-    private struct Clip: Decodable { let audio: String; let reference: String }
+    private struct Clip: Decodable { let audio: String; let reference: String; let others: String? }
 
-    /// Joins clips into one uninterrupted speaker and compares segment limits on the same audio.
-    private static func compareSegmentation(corpus: URL) async throws -> Bool {
-        let clips = try JSONDecoder().decode([Clip].self, from: Data(contentsOf: corpus)).prefix(14)
-        var stream: [Float] = []
-        for clip in clips {
-            let file = try AVAudioFile(forReading: corpus.deletingLastPathComponent().appending(path: clip.audio))
-            guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false),
-                  file.fileFormat.sampleRate == 16_000,
-                  let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length)) else { continue }
-            try file.read(into: buffer)
-            guard let samples = buffer.floatChannelData?[0] else { continue }
-            stream += UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength))
-        }
+    /// Runs the same recording through Dictate and through the live meeting pipeline and compares their
+    /// word error. Dictate is the reference for quality. For public recordings only: `--show` prints text.
+    private static func compareWithDictate(corpus: URL, arguments: [String]) async throws -> Bool {
+        let clips = try JSONDecoder().decode([Clip].self, from: Data(contentsOf: corpus))
         let model = VoiceModel()
         try await model.acquireMeetingSession()
-        let reference = tokens(clips.map(\.reference).joined(separator: " "))
-        for (name, config) in [
-            ("before", MeetingSegmenter.Config(maxDurationMs: 30_000, settledHangoverMs: 700)),
-            ("breath only", MeetingSegmenter.Config(maxDurationMs: 30_000)),
-            ("breath + 15 s", MeetingSegmenter.Config()),
-        ] {
-            var segmenter = MeetingSegmenter(track: .others, config: config)
-            var estimator = MeetingEnergyActivityEstimator()
-            var segments: [MeetingSpeechSegment] = []
-            for start in stride(from: 0, to: stream.count, by: 1_600) {
-                segments += segmenter.push(Array(stream[start..<min(stream.count, start + 1_600)]), estimator: &estimator)
+        let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)
+        for clip in clips {
+            func read(_ name: String) throws -> [Float] {
+                let file = try AVAudioFile(forReading: corpus.deletingLastPathComponent().appending(path: name))
+                guard let format, file.fileFormat.sampleRate == 16_000,
+                      let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length))
+                else { return [] }
+                try file.read(into: buffer)
+                guard let samples = buffer.floatChannelData?[0] else { return [] }
+                return Array(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
             }
-            segments += segmenter.flush()
-            var text: [String] = []
-            for segment in segments { text.append(try await model.transcribeMeetingSegment(segment.samples)) }
-            let errors = distance(reference, tokens(text.joined(separator: " ")))
-            let lengths = segments.map { Double($0.samples.count) / 16_000 }.sorted()
-            print(String(
-                format: "%@: %d segments, median %.1f s, longest %.1f s, word error %.1f%% (%d/%d)", name, segments.count,
-                lengths.isEmpty ? 0 : lengths[lengths.count / 2], lengths.last ?? 0, 100 * Double(errors) / Double(reference.count), errors, reference.count
-            ))
+            let audio = try read(clip.audio)
+            let others = try clip.others.map(read) ?? []
+            let reference = tokens(clip.reference)
+            func report(_ name: String, _ text: String) {
+                let heard = tokens(text)
+                let errors = distance(reference, heard)
+                print(String(
+                    format: "%@: word error %.1f%% (%d/%d), %d words", name,
+                    100 * Double(errors) / Double(max(1, reference.count)), errors, reference.count, heard.count
+                ))
+                if arguments.contains("--show") { print(text) }
+            }
+
+            let cleaner = MeetingTranscriber(decoder: VoiceModelMeetingDecoder(model: model))
+            let recording = VoiceAudio(samples: audio, rate: 16_000, peak: 1, activitySeconds: Double(audio.count) / 16_000)
+            report("dictate", await cleaner.cleanTranscript(try await model.transcribe(recording) {}))
+
+            for track in others.isEmpty ? [MeetingSpeaker.others, .you] : [.you] {
+                let emitted = OSAllocatedUnfairLock(initialState: [MeetingTranscriptEmission]())
+                let transcriber = MeetingTranscriber(decoder: VoiceModelMeetingDecoder(model: model), onEmission: { line in
+                    emitted.withLock { lines in
+                        if line.isRevision { lines.removeAll { $0.track == line.track && $0.startMs == line.startMs } }
+                        lines.append(line)
+                    }
+                })
+                try await transcriber.start()
+                for start in stride(from: 0, to: audio.count, by: 3_200) {
+                    let now = start / 16
+                    if start < others.count {
+                        await transcriber.pushAudio(Array(others[start..<min(others.count, start + 3_200)]), track: .others, enqueuedAtMs: now)
+                    }
+                    await transcriber.pushAudio(Array(audio[start..<min(audio.count, start + 3_200)]), track: track, enqueuedAtMs: now)
+                    _ = await transcriber.processReady(nowMs: now)
+                }
+                _ = await transcriber.flush(nowMs: audio.count / 16)
+                let lines = emitted.withLock { $0 }
+                let kept = lines.filter { $0.track == track && !$0.droppedByEcho }.sorted { $0.startMs < $1.startMs }
+                report("meeting \(track) (\(kept.count) lines, \(lines.count { $0.droppedByEcho }) dropped as echo)",
+                       kept.map(\.text).joined(separator: arguments.contains("--show") ? "\n" : " "))
+            }
         }
         await model.releaseMeetingSession()
         return true
@@ -97,7 +119,9 @@ enum MeetingAudioCheckCommandLine {
             arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
         }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        if let corpus = value("--segments") { return try await compareSegmentation(corpus: URL(fileURLWithPath: corpus)) }
+        if let corpus = value("--against-dictate") {
+            return try await compareWithDictate(corpus: URL(fileURLWithPath: corpus), arguments: arguments)
+        }
         let verdict = await Task.detached { MeetingSystemAudioCheck.run() }.value
         print("system audio: \(verdict)")
         let othersOnly = arguments.contains("--others-only")

@@ -11,7 +11,8 @@ import Foundation
 ///   - When `Others` is actively speaking during a `You` segment:
 ///     1. Computes peak absolute normalized cross-correlation (`vDSP_dotpr`) on a
 ///        decimated 4 kHz representation across lags `0 ... maxLagMs` (default 250 ms).
-///        Peak `>= correlationThreshold` (default `0.35`) drops as `.acousticCorrelation`.
+///        Peak `>= correlationThreshold` (default `0.35`) drops as `.acousticCorrelation`,
+///        unless what the echo does not explain is as loud as the user usually is.
 ///     2. Energy ratio gate: if `userCleanRMS` is established, `youRMS < weakUserRMSFactor * userCleanRMS`
 ///        (default `0.25`), and `youRMS / othersRMS < energyRatioThreshold` (default `0.35`),
 ///        drops as `.energyRatio`. Strong `You` speech (`>= bargeInRMSFactor * userCleanRMS`)
@@ -37,6 +38,9 @@ struct MeetingEchoGuard: Sendable {
         let weakUserRMSFactor: Float
         /// Explicit barge-in safeguard: `You` at or above this fraction of `userCleanRMS` is never dropped by energy ratio.
         let bargeInRMSFactor: Float
+        /// The same, for what is left of a segment that does correlate with `Others`. Higher, because a
+        /// room's reverberation is echo the correlation cannot explain.
+        let talkOverRMSFactor: Float = 0.7
         /// Minimum RMS considered active speech (matches `MeetingEnergyActivityEstimator.absoluteFloorRMS`).
         let speechFloorRMS: Float
         /// Minimum overlap duration required before running correlation or treating `Others` as active.
@@ -305,6 +309,16 @@ struct MeetingEchoGuard: Sendable {
         pruneTextHistory()
     }
 
+    /// A corrected `Others` line is also what its echo has to be compared with.
+    mutating func reviseOthersTranscript(text: String, startMs: Int) {
+        guard let index = othersTextHistory.lastIndex(where: { $0.startMs == startMs }) else { return }
+        let normalized = Self.normalize(text)
+        guard !normalized.isEmpty else { return }
+        othersTextHistory[index] = OthersTextEntry(
+            startMs: startMs, endMs: othersTextHistory[index].endMs, normalizedText: normalized
+        )
+    }
+
     /// Layer 1 acoustic evaluation for a candidate `You` segment.
     /// Does not mutate metrics; call `evaluateAndRecordAcoustic` inside the pipeline.
     mutating func evaluateAcoustic(segment: MeetingSpeechSegment) -> MeetingEchoEvaluation {
@@ -344,7 +358,12 @@ struct MeetingEchoGuard: Sendable {
             minOverlapSamples: config.minOverlapSamples
         )
 
-        if let peakCorrelation, peakCorrelation >= config.correlationThreshold {
+        // What the echo cannot explain. As loud as this person usually is, it is this person talking
+        // over the others, and dropping the segment would lose their words.
+        let ownRMS = youRMS * max(0, 1 - pow(peakCorrelation ?? 0, 2)).squareRoot()
+        let talksOver = userCleanRMS.map { ownRMS >= $0 * config.talkOverRMSFactor } ?? false
+
+        if let peakCorrelation, peakCorrelation >= config.correlationThreshold, !talksOver {
             return MeetingEchoEvaluation(
                 shouldDrop: true,
                 reason: .acousticCorrelation,

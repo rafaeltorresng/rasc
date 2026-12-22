@@ -31,11 +31,44 @@ struct SharedVoiceModelMeetingDecoder: MeetingTranscriptDecoding {
     }
 
     func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String {
-        try await speech.transcribeMeetingSegment(samples)
+        try await speech.transcribeMeetingSegment(samples, []).text
+    }
+
+    func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment {
+        try await speech.transcribeMeetingSegment(samples, earlier)
     }
 
     func release() async {
         await speech.releaseMeetingSession()
+    }
+}
+
+/// Keeps both tracks on one timeline. Each is timed by the samples it delivers, so a source that starts
+/// later than the other, or stops while a headset is switched, would otherwise be early from then on:
+/// lines out of order, and an echo that no longer matches what caused it.
+struct MeetingTrackClock {
+    private var expected: [MeetingAudioTrack: Double] = [:]
+    private var origin: Double?
+    /// Below this it is jitter; above the other limit the clock itself cannot be right.
+    private static let smallestGap = 0.05, largestGap = 600.0
+
+    mutating func start(with chunks: [MeetingAudioChunk]) {
+        guard origin == nil else { return }
+        origin = chunks.map { Double($0.startHostTimeNs) / 1e9 }.min()
+    }
+
+    /// Silence, in samples, that belongs before `chunk`.
+    mutating func missingSamples(before chunk: MeetingAudioChunk) -> Int {
+        let start = Double(chunk.startHostTimeNs) / 1e9
+        let duration = Double(chunk.samples.count) / chunk.sampleRate
+        let due = expected[chunk.track] ?? origin ?? start
+        let gap = start - due
+        guard gap >= Self.smallestGap else {
+            expected[chunk.track] = due + duration
+            return 0
+        }
+        expected[chunk.track] = start + duration
+        return gap <= Self.largestGap ? Int(gap * chunk.sampleRate) : 0
     }
 }
 
@@ -60,6 +93,7 @@ final class MeetingSession: MeetingSessionControlling {
     private(set) var elapsedSeconds: Int = 0
     private(set) var levels: MeetingAudioLevels = .silent
     private(set) var transcriptLines: [MeetingUITranscriptLine] = []
+    @ObservationIgnored private var segmentIDs: [UUID: Int64] = [:]
     private(set) var permissionStatus: MeetingPermissionStatus = .unknown
     private(set) var isSystemAudioDenied: Bool = false
     private(set) var remainingWarningMinutes: Int?
@@ -112,6 +146,7 @@ final class MeetingSession: MeetingSessionControlling {
     @ObservationIgnored private var pendingSleepStop = false
     @ObservationIgnored private var isStopping = false
     @ObservationIgnored private var wasVoiceRecording = false
+    @ObservationIgnored private var trackClock = MeetingTrackClock()
     @ObservationIgnored private var didFailToPersistSegment = false
 
     init(
@@ -279,6 +314,7 @@ final class MeetingSession: MeetingSessionControlling {
         elapsedSeconds = 0
         levels = .silent
         transcriptLines = []
+        segmentIDs = [:]
         isSystemAudioDenied = false
         remainingWarningMinutes = nil
         activeNoteID = nil
@@ -288,6 +324,7 @@ final class MeetingSession: MeetingSessionControlling {
         pendingSleepStop = false
         captureWarning = nil
         wasVoiceRecording = false
+        trackClock = MeetingTrackClock()
         didFailToPersistSegment = false
         refreshPermissions()
         state = .preparing
@@ -298,6 +335,33 @@ final class MeetingSession: MeetingSessionControlling {
             defer { self.startTask = nil }
             await self.performStart(token: token)
         }
+    }
+
+    /// A line gets a better reading once what follows it was heard. Both the screen and the saved
+    /// transcript take it; if saving fails they both keep the first reading.
+    private func revise(_ emission: MeetingTranscriptEmission, text: String, noteID: UUID, token: UUID) async {
+        let speaker: MeetingUISpeaker = emission.track == .you ? .you : .others
+        guard activeSessionToken == token,
+              let line = transcriptLines.first(where: {
+                  $0.speaker == speaker && $0.startMilliseconds == emission.startMs
+              }),
+              let segmentID = segmentIDs[line.id]
+        else { return }
+        do {
+            guard try await repository.reviseMeetingSegment(id: segmentID, noteID: noteID, text: text) else { return }
+        } catch {
+            Self.logger.error("meeting segment revision failed")
+            noteSegmentPersistFailure(token)
+            return
+        }
+        guard activeSessionToken == token,
+              let index = transcriptLines.firstIndex(where: { $0.id == line.id })
+        else { return }
+        transcriptLines[index] = MeetingUITranscriptLine(
+            id: line.id, speaker: line.speaker,
+            startMilliseconds: line.startMilliseconds, endMilliseconds: line.endMilliseconds, text: text
+        )
+        syncNotchSurface()
     }
 
     private func performStart(token: UUID) async {
@@ -314,16 +378,20 @@ final class MeetingSession: MeetingSessionControlling {
             }
             guard let noteID else { return }
 
-            let persistedID: UUID
+            if emission.isRevision {
+                await self.revise(emission, text: trimmed, noteID: noteID, token: token)
+                return
+            }
+
+            let segment: MeetingSegment
             do {
-                _ = try await repo.appendMeetingSegment(
+                segment = try await repo.appendMeetingSegment(
                     noteID: noteID,
                     track: emission.track.meetingTrack,
                     startMs: Int64(max(0, emission.startMs)),
                     endMs: Int64(max(emission.startMs, emission.endMs)),
                     text: trimmed
                 )
-                persistedID = UUID()
             } catch NoteRepository.PersistenceError.staleContent {
                 // The active note was discarded: stop listening.
                 await self.stopIfCurrent(token)
@@ -335,7 +403,7 @@ final class MeetingSession: MeetingSessionControlling {
             }
 
             let line = MeetingUITranscriptLine(
-                id: persistedID,
+                id: UUID(),
                 speaker: emission.track == .you ? .you : .others,
                 startMilliseconds: emission.startMs,
                 endMilliseconds: emission.endMs,
@@ -344,6 +412,7 @@ final class MeetingSession: MeetingSessionControlling {
             await MainActor.run { [weak self] in
                 guard let self, self.activeSessionToken == token else { return }
                 self.transcriptLines.append(line)
+                self.segmentIDs[line.id] = segment.id
                 self.transcriptLines.sort {
                     if $0.startMilliseconds != $1.startMilliseconds {
                         return $0.startMilliseconds < $1.startMilliseconds
@@ -692,6 +761,7 @@ final class MeetingSession: MeetingSessionControlling {
         let voiceRecording = isVoiceRecording()
         let mutesYou = voiceRecording || wasVoiceRecording
         wasVoiceRecording = voiceRecording
+        trackClock.start(with: chunks)
         for chunk in chunks {
             let speaker: MeetingSpeaker = chunk.track == .you ? .you : .others
             // Audio buffered before the source was lost must not clear the warning.
@@ -703,6 +773,12 @@ final class MeetingSession: MeetingSessionControlling {
             let samples = speaker == .you && mutesYou
                 ? [Float](repeating: 0, count: chunk.samples.count)
                 : chunk.samples
+            var missing = trackClock.missingSamples(before: chunk)
+            while missing > 0 {
+                let block = min(missing, 16_000)
+                await transcriber.pushAudio([Float](repeating: 0, count: block), track: speaker, enqueuedAtMs: nowMs)
+                missing -= block
+            }
             await transcriber.pushAudio(samples, track: speaker, enqueuedAtMs: nowMs)
         }
         if processReady {

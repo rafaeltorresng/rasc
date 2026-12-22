@@ -176,7 +176,7 @@ final class VoiceCapture: ObservableObject {
         var endLive: @Sendable (UUID) async -> Void = { _ in }
         /// Meeting hooks reusing the app's single `VoiceModel` actor.
         var acquireMeetingSession: @Sendable () async throws -> Void = { throw VoiceModel.PreparationError.unavailable }
-        var transcribeMeetingSegment: @Sendable ([Float]) async throws -> String = { _ in throw VoiceModel.PreparationError.unavailable }
+        var transcribeMeetingSegment: @Sendable (_ samples: [Float], _ earlier: [[Float]]) async throws -> MeetingDecodedSegment = { _, _ in throw VoiceModel.PreparationError.unavailable }
         var releaseMeetingSession: @Sendable () async -> Void = {}
         /// Final decode of everything recorded so far, kept for Stop: raw text and 16 kHz samples covered.
         var decodeLive: @Sendable (UUID, MicBuffer) async -> (text: String, count: Int)? = { _, _ in nil }
@@ -200,7 +200,7 @@ final class VoiceCapture: ObservableObject {
                         previewLive: { await model.previewLive(id: $0, from: $1) },
                         endLive: { await model.endLive(id: $0) },
                         acquireMeetingSession: { try await model.acquireMeetingSession() },
-                        transcribeMeetingSegment: { try await model.transcribeMeetingSegment($0) },
+                        transcribeMeetingSegment: { try await model.transcribeMeetingSegment($0, after: $1) },
                         releaseMeetingSession: { await model.releaseMeetingSession() },
                         decodeLive: { await model.decodeLive(id: $0, from: $1) },
                         commitLive: { await model.commitLive(id: $0, audio: $1, minimumCount: $2) })

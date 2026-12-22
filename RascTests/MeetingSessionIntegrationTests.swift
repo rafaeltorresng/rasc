@@ -75,6 +75,8 @@ private actor FakeMeetingDecoder: MeetingTranscriptDecoding {
     private(set) var acquireCount = 0
     private(set) var releaseCount = 0
     private(set) var decodeCalls: [MeetingSpeaker] = []
+    private(set) var earlierCounts: [Int] = []
+    private var revisions: [String?] = []
     private var responses: [MeetingSpeaker: [String]]
 
     init(others: [String] = [], you: [String] = []) {
@@ -94,6 +96,14 @@ private actor FakeMeetingDecoder: MeetingTranscriptDecoding {
         }
         return ""
     }
+
+    func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment {
+        earlierCounts.append(earlier.count)
+        let text = try await transcribe(samples, track: track)
+        return MeetingDecodedSegment(text: text, earlier: earlier.isEmpty ? [] : revisions)
+    }
+
+    func setRevisions(_ texts: [String?]) { revisions = texts }
 
     func release() async {
         releaseCount += 1
@@ -430,6 +440,56 @@ struct MeetingSessionIntegrationTests {
             startHostTimeNs: hostTimeNs,
             sampleRate: 16_000
         )
+    }
+
+    @Test
+    func aTrackThatStartsLateOrPausesStaysOnTheSameTimeline() {
+        func chunk(_ track: MeetingAudioTrack, at seconds: Double, lasting duration: Double = 1) -> MeetingAudioChunk {
+            MeetingAudioChunk(
+                track: track, samples: [Float](repeating: 0, count: Int(duration * 16_000)),
+                startHostTimeNs: UInt64((100 + seconds) * 1e9), sampleRate: 16_000
+            )
+        }
+        var clock = MeetingTrackClock()
+        clock.start(with: [chunk(.you, at: 0)])
+        #expect(clock.missingSamples(before: chunk(.you, at: 0)) == 0)
+        // The tap opened 400 ms after the microphone.
+        #expect(abs(clock.missingSamples(before: chunk(.others, at: 0.4)) - 6_400) <= 1)
+        #expect(clock.missingSamples(before: chunk(.others, at: 1.41)) == 0)
+        // A headset was connected: the microphone was away from 1 s to 2.5 s.
+        #expect(abs(clock.missingSamples(before: chunk(.you, at: 2.5)) - 24_000) <= 1)
+        #expect(clock.missingSamples(before: chunk(.you, at: 3.5)) == 0)
+        #expect(clock.missingSamples(before: chunk(.you, at: 9_000)) == 0)
+    }
+
+    @Test
+    @MainActor
+    func aLineIsCorrectedOnScreenAndOnDiskOnceTheNextOneIsHeard() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let capture = FakeMeetingAudioCapture()
+        let decoder = FakeMeetingDecoder(others: ["Come on", "vocês estão?"], you: ["Tudo bem."])
+        await decoder.setRevisions(["Como"])
+        let session = makeSession(repository, defaults, capture: capture, decoder: decoder)
+        #expect(await session.startAndWait())
+        let noteID = try #require(session.activeNoteID)
+
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { session.transcriptLines.map(\.text) == ["Come on"] })
+        let first = try #require(session.transcriptLines.first?.id)
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { session.transcriptLines.map(\.text) == ["Como", "vocês estão?"] })
+        #expect(session.transcriptLines.first?.id == first)
+        #expect(try await repository.fetchMeetingSegments(noteID: noteID).map(\.text) == ["Como", "vocês estão?"])
+
+        // The other track has its own conversation.
+        capture.enqueue(speech(.you, hostTimeNs: 5_120_000_000))
+        #expect(await waitUntil { session.transcriptLines.count == 3 })
+        #expect(session.transcriptLines.last?.speaker == .you)
+        #expect(await decoder.earlierCounts == [0, 1, 0])
+        _ = await session.stopAndWait()
     }
 
     @Test

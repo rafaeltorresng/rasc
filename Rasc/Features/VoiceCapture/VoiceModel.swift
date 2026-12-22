@@ -336,7 +336,8 @@ actor VoiceModel {
     private let retention: Duration?
     private var models: AsrModels?
     private var loading: (id: UUID, task: Task<AsrModels, Error>, waiters: Set<UUID>)?
-    private var prediction: (id: UUID, task: Task<String, Error>)?
+    /// The Core ML call in progress. Only its end matters to the next one, so any result type fits.
+    private var prediction: (id: UUID, finished: @Sendable () async -> Void)?
     private var expiry: Task<Void, Never>?
     private var expiryID: UUID?
     private var releaseAfterPrediction = false
@@ -460,7 +461,7 @@ actor VoiceModel {
     func transcribe(_ audio: VoiceAudio, modelReady: @escaping @Sendable () async -> Void) async throws -> String {
         // A canceled Core ML prediction may still be executing. Drain it before another starts.
         while let previous = prediction {
-            _ = await previous.task.result
+            await previous.finished()
             finishPrediction(previous.id)
             try Task.checkCancellation()
         }
@@ -531,7 +532,7 @@ actor VoiceModel {
                 throw error
             }
         }
-        prediction = (id, task)
+        prediction = (id, { _ = await task.result })
         defer { finishPrediction(id) }
         return try await withTaskCancellationHandler {
             let text = try await task.value
@@ -570,7 +571,7 @@ actor VoiceModel {
     /// still commits the batch text.
     func previewLive(id: UUID, from buffer: MicBuffer) async -> String? {
         while let previous = prediction {
-            _ = await previous.task.result
+            await previous.finished()
             finishPrediction(previous.id)
         }
         guard let session = live, session.id == id,
@@ -590,7 +591,7 @@ actor VoiceModel {
             live?.engine = engine
             return try await engine.preview(decode: VoiceRecordingTranscription.decoder(session.previews))
         }
-        prediction = (predictionID, task)
+        prediction = (predictionID, { _ = await task.result })
         defer { finishPrediction(predictionID) }
         return try? await task.value
     }
@@ -600,7 +601,7 @@ actor VoiceModel {
     /// Returns the raw text and that count; nil when there is no session or the decode failed.
     func decodeLive(id: UUID, from buffer: MicBuffer) async -> (text: String, count: Int)? {
         while let previous = prediction {
-            _ = await previous.task.result
+            await previous.finished()
             finishPrediction(previous.id)
         }
         guard let session = live, session.id == id,
@@ -627,7 +628,7 @@ actor VoiceModel {
             live?.pause = (text, engine.samples.count)
             return text
         }
-        prediction = (predictionID, task)
+        prediction = (predictionID, { _ = await task.result })
         defer { finishPrediction(predictionID) }
         guard let text = try? await task.value, let count = live?.pause?.count else { return nil }
         return (text, count)
@@ -637,7 +638,7 @@ actor VoiceModel {
     /// of this recording, and ends the live session. Nil leaves the session for `transcribe`.
     func commitLive(id: UUID, audio: VoiceAudio, minimumCount: Int) async -> String? {
         while let previous = prediction {
-            _ = await previous.task.result
+            await previous.finished()
             finishPrediction(previous.id)
         }
         let start = ContinuousClock.now
@@ -667,7 +668,7 @@ actor VoiceModel {
     private func endLiveAfterPrediction() async {
         guard let session = takeLive() else { return }
         while let previous = prediction {
-            _ = await previous.task.result
+            await previous.finished()
             finishPrediction(previous.id)
         }
         await session.windows.cleanup()
@@ -714,15 +715,15 @@ actor VoiceModel {
     /// Transcribes a single 16 kHz mono meeting segment using the shared Core ML model
     /// and existing `VoiceRecordingTranscription` windowing/gap recovery, serialized with
     /// Voice/Dictate predictions so calls never collide.
-    func transcribeMeetingSegment(_ samples: [Float]) async throws -> String {
+    func transcribeMeetingSegment(_ samples: [Float], after earlier: [[Float]] = []) async throws -> MeetingDecodedSegment {
         while let previous = prediction {
-            _ = await previous.task.result
+            await previous.finished()
             finishPrediction(previous.id)
             try Task.checkCancellation()
         }
         try Task.checkCancellation()
         let id = UUID()
-        let task = Task<String, Error> {
+        let task = Task<MeetingDecodedSegment, Error> {
             let loaded = try await preparedModel()
             try Task.checkCancellation()
             var prepared = samples
@@ -746,9 +747,11 @@ actor VoiceModel {
                 manager = created
             }
             do {
-                let text = try await VoiceRecordingTranscription.transcribe(prepared, using: manager)
+                let decoded = try await VoiceRecordingTranscription.transcribe(
+                    prepared, after: earlier, decode: VoiceRecordingTranscription.decoder(manager)
+                )
                 if ownsTransientManager { await manager.cleanup() }
-                return text
+                return decoded
             } catch {
                 if ownsTransientManager {
                     await manager.cleanup()
@@ -759,12 +762,12 @@ actor VoiceModel {
                 throw error
             }
         }
-        prediction = (id, task)
+        prediction = (id, { _ = await task.result })
         defer { finishPrediction(id) }
         return try await withTaskCancellationHandler {
-            let text = try await task.value
+            let decoded = try await task.value
             try Task.checkCancellation()
-            return text
+            return decoded
         } onCancel: {
             task.cancel()
         }
@@ -892,6 +895,43 @@ enum VoiceRecordingTranscription {
             if !text.isEmpty { components.append(text) }
         }
         return components.joined(separator: " ")
+    }
+
+    /// Transcribes one utterance of a conversation in the same model window as the ones before it, the
+    /// way Dictate hears a whole recording. A few words on their own are misheard, and even taken for
+    /// another language, far more often. The earlier utterances get a second reading, now that what
+    /// follows them is known.
+    static func transcribe(
+        _ samples: [Float], after earlier: [[Float]], decode: Decode
+    ) async throws -> MeetingDecodedSegment {
+        guard !earlier.isEmpty, earlier.reduce(samples.count, { $0 + $1.count }) <= maximum else {
+            return MeetingDecodedSegment(text: try await transcribe(samples, decode: decode))
+        }
+        let result = try await decode(earlier.flatMap { $0 } + samples)
+        var texts = split(result.tokenTimings ?? [], into: earlier.map(\.count))
+        // An utterance that lost all its words gave them to a neighbor: this reading cannot be trusted.
+        guard !texts.contains(nil), let text = texts.removeLast() else {
+            return MeetingDecodedSegment(text: try await transcribe(samples, decode: decode))
+        }
+        return MeetingDecodedSegment(text: text, earlier: texts)
+    }
+
+    /// Gives each word to the utterance in which it starts; the last one takes the rest. `nil` where
+    /// no word was heard.
+    static func split(_ tokens: [TokenTiming], into counts: [Int]) -> [String?] {
+        var texts = [String](repeating: "", count: counts.count + 1)
+        var index = 0
+        var end = Double(counts.first ?? 0) / Double(sampleRate)
+        for token in tokens {
+            while token.token.hasPrefix(" "), index < counts.count, token.startTime >= end {
+                index += 1
+                if index < counts.count { end += Double(counts[index]) / Double(sampleRate) }
+            }
+            texts[index] += token.token
+        }
+        return texts.map { text in
+            text.contains(where: { $0.isLetter || $0.isNumber }) ? text.trimmingCharacters(in: .whitespaces) : nil
+        }
     }
 
     /// One window of the multi-window path, with its gap-recovery retry.

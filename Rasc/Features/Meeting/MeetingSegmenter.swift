@@ -86,7 +86,7 @@ struct MeetingSegmenter: Sendable {
             quietWindowMs: Int = 300,
             cutSearchTailMs: Int = 4_000,
             minFlushSpeechMs: Int = 250,
-            minSpeechMs: Int = 500
+            minSpeechMs: Int = 250
         ) {
             self.sampleRate = sampleRate
             self.frameSize = max(160, frameSize)
@@ -252,7 +252,8 @@ struct MeetingSegmenter: Sendable {
         }
 
         if trailingSilenceSamples >= config.hangoverSamples(activeSamples: activeBuffer.count) {
-            if activeBuffer.count >= config.minSamples && activeSpeechSamples >= config.minSpeechSamples {
+            if activeBuffer.count >= config.minSamples && activeSpeechSamples >= config.minSpeechSamples,
+               activeSpeechSamples >= config.sampleRate / 2 || Self.soundsLikeAWord(activeBuffer, sampleRate: config.sampleRate) {
                 let segment = makeSegment(
                     from: activeBuffer,
                     startSample: activeStartSampleIndex,
@@ -334,6 +335,15 @@ struct MeetingSegmenter: Sendable {
         }
 
         return max(min(minSamples, total), min(bestMid, total))
+    }
+
+    /// "Sim" lasts a quarter of a second, and so does the noise of a key: a word keeps its loudness for a
+    /// while, a click is over at once.
+    static func soundsLikeAWord(_ samples: [Float], sampleRate: Int) -> Bool {
+        let step = sampleRate / 50
+        let levels = stride(from: 0, to: samples.count - step + 1, by: step).map { rms(of: samples[$0..<($0 + step)]) }
+        guard let loudest = levels.max(), loudest > 0 else { return false }
+        return levels.count { $0 >= loudest * 0.2 } >= 6
     }
 
     static func rms(of slice: ArraySlice<Float>) -> Float {

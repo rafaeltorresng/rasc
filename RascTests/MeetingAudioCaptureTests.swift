@@ -6,6 +6,18 @@ import Testing
 
 @Suite
 struct MeetingAudioCaptureTests {
+    @Test
+    func echoCancellationIsOnlyForSoundThatReachesTheRoom() {
+        func room(_ transport: UInt32, _ source: UInt32? = nil, _ uid: String = "") -> Bool {
+            MeetingCoreAudioHelpers.outputReachesTheRoom(transport: transport, source: source, uid: uid)
+        }
+        #expect(room(kAudioDeviceTransportTypeBuiltIn, 0x6973_706B, "BuiltInSpeakerDevice"))
+        #expect(!room(kAudioDeviceTransportTypeBuiltIn, 0x6864_706E))
+        #expect(!room(kAudioDeviceTransportTypeBuiltIn, nil, "BuiltInHeadphoneOutputDevice"))
+        #expect(!room(kAudioDeviceTransportTypeBluetooth))
+        #expect(room(kAudioDeviceTransportTypeHDMI))
+    }
+
     // MARK: - Helpers
 
     private func makeAudioBufferList(buffers: [AudioBuffer]) -> UnsafeMutablePointer<AudioBufferList> {
@@ -382,7 +394,7 @@ struct MeetingAudioCaptureTests {
     @Test
     func microphoneKeepsResamplingAfterSameRateRestart() {
         let output = MeetingAudioRingBuffer(capacity: 16_000 * 10, sampleRate: 16_000)
-        let source = MeetingMicSource(outputRing: output, onEvent: { _ in })
+        let source = MeetingMicSource(outputRing: output, preferredInputUID: { nil }, onEvent: { _ in })
         let second = [Float](repeating: 0.25, count: 48_000)
         source.pushRawForTesting(second)
         source.drainToOutputRing(finish: true)

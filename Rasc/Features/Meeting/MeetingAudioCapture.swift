@@ -127,6 +127,35 @@ enum MeetingCoreAudioHelpers {
         return uid.takeRetainedValue() as String
     }
 
+    /// False when the default output is worn on the ears, so the microphone cannot hear the call.
+    static func outputReachesTheRoom() -> Bool {
+        guard let device = defaultDeviceID(output: true) else { return true }
+        return outputReachesTheRoom(
+            transport: number(kAudioDevicePropertyTransportType, of: device, scope: kAudioObjectPropertyScopeGlobal) ?? 0,
+            source: number(kAudioDevicePropertyDataSource, of: device, scope: kAudioDevicePropertyScopeOutput),
+            uid: deviceUID(for: device) ?? ""
+        )
+    }
+
+    static func outputReachesTheRoom(transport: UInt32, source: UInt32?, uid: String) -> Bool {
+        if transport == kAudioDeviceTransportTypeBuiltIn {
+            let headphones: UInt32 = 0x6864_706E // 'hdpn'
+            return source != headphones && !uid.localizedCaseInsensitiveContains("headphone")
+        }
+        // A Bluetooth speaker looks like Bluetooth headphones; the echo guard still catches its echo.
+        return transport != kAudioDeviceTransportTypeBluetooth && transport != kAudioDeviceTransportTypeBluetoothLE
+    }
+
+    private static func number(
+        _ selector: AudioObjectPropertySelector, of device: AudioDeviceID, scope: AudioObjectPropertyScope
+    ) -> UInt32? {
+        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+        var value: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr else { return nil }
+        return value
+    }
+
     static func ownProcessObjectID() -> AudioObjectID? {
         var pid = getpid()
         var address = AudioObjectPropertyAddress(
@@ -203,6 +232,9 @@ final class MeetingMicSource: @unchecked Sendable {
     private var lastRestartAt: ContinuousClock.Instant?
     private var isRunning = false
     private var isRestarting = false
+    private var startedForRoomOutput = false
+    private var outputListener: AudioObjectPropertyListenerBlock?
+    private let preferredInputUID: @Sendable () -> String?
 
     // Lock order: stateQueue -> drainLock -> ringLock
     private let drainLock = OSAllocatedUnfairLock()
@@ -212,10 +244,14 @@ final class MeetingMicSource: @unchecked Sendable {
     init(
         outputRing: MeetingAudioRingBuffer,
         aecEnabled: Bool = true,
+        preferredInputUID: @escaping @Sendable () -> String? = {
+            UserDefaults.standard.string(forKey: VoiceInputDevices.uidPreferenceKey)
+        },
         onEvent: @escaping @Sendable (MeetingAudioCaptureEvent) -> Void
     ) {
         self.outputRing = outputRing
         self.aecRequested = aecEnabled
+        self.preferredInputUID = preferredInputUID
         self.onEvent = onEvent
         self.ringState = OSAllocatedUnfairLock(
             initialState: RingState(
@@ -332,8 +368,12 @@ final class MeetingMicSource: @unchecked Sendable {
         let engine = AVAudioEngine()
         let input = engine.inputNode
 
+        // Echo cancellation reshapes the voice, so it only runs when there is an echo to cancel. With
+        // headphones the microphone is heard exactly as Dictate hears it.
+        let needsAEC = aecRequested && MeetingCoreAudioHelpers.outputReachesTheRoom()
+        startedForRoomOutput = needsAEC
         var aecActive = false
-        if aecRequested {
+        if needsAEC {
             do {
                 try input.setVoiceProcessingEnabled(true)
                 if #available(macOS 14.0, *) {
@@ -348,6 +388,15 @@ final class MeetingMicSource: @unchecked Sendable {
                 Self.logger.warning("mic AEC enable failed; continuing without AEC")
                 onEvent(.warning(code: "aec_enable_failed"))
             }
+        }
+
+        // The microphone chosen in Settings → Voice, as in Dictate; the default one while it is away.
+        if let uid = preferredInputUID(), var device = VoiceInputDevices.deviceID(forUID: uid), let unit = input.audioUnit,
+           AudioUnitSetProperty(
+               unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
+               &device, UInt32(MemoryLayout<AudioDeviceID>.size)
+           ) != noErr {
+            Self.logger.warning("chosen microphone refused; using the default")
         }
 
         let format = input.outputFormat(forBus: 0)
@@ -455,9 +504,32 @@ final class MeetingMicSource: @unchecked Sendable {
         ) == noErr {
             deviceListener = block
         }
+        // Headphones plugged in or out: the microphone starts or stops needing echo cancellation.
+        address.mSelector = kAudioHardwarePropertyDefaultOutputDevice
+        let outputBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            guard let self, self.aecRequested,
+                  MeetingCoreAudioHelpers.outputReachesTheRoom() != self.startedForRoomOutput else { return }
+            self.scheduleRestart()
+        }
+        if AudioObjectAddPropertyListenerBlock(
+            AudioObjectID(kAudioObjectSystemObject), &address, stateQueue, outputBlock
+        ) == noErr {
+            outputListener = outputBlock
+        }
     }
 
     private func removeDefaultInputListenerLocked() {
+        if let outputListener {
+            var address = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectRemovePropertyListenerBlock(
+                AudioObjectID(kAudioObjectSystemObject), &address, stateQueue, outputListener
+            )
+            self.outputListener = nil
+        }
         guard let block = deviceListener else { return }
         var address = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDefaultInputDevice,

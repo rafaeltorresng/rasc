@@ -1,3 +1,4 @@
+import FluidAudio
 import Foundation
 import Testing
 @testable import Rasc
@@ -167,6 +168,64 @@ struct MeetingTranscriptionTests {
     }
 
     @Test
+    func talkingOverALoudEchoKeepsTheWordsOnceTheVoiceIsKnown() {
+        var guardState = MeetingEchoGuard()
+        let voice = Self.speechLikeWave(durationMs: 2_000, amplitude: 0.35, seed: 10, baseFrequency: 140)
+        let clean = MeetingSpeechSegment(track: .you, startMs: 0, endMs: 2_000, samples: voice)
+        #expect(!guardState.evaluateAndRecord(segment: clean, text: "Sounds good to me").shouldDrop)
+
+        let others = Self.speechLikeWave(durationMs: 2_000, amplitude: 0.35, seed: 20, baseFrequency: 260)
+        let echo = Self.delayedAttenuatedEcho(from: others, delayMs: 60, gain: 0.6, noiseAmplitude: 0, seed: 1)
+        guardState.recordOthersAudio(others, startMs: 5_000)
+        let both = zip(voice, echo).map { $0 + $1 }
+        let talkingOver = guardState.evaluateAcoustic(
+            segment: MeetingSpeechSegment(track: .you, startMs: 5_000, endMs: 7_000, samples: both)
+        )
+        #expect((talkingOver.correlation ?? 0) >= 0.35)
+        #expect(!talkingOver.shouldDrop)
+        let onlyEcho = guardState.evaluateAcoustic(
+            segment: MeetingSpeechSegment(track: .you, startMs: 5_000, endMs: 7_000, samples: echo)
+        )
+        #expect(onlyEcho.shouldDrop)
+    }
+
+    @Test
+    func aOneWordAnswerIsKeptAndAKeyPressIsNot() {
+        func segments(_ sound: [Float]) -> Int {
+            var segmenter = MeetingSegmenter(track: .you)
+            var estimator = MeetingEnergyActivityEstimator.microphone
+            return segmenter.push(
+                Self.silence(durationMs: 1_024) + sound + Self.silence(durationMs: 1_500), estimator: &estimator
+            ).count
+        }
+        #expect(segments(Self.speechLikeWave(durationMs: 250, amplitude: 0.3, seed: 6)) == 1)
+        #expect(segments(Self.noiseWave(durationMs: 30, amplitude: 0.5, seed: 6)) == 0)
+    }
+
+    @Test
+    func wordsGoToTheUtteranceTheyStartIn() async throws {
+        @Sendable func token(_ text: String, _ start: Double) -> TokenTiming {
+            TokenTiming(token: text, tokenId: 1, startTime: start, endTime: start + 0.1, confidence: 1)
+        }
+        let tokens = [
+            token(" Pode", 0.2), token(" ser", 0.9), token(".", 1.1), token(" amanhã", 1.4), token(" ce", 1.9), token("do", 2.05),
+        ]
+        #expect(VoiceRecordingTranscription.split(tokens, into: [16_000, 16_000]) == ["Pode ser.", "amanhã cedo", nil])
+
+        // Nothing heard for the new words in context: they are read again on their own.
+        let decoded = try await VoiceRecordingTranscription.transcribe(
+            Self.silence(durationMs: 1_000), after: [Self.silence(durationMs: 1_000)],
+            decode: { samples in
+                ASRResult(
+                    text: samples.count == 16_000 ? "Sim." : "Pode", confidence: 1, duration: 1, processingTime: 0,
+                    tokenTimings: samples.count == 16_000 ? [] : [token(" Pode", 0.2)]
+                )
+            }
+        )
+        #expect(decoded == MeetingDecodedSegment(text: "Sim."))
+    }
+
+    @Test
     func energyRatioDropsWeakUncorrelatedBleedAfterEstablishingUserCleanRMS() {
         var guardState = MeetingEchoGuard()
 
@@ -250,12 +309,12 @@ struct MeetingTranscriptionTests {
     // MARK: - Segmenter
 
     @Test
-    func segmenterDropsShortBlipsAndEmitsSpeechAboveOneSecond() {
+    func segmenterDropsClicksAndEmitsSpeechAboveOneSecond() {
         var segmenter = MeetingSegmenter(track: .you)
         var estimator = MeetingEnergyActivityEstimator()
 
-        // Short 256 ms blip followed by silence should be dropped (< 1 s).
-        let blip = Self.speechLikeWave(durationMs: 256, amplitude: 0.3, seed: 1)
+        // A 60 ms knock is over before a word could be.
+        let blip = Self.speechLikeWave(durationMs: 60, amplitude: 0.3, seed: 1) + Self.silence(durationMs: 196)
         let pause = Self.silence(durationMs: 1_200)
         let shortOut = segmenter.push(blip + pause, enqueuedAtMs: 1_000, estimator: &estimator)
         #expect(shortOut.isEmpty)

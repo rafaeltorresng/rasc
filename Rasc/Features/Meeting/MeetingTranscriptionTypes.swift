@@ -93,6 +93,8 @@ struct MeetingTranscriptEmission: Equatable, Sendable {
     let rtf: Double
     let droppedByEcho: Bool
     let echoReason: MeetingEchoDropReason?
+    /// Replaces the line already emitted for this track and start time.
+    let isRevision: Bool
 
     init(
         track: MeetingSpeaker,
@@ -102,7 +104,8 @@ struct MeetingTranscriptEmission: Equatable, Sendable {
         decodeMs: Double = 0,
         rtf: Double = 0,
         droppedByEcho: Bool = false,
-        echoReason: MeetingEchoDropReason? = nil
+        echoReason: MeetingEchoDropReason? = nil,
+        isRevision: Bool = false
     ) {
         self.track = track
         self.startMs = startMs
@@ -112,6 +115,7 @@ struct MeetingTranscriptEmission: Equatable, Sendable {
         self.rtf = rtf
         self.droppedByEcho = droppedByEcho
         self.echoReason = echoReason
+        self.isRevision = isRevision
     }
 }
 
@@ -119,7 +123,21 @@ struct MeetingTranscriptEmission: Equatable, Sendable {
 protocol MeetingTranscriptDecoding: Sendable {
     func acquire() async throws
     func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String
+    /// Transcribes `samples` together with the utterances heard just before it on the same track.
+    func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment
     func release() async
+}
+
+extension MeetingTranscriptDecoding {
+    func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment {
+        MeetingDecodedSegment(text: try await transcribe(samples, track: track))
+    }
+}
+
+/// The words of one utterance, and a better reading of the ones before it (`nil` keeps what they had).
+struct MeetingDecodedSegment: Equatable, Sendable {
+    let text: String
+    var earlier: [String?] = []
 }
 
 /// Aggregate numeric telemetry for a meeting transcription session.

@@ -1002,6 +1002,22 @@ public actor NoteRepository {
         )
     }
 
+    /// Replaces the words of a saved segment. Returns false when the segment or its note is gone.
+    @discardableResult
+    public func reviseMeetingSegment(id: Int64, noteID: UUID, text: String) throws -> Bool {
+        try database.write { database in
+            try database.execute(
+                sql: """
+                    UPDATE meeting_segments SET text = ?
+                    WHERE id = ? AND note_id = ?
+                      AND EXISTS (SELECT 1 FROM notes WHERE notes.id = ? AND notes.deleted_at IS NULL)
+                    """,
+                arguments: [text, id, noteID, noteID]
+            )
+            return database.changesCount > 0
+        }
+    }
+
     public func fetchMeeting(noteID: UUID) throws -> MeetingRecord? {
         try database.read { database in
             try MeetingRecord.fetchOne(
