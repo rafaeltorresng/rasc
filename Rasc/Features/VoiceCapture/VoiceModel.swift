@@ -1422,8 +1422,11 @@ enum VoiceTranscriptSanitizer {
                     while let last = result.last, last.isWhitespace { result.removeLast() }
                     break
                 }
-                let letter = characters[next]
-                if letter.isLetter {
+                // A number or a quote resumes the sentence too, when the pause is attached to a word.
+                let resumes = index > 0 && characters[index - 1].isLetter
+                    && characters[next - 1].isWhitespace
+                    && (characters[next].isNumber || "\"“«".contains(characters[next]))
+                if characters[next].isLetter || resumes {
                     while let last = result.last, last.isWhitespace { result.removeLast() }
                     if !result.isEmpty { result.append(" ") }
                     index = next
