@@ -178,8 +178,8 @@ can import that same directory through **Choose Model Folder…**.
   insertion.
   Accessibility trust is re-read when Rasc becomes active, before capture, and before delivery,
   so the **Allow…** action appears only while this running app lacks permission. **Allow…**
-  prompts for macOS Accessibility access and, if trust has not changed, opens Accessibility
-  Settings once with clear instructions to enable Rasc.
+  shows the macOS Accessibility prompt; choosing it again opens Accessibility Settings with
+  instructions to enable Rasc.
 - Standard Rasc distributions do not bundle the 622 MiB speech model. When you
   enable Voice Capture and choose **Download Speech Model**, an embedded
   sandboxed XPC helper (`com.rafaeltorres.rasc.VoiceModelDownloader.xpc`,
