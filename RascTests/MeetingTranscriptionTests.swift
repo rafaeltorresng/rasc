@@ -388,6 +388,45 @@ struct MeetingTranscriptionTests {
         #expect(MeetingTranscriber.consensus(of: []) == nil)
     }
 
+    @Test
+    func wordsAreReadBeforeTheSentenceEndsAndThenBecomeTheLine() async throws {
+        let decoder = FakeDecoder { _, samples, _ in samples.count < 16_000 * 4 ? "Fechamos na." : "Fechamos na quinta." }
+        let transcriber = MeetingTranscriber(decoder: decoder, dictionaryLookupProvider: Self.fixedDictionary([]))
+        try await transcriber.start()
+        let speech = Self.speechLikeWave(durationMs: 4_096, amplitude: 0.3, seed: 1)
+        await transcriber.pushAudio(Array(speech.prefix(16_000 * 3)), track: .others, enqueuedAtMs: 3_000)
+        #expect(await transcriber.processReady(nowMs: 3_000).isEmpty)
+        #expect(await transcriber.speechInProgress.isEmpty)
+
+        await transcriber.previewSpeech()
+        #expect(await transcriber.speechInProgress.map(\.text) == ["Fechamos na"])
+        // Nothing new was said, so nothing is read again.
+        await transcriber.previewSpeech()
+        #expect(await decoder.snapshot().calls.count == 1)
+
+        await transcriber.pushAudio(Array(speech.dropFirst(16_000 * 3)) + Self.silence(durationMs: 1_500), track: .others, enqueuedAtMs: 5_600)
+        // Until the line is ready the words stay, so they never blink.
+        #expect(await transcriber.speechInProgress.map(\.text) == ["Fechamos na"])
+        let lines = await transcriber.processReady(nowMs: 5_600)
+        #expect(lines.map(\.text) == ["Fechamos na quinta."])
+        #expect(await transcriber.speechInProgress.isEmpty)
+        #expect(await transcriber.metrics.totalSegments == 1)
+    }
+
+    @Test
+    func theOthersOnTheSpeakersAreNotShownAsYou() async throws {
+        let decoder = FakeDecoder { track, _, _ in track == .you ? "garbled" : "Bom dia" }
+        let transcriber = MeetingTranscriber(decoder: decoder, dictionaryLookupProvider: Self.fixedDictionary([]))
+        try await transcriber.start()
+        let others = Self.speechLikeWave(durationMs: 3_072, amplitude: 0.45, seed: 42, baseFrequency: 175)
+        await transcriber.pushAudio(others, track: .others, enqueuedAtMs: 3_000)
+        await transcriber.pushAudio(
+            Self.delayedAttenuatedEcho(from: others, delayMs: 60, gain: 0.25, noiseAmplitude: 0.004, seed: 9), track: .you, enqueuedAtMs: 3_000
+        )
+        await transcriber.previewSpeech()
+        #expect(await transcriber.speechInProgress.map(\.track) == [.others])
+    }
+
     private actor FailingOnceDecoder: MeetingTranscriptDecoding {
         private var failures = 1
         func acquire() async throws {}

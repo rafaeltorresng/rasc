@@ -141,6 +141,12 @@ struct MeetingSegmenter: Sendable {
         (pendingSamples.count - pendingReadOffset) + preRoll.count + activeBuffer.count
     }
 
+    /// What is being said and has not ended yet, once there is enough of it to be a word.
+    var utteranceInProgress: MeetingSpeechSegment? {
+        guard isSpeaking, activeSpeechSamples >= config.minSamples else { return nil }
+        return makeSegment(from: activeBuffer, startSample: activeStartSampleIndex, enqueuedAtMs: 0)
+    }
+
     /// Feeds new 16 kHz mono samples and returns any completed segments.
     mutating func push(
         _ samples: [Float],

@@ -149,12 +149,28 @@ enum MeetingAudioCheckCommandLine {
             decoder: VoiceModelMeetingDecoder(model: model),
             defaults: defaults,
             microphonePermissionProvider: { .authorized },
-            usesNotchSurface: false
+            usesNotchSurface: arguments.contains("--notch")
         )
         guard await session.startAndWait() else {
             print("start failed: \(session.state)")
             return false
         }
+
+        // The real window, to see what drawing the words costs and how soon they come.
+        var window: MeetingWindowController?
+        if arguments.contains("--window") {
+            let shown = MeetingWindowController(
+                model: MeetingWindowModel(session: session, repository: repository),
+                frameStore: WindowFrameStore(frameKey: "meetingWindowFrame", userDefaults: defaults)
+            )
+            session.isTranscriptVisible = { [weak shown] in shown?.showsLiveTranscript == true }
+            shown.showLive(takingFocus: false)
+            // In front of everything, a full screen app too, or it would count as not seen.
+            shown.window?.level = .floating
+            shown.window?.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            window = shown
+        }
+        defer { window?.window?.orderOut(nil) }
 
         let player = Process()
         if let audio = value("--play") {
@@ -165,14 +181,24 @@ enum MeetingAudioCheckCommandLine {
         var deniedTicks = 0
         var peakOthers = 0.0
         var firstOthersLine: Double?
+        var firstWords: Double?
+        var waits: [Double] = []
+        var shownText = ""
+        var changedAt = 0.0
         let began = ContinuousClock.now
         let seconds = value("--seconds").flatMap(Double.init) ?? 25
         while began.duration(to: .now) < .seconds(seconds) {
             try await Task.sleep(for: .milliseconds(100))
             if session.isSystemAudioDenied { deniedTicks += 1 }
             peakOthers = max(peakOthers, session.levels.others)
+            let now = Double(began.duration(to: .now) / .milliseconds(1)) / 1_000
+            let text = (session.transcriptLines + session.liveLines).map(\.text).joined(separator: " ")
+            if text != shownText {
+                if firstWords == nil { firstWords = now } else { waits.append(now - changedAt) }
+                (shownText, changedAt) = (text, now)
+            }
             if firstOthersLine == nil, session.transcriptLines.contains(where: { $0.speaker == .others }) {
-                firstOthersLine = Double(began.duration(to: .now).components.seconds)
+                firstOthersLine = now
             }
         }
         let info = await session.stopAndWait()
@@ -185,6 +211,7 @@ enum MeetingAudioCheckCommandLine {
         print("warning shown: \(deniedTicks) of the checks, others peak level: \(peakOthers)")
         print("lines: others \(others.count), you \((info?.transcriptLines.count ?? 0) - others.count)")
         print("first others line after: \(firstOthersLine.map { "\($0) s" } ?? "never")")
+        print("first words after: \(firstWords.map { "\($0) s" } ?? "never"), longest wait for more: \(waits.max() ?? 0) s, window visible: \(window?.showsLiveTranscript == true)")
         print("expected words heard: \(expected.count - missed.count)/\(expected.count), missed: \(missed)")
         return deniedTicks == 0 && !others.isEmpty && missed.count * 5 <= expected.count
     }

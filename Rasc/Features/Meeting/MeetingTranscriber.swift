@@ -91,6 +91,9 @@ actor MeetingTranscriber {
     /// The latest utterances of each track, at most one model window, so short ones are heard in context.
     private var conversation: [MeetingSpeaker: [HeardUtterance]] = [:]
 
+    /// The words of utterances still being said, and how much of each was heard for them.
+    private var previews: [MeetingSpeaker: (startMs: Int, samples: Int, line: MeetingTranscriptEmission?)] = [:]
+
     private struct HeardUtterance {
         let segment: MeetingSpeechSegment
         var text: String
@@ -198,6 +201,44 @@ actor MeetingTranscriber {
         return emissions
     }
 
+    /// Reads what is being said right now, so words need not wait for the person to pause. Only for
+    /// showing: the line that is kept comes from the whole utterance.
+    func previewSpeech() async {
+        for track in [MeetingSpeaker.others, .you] {
+            guard let said = track == .you ? youSegmenter.utteranceInProgress : othersSegmenter.utteranceInProgress else { continue }
+            let before = previews[track].flatMap { $0.startMs == said.startMs ? $0 : nil }
+            guard said.samples.count - (before?.samples ?? 0) >= Self.previewStep else { continue }
+            previews[track] = (said.startMs, said.samples.count, before?.line)
+            var segment = said
+            if track == .you {
+                // A copy, so that half an utterance teaches the guard nothing.
+                var guardCopy = echoGuard
+                let acoustic = guardCopy.evaluateAcoustic(segment: said)
+                guard !acoustic.shouldDrop else { continue }
+                if let own = acoustic.ownSamples { segment = said.part(own, sampleRate: config.sampleRate) }
+            }
+            guard let decoded = try? await decoder.transcribe(
+                segment.samples, after: context(of: segment).map(\.segment.samples), track: track
+            ) else { continue }
+            var text = await cleanTranscript(decoded.text)
+            // The model closes every reading with a period; this sentence is still going.
+            if text.hasSuffix("."), !text.hasSuffix("..") { text.removeLast() }
+            guard !text.isEmpty, previews[track]?.startMs == said.startMs else { continue }
+            if track == .you, echoGuard.evaluateText(text: text, startMs: segment.startMs, endMs: segment.endMs).shouldDrop { continue }
+            previews[track]?.line = MeetingTranscriptEmission(track: track, startMs: said.startMs, endMs: said.endMs, text: text)
+        }
+    }
+
+    /// The previews whose utterance has not become a line yet.
+    var speechInProgress: [MeetingTranscriptEmission] {
+        previews.values.compactMap(\.line).filter { line in
+            let segmenter = line.track == .you ? youSegmenter : othersSegmenter
+            let queue = line.track == .you ? youQueue : othersQueue
+            return segmenter.utteranceInProgress?.startMs == line.startMs || queue.contains { $0.startMs == line.startMs }
+        }
+        .sorted { $0.startMs < $1.startMs }
+    }
+
     /// Takes one at a time: audio keeps arriving while a segment is decoded, and may add to the queue.
     private func nextYouSegment(where isReady: (MeetingSpeechSegment) -> Bool) -> MeetingSpeechSegment? {
         let next = youQueue.indices.filter { isReady(youQueue[$0]) }.min {
@@ -241,6 +282,7 @@ actor MeetingTranscriber {
         othersQueue.removeAll(keepingCapacity: false)
         youQueue.removeAll(keepingCapacity: false)
         conversation.removeAll()
+        previews.removeAll()
         logSessionSummary()
         return emissions
     }
@@ -255,6 +297,7 @@ actor MeetingTranscriber {
         othersQueue.removeAll(keepingCapacity: false)
         youQueue.removeAll(keepingCapacity: false)
         conversation.removeAll()
+        previews.removeAll()
         await decoder.release()
     }
 
@@ -266,6 +309,7 @@ actor MeetingTranscriber {
         othersQueue.removeAll(keepingCapacity: false)
         youQueue.removeAll(keepingCapacity: false)
         conversation.removeAll()
+        previews.removeAll()
         await decoder.release()
     }
 
@@ -277,11 +321,19 @@ actor MeetingTranscriber {
     private static let windowSamples = 16_000 * 15
     private static let conversationGapMs = 30_000
 
-    private func decode(_ segment: MeetingSpeechSegment) async throws -> MeetingDecodedSegment {
+    /// A preview is read again after this much more speech.
+    private static let previewStep = 16_000 * 3 / 2
+
+    private func context(of segment: MeetingSpeechSegment) -> [HeardUtterance] {
         var heard = conversation[segment.track] ?? []
         if segment.samples.count >= Self.longSamples
             || heard.last.map({ segment.startMs - $0.segment.endMs > Self.conversationGapMs }) == true { heard = [] }
         while heard.reduce(segment.samples.count, { $0 + $1.segment.samples.count }) > Self.windowSamples { heard.removeFirst() }
+        return heard
+    }
+
+    private func decode(_ segment: MeetingSpeechSegment) async throws -> MeetingDecodedSegment {
+        let heard = context(of: segment)
         conversation[segment.track] = heard
         let earlier = heard.map(\.segment.samples)
         do {
@@ -496,6 +548,7 @@ actor MeetingTranscriber {
         othersQueue.removeAll(keepingCapacity: false)
         youQueue.removeAll(keepingCapacity: false)
         conversation.removeAll()
+        previews.removeAll()
         rawOthersSampleCursor = 0
         metricsState = MeetingTranscriptionMetrics()
     }

@@ -55,6 +55,27 @@ Dictate hears a whole recording at once. A meeting is cut into utterances, and a
 - When you talk over a loud echo, your words are kept once your usual level is known. When you answer right after the others, in the same breath as their echo, only the echo is cut. Answering with their own words ("Tudo bem?", "Tudo bem") is not an echo when the voice is plainly yours.
 - Both tracks share one timeline (`MeetingTrackClock`), so a source that starts late or is switched does not put lines out of order.
 
+While the transcript is on screen, a sentence still being said is read again after every 1.5 s of new speech and shown in a lighter ink. Those words are never saved: the line comes from the whole utterance. With the window closed, covered or on another Space, in Low Power Mode or on a hot Mac, nothing is read ahead.
+
+### What the engine has to meet
+
+Measured on 22 December 2026 on an M3 Pro with recorded speech played as the others' side of a call. Energy is what macOS attributes to the app; the Neural Engine is counted for the whole Mac.
+
+| | Target | Measured |
+|---|---|---|
+| Word error | No worse than Dictate | 7.0% / 6.9%, Dictate 7.0% (recordings not used for tuning) |
+| First words of a sentence, transcript visible | Under 2 s | 1.7 s (12–13 s before, in speech without a pause) |
+| New words after that | Every 3 s | 2.5 s at most |
+| App energy, no transcript on screen | Under 50 mW | 23 mW, 31 mW with the notch |
+| App energy, transcript on screen | Under 100 mW | 58 mW (271 mW before, without the live words) |
+| Neural Engine, transcript on screen | Under 250 mW | 94–130 mW |
+| App memory | Under 100 MB | 74–89 MB |
+| One hour of speech | Memory does not grow | Flat |
+
+Not measured: both sides talking at once through a real microphone, battery over a real hour, and Macs older than the M3.
+
+`Rasc --meeting-audio-check <dir> --play <file> --others-only --window` (Debug) repeats the live part; `--notch` shows the notch instead.
+
 Nothing said may be lost on the way:
 
 - Listening never waits for decoding, so a slow model load or a long Dictate does not drop sound.

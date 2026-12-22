@@ -71,7 +71,9 @@ final class MeetingWindowModel {
 
     var showsReturnToLive: Bool { page != .session && session.state.isActive }
 
-    var liveTurns: [MeetingTurn] { MeetingTranscriptFormatter.turns(for: session.transcriptLines) }
+    var liveTurns: [MeetingTurn] {
+        MeetingTranscriptFormatter.turns(for: session.transcriptLines, saying: session.liveLines)
+    }
 
     func showSession() {
         // Leaving a transcript keeps the name being typed: read it before the page changes.
@@ -187,5 +189,20 @@ extension MeetingTranscriptFormatter {
                 text: $0.text
             )
         })
+    }
+
+    /// The transcript with the words of sentences still being said at its end.
+    static func turns(for lines: [MeetingUITranscriptLine], saying: [MeetingUITranscriptLine]) -> [MeetingTurn] {
+        var turns = turns(for: lines)
+        for live in Self.turns(for: saying) {
+            if let last = turns.last, last.track == live.track, live.startMs - last.startMs < longestTurnMs {
+                turns[turns.count - 1].saying = [last.saying, live.text].filter { !$0.isEmpty }.joined(separator: " ")
+            } else {
+                var turn = live
+                (turn.text, turn.saying) = ("", live.text)
+                turns.append(turn)
+            }
+        }
+        return turns
     }
 }

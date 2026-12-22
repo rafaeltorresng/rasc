@@ -103,6 +103,8 @@ final class MeetingSession: MeetingSessionControlling {
     private(set) var elapsedSeconds: Int = 0
     private(set) var levels: MeetingAudioLevels = .silent
     private(set) var transcriptLines: [MeetingUITranscriptLine] = []
+    /// Words of utterances that have not ended. They are shown, never saved.
+    private(set) var liveLines: [MeetingUITranscriptLine] = []
     @ObservationIgnored private var segmentIDs: [UUID: Int64] = [:]
     @ObservationIgnored private var unsavedLineIDs: [UUID] = []
     private(set) var permissionStatus: MeetingPermissionStatus = .unknown
@@ -139,6 +141,8 @@ final class MeetingSession: MeetingSessionControlling {
     @ObservationIgnored var onSyncNotch: (@MainActor (MeetingSession) -> Void)?
     /// While Voice records, its speech must not become "You" lines.
     @ObservationIgnored var isVoiceRecording: @MainActor () -> Bool = { false }
+    /// Words are read ahead of the end of a sentence only while someone can see them.
+    @ObservationIgnored var isTranscriptVisible: @MainActor () -> Bool = { false }
     // MARK: - Active Session Internals
 
     @ObservationIgnored private var activeSessionToken: UUID?
@@ -334,6 +338,7 @@ final class MeetingSession: MeetingSessionControlling {
         elapsedSeconds = 0
         levels = .silent
         transcriptLines = []
+        liveLines = []
         segmentIDs = [:]
         unsavedLineIDs = []
         isSystemAudioDenied = false
@@ -453,6 +458,7 @@ final class MeetingSession: MeetingSessionControlling {
             await MainActor.run { [weak self] in
                 guard let self, self.activeSessionToken == token else { return }
                 self.transcriptLines.append(line)
+                self.liveLines.removeAll { $0.speaker == line.speaker && $0.startMilliseconds <= line.startMilliseconds }
                 if let segment { self.segmentIDs[line.id] = segment.id } else { self.unsavedLineIDs.append(line.id) }
                 self.transcriptLines.sort {
                     if $0.startMilliseconds != $1.startMilliseconds {
@@ -624,6 +630,8 @@ final class MeetingSession: MeetingSessionControlling {
         if let transcriber {
             _ = await transcriber.stop(nowMs: nowMs)
         }
+
+        if activeSessionToken == token { liveLines = [] }
 
         if let noteID, !unsavedLineIDs.isEmpty { await saveUnsavedLines(noteID: noteID) }
 
@@ -835,8 +843,28 @@ final class MeetingSession: MeetingSessionControlling {
         processingTask = Task { @MainActor [weak self] in
             guard let self else { return }
             _ = await transcriber.processReady(nowMs: self.currentElapsedMs())
+            if self.readsAhead { await transcriber.previewSpeech() }
+            self.show(await transcriber.speechInProgress)
             self.processingTask = nil
         }
+    }
+
+    private var readsAhead: Bool {
+        let system = ProcessInfo.processInfo
+        return state == .recording && isTranscriptVisible() && !isVoiceRecording()
+            && !system.isLowPowerModeEnabled && system.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
+    }
+
+    private func show(_ speech: [MeetingTranscriptEmission]) {
+        let lines = speech.map { emission in
+            let speaker: MeetingUISpeaker = emission.track == .you ? .you : .others
+            return MeetingUITranscriptLine(
+                id: liveLines.first { $0.speaker == speaker && $0.startMilliseconds == emission.startMs }?.id ?? UUID(),
+                speaker: speaker,
+                startMilliseconds: emission.startMs, endMilliseconds: emission.endMs, text: emission.text
+            )
+        }
+        if lines != liveLines { liveLines = lines }
     }
 
     private func waitForProcessing() async {

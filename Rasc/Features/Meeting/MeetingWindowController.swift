@@ -21,6 +21,12 @@ final class MeetingWindowController: NSObject, NSWindowDelegate {
         super.init()
     }
 
+    /// Whether someone can see the running meeting's words: not closed, minimized, covered or on another Space.
+    var showsLiveTranscript: Bool {
+        guard let window, window.isVisible, model.page == .session else { return false }
+        return window.occlusionState.contains(.visible)
+    }
+
     /// Starts a meeting, or brings the running one forward.
     func startOrShowSession() {
         if model.session.state.isActive {

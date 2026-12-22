@@ -669,6 +669,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             Task { @MainActor in await panel.noteExport.exportThought(from: window) { id } }
         }
         meetingWindow = MeetingWindowController(model: model)
+        session.isTranscriptVisible = { [weak self] in self?.meetingWindow?.showsLiveTranscript == true }
         return session
     }
 

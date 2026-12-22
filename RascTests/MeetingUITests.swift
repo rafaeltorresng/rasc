@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import Rasc
@@ -400,6 +401,32 @@ struct MeetingUITests {
 
         await model.sessionChanged(from: .finishing, to: .idle)
         #expect(model.endedWithoutSpeech)
+    }
+
+    @Test
+    func wordsStillBeingSaidJoinTheirSpeakerAndStayApartFromWhatWasSaid() {
+        func line(_ speaker: MeetingUISpeaker, _ startMs: Int, _ text: String) -> MeetingUITranscriptLine {
+            MeetingUITranscriptLine(speaker: speaker, startMilliseconds: startMs, endMilliseconds: startMs + 1_000, text: text)
+        }
+        let said = [line(.you, 0, "Oi."), line(.others, 2_000, "Bom dia.")]
+        let turns = MeetingTranscriptFormatter.turns(for: said, saying: [line(.others, 5_000, "Vamos"), line(.you, 6_000, "Sim")])
+        #expect(turns.map(\.text) == ["Oi.", "Bom dia.", ""])
+        #expect(turns.map(\.saying) == ["", "Vamos", "Sim"])
+        #expect(MeetingTranscriptFormatter.turns(for: said, saying: []) == MeetingTranscriptFormatter.turns(for: said))
+    }
+
+    @Test
+    @MainActor
+    func theInkRestsWhenNobodyCanSeeIt() {
+        let ink = InkLineView(frame: NSRect(x: 0, y: 0, width: 54, height: 22))
+        ink.show(level: 0.8, ink: .black, ghost: .gray, seed: 0, weight: 1.7)
+        #expect(!ink.isMoving)
+        let window = NSWindow(contentRect: ink.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = ink
+        // In a window that is not on screen, however loud the voice.
+        ink.show(level: 1, ink: .black, ghost: .gray, seed: 0, weight: 1.7)
+        #expect(!ink.isMoving)
     }
 
     @Test

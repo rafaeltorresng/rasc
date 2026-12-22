@@ -130,11 +130,13 @@ public struct MeetingTurn: Equatable, Identifiable, Sendable {
     public let startMs: Int64
     public var endMs: Int64
     public var text: String
+    /// Words of a sentence that has not ended. Only on screen while the meeting runs.
+    public var saying = ""
 }
 
 public enum MeetingTranscriptFormatter {
     /// A long monologue still starts a new paragraph now and then, so its times stay useful.
-    static let longestTurnMs: Int64 = 60_000
+    public static let longestTurnMs: Int64 = 60_000
 
     public static func turns(for segments: [MeetingSegment]) -> [MeetingTurn] {
         var turns: [MeetingTurn] = []

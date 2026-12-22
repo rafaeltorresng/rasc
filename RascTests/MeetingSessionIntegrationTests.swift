@@ -525,6 +525,36 @@ struct MeetingSessionIntegrationTests {
         #expect(info?.transcriptLines.count == 4)
     }
 
+    @Test(arguments: [true, false])
+    @MainActor
+    func wordsAreReadAheadOnlyWhileTheTranscriptCanBeSeen(isVisible: Bool) async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let capture = FakeMeetingAudioCapture()
+        let decoder = FakeMeetingDecoder(others: ["Fechamos na"])
+        let session = makeSession(repository, defaults, capture: capture, decoder: decoder)
+        session.isTranscriptVisible = { isVisible }
+        #expect(await session.startAndWait())
+        // Speech that has not ended.
+        capture.enqueue(MeetingAudioChunk(
+            track: .others, samples: (0..<48_000).map { 0.3 * sin(Float($0) * 0.08) },
+            startHostTimeNs: 100_000_000_000, sampleRate: 16_000
+        ))
+        #expect(await waitUntil { capture.pendingChunkCount == 0 })
+        await session.drainAndProcessNow()
+        // Low Power Mode and a hot Mac turn reading ahead off, on the machine running this too.
+        let system = ProcessInfo.processInfo
+        let isSpared = system.isLowPowerModeEnabled || system.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+        #expect(session.liveLines.map(\.text) == (isVisible && !isSpared ? ["Fechamos na"] : []))
+        let noteID = try #require(session.activeNoteID)
+        #expect(session.transcriptLines.isEmpty)
+        #expect(try await repository.fetchMeetingSegments(noteID: noteID).isEmpty)
+        _ = await session.stopAndWait()
+        #expect(session.liveLines.isEmpty)
+    }
+
     @Test
     @MainActor
     func aLineTheDatabaseRefusesStaysOnScreenAndIsSavedLater() async throws {
