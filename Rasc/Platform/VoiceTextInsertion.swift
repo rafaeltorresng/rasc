@@ -388,7 +388,7 @@ enum VoiceTextInsertion {
         }
 
         let snapshot = element.map(textSnapshot(of:)) ?? AXTextSnapshot(value: nil, rangeLocation: nil, rangeLength: nil)
-        let preparedText = fittedText(text, in: snapshot)
+        let preparedText = fittedText(text, in: snapshot, of: element)
 
         if !prefersAtomicPasteOnly(for: app), let element {
             switch setSelectedText(preparedText, on: element, beforeSnapshot: snapshot) {
@@ -721,7 +721,7 @@ enum VoiceTextInsertion {
             return .blockedBySecureInput
         }
         let snapshot = textSnapshot(of: element)
-        let preparedText = fittedText(text, in: snapshot)
+        let preparedText = fittedText(text, in: snapshot, of: element)
         switch setSelectedText(preparedText, on: element, beforeSnapshot: snapshot) {
         case .confirmed:
             return .inserted
@@ -784,11 +784,14 @@ enum VoiceTextInsertion {
     }
 
     @MainActor
-    private static func fittedText(_ text: String, in snapshot: AXTextSnapshot) -> String {
-        guard let value = snapshot.value, let location = snapshot.rangeLocation else { return text }
+    private static func fittedText(_ text: String, in snapshot: AXTextSnapshot, of element: AXUIElement?) -> String {
+        let isSearchField = element.flatMap { stringAttribute($0, subroleAttribute) } == "AXSearchField"
+        guard let value = snapshot.value, let location = snapshot.rangeLocation else {
+            return isSearchField ? droppingClosingPeriod(text) : text
+        }
         return textFittedToInsertionPoint(
             text, in: value, location: location, length: snapshot.rangeLength ?? 0,
-            isOrdinaryWord: { isOrdinaryFirstWord($0, of: text) }
+            isSearchField: isSearchField, isOrdinaryWord: { isOrdinaryFirstWord($0, of: text) }
         )
     }
 
@@ -908,6 +911,7 @@ enum VoiceTextInsertion {
         in string: String,
         location: Int,
         length: Int,
+        isSearchField: Bool = false,
         isOrdinaryWord: (String) -> Bool
     ) -> String {
         let utf16 = string.utf16
@@ -928,7 +932,8 @@ enum VoiceTextInsertion {
         let following = end < string.endIndex ? string[end] : nil
         let nextOnLine = string[end...].first { $0 != " " && $0 != "\t" }.flatMap { $0.isNewline ? nil : $0 }
 
-        var output = text
+        // A query takes no closing period.
+        var output = isSearchField ? droppingClosingPeriod(text) : text
         if let lastOnLine, lastOnLine.isLetter || lastOnLine.isNumber || ",;:(".contains(lastOnLine) {
             var head = string[..<start]
             while head.last?.isWhitespace == true { head.removeLast() }
@@ -941,8 +946,8 @@ enum VoiceTextInsertion {
         }
         if let nextOnLine {
             let beforeWord = nextOnLine.isLetter || nextOnLine.isNumber
-            if beforeWord || ".,;:!?".contains(nextOnLine), output.hasSuffix("."), !output.hasSuffix("..") {
-                output.removeLast()
+            if beforeWord || ".,;:!?".contains(nextOnLine) {
+                output = droppingClosingPeriod(output)
             }
             if beforeWord, following == nextOnLine, let last = output.last, !last.isWhitespace {
                 output += " "
@@ -960,6 +965,10 @@ enum VoiceTextInsertion {
         "english", "portuguese", "spanish", "french", "german", "italian", "japanese", "chinese", "korean",
         "russian", "arabic", "dutch",
     ]
+
+    private static func droppingClosingPeriod(_ text: String) -> String {
+        text.hasSuffix(".") && !text.hasSuffix("..") ? String(text.dropLast()) : text
+    }
 
     private static func loweringFirstWord(_ text: String, isOrdinaryWord: (String) -> Bool) -> String {
         let word = text.prefix(while: \.isLetter)

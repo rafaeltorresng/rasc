@@ -54,6 +54,18 @@ struct DictateTextFitTests {
         #expect(fit("Deploy feito.", "Eu quero ") == "deploy feito.")
     }
 
+    @Test func aSearchFieldTakesNoClosingPeriod() {
+        let fit = { (text: String) in
+            VoiceTextInsertion.textFittedToInsertionPoint(
+                text, in: "", location: 0, length: 0, isSearchField: true, isOrdinaryWord: { _ in false }
+            )
+        }
+        #expect(fit("Notas da reunião.") == "Notas da reunião")
+        #expect(fit("Why not?") == "Why not?")
+        #expect(fit("Espera...") == "Espera...")
+        #expect(Self.fit("Notas.", "") == "Notas.")
+    }
+
     @Test func beforeMoreTextDropsTheClosingPeriod() {
         let field = "Eu acho que agora."
         #expect(Self.fit("Devemos fazer.", field, cursor: field.index(field.startIndex, offsetBy: 12)) == "devemos fazer ")
