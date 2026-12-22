@@ -673,10 +673,15 @@ struct MeetingPersistenceTests {
         speakers = try await repository.fetchMeetingSpeakers(noteID: note.id)
         #expect(segments.map(\.speaker) == [1, 2, nil])
         #expect(MeetingTranscriptFormatter.plainText(for: segments, speakers: speakers)
-            == "Speaker 1 00:00 — Hello\n\nBruno 00:01 — Goodbye\n\nYou 00:03 — Thanks")
+            == "Others 00:00 — Hello\n\nBruno 00:01 — Goodbye\n\nYou 00:03 — Thanks")
 
         #expect(try await repository.nameMeetingSpeaker(2, as: " ", noteID: note.id))
         #expect(try await repository.fetchMeetingSpeakers(noteID: note.id).names[2] == nil)
+        // A voice without a name is one of the others again.
+        #expect(try await repository.fetchMeetingSegments(noteID: note.id).map(\.speaker) == [1, nil, nil])
+        #expect(try await repository.unassignMeetingSpeakers([ids[0]], noteID: note.id))
+        #expect(try await repository.fetchMeetingSegments(noteID: note.id).map(\.speaker) == [nil, nil, nil])
+        #expect(try await repository.fetchMeetingRowInfo(noteIDs: [note.id])[note.id]?.firstName == "Ana Lima")
     }
 
     private struct Fixture {

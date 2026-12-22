@@ -1087,6 +1087,13 @@ public actor NoteRepository {
                 try database.execute(
                     sql: "DELETE FROM meeting_speakers WHERE note_id = ? AND speaker = ?", arguments: [noteID, speaker]
                 )
+                // A numbered voice exists only by its name, so its lines go back to the others.
+                if speaker != MeetingSpeakers.everyoneElse {
+                    try database.execute(
+                        sql: "UPDATE meeting_segments SET speaker = NULL WHERE note_id = ? AND speaker = ?",
+                        arguments: [noteID, speaker]
+                    )
+                }
                 return
             }
             try database.execute(
@@ -1108,6 +1115,19 @@ public actor NoteRepository {
             )
             for (segment, speaker) in speakers {
                 try statement.execute(arguments: [speaker, segment, noteID])
+            }
+        }
+    }
+
+    /// Gives lines back to everyone else on the other side.
+    @discardableResult
+    public func unassignMeetingSpeakers(_ segmentIDs: [Int64], noteID: UUID) throws -> Bool {
+        try updateMeetingNote(noteID) { database in
+            let statement = try database.makeStatement(
+                sql: "UPDATE meeting_segments SET speaker = NULL WHERE id = ? AND note_id = ?"
+            )
+            for segment in segmentIDs {
+                try statement.execute(arguments: [segment, noteID])
             }
         }
     }
@@ -1278,7 +1298,7 @@ public actor NoteRepository {
                 let rows = try Row.fetchAll(
                     database,
                     sql: """
-                        SELECT meetings.*, first_segment.track, first_segment.text
+                        SELECT meetings.*, first_segment.track, first_segment.text, first_name.name AS first_name
                         FROM meetings
                         JOIN notes ON notes.id = meetings.note_id
                         LEFT JOIN meeting_segments AS first_segment ON first_segment.id = (
@@ -1287,6 +1307,9 @@ public actor NoteRepository {
                             ORDER BY start_ms ASC, id ASC
                             LIMIT 1
                         )
+                        LEFT JOIN meeting_speakers AS first_name
+                            ON first_name.note_id = meetings.note_id AND first_segment.track = 'others'
+                            AND first_name.speaker = COALESCE(first_segment.speaker, 0)
                         WHERE meetings.note_id IN (\(placeholders))
                           AND notes.deleted_at IS NULL
                         """,
@@ -1299,7 +1322,8 @@ public actor NoteRepository {
                         duration: record.duration,
                         firstTrack: track.flatMap(MeetingTrack.init(rawValue:)),
                         firstText: row["text"],
-                        callApp: record.callApp
+                        callApp: record.callApp,
+                        firstName: row["first_name"]
                     )
                 }
             }
