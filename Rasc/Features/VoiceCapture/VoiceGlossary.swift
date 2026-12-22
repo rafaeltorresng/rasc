@@ -42,6 +42,8 @@ struct VoiceGlossary: Sendable {
         let words: Int
         /// Built-in vocabulary: letters must be close on their own, and an inflected form stays.
         let strict: Bool
+        /// The "Sounds like" the user typed: it asks for that word to be replaced, ordinary or not.
+        let explicit: Bool
     }
 
     private struct Word {
@@ -82,7 +84,7 @@ struct VoiceGlossary: Sendable {
 
     private static func keys(_ entry: (word: VoiceCustomWord, strict: Bool)) -> [Key] {
         let word = entry.word
-        return ([word.term] + (word.alias.map { [$0] } ?? [])).compactMap { spelling -> Key? in
+        return ([word.term] + (word.alias.map { [$0] } ?? [])).enumerated().compactMap { index, spelling -> Key? in
                 let letters = Self.letters(spelling)
                 guard !letters.isEmpty else { return nil }
                 return Key(
@@ -90,7 +92,8 @@ struct VoiceGlossary: Sendable {
                     letters: Self.scalars(letters),
                     phonetic: Self.scalars(Self.phonetic(letters)),
                     words: spelling.split(whereSeparator: { $0 == " " || $0 == "-" }).count,
-                    strict: entry.strict
+                    strict: entry.strict,
+                    explicit: index > 0 && !entry.strict
                 )
             }
     }
@@ -181,6 +184,7 @@ struct VoiceGlossary: Sendable {
             // Same letters: only spacing, hyphenation, case or accents differ.
             // A dictionary word already spells them, so leave its case alone
             // ("Merge" stays Merge; "Github" can still become GitHub).
+            if key.explicit { return 1 }
             if span.count == 1, isDictionary(span.lowerBound) {
                 return nil
             }

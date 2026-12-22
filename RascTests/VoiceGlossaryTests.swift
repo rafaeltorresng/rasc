@@ -136,6 +136,18 @@ struct VoiceGlossaryTests {
         #expect(elapsed < .seconds(5),"Correcting \(transcript.split(separator: " ").count) words took \(elapsed)")
     }
 
+    @Test func aSoundsLikeThatIsARealWordApplies() {
+        let claude = [Self.word("Claude", alias: "cloud")]
+        let dictionary: (String) -> Bool = { ["ask", "cloud", "clouds", "to", "review", "claude"].contains($0) }
+        let glossary = VoiceGlossary(words: claude)
+        #expect(glossary.correct("Ask cloud to review.", isDictionaryWord: dictionary) == "Ask Claude to review.")
+        #expect(glossary.correct("Cloud, review.", isDictionaryWord: dictionary) == "Claude, review.")
+        // Only the word typed: not a near one, and the term's own casing guard stays.
+        #expect(glossary.correct("Ask clouds.", isDictionaryWord: dictionary) == "Ask clouds.")
+        let merge = VoiceGlossary(words: [Self.word("merge", alias: "murge")])
+        #expect(merge.correct("Merge it.") { ["merge", "it"].contains($0) } == "Merge it.")
+    }
+
     // MARK: - Entries
 
     @Test func entriesAreTrimmedValidatedAndLimited() throws {
