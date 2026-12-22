@@ -13,7 +13,7 @@ import SwiftUI
 enum UIFilmCommandLine {
     static let launchArgument = "--ui-film"
 
-    static func runIfRequested() -> Bool {
+    @MainActor static func runIfRequested() -> Bool {
         let args = ProcessInfo.processInfo.arguments
         guard let index = args.firstIndex(of: launchArgument), args.indices.contains(index + 1) else { return false }
         let output = URL(fileURLWithPath: args[index + 1], isDirectory: true)
