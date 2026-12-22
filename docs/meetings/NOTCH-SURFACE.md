@@ -1,92 +1,75 @@
-# Notch Surface (W8)
+# Notch Surface
 
-Shared transient surface for **Dictate** and **Voice to Scratchpad**, growing out of the MacBook notch (Dynamic-Island style) with an automatic floating-capsule fallback.
+The surface at the top of the screen for **Dictate**, **Voice to Scratchpad** and **Meeting**. On a MacBook with a notch it grows out of the camera housing. Everywhere else it is a small capsule under the menu bar.
 
-> Meeting Notes states (`meetingCompact` / `meetingExpanded`) are intentionally deferred to W4 when Meeting Notes consumes this surface.
+Dictate and Voice to Scratchpad use it only when the user picks **Settings → Voice → Recorder → Position → Notch** (**Top** on a Mac without one). The default stays **Bottom**, the capsule above the Dock. Meeting (Debug builds only) always uses it.
 
 ## Design invariants
 
-- **Nothing in the notch at rest.** When `.idle`, the panel fades out (retaining the last visible state and layout until the animation finishes), calls `orderOut(nil)`, zeroes its frame, disables shadow and mouse events, and releases its hosting view. Zero pixels, zero shadow, zero hit-testing.
-- **Neutral black and graphite only.** Strictly opaque pure black (`Color.black`) fill in `.notch` mode matching the MacBook notch bezel, monochrome white/graphite inks. The `NSPanel` backing itself stays transparent only so the concave top-ear cutouts blend cleanly into the menu bar. No copper (reserved for Keep/Kept), no orb, no decorative looping animations.
-- **Never steals focus.** Borderless non-activating `NSPanel` with `canBecomeKey = false` and `canBecomeMain = false`. Both notch and legacy capsule paths share the exact same `previousApp` / `previousKeyWindow` / `previousFirstResponder` capture and restore logic in `VoiceCaptureWindows`.
-- **Menu bar click-through.** `panel.ignoresMouseEvents` is `true` whenever `onTapBody == nil && onPrimaryAction == nil` (and always during fade-out / idle). In interactive states, hit-testing is scoped strictly to actionable buttons/controls; dead bezel and camera-housing regions keep `allowsHitTesting(false)`.
-- **Audio-level quantization.** Levels are quantized to `0.05` steps (`NotchSurfaceDisplayState.quantizeLevel`), and `NotchSurfaceController.update` skips `model.apply`, frame changes, and animations whenever state, layout, and frame are unchanged.
-- **Hardware safe.** Left and right wings never overlap the physical notch gap (`auxiliaryTopLeftArea` / `auxiliaryTopRightArea`).
-- **Secure Input.** Live text is strictly redacted whenever `IsSecureEventInputEnabled()` is `true` (enforced both in the mapper and in `NotchSurfaceDisplayState.visibleLiveText`).
-- **Accessibility.** Explicit VoiceOver labels/values/hints on every state and interactive control. `Reduce Motion` swaps geometry morphing for a fast opacity cross-fade (`0.12s`). `Reduce Transparency` uses solid opaque black in floating capsule mode as well. `Increase Contrast` adds a crisp `1.5pt` neutral inner border around the active surface.
-- **Motion budget.** All animated transitions are `<= 0.25s` (`0.22s` morph, `0.12s` cross-fade).
+- **Nothing at rest.** When there is nothing to show the surface retreats behind the camera housing, the window is ordered out and its content released.
+- **Voice is ink.** A tapered ribbon with a faint echo moves with the voice, lies still in silence, and is drawn as two lines, You and Others, in a meeting. Confirmation, warning, cancel and stop are drawn glyphs from the same hand (`RascInk.swift`).
+- **Black in the notch, paper elsewhere.** The notch form is opaque black with white ink. The capsule form uses the theme's paper and ink. No copper, which stays with Keep and Kept.
+- **Centered on the camera.** Both wings always share one width.
+- **No clock before the microphone.** While the microphone opens the surface shows a preparing mark; the elapsed time appears only when recording starts.
+- **Never steals focus.** A non-activating `NSPanel` that cannot become key or main.
+- **Click-through.** The window ignores the mouse when a state has nothing to click, and takes it whenever a button is drawn.
+- **Secure Input.** Live words are never shown while `IsSecureEventInputEnabled()` is true.
+- **Accessibility.** VoiceOver labels and values on every state and control. Reduce Motion replaces morphs with a 0.12 s fade and keeps the ink still, with its density following the voice. Increase Contrast adds a neutral border.
+- **Quiet updates.** Levels are quantized to `0.05` and an unchanged state is skipped.
 
-## Geometry formula (`NotchSurfaceGeometry.swift`)
+## States
 
-Given a `NotchScreenDescriptor` (`frame`, `visibleFrame`, `safeAreaInsetsTop`, `auxiliaryTopLeftArea`, `auxiliaryTopRightArea`, `isMenuBarHidden`):
-
-1. **Physical notch rect**
-   - Preferred (when both auxiliary top areas are valid and `right.minX > left.maxX`):
-     - `x = auxLeft.maxX`
-     - `width = auxRight.minX - auxLeft.maxX`
-     - `height = max(safeAreaInsetsTop, min(auxLeft.height, auxRight.height))`
-     - `y = frame.maxY - height`
-   - Fallback (when `safeAreaInsetsTop > 0` without aux rects): centered `188pt` notch of height `max(safeAreaInsetsTop, 32)`.
-2. **Presentation mode (one code path, no user setting)**
-   - `.notch` when `hasUsableNotch && !isMenuBarHidden`.
-   - `.floatingCapsule` otherwise (non-notched Macs, external monitors, auto-hidden menu bar, full-screen apps hiding the menu bar).
-   - `isMenuBarHidden` heuristic (from `NSScreen`): on a display with `safeAreaInsets.top > 0`, menu bar is treated as hidden when `(frame.maxY - visibleFrame.maxY) < safeAreaInsets.top * 0.5` or when `topGap < 1 && !hasValidAuxAreas`.
-3. **Display tracking and relayout**
-   - Tracks the active display by `CGDirectDisplayID` (`NSScreenNumber` in `deviceDescription`) rather than comparing screen `CGRect` frames.
-   - Re-evaluates layout on `NSApplication.didChangeScreenParametersNotification`, `NSWorkspace.activeSpaceDidChangeNotification`, `NSWindow.didEnterFullScreenNotification`, and `NSWindow.didExitFullScreenNotification`. All observers are removed on `hide()` and `deinit`.
-4. **Wing clamping (`.notch` mode)**
-   - Panel width includes `topEarRadius` (`10pt`) on each side for the concave top ears blending into the bezel.
-   - Each wing is capped by both screen bounds (`screenEdgeMargin + topEarRadius`) and the corresponding auxiliary top area minus `minimumAuxClearance` (`12pt`).
-   - Top edge stays flush at `screen.frame.maxY`.
-5. **Floating capsule fallback (`.floatingCapsule` mode)**
-   - Centered horizontally at bottom of `screen.visibleFrame` (`y = visibleFrame.minY + 18`), clamped inside `visibleFrame` with `12pt` horizontal margin.
-
-## Window level decision: `.statusBar` vs `.screenSaver`
-
-`NotchSurfacePanel` uses `level = .statusBar` with `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]`:
-
-- **Why `.statusBar`:** Sits cleanly in the menu-bar/notch layer across Spaces and full-screen auxiliary windows while staying below critical system overlays (screen lock, Screen Saver, Mission Control alerts).
-- **Trade-off vs `.screenSaver`:** Today's `VoiceStatusPanel` uses `.screenSaver` so it guarantees visibility above apps that raise unusual floating windows. On macOS, `.statusBar` may sit beneath a few aggressive full-screen video/call overlays. Verify in a real full-screen call during manual testing; if any call app hides `.statusBar`, revisit raising only after reproducing.
-
-## Shared state contract (`NotchSurfaceState.swift`)
-
-Labels and primary actions for Voice to Scratchpad and Dictate are shared with `VoiceStatusView` through `VoiceHUDPresentation` (`VoiceCaptureView.swift`).
-
-| State | Notch mode | Floating capsule fallback |
+| State | Collapsed | Below the notch |
 |---|---|---|
-| `idle` | Hidden (`orderOut`, zero footprint) | Hidden (`orderOut`, zero footprint) |
-| `listening` | Level bars left, tabular elapsed right | Level bars + mode label + elapsed |
-| `listeningWithLiveText` | Same wings + 1–2 line head-truncated text below notch (hidden during Secure Input) | Expanded capsule with 1–2 line text below |
-| `transcribing` | Quiet 3-dot indicator left, status label right | Quiet indicator + label |
-| `confirmation` | Neutral checkmark left, label (`Inserted`, `Copied`, `Thought saved`, …) right | Checkmark + label |
-| `error` | Warning icon left + drop-down message + single optional action button | Message + single optional action button |
+| `preparing` | Preparing mark | Status and Cancel on hover |
+| `listening` | Ink line, elapsed time | Live words, newest four emphasized; Finish and Cancel on hover |
+| `transcribing` | Settling ink, status label | Status and Cancel on hover |
+| `confirmation` | Drawn check, label | Dismiss and Open on hover, when there is a thought to open |
+| `error` | none | Message with up to two actions, such as Discard and Keep |
+| `meetingCompact` | The Rasc mark and one ink line, or an alert mark when a source is missing. A click anywhere opens the live transcript | On hover: You and Others, elapsed time, last line or the active warning, Open, Stop |
+| `callPrompt` | A question about a call, with two answers. It leaves after 20 s when a call starts, and stays until answered when a call ends | Same |
 
-## Debug flag (no Release change, no Settings toggle)
+Minimal style leaves out the live words. Pointing at the surface still opens its controls.
 
-Debug and Release builds share the same defaults domain (`com.rafaeltorres.rasc`). The surface is gated behind `#if DEBUG` and `UserDefaults.standard` key `debug.notchSurfaceEnabled` (defaults to `false`); **Release builds ignore this key completely**.
+## Who owns it
 
-Enable for manual testing in a Debug build:
+`NotchSurfaceController` keeps one state per owner: `voice`, `callPrompt` and `meeting`, in that order. Voice outranks the others while it records. The meeting keeps updating underneath and returns when voice is done.
+
+## Geometry (`NotchSurfaceGeometry.swift`)
+
+1. **Notch rect.** From the auxiliary top areas when both are valid, otherwise a centered `188pt` notch when `safeAreaInsetsTop > 0`.
+2. **Form.** Notch when the screen has one and the menu bar is visible. Otherwise a capsule, `8pt` under the menu bar, or under the camera housing when the menu bar is hidden.
+3. **Wings.** As wide as the longer label needs, between `66pt` and `148pt`, kept `12pt` clear of the auxiliary areas' edges.
+4. **Screen.** Tracked by `CGDirectDisplayID`.
+
+## Motion
+
+One spring (`0.25s`, bounce `0.14`) moves the silhouette. What leaves disappears at once and what arrives fades in, so two labels never overlap. The window covers both shapes during a morph and shrinks to the new one after `0.42s`. Hover opens after `0.10s` and closes after `0.22s`.
+
+## Window level
+
+`.statusBar`, joining all Spaces and full-screen apps. The bottom capsule uses `.screenSaver`. Some full-screen call apps may cover `.statusBar`; raise it only after reproducing that.
+
+## Looking at it
+
+A Debug build renders every state of the notch, the recorder, its Settings card and the Meeting window, in light and dark, against a temporary database, and films the real window through a dictation:
 
 ```sh
-defaults write com.rafaeltorres.rasc debug.notchSurfaceEnabled -bool true
-```
-
-Disable and restore the existing capsule:
-
-```sh
-defaults delete com.rafaeltorres.rasc debug.notchSurfaceEnabled
+Rasc.app/Contents/MacOS/Rasc --ui-gallery <folder>
 ```
 
 ## Manual checks still required (not yet verified on hardware/OS)
 
 - Built-in notched MacBook Pro display (alignment flush with physical camera housing, top ear curves, wing clearance with menu bar icons, opaque black bezel match).
-- External non-notched display (floating capsule fallback positioning).
+- External non-notched display (floating capsule under the menu bar).
 - Both displays connected at once (cursor / focused window display selection, `CGDirectDisplayID` stability, hot-plugging/unplugging).
 - Full-screen call (Meet, Zoom, Teams) — verify `.statusBar` visibility above full-screen video and menu-bar hiding fallback.
 - Spaces switching (`canJoinAllSpaces`, `stationary`, `activeSpaceDidChangeNotification` relayout).
 - Menu bar auto-hide enabled and disabled.
 - Menu bar click-through during non-interactive states (clicks pass to menu bar icons and apps underneath).
-- Focus preservation while typing inside Rasc (including onboarding Dictate practice field) with `debug.notchSurfaceEnabled` enabled.
+- Focus preservation while typing inside Rasc (including onboarding Dictate practice field) with the recorder set to Notch.
+- Hover: controls open after a short rest on the notch, not when the pointer only crosses the menu bar, and close after leaving.
+- Dictate during a meeting: the meeting surface comes back when dictation ends.
 - Smooth fade-out retention (last visible state stays visible through fade-out; rapid re-trigger cancels fade-out cleanly).
 - Light and dark macOS appearances.
 - Reduce Motion enabled (cross-fade, no frame morphing).

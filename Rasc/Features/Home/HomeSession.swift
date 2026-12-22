@@ -10,6 +10,7 @@ final class HomeSession {
     enum BrowseView: String, CaseIterable, Identifiable, Equatable, Sendable {
         case thoughts
         case dictationHistory
+        case meetings
 
         var id: String { rawValue }
 
@@ -17,10 +18,16 @@ final class HomeSession {
             switch self {
             case .thoughts: .thoughts
             case .dictationHistory: .dictationHistory
+            case .meetings: .meetings
             }
         }
 
         var title: String { scope.title }
+
+        /// Meetings stay out of the way until the feature is on.
+        static func available(meetings: Bool = MeetingUIFeatureFlag.isEnabled()) -> [Self] {
+            meetings ? allCases : [.thoughts, .dictationHistory]
+        }
     }
 
     static let searchResultLimit = 500
@@ -48,6 +55,10 @@ final class HomeSession {
     private(set) var browseGroups: [HomeBrowseGroup] = []
     private(set) var searchResults: [Note] = []
     private(set) var selectedNoteID: UUID?
+    /// Meeting durations and first lines for the loaded page and the weekly section.
+    private(set) var meetingInfo: [UUID: MeetingRowInfo] = [:]
+    /// Transcript excerpts for search results whose match was only spoken.
+    private(set) var transcriptSnippets: [UUID: String] = [:]
     private(set) var isLoading = false
     private(set) var loadErrorMessage: String?
     var showsAllKept = false
@@ -197,6 +208,8 @@ final class HomeSession {
         browseGroups = []
         searchResults = []
         returnNotes = []
+        meetingInfo = [:]
+        transcriptSnippets = [:]
         hasMoreSearchResults = false
         isLoading = false
     }
@@ -320,9 +333,7 @@ final class HomeSession {
         }
         var documents: [NoteDocument] = []
         for note in notes {
-            let document = try await repository.fetchDocument(id: note.id)
-                ?? NoteDocument(parts: [.text(note.content)])
-            documents.append(document)
+            documents.append(try await copyableDocument(id: note.id) ?? NoteDocument(parts: [.text(note.content)]))
         }
         let includesImages = documents.contains(where: \.hasImages)
         let parts = documents
@@ -472,10 +483,22 @@ final class HomeSession {
     }
 
     func documentForCopy(id: UUID) async throws -> NoteDocument {
-        guard let document = try await repository.fetchDocument(id: id) else {
+        guard let document = try await copyableDocument(id: id) else {
             throw NoteRepository.PersistenceError.staleContent
         }
         return document
+    }
+
+    /// Copying a meeting copies what was said, under its name when it has one.
+    private func copyableDocument(id: UUID) async throws -> NoteDocument? {
+        guard let document = try await repository.fetchDocument(id: id), !document.hasImages else {
+            return try await repository.fetchDocument(id: id)
+        }
+        let segments = try await repository.fetchMeetingSegments(noteID: id)
+        guard !segments.isEmpty else { return document }
+        let title = document.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let transcript = MeetingTranscriptFormatter.plainText(for: segments)
+        return NoteDocument(parts: [.text(title.isEmpty ? transcript : "\(title)\n\n\(transcript)")])
     }
 
     func duplicateNote(id: UUID) async throws -> Note {
@@ -545,7 +568,10 @@ final class HomeSession {
         do {
             if query.isEmpty {
                 let notes = try await repository.fetchAllNonDeleted(scope: scope)
+                let meetings = await loadMeetingInfo(for: notes)
                 guard !Task.isCancelled, normalizedSearchQuery == query, browseView.scope == scope else { return }
+                meetingInfo = meetings
+                transcriptSnippets = [:]
                 browseGroups = HomeLifecycleGrouping.browseGroups(
                     from: notes,
                     calendar: calendar,
@@ -560,7 +586,12 @@ final class HomeSession {
                 }
             } else {
                 let results = try await repository.search(query, limit: Self.searchResultLimit + 1, scope: scope)
+                let page = Array(results.prefix(Self.searchResultLimit))
+                let meetings = await loadMeetingInfo(for: page)
+                let snippets = await loadTranscriptSnippets(for: page, matching: query)
                 guard !Task.isCancelled, normalizedSearchQuery == query, browseView.scope == scope else { return }
+                meetingInfo = meetings
+                transcriptSnippets = snippets
                 hasMoreSearchResults = results.count > Self.searchResultLimit
                 searchResults = Array(results.prefix(Self.searchResultLimit))
                 browseGroups = []
@@ -601,10 +632,28 @@ final class HomeSession {
                 limit: HomeReturnSelection.visibleLimit
             )
             guard !Task.isCancelled else { return }
-            returnNotes = HomeReturnSelection.select(from: candidates, dismissedIDs: dismissed, now: now)
+            let selected = HomeReturnSelection.select(from: candidates, dismissedIDs: dismissed, now: now)
+            // Older meetings can be outside the search or browse page loaded above.
+            let meetings = await loadMeetingInfo(for: selected.filter { meetingInfo[$0.id] == nil })
+            guard !Task.isCancelled else { return }
+            meetingInfo.merge(meetings) { _, new in new }
+            returnNotes = selected
         } catch {
             returnNotes = []
         }
+    }
+
+    /// Optional decoration: a failure leaves rows without meeting details and never fails Home.
+    private func loadMeetingInfo(for notes: [Note]) async -> [UUID: MeetingRowInfo] {
+        let ids = notes.filter { $0.origin == .meeting }.map(\.id)
+        guard !ids.isEmpty else { return [:] }
+        return (try? await repository.fetchMeetingRowInfo(noteIDs: ids)) ?? [:]
+    }
+
+    private func loadTranscriptSnippets(for notes: [Note], matching query: String) async -> [UUID: String] {
+        let ids = notes.filter { $0.origin == .meeting }.map(\.id)
+        guard !ids.isEmpty else { return [:] }
+        return (try? await repository.searchMeetingSnippets(for: ids, matching: query)) ?? [:]
     }
 
     private func refreshHistoryHint() {

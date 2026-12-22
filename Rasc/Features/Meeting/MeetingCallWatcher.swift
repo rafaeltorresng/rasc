@@ -1,0 +1,160 @@
+import Foundation
+
+/// Whether Rasc offers a transcript when a call starts. On until turned off in Settings.
+enum MeetingCallOfferStore {
+    static let defaultsKey = "meeting.offersOnCall"
+
+    static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: defaultsKey) as? Bool ?? true
+    }
+
+    static func set(_ enabled: Bool, in defaults: UserDefaults = .standard) {
+        defaults.set(enabled, forKey: defaultsKey)
+    }
+}
+
+/// Offers a transcript when a call starts, and offers to stop when it ends. It only asks: nothing is
+/// recorded, and the microphone stays closed, until the answer is yes.
+@MainActor
+final class MeetingCallWatcher {
+    enum Prompt: Equatable {
+        case started(CallApp)
+        case ended(CallApp)
+    }
+
+    static let pollInterval: Duration = .seconds(2)
+    /// An unanswered offer leaves on its own. The end-of-call question stays: a recording is still running.
+    static let offerDuration: TimeInterval = 20
+
+    private let session: any MeetingSessionControlling
+    private let processes: @Sendable () async -> [CallAudioProcess]
+    private let now: @MainActor () -> TimeInterval
+    private var tracker = CallTracker()
+    private var pollTask: Task<Void, Never>?
+    private var observer: MicrophoneUseObserver?
+    private var promptedAt: TimeInterval = 0
+    private var call: CallApp?
+    private var accepted: CallApp?
+    private var keepsGoing = false
+    private var lastOthersAt: TimeInterval = 0
+    private(set) var prompt: Prompt? {
+        didSet { if prompt != oldValue { onPrompt(prompt) } }
+    }
+
+    var onPrompt: @MainActor (Prompt?) -> Void = { _ in }
+    /// False when turned off, or when a transcript could not start anyway. The end of a call is asked about either way.
+    var canOffer: @MainActor () -> Bool = { true }
+
+    init(
+        session: any MeetingSessionControlling,
+        processes: @escaping @Sendable () async -> [CallAudioProcess] = { await Task.detached(priority: .utility) { CallAudioProcesses.snapshot() }.value },
+        now: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    ) {
+        self.session = session
+        self.processes = processes
+        self.now = now
+    }
+
+    func start() {
+        guard observer == nil else { return }
+        let observer = MicrophoneUseObserver { [weak self] in self?.pollWhileNeeded() }
+        self.observer = observer
+        observer.start()
+        pollWhileNeeded()
+    }
+
+    func stop() {
+        observer?.stop()
+        observer = nil
+        pollTask?.cancel()
+        pollTask = nil
+        tracker = CallTracker()
+        call = nil
+        prompt = nil
+    }
+
+    func accept() {
+        if case let .started(app) = prompt { accepted = app }
+        prompt = nil
+    }
+
+    /// "Not now" or "Keep Going": the same call is not asked about again.
+    func dismiss() {
+        if case .ended = prompt { keepsGoing = true }
+        prompt = nil
+    }
+
+    private func pollWhileNeeded() {
+        guard pollTask == nil, observer?.isInUse == true else { return }
+        pollTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled, let self, self.observer != nil {
+                await self.poll()
+                guard !Task.isCancelled else { return }
+                guard self.observer?.isInUse == true || !self.tracker.isIdle || self.session.state.isActive
+                    || self.prompt != nil else { break }
+                do { try await Task.sleep(for: Self.pollInterval) } catch { return }
+            }
+            if !Task.isCancelled { self?.pollTask = nil }
+        }
+    }
+
+    func poll() async {
+        let snapshot = await processes()
+        guard !Task.isCancelled else { return }
+        let time = now()
+        tracker.observe(snapshot, at: time, following: call)
+        if session.state.isActive {
+            followRecording(at: time)
+        } else {
+            offerIfCallStarted(at: time)
+        }
+    }
+
+    private func followRecording(at time: TimeInterval) {
+        if case .started = prompt { prompt = nil }
+        // The offer is moot for a call already being transcribed, also after it is stopped by hand.
+        while tracker.takeOffer() != nil {}
+        if session.levels.others > 0.05 || call == nil { lastOthersAt = time }
+        if call == nil { call = accepted ?? tracker.current }
+        guard let call, session.state == .recording else {
+            prompt = nil
+            return
+        }
+        if tracker.hasEnded(call, silentFor: time - lastOthersAt) {
+            if !keepsGoing { prompt = .ended(call) }
+        } else {
+            prompt = nil
+        }
+    }
+
+    private func offerIfCallStarted(at time: TimeInterval) {
+        call = nil
+        keepsGoing = false
+        if session.state != .idle { accepted = nil }
+        if case .ended = prompt { prompt = nil }
+        if case let .started(app) = prompt {
+            if time - promptedAt >= Self.offerDuration || tracker.hasEnded(app, silentFor: .infinity) { prompt = nil }
+            return
+        }
+        guard canOffer(), let app = tracker.takeOffer() else { return }
+        promptedAt = time
+        prompt = .started(app)
+    }
+}
+
+extension MeetingCallWatcher.Prompt {
+    var displayState: NotchSurfaceDisplayState {
+        switch self {
+        case let .started(app):
+            .callPrompt(
+                title: MeetingCopy.callStartedTitle, detail: MeetingCopy.callStartedDetail(app: app.name),
+                decline: MeetingCopy.callStartedDecline, accept: MeetingCopy.callStartedAccept
+            )
+        case .ended:
+            .callPrompt(
+                title: MeetingCopy.callEndedTitle, detail: MeetingCopy.callEndedDetail,
+                decline: MeetingCopy.callEndedDecline, accept: MeetingCopy.callEndedAccept
+            )
+        }
+    }
+}

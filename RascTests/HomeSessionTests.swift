@@ -6,6 +6,34 @@ import Testing
 @Suite(.serialized)
 struct HomeSessionTests {
     @Test
+    func searchLoadsTranscriptSnippetsOnlyWhileSearching() async throws {
+        let url = FileManager.default.temporaryDirectory
+            .appending(path: "RascHomeSnippets-\(UUID().uuidString).sqlite")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let repository = try NoteRepository(databaseURL: url)
+        defer { try? repository.closeForTesting() }
+        let (meeting, _) = try await repository.createMeetingNote()
+        _ = try await repository.appendMeetingSegment(
+            noteID: meeting.id, track: .you, startMs: 0, endMs: 1_000, text: "Deployment on Friday"
+        )
+
+        let session = await MainActor.run { HomeSession(repository: repository) }
+        // Meetings have their own tab; Thoughts must not find them.
+        await MainActor.run { session.searchQuery = "deploy" }
+        await session.reloadImmediately()
+        #expect(await MainActor.run { session.transcriptSnippets.isEmpty })
+
+        await MainActor.run { session.browseView = .meetings }
+        await session.reloadImmediately()
+        let found = await MainActor.run { session.transcriptSnippets }
+        #expect(found == [meeting.id: "You 00:00 — Deployment on Friday"])
+
+        await MainActor.run { session.searchQuery = "" }
+        await session.reloadImmediately()
+        #expect(await MainActor.run { session.transcriptSnippets.isEmpty })
+    }
+
+    @Test
     func searchDelegatesToRepositoryRanking() async throws {
         let repository = try makeRepository()
         let alpha = try await repository.createScratch(content: "alpha deployment checklist")

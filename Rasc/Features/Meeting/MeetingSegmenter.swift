@@ -7,44 +7,50 @@ protocol MeetingSpeechActivityEstimator: Sendable {
 }
 
 /// Pure offline adaptive-energy VAD estimator. Zero network access or model files required.
-/// Tracks a slow-rising / fast-falling noise floor in RMS and triggers when energy exceeds
-/// both an absolute floor and a relative SNR threshold.
+///
+/// Speech always pauses for breath, so the quietest moment of the last few seconds is the room, and
+/// speech is what rises clearly above it. Judging by the room instead of by a fixed level is what
+/// keeps someone who speaks softly, or sits far from a microphone, in the transcript.
 struct MeetingEnergyActivityEstimator: MeetingSpeechActivityEstimator, Sendable {
+    /// Below about -62 dBFS nothing is speech, however quiet the room is.
     var absoluteFloorRMS: Float
     var snrMultiplier: Float
-    private var noiseFloorRMS: Float
-    private var initialized = false
+    /// About 10 s of 256 ms frames.
+    private static let windowFrames = 40
+    /// Someone who talks for 10 s without a breath must not be taken for the room.
+    private static let loudestRoomRMS: Float = 0.0067
+    /// Until a pause has been heard the room is a guess, so someone already talking is not taken for it.
+    private static let framesBeforeTrust = 12
+    private static let assumedRoomRMS: Float = 0.0025
+    private var recent: [Float] = []
+    private var framesSeen = 0
 
-    init(absoluteFloorRMS: Float = 0.008, snrMultiplier: Float = 3.0) {
+    /// The microphone also hears this Mac's speakers faintly, so it needs a voice that is near.
+    static let microphone = Self(absoluteFloorRMS: 0.004)
+
+    init(absoluteFloorRMS: Float = 0.0008, snrMultiplier: Float = 3.0) {
         self.absoluteFloorRMS = absoluteFloorRMS
         self.snrMultiplier = snrMultiplier
-        self.noiseFloorRMS = absoluteFloorRMS * 0.5
     }
 
     mutating func speechProbability(for chunk: ArraySlice<Float>) -> Float {
         let rms = MeetingSegmenter.rms(of: chunk)
-        if !initialized {
-            noiseFloorRMS = min(max(rms, 0.001), absoluteFloorRMS)
-            initialized = true
-        }
-        let threshold = max(absoluteFloorRMS, noiseFloorRMS * snrMultiplier)
-        if rms < threshold {
-            if rms < noiseFloorRMS {
-                noiseFloorRMS = 0.7 * noiseFloorRMS + 0.3 * rms
-            } else {
-                noiseFloorRMS = 0.98 * noiseFloorRMS + 0.02 * rms
-            }
-            return min(0.49, rms / max(threshold, 1e-6) * 0.45)
-        }
-        return min(1.0, 0.6 + (rms - threshold) / max(threshold * 2.0, 1e-6) * 0.4)
+        recent.append(rms)
+        if recent.count > Self.windowFrames { recent.removeFirst() }
+        framesSeen += 1
+        let loudestRoom = framesSeen <= Self.framesBeforeTrust ? Self.assumedRoomRMS : Self.loudestRoomRMS
+        let room = min(recent.min() ?? 0, loudestRoom)
+        let threshold = max(absoluteFloorRMS, room * snrMultiplier)
+        guard rms >= threshold else { return min(0.49, rms / threshold * 0.45) }
+        return min(1.0, 0.6 + (rms - threshold) / (threshold * 2.0) * 0.4)
     }
 }
 
 /// Per-track streaming segmenter enforcing:
-/// - cuts at speech pauses (`silenceHangoverMs`)
+/// - cuts at speech pauses (`silenceHangoverMs`, or `settledHangoverMs` once a segment is long)
 /// - minimum segment duration (`minDurationMs`, default 1_000 ms)
-/// - maximum segment duration (`maxDurationMs`, default 30_000 ms), force-cutting at the
-///   midpoint of the quietest 300 ms window within `cutSearchTailMs` near 30 s
+/// - maximum segment duration (`maxDurationMs`, default 15_000 ms, one model window), force-cutting at the
+///   midpoint of the quietest 300 ms window within the last `cutSearchTailMs`
 /// - clean trailing speech flush on stop with zero retained audio afterward
 struct MeetingSegmenter: Sendable {
     struct Config: Sendable, Equatable {
@@ -53,6 +59,9 @@ struct MeetingSegmenter: Sendable {
         let minDurationMs: Int
         let maxDurationMs: Int
         let silenceHangoverMs: Int
+        /// Once a segment is this long, a breath is enough to end it, so live words never wait long.
+        let settledDurationMs: Int
+        let settledHangoverMs: Int
         let preRollMs: Int
         let speechThreshold: Float
         let silenceThreshold: Float
@@ -67,21 +76,25 @@ struct MeetingSegmenter: Sendable {
             sampleRate: Int = 16_000,
             frameSize: Int = 4_096, // 256 ms at 16 kHz
             minDurationMs: Int = 1_000,
-            maxDurationMs: Int = 30_000,
+            maxDurationMs: Int = 15_000,
             silenceHangoverMs: Int = 700,
+            settledDurationMs: Int = 8_000,
+            settledHangoverMs: Int = 250,
             preRollMs: Int = 256,
             speechThreshold: Float = 0.5,
             silenceThreshold: Float = 0.35,
             quietWindowMs: Int = 300,
             cutSearchTailMs: Int = 4_000,
             minFlushSpeechMs: Int = 250,
-            minSpeechMs: Int = 500
+            minSpeechMs: Int = 250
         ) {
             self.sampleRate = sampleRate
             self.frameSize = max(160, frameSize)
             self.minDurationMs = max(0, minDurationMs)
             self.maxDurationMs = max(minDurationMs + 1_000, maxDurationMs)
             self.silenceHangoverMs = max(100, silenceHangoverMs)
+            self.settledDurationMs = max(minDurationMs, settledDurationMs)
+            self.settledHangoverMs = min(self.silenceHangoverMs, max(100, settledHangoverMs))
             self.preRollMs = max(0, preRollMs)
             self.speechThreshold = speechThreshold
             self.silenceThreshold = silenceThreshold
@@ -93,7 +106,10 @@ struct MeetingSegmenter: Sendable {
 
         var minSamples: Int { sampleRate * minDurationMs / 1_000 }
         var maxSamples: Int { sampleRate * maxDurationMs / 1_000 }
-        var silenceHangoverSamples: Int { sampleRate * silenceHangoverMs / 1_000 }
+        func hangoverSamples(activeSamples: Int) -> Int {
+            let isSettled = activeSamples >= sampleRate * settledDurationMs / 1_000
+            return sampleRate * (isSettled ? settledHangoverMs : silenceHangoverMs) / 1_000
+        }
         var preRollSamples: Int { sampleRate * preRollMs / 1_000 }
         var quietWindowSamples: Int { sampleRate * quietWindowMs / 1_000 }
         var cutSearchTailSamples: Int { sampleRate * cutSearchTailMs / 1_000 }
@@ -235,8 +251,9 @@ struct MeetingSegmenter: Sendable {
             return forceCut(enqueuedAtMs: enqueuedAtMs)
         }
 
-        if trailingSilenceSamples >= config.silenceHangoverSamples {
-            if activeBuffer.count >= config.minSamples && activeSpeechSamples >= config.minSpeechSamples {
+        if trailingSilenceSamples >= config.hangoverSamples(activeSamples: activeBuffer.count) {
+            if activeBuffer.count >= config.minSamples && activeSpeechSamples >= config.minSpeechSamples,
+               activeSpeechSamples >= config.sampleRate / 2 || Self.soundsLikeAWord(activeBuffer, sampleRate: config.sampleRate) {
                 let segment = makeSegment(
                     from: activeBuffer,
                     startSample: activeStartSampleIndex,
@@ -318,6 +335,15 @@ struct MeetingSegmenter: Sendable {
         }
 
         return max(min(minSamples, total), min(bestMid, total))
+    }
+
+    /// "Sim" lasts a quarter of a second, and so does the noise of a key: a word keeps its loudness for a
+    /// while, a click is over at once.
+    static func soundsLikeAWord(_ samples: [Float], sampleRate: Int) -> Bool {
+        let step = sampleRate / 50
+        let levels = stride(from: 0, to: samples.count - step + 1, by: step).map { rms(of: samples[$0..<($0 + step)]) }
+        guard let loudest = levels.max(), loudest > 0 else { return false }
+        return levels.count { $0 >= loudest * 0.2 } >= 6
     }
 
     static func rms(of slice: ArraySlice<Float>) -> Float {

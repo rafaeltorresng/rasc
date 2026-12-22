@@ -101,7 +101,65 @@ public struct MeetingSegment: Codable, Equatable, Identifiable, FetchableRecord,
     }
 }
 
+/// What a meeting's list row needs beyond its note: duration and the first transcript line.
+public struct MeetingRowInfo: Equatable, Sendable {
+    /// `nil` while the meeting has no recorded end.
+    public let duration: TimeInterval?
+    public let firstTrack: MeetingTrack?
+    public let firstText: String?
+
+    public init(duration: TimeInterval?, firstTrack: MeetingTrack? = nil, firstText: String? = nil) {
+        self.duration = duration
+        self.firstTrack = firstTrack
+        self.firstText = firstText
+    }
+}
+
+/// One person speaking without interruption: consecutive segments read as a single paragraph.
+public struct MeetingTurn: Equatable, Identifiable, Sendable {
+    public let id: Int
+    public let track: MeetingTrack
+    public let startMs: Int64
+    public var endMs: Int64
+    public var text: String
+}
+
 public enum MeetingTranscriptFormatter {
+    /// A long monologue still starts a new paragraph now and then, so its times stay useful.
+    static let longestTurnMs: Int64 = 60_000
+
+    public static func turns(for segments: [MeetingSegment]) -> [MeetingTurn] {
+        var turns: [MeetingTurn] = []
+        for segment in segments {
+            let text = singleLine(segment.text)
+            guard !text.isEmpty else { continue }
+            if var last = turns.last, last.track == segment.track, segment.startMs - last.startMs < longestTurnMs {
+                last.text += " " + text
+                last.endMs = max(last.endMs, segment.endMs)
+                turns[turns.count - 1] = last
+            } else {
+                turns.append(MeetingTurn(id: turns.count, track: segment.track, startMs: segment.startMs, endMs: segment.endMs, text: text))
+            }
+        }
+        return turns
+    }
+
+    /// The transcript as plain text, one paragraph per turn, ready to paste anywhere.
+    public static func plainText(for segments: [MeetingSegment]) -> String {
+        turns(for: segments).map(formatTurn).joined(separator: "\n\n")
+    }
+
+    static func formatTurn(_ turn: MeetingTurn) -> String {
+        "\(turn.track.displayName) \(formatTimestamp(milliseconds: turn.startMs)) — \(turn.text)"
+    }
+
+    private static func singleLine(_ text: String) -> String {
+        text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+
     public static func formatTimestamp(milliseconds: Int64) -> String {
         let totalSeconds = max(0, milliseconds) / 1000
         let hours = totalSeconds / 3600
@@ -114,18 +172,12 @@ public enum MeetingTranscriptFormatter {
     }
 
     public static func formatLine(_ segment: MeetingSegment) -> String {
-        let singleLine = segment.text
-            .split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
-        return "\(segment.track.displayName) \(formatTimestamp(milliseconds: segment.startMs)) — \(singleLine)"
+        "\(segment.track.displayName) \(formatTimestamp(milliseconds: segment.startMs)) — \(singleLine(segment.text))"
     }
 
     public static func markdownSection(for segments: [MeetingSegment]) -> String {
         guard !segments.isEmpty else { return "" }
-        let lines = segments.map(formatLine).joined(separator: "\n")
-        return "## Transcript\n\n\(lines)"
+        return "## Transcript\n\n\(plainText(for: segments))"
     }
 
     /// Returns a copy of `noteText` with a `## Transcript` section appended when

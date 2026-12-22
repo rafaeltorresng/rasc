@@ -12,7 +12,6 @@ struct ScratchpadView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.noteTextSize) private var noteTextSize
     @State private var globalShortcutRevision = 0
-    @State private var isMeetingTranscriptOpen = false
     /// Caches the refinement word-diff across body re-evaluation so the preview
     /// doesn't redo the LCS for the header label, the body and VoiceOver on every
     /// frame. Keyed by the refinement request ID.
@@ -31,60 +30,11 @@ struct ScratchpadView: View {
                 scratchpadChrome
             }
 
-            if let meeting = session.meetingController,
-               (session.surface == .editor || session.surface == .message),
-               meeting.state.isActive {
-                MeetingHeaderView(
-                    state: meeting.state,
-                    elapsedSeconds: meeting.elapsedSeconds,
-                    levels: meeting.levels,
-                    isTranscriptOpen: isMeetingTranscriptOpen,
-                    isSystemAudioDenied: meeting.isSystemAudioDenied,
-                    showsSilentOthersWarning: meeting.showsSilentOthersWarning,
-                    remainingWarningMinutes: meeting.remainingWarningMinutes,
-                    onToggleTranscript: { isMeetingTranscriptOpen.toggle() },
-                    onStop: {
-                        isMeetingTranscriptOpen = false
-                        meeting.stop()
-                    }
-                )
-            } else if let postCall = session.activeMeetingPostCallInfo,
-                      (session.surface == .editor || session.surface == .message) {
-                meetingPostCallBar(postCall)
-            }
-
-            meetingContentContainer
+            surfaceBodyContent
                 .padding(.top, showsScratchpadChrome ? RascSurfaceLayout.scratchpadChromeToBodyGap : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
-            if let postCall = session.activeMeetingPostCallInfo,
-               postCall.hasTranscript,
-               session.meetingController?.state.isActive != true,
-               (session.surface == .editor || session.surface == .message) {
-                MeetingTranscriptSectionView(
-                    lines: postCall.transcriptLines,
-                    onInsertQuote: { line in
-                        session.insertMeetingQuote(
-                            MeetingHeaderFormatting.formattedQuote(line),
-                            undoManager: undoManager
-                        )
-                    }
-                )
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .sheet(isPresented: meetingFirstRunConsentPresented) {
-            MeetingFirstRunSheetView(
-                permissionStatus: session.meetingController?.permissionStatus ?? .unknown,
-                onContinue: {
-                    session.meetingController?.confirmFirstRunConsent()
-                    session.requestEditorFocus()
-                },
-                onCancel: {
-                    session.meetingController?.cancelFirstRunConsent()
-                }
-            )
-        }
         .animation(RascMotion.bodyContentAnimation(reduceMotion: reduceMotion), value: session.surface)
         .scratchpadCanvas()
         .registersSettingsOpenAction()
@@ -417,98 +367,6 @@ struct ScratchpadView: View {
     }
 
     @ViewBuilder
-    private var meetingContentContainer: some View {
-        if let meeting = session.meetingController,
-           isMeetingTranscriptOpen,
-           meeting.state.isActive,
-           (session.surface == .editor || session.surface == .message) {
-            GeometryReader { geometry in
-                let useSideSplit = geometry.size.width >= 560
-                if useSideSplit {
-                    let drawerWidth = min(260, max(210, geometry.size.width * 0.38))
-                    HStack(spacing: 0) {
-                        surfaceBodyContent
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        MeetingTranscriptDrawerView(
-                            lines: meeting.transcriptLines,
-                            layoutStyle: .side,
-                            onInsertQuote: { line in
-                                session.insertMeetingQuote(
-                                    MeetingHeaderFormatting.formattedQuote(line),
-                                    undoManager: undoManager
-                                )
-                            }
-                        )
-                        .frame(width: drawerWidth)
-                    }
-                } else {
-                    VStack(spacing: 0) {
-                        MeetingTranscriptDrawerView(
-                            lines: meeting.transcriptLines,
-                            layoutStyle: .stacked,
-                            onInsertQuote: { line in
-                                session.insertMeetingQuote(
-                                    MeetingHeaderFormatting.formattedQuote(line),
-                                    undoManager: undoManager
-                                )
-                            }
-                        )
-                        surfaceBodyContent
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    }
-                }
-            }
-        } else {
-            surfaceBodyContent
-        }
-    }
-
-    private func meetingPostCallBar(_ postCall: MeetingPostCallInfo) -> some View {
-        HStack(spacing: 8) {
-            Text(postCall.metadataLabel)
-                .font(.system(size: 11.5, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(palette.metadataText(for: colorScheme))
-                .lineLimit(1)
-
-            Spacer(minLength: 8)
-
-            if #available(macOS 26.0, *), session.onShapeMeeting != nil {
-                Button {
-                    session.shapeActiveMeeting()
-                } label: {
-                    Text(MeetingCopy.shapeMeetingAction)
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(palette.secondaryText(for: colorScheme))
-                        .padding(.horizontal, 8)
-                        .frame(height: 22)
-                        .background {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(palette.subtleFill(for: colorScheme))
-                        }
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(palette.border(for: colorScheme).opacity(0.65), lineWidth: 1)
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(MeetingCopy.shapeMeetingAction)
-                .accessibilityHint("Shapes notes and transcript into Summary, Decisions, Action items, and Open questions")
-                .help(MeetingCopy.shapeMeetingAction)
-            }
-        }
-        .padding(.horizontal, RascSurfaceLayout.horizontalInset)
-        .padding(.vertical, 5)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(palette.border(for: colorScheme).opacity(0.5))
-                .frame(height: 1)
-                .allowsHitTesting(false)
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    @ViewBuilder
     private var surfaceBodyContent: some View {
         let showsEditorUnderlay = session.surface == .editor || session.surface == .message || session.surface == .refining
         ZStack(alignment: .topLeading) {
@@ -705,17 +563,6 @@ struct ScratchpadView: View {
                 nil
             }
         }
-    }
-
-    private var meetingFirstRunConsentPresented: Binding<Bool> {
-        Binding(
-            get: { session.meetingController?.state == .firstRunConsent },
-            set: { isPresented in
-                if !isPresented, session.meetingController?.state == .firstRunConsent {
-                    session.meetingController?.cancelFirstRunConsent()
-                }
-            }
-        )
     }
 
     private func handleEscape() {
@@ -918,7 +765,11 @@ private struct ScratchEditor: NSViewRepresentable {
             let ranges = editor.selectedRanges
             let range = editor.selectedRange()
             let selection = range.length > 0 ? Range(range, in: session.text) : nil
-            session.updateEditorSelection(selection, hasMultipleSelections: ranges.count > 1)
+            session.updateEditorSelection(
+                selection,
+                hasMultipleSelections: ranges.count > 1,
+                caretUTF16Offset: range.location
+            )
         }
     }
 }

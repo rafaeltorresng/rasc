@@ -7,7 +7,13 @@ import SwiftUI
 final class NotchSurfaceModel: ObservableObject {
     @Published private(set) var displayState: NotchSurfaceDisplayState = .idle
     @Published private(set) var layout: NotchSurfaceLayout = .idle
+    /// False while the surface is tucked behind the camera housing (or faded out as a capsule).
+    @Published private(set) var isPresented = false
     private(set) var actions: NotchSurfaceActions = .none
+
+    func setPresented(_ value: Bool) {
+        if isPresented != value { isPresented = value }
+    }
 
     /// Returns `true` when `displayState` or `layout` actually changed and SwiftUI was notified.
     @discardableResult
@@ -40,7 +46,7 @@ enum NotchSurfaceHitTesting {
         displayState: NotchSurfaceDisplayState,
         actions: NotchSurfaceActions
     ) -> Bool {
-        displayState.isIdle || !actions.hasInteractiveAction
+        !displayState.isInteractive(with: actions)
     }
 }
 
@@ -50,7 +56,15 @@ private final class NotchSurfacePanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// AppKit host for the shared notch surface used by Dictate, Voice to Scratchpad, and Meeting Notes.
+/// Who is asking for the surface. A recording outranks a question about a call, which outranks a
+/// running meeting; each comes back on its own when the one above it is done.
+enum NotchSurfaceOwner: Int, CaseIterable, Sendable {
+    case voice
+    case callPrompt
+    case meeting
+}
+
+/// AppKit host for the shared notch surface used by Dictate, Voice to Scratchpad, and Meeting.
 ///
 /// Window level trade-off: uses `.statusBar` rather than `.screenSaver` so the surface renders in
 /// the menu bar / notch layer across Spaces and full-screen auxiliary windows without sitting above
@@ -68,10 +82,15 @@ final class NotchSurfaceController {
     private var visibilityGeneration = 0
     private var isFadingOut = false
     private var deferredReleaseTask: Task<Void, Never>?
-    private var baseDisplayState: NotchSurfaceDisplayState = .idle
-    private var baseActions: NotchSurfaceActions = .none
-    private var isMeetingHovered = false
+    private var requests: [NotchSurfaceOwner: (state: NotchSurfaceDisplayState, actions: NotchSurfaceActions)] = [:]
+    private var isHovered = false
+    private var hoverTask: Task<Void, Never>?
+    private var settleTask: Task<Void, Never>?
     private var meetingHoverContext: (lastSpeaker: String?, lastLine: String?, warningText: String?)?
+
+    private var activeOwner: NotchSurfaceOwner? {
+        NotchSurfaceOwner.allCases.first { requests[$0] != nil }
+    }
 
     var isVisible: Bool {
         panel?.isVisible == true
@@ -97,33 +116,34 @@ final class NotchSurfaceController {
             lastLine: (trimmedLine?.isEmpty == false) ? trimmedLine : nil,
             warningText: (trimmedWarning?.isEmpty == false) ? trimmedWarning : nil
         )
-        if isMeetingHovered, case .meetingCompact = baseDisplayState {
-            applyResolvedState(displayState: baseDisplayState, actions: baseActions)
-        }
+        if isHovered { applyActiveRequest() }
     }
 
-    func update(presentation: NotchSurfacePresentation) {
+    func update(presentation: NotchSurfacePresentation, owner: NotchSurfaceOwner = .voice) {
         let extracted = presentation.extract()
-        update(displayState: extracted.displayState, actions: extracted.actions)
+        update(displayState: extracted.displayState, actions: extracted.actions, owner: owner)
     }
 
     func update(
         displayState: NotchSurfaceDisplayState,
-        actions: NotchSurfaceActions = .none
+        actions: NotchSurfaceActions = .none,
+        owner: NotchSurfaceOwner = .voice
     ) {
         if displayState.isIdle {
-            hide()
+            hide(owner: owner)
             return
         }
+        requests[owner] = (displayState, actions)
+        if activeOwner == owner { applyActiveRequest() }
+    }
 
-        baseDisplayState = displayState
-        baseActions = actions
-        if !displayState.isMeetingState {
-            isMeetingHovered = false
-            meetingHoverContext = nil
-        }
+    func isShowing(_ owner: NotchSurfaceOwner) -> Bool {
+        requests[owner] != nil && isVisible
+    }
 
-        applyResolvedState(displayState: displayState, actions: actions)
+    private func applyActiveRequest() {
+        guard let owner = activeOwner, let request = requests[owner] else { return }
+        applyResolvedState(displayState: request.state, actions: request.actions)
     }
 
     private func applyResolvedState(
@@ -131,17 +151,24 @@ final class NotchSurfaceController {
         actions rawActions: NotchSurfaceActions
     ) {
         let displayState = rawDisplayState.expandedForMeetingHover(
-            isHovered: isMeetingHovered,
+            isHovered: isHovered,
             lastSpeakerLabel: meetingHoverContext?.lastSpeaker,
             lastLine: meetingHoverContext?.lastLine,
             warningText: meetingHoverContext?.warningText
         )
+        var layoutKind = displayState.layoutKind
+        if isHovered, displayState.hasHoverControls(with: rawActions) {
+            layoutKind = .listeningControls
+        }
         var actions = rawActions
-        if rawDisplayState.isMeetingState {
+        if !rawDisplayState.opensOnHover(with: rawActions) {
+            hoverTask?.cancel()
+            isHovered = false
+        } else {
             let callerHover = rawActions.onHoverChanged
             actions.onHoverChanged = { [weak self] hovering in
                 callerHover?(hovering)
-                self?.handleMeetingHoverChanged(hovering)
+                self?.handleHoverChanged(hovering)
             }
         }
 
@@ -154,14 +181,19 @@ final class NotchSurfaceController {
             activeDisplayID = id
         }
         let descriptor = screen.map(NotchScreenDescriptor.init(screen:)) ?? fallbackDescriptor()
-        let targetLayout = NotchSurfaceGeometry.layout(for: displayState.layoutKind, screen: descriptor)
+        let targetLayout = NotchSurfaceGeometry.layout(
+            for: layoutKind,
+            screen: descriptor,
+            labelWidth: Self.labelWidth(for: displayState)
+        )
         let panel = ensurePanel()
         let wasVisible = panel.isVisible
         let wasFadingOut = isFadingOut
         isFadingOut = false
 
         // Always keep shadow off so the notch silhouette stays flush with the bezel.
-        panel.hasShadow = false
+        // The capsule is paper over the desktop and needs the system shadow.
+        panel.hasShadow = targetLayout.mode == .floatingCapsule
         panel.ignoresMouseEvents = NotchSurfaceHitTesting.shouldIgnoreMouseEvents(
             displayState: displayState,
             actions: actions
@@ -171,76 +203,92 @@ final class NotchSurfaceController {
         if wasVisible && !wasFadingOut
             && model.displayState == displayState
             && model.layout == targetLayout
-            && panel.frame == targetLayout.panelRect {
+            && model.isPresented {
             model.updateActions(actions)
             return
         }
 
+        // An audio tick changes the ink, not the shape: leave any running morph and its settling alone.
+        if wasVisible && !wasFadingOut && model.layout == targetLayout {
+            model.apply(displayState: displayState, layout: targetLayout, actions: actions)
+            return
+        }
+
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        model.apply(displayState: displayState, layout: targetLayout, actions: actions)
-
         visibilityGeneration &+= 1
+        settleTask?.cancel()
 
-        if !wasVisible {
+        guard wasVisible else {
+            // Start tucked behind the camera housing, then let the silhouette grow out of it.
+            model.setPresented(false)
+            model.apply(displayState: displayState, layout: targetLayout, actions: actions)
             panel.setFrame(targetLayout.panelRect, display: true)
-            if reduceMotion {
-                panel.alphaValue = 1
-                panel.orderFrontRegardless()
-            } else {
-                panel.alphaValue = 0
-                panel.orderFrontRegardless()
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = NotchSurfaceMotion.morphDuration
-                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                    panel.animator().alphaValue = 1
-                }
-            }
-        } else if panel.frame != targetLayout.panelRect {
-            if reduceMotion {
-                panel.alphaValue = 0.01
-                panel.setFrame(targetLayout.panelRect, display: true)
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = NotchSurfaceMotion.reduceMotionFadeDuration
-                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                    panel.animator().alphaValue = 1
-                }
-            } else {
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = NotchSurfaceMotion.morphDuration
-                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                    panel.animator().setFrame(targetLayout.panelRect, display: true)
-                    panel.animator().alphaValue = 1
-                }
-            }
-        } else if wasFadingOut {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = reduceMotion
-                    ? NotchSurfaceMotion.reduceMotionFadeDuration
-                    : NotchSurfaceMotion.morphDuration
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                panel.animator().alphaValue = 1
-            }
-        } else {
             panel.alphaValue = 1
             panel.orderFrontRegardless()
+            if reduceMotion {
+                model.setPresented(true)
+            } else {
+                let generation = visibilityGeneration
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.visibilityGeneration >= generation, !self.isFadingOut,
+                          !self.model.displayState.isIdle else { return }
+                    self.model.setPresented(true)
+                }
+            }
+            return
+        }
+
+        // The window never animates: it covers both shapes while SwiftUI morphs the silhouette, then
+        // tightens so the menu bar around it is clickable again.
+        let target = targetLayout.panelRect
+        if panel.frame != target {
+            panel.setFrame(reduceMotion ? target : panel.frame.union(target), display: true)
+        }
+        model.apply(displayState: displayState, layout: targetLayout, actions: actions)
+        model.setPresented(true)
+        panel.orderFrontRegardless()
+        if panel.frame != target {
+            settleTask = Task { @MainActor [weak self] in
+                do { try await Task.sleep(for: .seconds(NotchSurfaceMotion.settleDuration)) } catch { return }
+                guard let self, !self.isFadingOut, self.isVisible else { return }
+                self.panel?.setFrame(self.model.layout.panelRect, display: true)
+                self.panel?.invalidateShadow()
+            }
         }
     }
 
-    private func handleMeetingHoverChanged(_ hovering: Bool) {
-        guard isMeetingHovered != hovering else { return }
-        isMeetingHovered = hovering
-        guard case .meetingCompact = baseDisplayState, isVisible, !isFadingOut else { return }
-        applyResolvedState(displayState: baseDisplayState, actions: baseActions)
+    /// Opens after a short rest and closes with a little grace, so passing over the menu bar does nothing.
+    private func handleHoverChanged(_ hovering: Bool) {
+        hoverTask?.cancel()
+        guard isHovered != hovering else { return }
+        hoverTask = Task { @MainActor [weak self] in
+            let delay = hovering ? NotchSurfaceMotion.hoverOpenDelay : NotchSurfaceMotion.hoverCloseDelay
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            guard let self, self.isVisible, !self.isFadingOut else { return }
+            self.isHovered = hovering
+            self.applyActiveRequest()
+        }
     }
 
-    func hide() {
+    static func labelWidth(for state: NotchSurfaceDisplayState) -> CGFloat {
+        guard let label = state.trailingLabel else { return 0 }
+        return (label as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium)]).width
+    }
+
+    func hide(owner: NotchSurfaceOwner = .voice) {
+        requests[owner] = nil
+        if owner == .meeting { meetingHoverContext = nil }
+        guard activeOwner == nil else {
+            applyActiveRequest()
+            return
+        }
+        guard !isFadingOut else { return }
         visibilityGeneration &+= 1
         let generation = visibilityGeneration
         removeObservers()
-        baseDisplayState = .idle
-        baseActions = .none
-        isMeetingHovered = false
-        meetingHoverContext = nil
+        hoverTask?.cancel()
+        settleTask?.cancel()
+        isHovered = false
 
         guard let panel else {
             isFadingOut = false
@@ -279,23 +327,18 @@ final class NotchSurfaceController {
         isFadingOut = true
         model.updateActions(.none)
 
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = NotchSurfaceMotion.reduceMotionFadeDuration
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            panel.animator().alphaValue = 0
-        } completionHandler: { [weak self, weak panel] in
-            MainActor.assumeIsolated {
-                guard let self, let panel, self.visibilityGeneration == generation else { return }
-                self.isFadingOut = false
-                self.activeDisplayID = nil
-                self.model.apply(displayState: .idle, layout: .idle, actions: .none)
-                panel.orderOut(nil)
-                panel.alphaValue = 1
-                panel.hasShadow = false
-                panel.ignoresMouseEvents = true
-                panel.setFrame(.zero, display: false)
-                self.scheduleDeferredRelease(generation: generation)
-            }
+        // The silhouette slides back behind the camera housing; then the window goes away.
+        model.setPresented(false)
+        settleTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(NotchSurfaceMotion.morphDuration + 0.05)) } catch { return }
+            guard let self, self.visibilityGeneration == generation else { return }
+            self.isFadingOut = false
+            self.activeDisplayID = nil
+            self.model.apply(displayState: .idle, layout: .idle, actions: .none)
+            self.panel?.orderOut(nil)
+            self.panel?.ignoresMouseEvents = true
+            self.panel?.setFrame(.zero, display: false)
+            self.scheduleDeferredRelease(generation: generation)
         }
     }
 
@@ -319,7 +362,8 @@ final class NotchSurfaceController {
         created.isReleasedWhenClosed = false
         created.level = .statusBar
         created.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        created.contentView = NSHostingView(rootView: NotchSurfaceView(model: model))
+        let model = self.model
+        created.contentView = NSHostingView(rootView: RascAppearanceView { NotchSurfaceView(model: model) })
         panel = created
         return created
     }
@@ -403,8 +447,9 @@ final class NotchSurfaceController {
         }
         let descriptor = screen.map(NotchScreenDescriptor.init(screen:)) ?? fallbackDescriptor()
         let updatedLayout = NotchSurfaceGeometry.layout(
-            for: model.displayState.layoutKind,
-            screen: descriptor
+            for: model.layout.kind,
+            screen: descriptor,
+            labelWidth: Self.labelWidth(for: model.displayState)
         )
         guard model.layout != updatedLayout || panel?.frame != updatedLayout.panelRect else { return }
         model.apply(

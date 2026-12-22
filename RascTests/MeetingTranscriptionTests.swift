@@ -1,3 +1,4 @@
+import FluidAudio
 import Foundation
 import Testing
 @testable import Rasc
@@ -167,6 +168,64 @@ struct MeetingTranscriptionTests {
     }
 
     @Test
+    func talkingOverALoudEchoKeepsTheWordsOnceTheVoiceIsKnown() {
+        var guardState = MeetingEchoGuard()
+        let voice = Self.speechLikeWave(durationMs: 2_000, amplitude: 0.35, seed: 10, baseFrequency: 140)
+        let clean = MeetingSpeechSegment(track: .you, startMs: 0, endMs: 2_000, samples: voice)
+        #expect(!guardState.evaluateAndRecord(segment: clean, text: "Sounds good to me").shouldDrop)
+
+        let others = Self.speechLikeWave(durationMs: 2_000, amplitude: 0.35, seed: 20, baseFrequency: 260)
+        let echo = Self.delayedAttenuatedEcho(from: others, delayMs: 60, gain: 0.6, noiseAmplitude: 0, seed: 1)
+        guardState.recordOthersAudio(others, startMs: 5_000)
+        let both = zip(voice, echo).map { $0 + $1 }
+        let talkingOver = guardState.evaluateAcoustic(
+            segment: MeetingSpeechSegment(track: .you, startMs: 5_000, endMs: 7_000, samples: both)
+        )
+        #expect((talkingOver.correlation ?? 0) >= 0.35)
+        #expect(!talkingOver.shouldDrop)
+        let onlyEcho = guardState.evaluateAcoustic(
+            segment: MeetingSpeechSegment(track: .you, startMs: 5_000, endMs: 7_000, samples: echo)
+        )
+        #expect(onlyEcho.shouldDrop)
+    }
+
+    @Test
+    func aOneWordAnswerIsKeptAndAKeyPressIsNot() {
+        func segments(_ sound: [Float]) -> Int {
+            var segmenter = MeetingSegmenter(track: .you)
+            var estimator = MeetingEnergyActivityEstimator.microphone
+            return segmenter.push(
+                Self.silence(durationMs: 1_024) + sound + Self.silence(durationMs: 1_500), estimator: &estimator
+            ).count
+        }
+        #expect(segments(Self.speechLikeWave(durationMs: 250, amplitude: 0.3, seed: 6)) == 1)
+        #expect(segments(Self.noiseWave(durationMs: 30, amplitude: 0.5, seed: 6)) == 0)
+    }
+
+    @Test
+    func wordsGoToTheUtteranceTheyStartIn() async throws {
+        @Sendable func token(_ text: String, _ start: Double) -> TokenTiming {
+            TokenTiming(token: text, tokenId: 1, startTime: start, endTime: start + 0.1, confidence: 1)
+        }
+        let tokens = [
+            token(" Pode", 0.2), token(" ser", 0.9), token(".", 1.1), token(" amanhã", 1.4), token(" ce", 1.9), token("do", 2.05),
+        ]
+        #expect(VoiceRecordingTranscription.split(tokens, into: [16_000, 16_000]) == ["Pode ser.", "amanhã cedo", nil])
+
+        // Nothing heard for the new words in context: they are read again on their own.
+        let decoded = try await VoiceRecordingTranscription.transcribe(
+            Self.silence(durationMs: 1_000), after: [Self.silence(durationMs: 1_000)],
+            decode: { samples in
+                ASRResult(
+                    text: samples.count == 16_000 ? "Sim." : "Pode", confidence: 1, duration: 1, processingTime: 0,
+                    tokenTimings: samples.count == 16_000 ? [] : [token(" Pode", 0.2)]
+                )
+            }
+        )
+        #expect(decoded == MeetingDecodedSegment(text: "Sim."))
+    }
+
+    @Test
     func energyRatioDropsWeakUncorrelatedBleedAfterEstablishingUserCleanRMS() {
         var guardState = MeetingEchoGuard()
 
@@ -250,12 +309,12 @@ struct MeetingTranscriptionTests {
     // MARK: - Segmenter
 
     @Test
-    func segmenterDropsShortBlipsAndEmitsSpeechAboveOneSecond() {
+    func segmenterDropsClicksAndEmitsSpeechAboveOneSecond() {
         var segmenter = MeetingSegmenter(track: .you)
         var estimator = MeetingEnergyActivityEstimator()
 
-        // Short 256 ms blip followed by silence should be dropped (< 1 s).
-        let blip = Self.speechLikeWave(durationMs: 256, amplitude: 0.3, seed: 1)
+        // A 60 ms knock is over before a word could be.
+        let blip = Self.speechLikeWave(durationMs: 60, amplitude: 0.3, seed: 1) + Self.silence(durationMs: 196)
         let pause = Self.silence(durationMs: 1_200)
         let shortOut = segmenter.push(blip + pause, enqueuedAtMs: 1_000, estimator: &estimator)
         #expect(shortOut.isEmpty)
@@ -272,28 +331,48 @@ struct MeetingTranscriptionTests {
     }
 
     @Test
-    func segmenterForceCutsNearThirtySecondsAtQuietestWindow() {
+    func anUninterruptedSpeakerIsCutAtTheQuietestMomentWithinFifteenSeconds() throws {
         var segmenter = MeetingSegmenter(track: .others)
         var estimator = MeetingEnergyActivityEstimator()
 
-        // 32 s of continuous speech with a quiet 400 ms dip centered around 28.0 s.
-        var stream = Self.speechLikeWave(durationMs: 32_000, amplitude: 0.3, seed: 5)
-        let dipStart = 27_800 * Self.sampleRate / 1_000
-        let dipEnd = 28_200 * Self.sampleRate / 1_000
-        for i in dipStart..<dipEnd {
-            stream[i] *= 0.02
-        }
+        // 17 s without a pause; a dip too short to be a breath sits around 13 s.
+        var stream = Self.speechLikeWave(durationMs: 17_000, amplitude: 0.3, seed: 5)
+        let dip = (12_900 * Self.sampleRate / 1_000)..<(13_100 * Self.sampleRate / 1_000)
+        for i in dip { stream[i] *= 0.02 }
 
-        let emitted = segmenter.push(stream, enqueuedAtMs: 32_000, estimator: &estimator)
-        #expect(emitted.count >= 1)
-        if let first = emitted.first {
-            #expect(first.durationMs >= 26_000 && first.durationMs <= 30_000)
-            // Cut midpoint should land inside the quiet dip around 28_000 ms (±300 ms).
-            #expect(abs(first.endMs - 28_000) <= 350)
-        }
-        let flushed = segmenter.flush(enqueuedAtMs: 32_500)
-        #expect(flushed.count >= 1)
+        let first = try #require(segmenter.push(stream, enqueuedAtMs: 17_000, estimator: &estimator).first)
+        #expect(abs(first.endMs - 13_000) <= 350)
+        #expect(segmenter.flush(enqueuedAtMs: 17_500).count == 1)
         #expect(segmenter.bufferedSampleCount == 0)
+    }
+
+    @Test
+    func aBreathEndsOnlyALongSegment() {
+        func segments(speechMs: Int) -> Int {
+            var segmenter = MeetingSegmenter(track: .others)
+            var estimator = MeetingEnergyActivityEstimator()
+            let speech = Self.speechLikeWave(durationMs: speechMs, amplitude: 0.3, seed: 7)
+            return segmenter.push(
+                speech + Self.silence(durationMs: 540) + Self.speechLikeWave(durationMs: 1_000, amplitude: 0.3, seed: 8),
+                estimator: &estimator
+            ).count
+        }
+        #expect(segments(speechMs: 9_000) == 1)
+        #expect(segments(speechMs: 3_000) == 0)
+    }
+
+    @Test
+    func aSoftVoiceIsSpeechAndASteadyRoomIsNot() {
+        // About -52 dBFS: far below what used to be the fixed floor.
+        var segmenter = MeetingSegmenter(track: .others)
+        var estimator = MeetingEnergyActivityEstimator()
+        let soft = Self.silence(durationMs: 512) + Self.speechLikeWave(durationMs: 2_000, amplitude: 0.01, seed: 3) + Self.silence(durationMs: 1_200)
+        #expect(segmenter.push(soft, estimator: &estimator).count == 1)
+
+        var room = MeetingSegmenter(track: .others)
+        var roomEstimator = MeetingEnergyActivityEstimator()
+        #expect(room.push(Self.noiseWave(durationMs: 20_000, amplitude: 0.006, seed: 4), estimator: &roomEstimator).isEmpty)
+        #expect(room.flush().isEmpty)
     }
 
     @Test
@@ -368,25 +447,32 @@ struct MeetingTranscriptionTests {
     }
 
     @Test
-    func memoryPressureAndSleepReleaseDecoderAndAudioBuffers() async throws {
+    func memoryPressureKeepsAnActiveMeetingAndSleepReleasesIt() async throws {
         let decoder = FakeDecoder { _, _, _ in "hello" }
         let transcriber = MeetingTranscriber(
             decoder: decoder,
             dictionaryLookupProvider: Self.fixedDictionary(["hello"])
         )
         try await transcriber.start()
-        await transcriber.recordOthersReferenceAudio(Self.speechLikeWave(durationMs: 2_000, amplitude: 0.3, seed: 1), startMs: 0)
-        #expect(await transcriber.echoReferenceSampleCount > 0)
+        await transcriber.pushAudio(
+            Self.speechLikeWave(durationMs: 2_000, amplitude: 0.3, seed: 1),
+            track: .others,
+            enqueuedAtMs: 0
+        )
+        let references = await transcriber.echoReferenceSampleCount
+        let buffered = await transcriber.bufferedSegmenterSampleCount
+        let pending = await transcriber.pendingSegmentCount
+        #expect(buffered + pending > 0)
 
         await transcriber.handleMemoryPressure()
-        #expect(await transcriber.echoReferenceSampleCount == 0)
-        #expect(await transcriber.bufferedSegmenterSampleCount == 0)
-        #expect(await decoder.snapshot().releases == 1)
+        #expect(await transcriber.echoReferenceSampleCount == references)
+        #expect(await transcriber.bufferedSegmenterSampleCount == buffered)
+        #expect(await transcriber.pendingSegmentCount == pending)
+        #expect(await decoder.snapshot().releases == 0)
 
-        await transcriber.recordOthersReferenceAudio(Self.speechLikeWave(durationMs: 1_500, amplitude: 0.3, seed: 2), startMs: 3_000)
         await transcriber.handleSystemSleep()
         #expect(await transcriber.echoReferenceSampleCount == 0)
-        #expect(await decoder.snapshot().releases == 2)
+        #expect(await decoder.snapshot().releases == 1)
     }
 
     // MARK: - Cleanup Pipeline (Sanitizer + Custom Words + Developer Vocabulary)

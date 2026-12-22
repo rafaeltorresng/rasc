@@ -1,0 +1,331 @@
+#if DEBUG
+import AppKit
+import RascCore
+import SwiftUI
+
+/// DEBUG-only renderer for eye-checking transient surfaces and meetings without a call,
+/// a microphone or the note database.
+///
+/// `Rasc.app/Contents/MacOS/Rasc --ui-gallery <output dir>` writes one PNG per state and exits.
+/// Every string is a fixture; nothing personal is read.
+enum UIGalleryCommandLine {
+    static let launchArgument = "--ui-gallery"
+
+    static func runIfRequested() -> Bool {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: launchArgument), args.indices.contains(index + 1) else { return false }
+        let output = URL(fileURLWithPath: args[index + 1], isDirectory: true)
+        Task { @MainActor in
+            do {
+                try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+                var count = try UIGallery.renderAll(to: output)
+                count += try await UIGallery.renderCompositions(to: output)
+                count += try await UIGallery.recordNotchMorphs(to: output)
+                print("Rendered \(count) images to \(output.path)")
+                exit(0)
+            } catch {
+                fputs("UI gallery failed: \(error)\n", stderr)
+                exit(1)
+            }
+        }
+        return true
+    }
+}
+
+@MainActor
+enum UIGallery {
+    static let screen = NotchScreenDescriptor(
+        frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+        visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 944),
+        safeAreaInsetsTop: 38,
+        auxiliaryTopLeftArea: CGRect(x: 0, y: 944, width: 663, height: 38),
+        auxiliaryTopRightArea: CGRect(x: 849, y: 944, width: 663, height: 38)
+    )
+
+    static let lines: [MeetingUITranscriptLine] = [
+        .init(speaker: .others, startMilliseconds: 4_000, endMilliseconds: 9_000, text: "Bom dia, pessoal. Vamos começar pelo lançamento de sexta?"),
+        .init(speaker: .you, startMilliseconds: 9_500, endMilliseconds: 14_000, text: "Vamos. A build está pronta, falta só validar o instalador."),
+        .init(speaker: .others, startMilliseconds: 14_400, endMilliseconds: 21_000, text: "Ótimo. A Marina consegue revisar as notas de versão até quinta?"),
+        .init(speaker: .others, startMilliseconds: 21_300, endMilliseconds: 27_000, text: "Se não der, a gente empurra o anúncio para segunda."),
+        .init(speaker: .you, startMilliseconds: 28_000, endMilliseconds: 33_000, text: "Eu falo com ela hoje e confirmo no fim do dia."),
+        .init(speaker: .others, startMilliseconds: 34_000, endMilliseconds: 41_000, text: "Perfeito. E o orçamento de janeiro, ficou em quanto?"),
+    ]
+
+    static func renderAll(to directory: URL) throws -> Int {
+        var count = 0
+        func save<V: View>(_ name: String, _ size: CGSize, _ scheme: ColorScheme, @ViewBuilder _ view: () -> V) throws {
+            try render(view(), size: size, scheme: scheme, to: directory.appending(path: "\(name)-\(scheme == .dark ? "dark" : "light").png"))
+            count += 1
+        }
+
+        let notchStates: [(String, NotchSurfaceDisplayState)] = [
+            ("listening", .listening(modeLabel: "Dictating", elapsedSeconds: 12, level: 0.6, liveText: nil, isSecureInput: false)),
+            ("live", .listening(modeLabel: "Dictating", elapsedSeconds: 12, level: 0.6, liveText: "vamos mandar a proposta revisada ainda hoje e marcar a conversa com o time na quinta de manhã", isSecureInput: false)),
+            ("transcribing", .transcribing(elapsedSeconds: 12, statusLabel: "Transcribing…")),
+            ("done", .confirmation(label: "Inserted")),
+            ("error", .error(message: "Microphone access needed", actionTitle: "Settings")),
+            ("discard", .error(message: "Discard 0:42?", actionTitle: "Discard ↵", secondaryTitle: "Keep")),
+            ("meeting", .meetingCompact(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0.7, isMutedOrSilentWarning: false)),
+            ("meeting-alert", .meetingCompact(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0, isMutedOrSilentWarning: true)),
+            ("call-started", MeetingCallWatcher.Prompt.started(CallApp(name: "Zoom")).displayState),
+            ("call-ended", MeetingCallWatcher.Prompt.ended(CallApp(name: "Zoom")).displayState),
+            ("meeting-hover", .meetingExpanded(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0.7, lastSpeakerLabel: "Others", lastLine: "Perfeito. E o orçamento de janeiro, ficou em quanto?", warningText: nil)),
+            ("meeting-warning", .meetingExpanded(elapsedSeconds: 724, youLevel: 0.5, othersLevel: 0, lastSpeakerLabel: nil, lastLine: nil, warningText: MeetingCopy.systemAudioDeniedBanner)),
+        ]
+        for (name, state) in notchStates {
+            for hasNotch in [true, false] {
+                try save("\(hasNotch ? "notch" : "capsule")-\(name)", CGSize(width: 640, height: 150), .light) {
+                    surface(state, hasNotch: hasNotch)
+                }
+                if name == "listening" || name == "live" {
+                    try save("\(hasNotch ? "notch" : "capsule")-\(name)-hover", CGSize(width: 640, height: 150), .light) {
+                        surface(state, hasNotch: hasNotch, kind: .listeningControls)
+                    }
+                }
+            }
+        }
+
+        for scheme in [ColorScheme.light, .dark] {
+            for position in VoiceRecorderPosition.allCases {
+                for style in VoiceRecorderStyle.allCases where position == .bottom || style == .full {
+                    for hasNotch in [true, false] where position == .top || hasNotch {
+                        try save("settings-preview-\(position)-\(style)-\(hasNotch ? "notch" : "plain")", CGSize(width: 500, height: 160), scheme) {
+                            VoiceRecorderPreview(position: position, style: style, showsWords: true, hasNotch: hasNotch).padding(10)
+                        }
+                    }
+                }
+            }
+        }
+        return count
+    }
+
+    /// Whole surfaces over a temporary database and defaults suite, never the user's.
+    static func renderCompositions(to directory: URL) async throws -> Int {
+        var count = 0
+        let suite = "UIGallery.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suite) else { throw CocoaError(.featureUnsupported) }
+        let root = FileManager.default.temporaryDirectory.appending(path: suite)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let repository = try NoteRepository(databaseURL: root.appending(path: "gallery.sqlite"))
+
+        let long = (0..<6).flatMap { round in
+            lines.map { line in
+                MeetingUITranscriptLine(
+                    speaker: line.speaker,
+                    startMilliseconds: line.startMilliseconds + round * 70_000,
+                    endMilliseconds: line.endMilliseconds + round * 70_000,
+                    text: line.text
+                )
+            }
+        }
+        func meeting(_ name: String, size: CGSize = MeetingWindowController.defaultSize, state: MeetingUIState, lines: [MeetingUITranscriptLine] = lines, others: Double = 0.7, denied: Bool = false, minutesLeft: Int? = nil) throws {
+            let stub = StubMeetingSessionController(
+                defaults: defaults, state: state, elapsedSeconds: 724, levels: .init(you: 0.2, others: others),
+                transcriptLines: lines, permissionStatus: .init(microphone: .granted, systemAudio: .needsPrompt),
+                isSystemAudioDenied: denied, remainingWarningMinutes: minutesLeft
+            )
+            try draw(MeetingWindowModel(session: stub, repository: repository), name, size)
+        }
+        func draw(_ model: MeetingWindowModel, _ name: String, _ size: CGSize) throws {
+            for scheme in [ColorScheme.light, .dark] {
+                try render(MeetingView(model: model), size: size, scheme: scheme, to: directory.appending(path: "meeting-\(name)-\(scheme == .dark ? "dark" : "light").png"))
+                count += 1
+            }
+        }
+        try meeting("first-run", state: .firstRunConsent)
+        try meeting("ready", state: .idle, lines: [])
+        try meeting("preparing", state: .preparing, lines: [], others: 0)
+        try meeting("live-empty", state: .recording, lines: [], others: 0)
+        try meeting("live", state: .recording)
+        try meeting("live-long", state: .recording, lines: long)
+        try meeting("live-small", size: MeetingWindowController.minimumSize, state: .recording, minutesLeft: 5)
+        try meeting("live-wide", size: CGSize(width: 1_100, height: 640), state: .recording, lines: long)
+        try meeting("live-denied", state: .recording, lines: [], others: 0, denied: true)
+        try meeting("saving", state: .finishing)
+        try meeting("failed", state: .failed("Download the local speech model in Settings → Voice first."))
+
+        let day = Date(timeIntervalSince1970: 1_766_000_000)
+        var savedIDs: [UUID] = []
+        for (index, typed) in ["", "Lançamento de sexta", "Plano\n- validar instalador\n- Marina revisa até quinta"].enumerated() {
+            let start = day.addingTimeInterval(Double(index) * 86_400)
+            let saved = try await repository.createMeetingNote(startedAt: start, initialText: typed)
+            for line in lines {
+                _ = try await repository.appendMeetingSegment(
+                    noteID: saved.note.id,
+                    track: line.speaker == .you ? .you : .others,
+                    startMs: Int64(line.startMilliseconds),
+                    endMs: Int64(line.endMilliseconds),
+                    text: line.text
+                )
+            }
+            _ = try await repository.finalizeMeeting(noteID: saved.note.id, endedAt: start.addingTimeInterval(2_520))
+            savedIDs.append(saved.note.id)
+        }
+        for (name, id) in zip(["saved-unnamed", "saved", "saved-older"], savedIDs) {
+            let model = MeetingWindowModel(session: StubMeetingSessionController(defaults: defaults), repository: repository)
+            await model.open(noteID: id)
+            try draw(model, name, MeetingWindowController.defaultSize)
+        }
+        let during = MeetingWindowModel(session: StubMeetingSessionController(defaults: defaults, state: .recording, elapsedSeconds: 724, levels: .init(you: 0.2, others: 0.7)), repository: repository)
+        await during.open(noteID: savedIDs[1])
+        try draw(during, "saved-during-live", MeetingWindowController.defaultSize)
+        if case let .saved(saved) = during.page {
+            for scheme in [ColorScheme.light, .dark] {
+                try render(MeetingSavedTranscriptView(model: during, saved: saved, query: "orçamento", isSearching: true), size: MeetingWindowController.defaultSize, scheme: scheme, to: directory.appending(path: "meeting-find-\(scheme == .dark ? "dark" : "light").png"))
+                count += 1
+            }
+        }
+        UserDefaults.standard.register(defaults: [MeetingUIFeatureFlag.defaultsKey: true])
+        _ = try await repository.createScratch(content: "Lista de viagem\npassaporte\ncarregador")
+        let empty = try NoteRepository(databaseURL: root.appending(path: "empty.sqlite"))
+        for (name, query, view) in [("list", "", HomeSession.BrowseView.thoughts), ("meetings", "", .meetings), ("meetings-search", "orçamento", .meetings), ("meetings-empty", "", .meetings)] {
+            let home = HomeSession(repository: name == "meetings-empty" ? empty : repository)
+            home.browseView = view
+            home.searchQuery = query
+            await home.reloadImmediately()
+            for scheme in [ColorScheme.light, .dark] {
+                let view = HomeView(session: home, onOpenNote: { _ in }, onNewScratch: {}, onNoteDiscarded: { _ in }, onNoteUnkept: { _ in }, onExportThought: { _ in })
+                try render(view, size: CGSize(width: 760, height: 480), scheme: scheme, to: directory.appending(path: "home-\(name)-\(scheme == .dark ? "dark" : "light").png"))
+                count += 1
+            }
+        }
+
+        for style in VoiceRecorderStyle.allCases {
+            let capture = VoiceCapture(
+                preferences: defaults,
+                supported: true,
+                input: .init(authorization: { .authorized }, requestAccess: { true }, start: { _, _ in
+                    let buffer = MicBuffer(rate: 16_000)
+                    let tone = (0..<16_000).map { Float(sin(Double($0) * 0.09)) * 0.2 }
+                    tone.withUnsafeBufferPointer { buffer.append($0) }
+                    return buffer
+                }, stop: { _ in }),
+                presentWindows: false,
+                speech: .init(assetsAvailable: { true }, prepare: {}, transcribe: { _, _ in "" }, release: {})
+            )
+            capture.setEnabled(true)
+            capture.connect(repository: repository)
+            capture.setRecorderStyle(style)
+            capture.activate(intent: .dictate)
+            for _ in 0..<800 where capture.phase != .listening { try await Task.sleep(for: .milliseconds(10)) }
+            if capture.phase != .listening { print("voice phase stayed at \(capture.phase)") }
+            capture.inputLevel.update(0.085)
+            for scheme in [ColorScheme.light, .dark] {
+                try render(VoiceStatusView(capture: capture), size: CGSize(width: 472, height: 78), scheme: scheme, to: directory.appending(path: "voice-\(style)-\(scheme == .dark ? "dark" : "light").png"))
+                try render(MeetingSettingsSection().padding(16), size: CGSize(width: 550, height: 130), scheme: scheme, to: directory.appending(path: "settings-meetings-\(scheme == .dark ? "dark" : "light").png"))
+                try render(VoiceRecorderSettingsSection(capture: capture, hasNotch: true).padding(16), size: CGSize(width: 550, height: 420), scheme: scheme, to: directory.appending(path: "settings-section-\(style)-\(scheme == .dark ? "dark" : "light").png"))
+                count += 2
+            }
+            capture.cancel()
+        }
+        return count
+    }
+
+    /// Drives the real controller and window through a dictation, saving what the window draws every
+    /// 40 ms, so growth, morphs and the retreat behind the camera housing can be inspected as frames.
+    static func recordNotchMorphs(to directory: URL) async throws -> Int {
+        let controller = NotchSurfaceController()
+        let folder = directory.appending(path: "morph")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var index = 0
+        var log: [String] = []
+        func film(_ label: String, frames: Int = 11) async throws {
+            for _ in 0..<frames {
+                try await Task.sleep(for: .milliseconds(40))
+                guard let panel = controller.panel, panel.isVisible, let view = panel.contentView,
+                      let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+                else {
+                    log.append("\(index) \(label) hidden")
+                    index += 1
+                    continue
+                }
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: folder.appending(path: String(format: "%03d-%@.png", index, label)))
+                log.append("\(index) \(label) \(panel.frame) ignoresMouse=\(panel.ignoresMouseEvents)")
+                index += 1
+            }
+        }
+        let actions = NotchSurfaceActions(onPrimaryAction: {}, onDismiss: {})
+        func listening(_ seconds: Int, _ text: String?) -> NotchSurfaceDisplayState {
+            .listening(modeLabel: "Dictating", elapsedSeconds: seconds, level: 0.6, liveText: text, isSecureInput: false)
+        }
+        controller.update(displayState: listening(0, nil), actions: actions)
+        try await film("open")
+        controller.update(displayState: listening(2, "send the revised proposal today"), actions: actions)
+        try await film("words")
+        controller.model.actions.onHoverChanged?(true)
+        try await film("hover", frames: 14)
+        controller.model.actions.onHoverChanged?(false)
+        try await film("unhover", frames: 16)
+        controller.update(displayState: .transcribing(elapsedSeconds: 3, statusLabel: "Transcribing…"), actions: actions)
+        try await film("transcribing")
+        controller.model.actions.onHoverChanged?(true)
+        try await film("transcribing-hover")
+        controller.update(displayState: .confirmation(label: "Inserted"))
+        try await film("done")
+        controller.update(displayState: .confirmation(label: "Thought saved"), actions: NotchSurfaceActions(onTapBody: {}, onDismiss: {}))
+        try await film("saved", frames: 6)
+        controller.model.actions.onHoverChanged?(true)
+        try await film("saved-hover")
+        controller.hide()
+        try await film("close")
+        try log.joined(separator: "\n").write(to: folder.appending(path: "frames.txt"), atomically: true, encoding: .utf8)
+        return index
+    }
+
+    /// The surface over a mock wallpaper and menu bar, with the camera housing drawn in.
+    private static func surface(_ state: NotchSurfaceDisplayState, hasNotch: Bool, kind: NotchSurfaceLayoutKind? = nil) -> some View {
+        let descriptor = hasNotch ? screen : NotchScreenDescriptor(frame: screen.frame, visibleFrame: screen.visibleFrame)
+        let model = NotchSurfaceModel()
+        let layout = NotchSurfaceGeometry.layout(for: kind ?? state.layoutKind, screen: descriptor, labelWidth: NotchSurfaceController.labelWidth(for: state))
+        var actions = NotchSurfaceActions(onPrimaryAction: {}, onSecondaryAction: {}, onDismiss: {})
+        if state.isMeetingState { actions.onTapBody = {} }
+        model.apply(displayState: state, layout: layout, actions: actions)
+        model.setPresented(true)
+        return ZStack(alignment: .top) {
+            LinearGradient(colors: [Color(red: 0.55, green: 0.62, blue: 0.70), Color(red: 0.80, green: 0.76, blue: 0.70)], startPoint: .top, endPoint: .bottom)
+            if hasNotch {
+                Rectangle().fill(.white.opacity(0.28)).frame(height: 38)
+                UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10).fill(.black).frame(width: 186, height: 38)
+            }
+            NotchSurfaceView(model: model)
+                .frame(width: layout.panelRect.width, height: layout.panelRect.height)
+                .offset(y: hasNotch ? 0 : 30)
+        }
+    }
+
+    static func render<V: View>(_ view: V, size: CGSize, scheme: ColorScheme, to url: URL) throws {
+        let palette = RascSurfacePalette.standard
+        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: size.width, height: size.height), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+        let host = NSHostingView(rootView: ZStack(alignment: .topLeading) {
+            palette.canvas(for: scheme)
+            view
+        }
+        .environment(\.colorScheme, scheme)
+        .environment(\.rascPalette, palette)
+        .rascDrawnFrozenTime(0.78)
+        .frame(width: size.width, height: size.height))
+        host.frame = NSRect(origin: .zero, size: size)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        // One run-loop turn lets onAppear-driven state settle before the capture.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        window.displayIfNeeded()
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        rep.size = size
+        host.cacheDisplay(in: host.bounds, to: rep)
+        guard let data = rep.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+        try data.write(to: url)
+        window.contentView = nil
+        window.close()
+    }
+}
+#endif

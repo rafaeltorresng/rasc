@@ -16,13 +16,10 @@ private final class FakeMeetingAudioCapture: MeetingAudioCapturing, @unchecked S
             micSampleRate: 16_000,
             systemSampleRate: 16_000,
             systemRateChanges: 0,
-            zeroFilledSystemBuffers: 0,
             micOverflows: 0,
             systemOverflows: 0,
             micDeviceChanges: 0,
             outputDeviceChanges: 0,
-            silentTapAlertTriggered: false,
-            isOutputRunningWhileZero: false,
             aecActive: true
         )
         var startCount = 0
@@ -36,6 +33,7 @@ private final class FakeMeetingAudioCapture: MeetingAudioCapturing, @unchecked S
         set { state.withLock { $0.onEvent = newValue } }
     }
 
+    var pendingChunkCount: Int { state.withLock { $0.pendingChunks.count } }
     var startCount: Int { state.withLock { $0.startCount } }
     var stopCount: Int { state.withLock { $0.stopCount } }
 
@@ -77,6 +75,8 @@ private actor FakeMeetingDecoder: MeetingTranscriptDecoding {
     private(set) var acquireCount = 0
     private(set) var releaseCount = 0
     private(set) var decodeCalls: [MeetingSpeaker] = []
+    private(set) var earlierCounts: [Int] = []
+    private var revisions: [String?] = []
     private var responses: [MeetingSpeaker: [String]]
 
     init(others: [String] = [], you: [String] = []) {
@@ -97,25 +97,16 @@ private actor FakeMeetingDecoder: MeetingTranscriptDecoding {
         return ""
     }
 
+    func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment {
+        earlierCounts.append(earlier.count)
+        let text = try await transcribe(samples, track: track)
+        return MeetingDecodedSegment(text: text, earlier: earlier.isEmpty ? [] : revisions)
+    }
+
+    func setRevisions(_ texts: [String?]) { revisions = texts }
+
     func release() async {
         releaseCount += 1
-    }
-}
-
-private struct FakeMeetingShapeClient: MeetingShapeModelClient {
-    let extractText: String
-    let section: MeetingShapeSection
-
-    func availability() async -> RascCore.MeetingShapeAvailability {
-        .available
-    }
-
-    func extractWindow(transcriptText: String, windowIndex: Int, totalWindows: Int) async throws -> String {
-        extractText
-    }
-
-    func reduce(notes: String, windowExtracts: [String]) async throws -> MeetingShapeSection {
-        section
     }
 }
 
@@ -193,9 +184,6 @@ struct MeetingSessionIntegrationTests {
             you: ["Sounds good, I will prep the checklist."]
         )
 
-        var openedNoteIDs: [UUID] = []
-        var receivedPostCall: MeetingPostCallInfo?
-
         let session = MeetingSession(
             repository: repository,
             makeCapture: { fakeCapture },
@@ -208,9 +196,7 @@ struct MeetingSessionIntegrationTests {
             tickInterval: .seconds(60),
             usesNotchSurface: false,
             listensToMemoryPressure: false,
-            nowProvider: { clock.now() },
-            onOpenNote: { openedNoteIDs.append($0) },
-            onPostCallReady: { receivedPostCall = $0 }
+            nowProvider: { clock.now() }
         )
 
         let started = await session.startAndWait()
@@ -220,7 +206,6 @@ struct MeetingSessionIntegrationTests {
         #expect(await fakeDecoder.acquireCount == 1)
 
         let noteID = try #require(session.activeNoteID)
-        #expect(openedNoteIDs == [noteID])
 
         // Simulate user typing notes while the meeting is live.
         let userNotes = "Launch sync\n- confirm Friday window\n"
@@ -267,9 +252,7 @@ struct MeetingSessionIntegrationTests {
         // Finalized metadata & persisted rows.
         #expect(postCall.noteID == noteID)
         #expect(postCall.durationSeconds == 125)
-        #expect(postCall.metadataLabel == "Meeting · 2 min")
         #expect(postCall.transcriptLines.count == 2)
-        #expect(receivedPostCall == postCall)
 
         let finalizedRecord = try #require(await repository.fetchMeeting(noteID: noteID))
         #expect(finalizedRecord.endedAt != nil)
@@ -282,7 +265,7 @@ struct MeetingSessionIntegrationTests {
 
         // Reopening the saved meeting note reconstructs MeetingPostCallInfo cleanly.
         let reloaded = try #require(await session.loadPostCallInfo(for: noteID))
-        #expect(reloaded.metadataLabel == "Meeting · 2 min")
+        #expect(reloaded.durationSeconds == 125)
         #expect(reloaded.transcriptLines.map(\.text) == [
             "We will ship release 2.4 on Friday.",
             "Sounds good, I will prep the checklist."
@@ -295,7 +278,7 @@ struct MeetingSessionIntegrationTests {
 
     @Test
     @MainActor
-    func silentTapDeniedSetsFlagImmediately() async throws {
+    func aRefusalShowsAndClearsWhenPermissionArrives() async throws {
         let (repository, cleanupRepo) = try makeIsolatedRepository()
         defer { cleanupRepo() }
         let (defaults, cleanupDefaults) = makeIsolatedDefaults(consentAccepted: true)
@@ -319,10 +302,14 @@ struct MeetingSessionIntegrationTests {
         #expect(await session.startAndWait())
         #expect(!session.isSystemAudioDenied)
 
-        fakeCapture.emit(.silentTapDenied)
+        fakeCapture.emit(.systemAudioDenied)
         let flagged = await waitUntil { session.isSystemAudioDenied }
         #expect(flagged)
         #expect(session.permissionStatus.systemAudio == .denied)
+
+        fakeCapture.emit(.systemAudioAllowed)
+        #expect(await waitUntil { !session.isSystemAudioDenied })
+        #expect(session.permissionStatus.systemAudio == .granted)
 
         _ = await session.stopAndWait()
     }
@@ -384,94 +371,6 @@ struct MeetingSessionIntegrationTests {
 
     @Test
     @MainActor
-    func shapeMeetingPreservesNotesVerbatimDropsHallucinationsAndIsReversible() async throws {
-        let (repository, cleanupRepo) = try makeIsolatedRepository()
-        defer { cleanupRepo() }
-        let (defaults, cleanupDefaults) = makeIsolatedDefaults(consentAccepted: true)
-        defer { cleanupDefaults() }
-
-        let originalNotes = "Raw notes:\n- talk with Ana about Q3 rollout\n"
-        let (note, _) = try await repository.createMeetingNote(startedAt: Date(), initialText: originalNotes)
-        _ = try await repository.appendMeetingSegment(
-            noteID: note.id,
-            track: .others,
-            startMs: 1_000,
-            endMs: 4_000,
-            text: "Ana confirmed the Q3 rollout stays on schedule."
-        )
-        _ = try await repository.finalizeMeeting(noteID: note.id, endedAt: Date().addingTimeInterval(180))
-
-        let fakeShapeClient = FakeMeetingShapeClient(
-            extractText: "Ana confirmed the Q3 rollout stays on schedule.",
-            section: MeetingShapeSection(
-                summary: [
-                    "Ana confirmed the Q3 rollout stays on schedule.",
-                    "Zorgon promised 99999 servers tomorrow."
-                ],
-                decisions: ["Keep the Q3 rollout on schedule."],
-                actionItems: ["GhostOwner: ship secret_token_xyz by 2099-01-01"],
-                openQuestions: []
-            )
-        )
-
-        let session = MeetingSession(
-            repository: repository,
-            makeCapture: { FakeMeetingAudioCapture() },
-            decoder: FakeMeetingDecoder(),
-            shapeService: MeetingShapeService(client: fakeShapeClient),
-            defaults: defaults,
-            microphonePermissionProvider: { .authorized },
-            usesNotchSurface: false,
-            listensToMemoryPressure: false
-        )
-
-        let outcome = await session.shapeMeeting(noteID: note.id, currentNotes: originalNotes)
-        guard case let .preview(result, metadata, returnedOriginal) = outcome else {
-            Issue.record("Expected preview outcome, got \(outcome)")
-            return
-        }
-
-        #expect(returnedOriginal == originalNotes)
-        #expect(result.decision == .changed)
-        #expect(result.kind == .meeting)
-        #expect(MeetingShapePlanner.preservesVerbatimNotes(originalNotes: originalNotes, in: result.text))
-        #expect(!result.text.contains("Zorgon"))
-        #expect(!result.text.contains("99999"))
-        #expect(!result.text.contains("GhostOwner"))
-        #expect(result.text.contains("Ana confirmed the Q3 rollout stays on schedule."))
-
-        // Verify direct integration with ScratchpadSession's existing Refine preview + Undo / revision history.
-        let scratchpad = ScratchpadSession(repository: repository, userDefaults: defaults)
-        #expect(try await scratchpad.openNote(id: note.id))
-        let draft = try #require(scratchpad.beginMeetingShape())
-        scratchpad.presentMeetingShapeResult(
-            result,
-            metadata: metadata,
-            for: draft.requestID,
-            noteID: draft.noteID,
-            expectedText: draft.text,
-            expectedRevision: draft.revision
-        )
-        #expect(scratchpad.surface == .refinementPreview)
-
-        // Note on disk must still be untouched before Accept.
-        let beforeAccept = try #require(await repository.fetch(id: note.id))
-        #expect(beforeAccept.content == originalNotes)
-
-        let undoManager = UndoManager()
-        try await scratchpad.acceptRefinement(undoManager: undoManager)
-        #expect(scratchpad.surface == .editor)
-        let afterAccept = try #require(await repository.fetch(id: note.id))
-        #expect(afterAccept.content == result.text)
-
-        let revisions = try await repository.refinementRevisions(for: note.id)
-        #expect(revisions.count == 1)
-        #expect(revisions[0].beforeContent == originalNotes)
-        #expect(revisions[0].afterContent == result.text)
-    }
-
-    @Test
-    @MainActor
     func consentGatePromptsBeforeStartingAndPersistsAcceptance() async throws {
         let (repository, cleanupRepo) = try makeIsolatedRepository()
         defer { cleanupRepo() }
@@ -505,6 +404,211 @@ struct MeetingSessionIntegrationTests {
         let started = await waitUntil { session.state == .recording }
         #expect(started, "Expected .recording, got \(session.state)")
         #expect(MeetingConsentStore.hasAccepted(in: defaults))
+        _ = await session.stopAndWait()
+    }
+
+    // MARK: - Capture Reliability
+
+    @MainActor
+    private func makeSession(
+        _ repository: NoteRepository,
+        _ defaults: UserDefaults,
+        capture: FakeMeetingAudioCapture,
+        decoder: FakeMeetingDecoder = FakeMeetingDecoder(),
+        drainInterval: Duration = .milliseconds(20),
+        tickInterval: Duration = .seconds(60)
+    ) -> MeetingSession {
+        MeetingSession(
+            repository: repository,
+            makeCapture: { capture },
+            decoder: decoder,
+            defaults: defaults,
+            microphonePermissionProvider: { .authorized },
+            transcriberConfig: MeetingTranscriber.Config(youDeferralMs: 0),
+            dictionaryLookupProvider: { _ in { _ in false } },
+            drainInterval: drainInterval,
+            tickInterval: tickInterval,
+            usesNotchSurface: false,
+            listensToMemoryPressure: false
+        )
+    }
+
+    private func speech(_ track: MeetingAudioTrack, hostTimeNs: UInt64 = 0) -> MeetingAudioChunk {
+        MeetingAudioChunk(
+            track: track,
+            samples: toneSamples(durationMs: 1_200) + silenceSamples(durationMs: 900),
+            startHostTimeNs: hostTimeNs,
+            sampleRate: 16_000
+        )
+    }
+
+    @Test
+    func aTrackThatStartsLateOrPausesStaysOnTheSameTimeline() {
+        func chunk(_ track: MeetingAudioTrack, at seconds: Double, lasting duration: Double = 1) -> MeetingAudioChunk {
+            MeetingAudioChunk(
+                track: track, samples: [Float](repeating: 0, count: Int(duration * 16_000)),
+                startHostTimeNs: UInt64((100 + seconds) * 1e9), sampleRate: 16_000
+            )
+        }
+        var clock = MeetingTrackClock()
+        clock.start(with: [chunk(.you, at: 0)])
+        #expect(clock.missingSamples(before: chunk(.you, at: 0)) == 0)
+        // The tap opened 400 ms after the microphone.
+        #expect(abs(clock.missingSamples(before: chunk(.others, at: 0.4)) - 6_400) <= 1)
+        #expect(clock.missingSamples(before: chunk(.others, at: 1.41)) == 0)
+        // A headset was connected: the microphone was away from 1 s to 2.5 s.
+        #expect(abs(clock.missingSamples(before: chunk(.you, at: 2.5)) - 24_000) <= 1)
+        #expect(clock.missingSamples(before: chunk(.you, at: 3.5)) == 0)
+        #expect(clock.missingSamples(before: chunk(.you, at: 9_000)) == 0)
+    }
+
+    @Test
+    @MainActor
+    func aLineIsCorrectedOnScreenAndOnDiskOnceTheNextOneIsHeard() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let capture = FakeMeetingAudioCapture()
+        let decoder = FakeMeetingDecoder(others: ["Come on", "vocês estão?"], you: ["Tudo bem."])
+        await decoder.setRevisions(["Como"])
+        let session = makeSession(repository, defaults, capture: capture, decoder: decoder)
+        #expect(await session.startAndWait())
+        let noteID = try #require(session.activeNoteID)
+
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { session.transcriptLines.map(\.text) == ["Come on"] })
+        let first = try #require(session.transcriptLines.first?.id)
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { session.transcriptLines.map(\.text) == ["Como", "vocês estão?"] })
+        #expect(session.transcriptLines.first?.id == first)
+        #expect(try await repository.fetchMeetingSegments(noteID: noteID).map(\.text) == ["Como", "vocês estão?"])
+
+        // The other track has its own conversation.
+        capture.enqueue(speech(.you, hostTimeNs: 5_120_000_000))
+        #expect(await waitUntil { session.transcriptLines.count == 3 })
+        #expect(session.transcriptLines.last?.speaker == .you)
+        #expect(await decoder.earlierCounts == [0, 1, 0])
+        _ = await session.stopAndWait()
+    }
+
+    @Test
+    @MainActor
+    func stoppingAnUntouchedMeetingDiscardsItsNoteRecoverably() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let session = makeSession(repository, defaults, capture: FakeMeetingAudioCapture())
+
+        #expect(await session.startAndWait())
+        let noteID = try #require(session.activeNoteID)
+        #expect(await session.stopAndWait() == nil)
+
+        #expect(session.state == .idle)
+        #expect(session.activeNoteID == nil)
+        #expect(try await repository.fetch(id: noteID) == nil)
+    }
+
+    @Test
+    @MainActor
+    func discardingTheActiveNoteStopsCaptureOnSpeech() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeSession(
+            repository, defaults, capture: capture,
+            decoder: FakeMeetingDecoder(others: ["Still talking."])
+        )
+
+        #expect(await session.startAndWait())
+        _ = try await repository.delete(id: try #require(session.activeNoteID))
+        capture.enqueue(speech(.others))
+
+        #expect(await waitUntil { session.state == .idle })
+        #expect(capture.stopCount == 1)
+    }
+
+    @Test
+    @MainActor
+    func discardingTheActiveNoteStopsCaptureInSilence() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeSession(repository, defaults, capture: capture, tickInterval: .milliseconds(20))
+
+        #expect(await session.startAndWait())
+        _ = try await repository.delete(id: try #require(session.activeNoteID))
+
+        #expect(await waitUntil { session.state == .idle })
+        #expect(capture.stopCount == 1)
+    }
+
+    @Test
+    @MainActor
+    func voiceRecordingKeepsItsWordsOutOfTheMeeting() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let capture = FakeMeetingAudioCapture()
+        let decoder = FakeMeetingDecoder(you: ["Dictated elsewhere."])
+        let session = makeSession(repository, defaults, capture: capture, decoder: decoder)
+        session.isVoiceRecording = { true }
+
+        #expect(await session.startAndWait())
+        let noteID = try #require(session.activeNoteID)
+        try await repository.update(id: noteID, content: "keep")
+        capture.enqueue(speech(.you))
+        await session.drainAndProcessNow()
+        _ = await session.stopAndWait()
+
+        #expect(await decoder.decodeCalls.isEmpty)
+        #expect(try await repository.fetchMeetingSegments(noteID: noteID).isEmpty)
+    }
+
+    @Test
+    @MainActor
+    func systemAudioClearsDenialAndCaptureWarnings() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeSession(repository, defaults, capture: capture)
+        #expect(await session.startAndWait())
+
+        capture.emit(.systemAudioDenied)
+        #expect(await waitUntil { session.isSystemAudioDenied })
+        capture.setMetrics(MeetingAudioCaptureMetrics(
+            micRMS: 0, systemRMS: 0.2, micSampleRate: 16_000, systemSampleRate: 16_000,
+            systemRateChanges: 0, micOverflows: 0, systemOverflows: 0,
+            micDeviceChanges: 0, outputDeviceChanges: 0, aecActive: true
+        ))
+        #expect(await waitUntil { !session.isSystemAudioDenied })
+        #expect(session.permissionStatus.systemAudio == .granted)
+
+        capture.emit(.warning(code: "mic_restart_failed"))
+        #expect(await waitUntil { session.captureWarning == .microphoneLost })
+        // Audio from before the failure is still in the buffer; only new audio proves recovery.
+        capture.enqueue(speech(.you))
+        capture.enqueue(speech(.you, hostTimeNs: MeetingHostTimeClock.nowNs()))
+        #expect(await waitUntil { session.captureWarning == nil })
+
+        capture.emit(.warning(code: "system_tap_restart_failed"))
+        #expect(await waitUntil { session.captureWarning == .systemAudioLost })
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { capture.pendingChunkCount == 0 })
+        // Cycles are serialized, so taking a second chunk means the first was handled.
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { capture.pendingChunkCount == 0 })
+        #expect(session.captureWarning == .systemAudioLost)
+        capture.enqueue(speech(.others, hostTimeNs: MeetingHostTimeClock.nowNs()))
+        #expect(await waitUntil { session.captureWarning == nil })
         _ = await session.stopAndWait()
     }
 }

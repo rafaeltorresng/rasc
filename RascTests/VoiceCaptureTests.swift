@@ -64,11 +64,15 @@ struct VoiceCaptureTests {
         capture.setOutput(.clipboard)
         capture.setStandaloneKeepsHistory(false)
 
+        // The fake microphone delivers once, so on a slow machine the capture can finish by itself
+        // before a poll sees it listening. The copied text is what matters.
         func dictate() async throws -> String? {
+            let before = pasteboard.changeCount
             capture.activate()
-            try await wait { capture.phase == .listening }
-            capture.finish()
-            try await wait { capture.phase == .copied }
+            try await wait {
+                if capture.phase == .listening { capture.finish() }
+                return pasteboard.changeCount != before && (capture.phase == .copied || capture.phase == .idle)
+            }
             let text = pasteboard.string(forType: .string)
             capture.cancel()
             try await wait { capture.phase == .idle }

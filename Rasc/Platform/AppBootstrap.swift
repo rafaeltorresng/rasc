@@ -195,7 +195,8 @@ final class AppBootstrap {
             },
             onExportSelected: { [weak self] ids in
                 Task { @MainActor in await self?.exportSelectedHomeThoughts(ids) }
-            }
+            },
+            onStartMeeting: { [weak panel] in panel?.onStartMeeting?() }
         )
     }
 

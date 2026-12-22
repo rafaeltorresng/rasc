@@ -1,10 +1,23 @@
 import CoreAudio
+import AppKit
 import Foundation
 import Testing
 @testable import Rasc
 
 @Suite
 struct MeetingAudioCaptureTests {
+    @Test
+    func echoCancellationIsOnlyForSoundThatReachesTheRoom() {
+        func room(_ transport: UInt32, _ source: UInt32? = nil, _ uid: String = "") -> Bool {
+            MeetingCoreAudioHelpers.outputReachesTheRoom(transport: transport, source: source, uid: uid)
+        }
+        #expect(room(kAudioDeviceTransportTypeBuiltIn, 0x6973_706B, "BuiltInSpeakerDevice"))
+        #expect(!room(kAudioDeviceTransportTypeBuiltIn, 0x6864_706E))
+        #expect(!room(kAudioDeviceTransportTypeBuiltIn, nil, "BuiltInHeadphoneOutputDevice"))
+        #expect(!room(kAudioDeviceTransportTypeBluetooth))
+        #expect(room(kAudioDeviceTransportTypeHDMI))
+    }
+
     // MARK: - Helpers
 
     private func makeAudioBufferList(buffers: [AudioBuffer]) -> UnsafeMutablePointer<AudioBufferList> {
@@ -357,72 +370,58 @@ struct MeetingAudioCaptureTests {
         #expect(out == [0.25, 0, 0, 0, -0.5])
     }
 
-    // MARK: - Fast Silent-Tap Detector
+    // MARK: - System Audio Permission
 
     @Test
-    func silentTapDetectorTriggersInSixSecondsWhileOutputIsRunning() {
-        var detector = MeetingSilentTapDetector()
-        #expect(detector.alertThresholdSeconds == 6.0)
-
-        // 5.5 s of zeros while output is playing: status signal is on, alert not fired yet.
-        var fired = false
-        for _ in 0..<55 {
-            if detector.observe(isSilent: true, durationSeconds: 0.1, isOutputRunningSomewhere: true) {
-                fired = true
-            }
-        }
-        #expect(!fired)
-        #expect(!detector.didTriggerAlert)
-        #expect(detector.isOutputRunningWhileZero)
-
-        // Crossing 6.0 s triggers the alert immediately (not 60 s!).
-        var triggeredOnThreshold = false
-        for _ in 0..<6 {
-            if detector.observe(isSilent: true, durationSeconds: 0.1, isOutputRunningSomewhere: true) {
-                triggeredOnThreshold = true
-            }
-        }
-        #expect(triggeredOnThreshold)
-        #expect(detector.didTriggerAlert)
-        #expect(detector.continuousSilentSeconds >= 6.0)
-
-        // Subsequent zero buffers must not re-fire the transition.
-        let refired = detector.observe(isSilent: true, durationSeconds: 1.0, isOutputRunningSomewhere: true)
-        #expect(!refired)
+    func onlyALostSignalProvesARefusal() {
+        // A quiet call is never evidence: the check listens for its own signal.
+        #expect(MeetingSystemAudioCheck.verdict(peak: MeetingSystemAudioCheck.signalAmplitude, buffers: 1) == .allowed)
+        #expect(MeetingSystemAudioCheck.verdict(peak: 0, buffers: 90) == .denied)
+        #expect(MeetingSystemAudioCheck.verdict(peak: 0, buffers: 0) == .inconclusive)
+        #expect(MeetingSystemAudioCheck.verdict(peak: 0, buffers: 3) == .inconclusive)
     }
 
     @Test
-    func silentTapDetectorDoesNotTriggerWhileOutputIsIdle() {
-        var detector = MeetingSilentTapDetector()
-        var triggered = false
-        for _ in 0..<120 {
-            if detector.observe(isSilent: true, durationSeconds: 1.0, isOutputRunningSomewhere: false) {
-                triggered = true
-            }
-        }
-        #expect(!triggered)
-        #expect(!detector.didTriggerAlert)
-        #expect(!detector.isOutputRunningWhileZero)
+    func finishedResamplerStaysSilentAtTheSameRate() throws {
+        let resampler = try MeetingPCMResampler(inputRate: 48_000)
+        let second = [Float](repeating: 0.25, count: 48_000)
+        #expect(try !resampler.convert(second).isEmpty)
+        _ = try resampler.finish()
+        // Why the sources must discard a finished converter instead of reusing it.
+        #expect((try? resampler.convert(second))?.isEmpty ?? true)
     }
 
     @Test
-    func silentTapDetectorNeverTriggersAfterRealAudioArrives() {
-        var detector = MeetingSilentTapDetector()
-        // One non-zero buffer arrives at the start of the call.
-        let initialAlert = detector.observe(isSilent: false, durationSeconds: 0.02, isOutputRunningSomewhere: true)
-        #expect(!initialAlert)
-        #expect(detector.hasSeenNonZeroBuffer)
-        #expect(!detector.isOutputRunningWhileZero)
+    func microphoneKeepsResamplingAfterSameRateRestart() {
+        let output = MeetingAudioRingBuffer(capacity: 16_000 * 10, sampleRate: 16_000)
+        let source = MeetingMicSource(outputRing: output, preferredInputUID: { nil }, onEvent: { _ in })
+        let second = [Float](repeating: 0.25, count: 48_000)
+        source.pushRawForTesting(second)
+        source.drainToOutputRing(finish: true)
+        _ = output.pop()
 
-        // 120 s of muted remote participants while output is active must never alert.
-        var triggered = false
-        for _ in 0..<120 {
-            if detector.observe(isSilent: true, durationSeconds: 1.0, isOutputRunningSomewhere: true) {
-                triggered = true
-            }
-        }
-        #expect(!triggered)
-        #expect(!detector.didTriggerAlert)
-        #expect(!detector.isOutputRunningWhileZero)
+        source.pushRawForTesting(second)
+        source.drainToOutputRing()
+        #expect((output.pop()?.samples.count ?? 0) > 8_000)
     }
+
+    @Test
+    func systemTapKeepsResamplingAfterSameRateReattach() {
+        let output = MeetingAudioRingBuffer(capacity: 16_000 * 10, sampleRate: 16_000)
+        let source = MeetingSystemSource(outputRing: output, onEvent: { _ in })
+        let second = [Float](repeating: 0.25, count: 48_000)
+        source.pushRawForTesting(second)
+        source.drainToOutputRing(finish: true)
+        _ = output.pop()
+
+        source.pushRawForTesting(second)
+        source.drainToOutputRing()
+        #expect((output.pop()?.samples.count ?? 0) > 8_000)
+    }
+
+    @Test
+    func onlySystemSleepEndsAMeeting() {
+        #expect(MeetingAudioCapture.sleepNotification == NSWorkspace.willSleepNotification)
+    }
+
 }

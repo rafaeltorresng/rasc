@@ -162,10 +162,13 @@ struct MeetingPersistenceTests {
         let segments = try await repository.fetchMeetingSegments(noteID: note.id)
         #expect(segments == [firstTie, secondTie, late])
 
-        // Verify Thoughts scope includes meeting notes and Dictation History excludes them.
-        #expect(NoteBrowseScope.thoughts.includes(note))
+        // Meetings live in their own scope, never among Thoughts or Dictation History.
+        #expect(NoteBrowseScope.meetings.includes(note))
+        #expect(!NoteBrowseScope.thoughts.includes(note))
         #expect(!NoteBrowseScope.dictationHistory.includes(note))
-        #expect(try await repository.recent(limit: 10, scope: .thoughts).map(\.id) == [note.id])
+        #expect(try await repository.recent(limit: 10, scope: .meetings).map(\.id) == [note.id])
+        #expect(try await repository.recent(limit: 10, scope: .thoughts).isEmpty)
+        #expect(try await repository.fetchMostRecent() == nil)
         #expect(try await repository.recent(limit: 10, scope: .dictationHistory).isEmpty)
         #expect(try await repository.fetchAllNonDeleted(scope: .dictationHistory).isEmpty)
         #expect(try await repository.search("First", limit: 10, scope: .dictationHistory).isEmpty)
@@ -238,7 +241,7 @@ struct MeetingPersistenceTests {
         let bodyNote = try await repository.createScratch(content: "Notas sobre deployment azul")
 
         // Portuguese diacritics + prefix matching in transcript only.
-        let accented = try await repository.search("orcamento", limit: 10, scope: .thoughts)
+        let accented = try await repository.search("orcamento", limit: 10, scope: .meetings)
         #expect(accented.map(\.id) == [meetingNote.id]) // deduplicated despite 2 matching segments
 
         let prefixed = try await repository.search("reun", limit: 10, scope: .all)
@@ -267,7 +270,7 @@ struct MeetingPersistenceTests {
 
         // Undo restores note and FTS visibility.
         _ = try await repository.restoreDiscard(receipt)
-        #expect(try await repository.search("orcamento", limit: 10, scope: .thoughts).map(\.id) == [meetingNote.id])
+        #expect(try await repository.search("orcamento", limit: 10, scope: .meetings).map(\.id) == [meetingNote.id])
         #expect(try await repository.fetchMeetingSegments(noteID: meetingNote.id).count == 2)
     }
 
@@ -373,6 +376,7 @@ struct MeetingPersistenceTests {
         ## Transcript
 
         You 01:05 — Check roadmap
+
         Others 1:02:03 — Confirmed
         """)
 
@@ -384,6 +388,22 @@ struct MeetingPersistenceTests {
             text: "  First line\r\nSecond line\n\nThird line\rFourth line  "
         )
         #expect(MeetingTranscriptFormatter.formatLine(multiline) == "You 00:09 — First line Second line Third line Fourth line")
+    }
+
+    @Test
+    func consecutiveLinesFromOneSpeakerReadAsOneTurn() {
+        let noteID = UUID()
+        func segment(_ track: MeetingTrack, _ start: Int64, _ text: String) -> MeetingSegment {
+            MeetingSegment(noteID: noteID, track: track, startMs: start, endMs: start + 1_000, text: text)
+        }
+        let turns = MeetingTranscriptFormatter.turns(for: [
+            segment(.others, 0, "One."), segment(.others, 2_000, "Two."),
+            segment(.you, 4_000, "Three."), segment(.others, 6_000, "Four."),
+            segment(.others, 90_000, "Much later.")
+        ])
+        #expect(turns.map(\.text) == ["One. Two.", "Three.", "Four.", "Much later."])
+        #expect(turns.map(\.startMs) == [0, 4_000, 6_000, 90_000])
+        #expect(MeetingTranscriptFormatter.turns(for: []).isEmpty)
     }
 
     @Test
@@ -417,7 +437,39 @@ struct MeetingPersistenceTests {
     }
 
     @Test
-    func unkeptMeetingsAppearInOlderThanAWeekAndStayOutOfDictationHistory() async throws {
+    func aRevisedSegmentIsFoundByItsNewWordsOnly() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "RascRevise-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let repository = try NoteRepository(databaseURL: directory.appending(path: "rasc.sqlite"))
+        let (note, _) = try await repository.createMeetingNote()
+        let segment = try await repository.appendMeetingSegment(
+            noteID: note.id, track: .others, startMs: 0, endMs: 900, text: "zebra"
+        )
+        let id = try #require(segment.id)
+        #expect(try await repository.reviseMeetingSegment(id: id, noteID: note.id, text: "girafa"))
+        #expect(try await repository.search("zebra", limit: 5, scope: .meetings).isEmpty)
+        #expect(try await repository.search("girafa", limit: 5, scope: .meetings).map(\.id) == [note.id])
+
+        _ = try await repository.delete(id: note.id)
+        #expect(try await !repository.reviseMeetingSegment(id: id, noteID: note.id, text: "leão"))
+    }
+
+    @Test
+    func undoingADiscardDuringAMeetingRestoresItsEndTime() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let repository = try NoteRepository(databaseURL: fixture.databaseURL)
+        let start = Date(timeIntervalSince1970: 1_750_000_000)
+        let (note, _) = try await repository.createMeetingNote(startedAt: start)
+        let receipt = try #require(try await repository.delete(id: note.id))
+        #expect(try await repository.finalizeMeeting(noteID: note.id, endedAt: start.addingTimeInterval(90)) == nil)
+        _ = try await repository.restoreDiscard(receipt)
+        #expect(try await repository.fetchMeeting(noteID: note.id)?.duration == 90)
+    }
+
+    @Test
+    func meetingsStayOutOfThoughtsOlderThanAWeekAndDictationHistory() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
         let repository = try NoteRepository(databaseURL: fixture.databaseURL)
@@ -440,13 +492,70 @@ struct MeetingPersistenceTests {
         }
 
         let older = try await repository.fetchUnkeptCreatedBefore(cutoff)
-        #expect(older.map(\.id) == [oldUnkept.id])
+        #expect(older.isEmpty)
 
         let dictationHistory = try await repository.fetchAllNonDeleted(scope: .dictationHistory)
         #expect(dictationHistory.map(\.id) == [dictation.id])
 
         let thoughts = try await repository.fetchAllNonDeleted(scope: .thoughts)
-        #expect(Set(thoughts.map(\.id)) == [oldUnkept.id, oldKept.id, recentUnkept.id])
+        #expect(thoughts.isEmpty)
+
+        let meetings = try await repository.fetchAllNonDeleted(scope: .meetings)
+        #expect(Set(meetings.map(\.id)) == [oldUnkept.id, oldKept.id, recentUnkept.id])
+    }
+
+    @Test
+    func rowInfoReturnsDurationAndEarliestLinePerLiveMeeting() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let repository = try NoteRepository(databaseURL: fixture.databaseURL)
+        defer { try? repository.closeForTesting() }
+
+        let start = Date(timeIntervalSince1970: 1_760_000_000)
+        let (finished, _) = try await repository.createMeetingNote(startedAt: start)
+        _ = try await repository.appendMeetingSegment(
+            noteID: finished.id, track: .you, startMs: 5_000, endMs: 6_000, text: "Second"
+        )
+        _ = try await repository.appendMeetingSegment(
+            noteID: finished.id, track: .others, startMs: 1_000, endMs: 2_000, text: "First"
+        )
+        _ = try await repository.finalizeMeeting(noteID: finished.id, endedAt: start.addingTimeInterval(2_520))
+        let (running, _) = try await repository.createMeetingNote(startedAt: start)
+        let (discarded, _) = try await repository.createMeetingNote(startedAt: start)
+        _ = try await repository.delete(id: discarded.id)
+        let scratch = try await repository.createScratch(content: "Plain thought")
+
+        let info = try await repository.fetchMeetingRowInfo(
+            noteIDs: [finished.id, running.id, discarded.id, scratch.id]
+        )
+
+        #expect(info == [
+            finished.id: MeetingRowInfo(duration: 2_520, firstTrack: .others, firstText: "First"),
+            running.id: MeetingRowInfo(duration: nil),
+        ])
+        #expect(try await repository.fetchMeetingRowInfo(noteIDs: []).isEmpty)
+    }
+
+    @Test
+    func transcriptSnippetsAreOmittedWhenTheNoteTextAlreadyMatches() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let repository = try NoteRepository(databaseURL: fixture.databaseURL)
+        defer { try? repository.closeForTesting() }
+
+        let (typed, _) = try await repository.createMeetingNote(initialText: "Budget review")
+        let (spoken, _) = try await repository.createMeetingNote()
+        for id in [typed.id, spoken.id] {
+            _ = try await repository.appendMeetingSegment(
+                noteID: id, track: .others, startMs: 1_000, endMs: 2_000, text: "The budget is approved"
+            )
+        }
+
+        let snippets = try await repository.searchMeetingSnippets(for: [typed.id, spoken.id], matching: "budg")
+        #expect(snippets == [spoken.id: "Others 00:01 — The budget is approved"])
+        // A match that exists only in the transcript of a meeting with typed notes is still shown.
+        let other = try await repository.searchMeetingSnippets(for: [typed.id], matching: "approved")
+        #expect(other[typed.id] != nil)
     }
 
     private struct Fixture {

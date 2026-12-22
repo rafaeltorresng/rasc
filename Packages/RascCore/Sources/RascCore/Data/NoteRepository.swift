@@ -470,10 +470,12 @@ public actor NoteRepository {
         }
     }
 
+    /// The latest editable note. Meeting transcripts open in their own window, never in the Scratchpad.
     public func fetchMostRecent() throws -> Note? {
         try database.read { database in
             try Note
                 .filter(Note.Columns.deletedAt == nil)
+                .filter(Note.Columns.origin != Note.Origin.meeting.rawValue)
                 .order(Note.Columns.updatedAt.desc, Column.rowID.desc)
                 .fetchOne(database)
         }
@@ -500,7 +502,7 @@ public actor NoteRepository {
 
     /// Unkept notes created strictly before `cutoff`, oldest first. `cutoff` is exclusive:
     /// a note created at that instant is not included. Discarded notes and Dictate copies
-    /// (Dictation History, not Thoughts) stay out, as do `excluding` ids. `limit` caps the rows read.
+    /// (Dictation History, not Thoughts) and meeting transcripts stay out, as do `excluding` ids. `limit` caps the rows read.
     public func fetchUnkeptCreatedBefore(
         _ cutoff: Date,
         excluding excludedIDs: Set<UUID> = [],
@@ -511,6 +513,7 @@ public actor NoteRepository {
                 .filter(Note.Columns.deletedAt == nil)
                 .filter(Note.Columns.keptAt == nil)
                 .filter(Note.Columns.origin != Note.Origin.dictation.rawValue)
+                .filter(Note.Columns.origin != Note.Origin.meeting.rawValue)
                 .filter(Note.Columns.createdAt < cutoff)
             if !excludedIDs.isEmpty {
                 request = request.filter(!excludedIDs.contains(Note.Columns.id))
@@ -662,7 +665,8 @@ public actor NoteRepository {
         }
     }
 
-    /// Returns the best matching transcript excerpt per meeting note for `query`.
+    /// Returns the best matching transcript excerpt per meeting note for `query`,
+    /// omitting notes whose own text already matches it.
     /// Intended for batch enrichment of search results without N+1 queries.
     public func searchMeetingSnippets(for noteIDs: [UUID], matching query: String) throws -> [UUID: String] {
         guard !noteIDs.isEmpty else { return [:] }
@@ -681,6 +685,7 @@ public actor NoteRepository {
                 let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ",")
                 var arguments: [any DatabaseValueConvertible] = [pattern]
                 arguments.append(contentsOf: chunk)
+                arguments.append(pattern)
                 let rows = try Row.fetchAll(
                     database,
                     sql: """
@@ -691,6 +696,7 @@ public actor NoteRepository {
                         WHERE meeting_segments_fts MATCH ?
                           AND notes.deleted_at IS NULL
                           AND ms.note_id IN (\(placeholders))
+                          AND notes.rowid NOT IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)
                         ORDER BY bm25(meeting_segments_fts) ASC, ms.start_ms ASC, ms.id ASC
                         """,
                     arguments: StatementArguments(arguments)
@@ -713,9 +719,13 @@ public actor NoteRepository {
         let base = Note.filter(Note.Columns.deletedAt == nil)
         switch scope {
         case .thoughts:
-            return base.filter(Note.Columns.origin != Note.Origin.dictation.rawValue || Note.Columns.keptAt != nil)
+            return base
+                .filter(Note.Columns.origin != Note.Origin.meeting.rawValue)
+                .filter(Note.Columns.origin != Note.Origin.dictation.rawValue || Note.Columns.keptAt != nil)
         case .dictationHistory:
             return base.filter(Note.Columns.origin == Note.Origin.dictation.rawValue && Note.Columns.keptAt == nil)
+        case .meetings:
+            return base.filter(Note.Columns.origin == Note.Origin.meeting.rawValue)
         case .all:
             return base
         }
@@ -724,9 +734,11 @@ public actor NoteRepository {
     private nonisolated static func scopeSQLCondition(_ scope: NoteBrowseScope) -> String {
         switch scope {
         case .thoughts:
-            "AND (notes.origin != 'dictation' OR notes.kept_at IS NOT NULL)"
+            "AND notes.origin != 'meeting' AND (notes.origin != 'dictation' OR notes.kept_at IS NOT NULL)"
         case .dictationHistory:
             "AND (notes.origin = 'dictation' AND notes.kept_at IS NULL)"
+        case .meetings:
+            "AND notes.origin = 'meeting'"
         case .all:
             ""
         }
@@ -990,6 +1002,22 @@ public actor NoteRepository {
         )
     }
 
+    /// Replaces the words of a saved segment. Returns false when the segment or its note is gone.
+    @discardableResult
+    public func reviseMeetingSegment(id: Int64, noteID: UUID, text: String) throws -> Bool {
+        try database.write { database in
+            try database.execute(
+                sql: """
+                    UPDATE meeting_segments SET text = ?
+                    WHERE id = ? AND note_id = ?
+                      AND EXISTS (SELECT 1 FROM notes WHERE notes.id = ? AND notes.deleted_at IS NULL)
+                    """,
+                arguments: [text, id, noteID, noteID]
+            )
+            return database.changesCount > 0
+        }
+    }
+
     public func fetchMeeting(noteID: UUID) throws -> MeetingRecord? {
         try database.read { database in
             try MeetingRecord.fetchOne(
@@ -1024,20 +1052,14 @@ public actor NoteRepository {
     }
 
     /// Sets `ended_at` for an active meeting note, clamping to `startedAt` so duration
-    /// is never negative. Returns `nil` as a no-op if the note is missing or was
-    /// discarded while recording, rather than treating discard as a save failure.
+    /// is never negative. A note discarded while recording also gets its end time, so Undo
+    /// restores a complete meeting. Returns `nil` when the note is missing or discarded.
     @discardableResult
     public func finalizeMeeting(noteID: UUID, endedAt: Date) throws -> MeetingRecord? {
         try database.write { database in
             guard let meeting = try MeetingRecord.fetchOne(
                 database,
-                sql: """
-                    SELECT meetings.*
-                    FROM meetings
-                    JOIN notes ON notes.id = meetings.note_id
-                    WHERE meetings.note_id = ?
-                      AND notes.deleted_at IS NULL
-                    """,
+                sql: "SELECT * FROM meetings WHERE note_id = ?",
                 arguments: [noteID]
             ) else {
                 return nil
@@ -1047,6 +1069,12 @@ public actor NoteRepository {
                 sql: "UPDATE meetings SET ended_at = ? WHERE note_id = ?",
                 arguments: [safeEndedAt, noteID]
             )
+            let isDiscarded = try Bool.fetchOne(
+                database,
+                sql: "SELECT deleted_at IS NOT NULL FROM notes WHERE id = ?",
+                arguments: [noteID]
+            ) ?? true
+            if isDiscarded { return nil }
             return MeetingRecord(noteID: meeting.noteID, startedAt: meeting.startedAt, endedAt: safeEndedAt)
         }
     }
@@ -1074,6 +1102,46 @@ public actor NoteRepository {
                     if let duration = record.duration {
                         result[record.noteID] = duration
                     }
+                }
+            }
+            return result
+        }
+    }
+
+    /// Duration and first transcript line for every meeting among `noteIDs`, in one query
+    /// per 500 ids. Non-meeting and discarded notes are omitted.
+    public func fetchMeetingRowInfo(noteIDs: [UUID]) throws -> [UUID: MeetingRowInfo] {
+        guard !noteIDs.isEmpty else { return [:] }
+        return try database.read { database in
+            var result: [UUID: MeetingRowInfo] = [:]
+            for chunkStart in stride(from: 0, to: noteIDs.count, by: 500) {
+                let chunk = Array(noteIDs[chunkStart..<min(chunkStart + 500, noteIDs.count)])
+                let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+                let rows = try Row.fetchAll(
+                    database,
+                    sql: """
+                        SELECT meetings.*, first_segment.track, first_segment.text
+                        FROM meetings
+                        JOIN notes ON notes.id = meetings.note_id
+                        LEFT JOIN meeting_segments AS first_segment ON first_segment.id = (
+                            SELECT id FROM meeting_segments
+                            WHERE meeting_segments.note_id = meetings.note_id
+                            ORDER BY start_ms ASC, id ASC
+                            LIMIT 1
+                        )
+                        WHERE meetings.note_id IN (\(placeholders))
+                          AND notes.deleted_at IS NULL
+                        """,
+                    arguments: StatementArguments(chunk)
+                )
+                for row in rows {
+                    let record = try MeetingRecord(row: row)
+                    let track: String? = row["track"]
+                    result[record.noteID] = MeetingRowInfo(
+                        duration: record.duration,
+                        firstTrack: track.flatMap(MeetingTrack.init(rawValue:)),
+                        firstText: row["text"]
+                    )
                 }
             }
             return result
@@ -1165,7 +1233,14 @@ public actor NoteRepository {
                 guard !note.hasImages else { throw PersistenceError.staleContent }
                 hasImages = false
             }
-            guard hasImages || Self.hasMeaningfulContent(note.content) else {
+            // A meeting with a transcript is worth keeping even when nothing was typed.
+            let hasTranscript = try note.origin == .meeting
+                && Bool.fetchOne(
+                    database,
+                    sql: "SELECT EXISTS(SELECT 1 FROM meeting_segments WHERE note_id = ?)",
+                    arguments: [id]
+                ) == true
+            guard hasImages || hasTranscript || Self.hasMeaningfulContent(note.content) else {
                 throw PersistenceError.emptyContent
             }
             let now = Date()

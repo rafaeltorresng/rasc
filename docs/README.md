@@ -12,6 +12,8 @@ behavior.
 | --- | --- |
 | [Current product](CURRENT-PRODUCT.md) | Implemented behavior, known limitations, and scope boundaries |
 | [Voice Capture and Dictate](VOICE-CAPTURE.md) | Opt-in speech model, Dictate insertion, permissions, and validation |
+| [Meeting](meetings/MEETING.md) | In development, Debug builds only: live transcript of a call, call detection, accuracy against Dictate |
+| [Notch surface](meetings/NOTCH-SURFACE.md) | The recorder and meeting capsule beside the notch, or under the menu bar |
 | [Design system](DESIGN-SYSTEM.md) and [Brand](BRAND.md) | Current visual roles, symbol and asset exports |
 | [Native validation](NATIVE-UI-VALIDATION.md) | Manual platform and accessibility checks |
 | [Install release](INSTALL-UNSIGNED.md) | Notarized DMG install, optional checksum, updates, storage transition, and historical unnotarized builds |

@@ -75,8 +75,9 @@ can import that same directory through **Choose Model Folder…**.
   `kAudioOutputUnitProperty_CurrentDevice`; a missing device, a refused selection, or a
   device that still fails on the last startup retry falls back to the system default
   without an error. Bluetooth handshake rebuilds reapply the same device.
-- The capsule is a non-activating `.screenSaver`-level HUD during capture
-  and shows a countdown warning during the final 15 s of the **300 s (5-minute)** limit.
+- The capsule is a non-activating `.screenSaver`-level HUD during capture, or the
+  [notch surface](meetings/NOTCH-SURFACE.md) when Recorder → Position is Notch or Top. It
+  shows a countdown warning during the final 15 s of the **300 s (5-minute)** limit.
 - **Live text (Round 6 go, `Experiments/VoiceCapture/Round6/REPORT.md` §B).** When
   Listening starts, `VoiceModel.startLive` opens a session with two `AsrManager`s on the
   loaded model: `windows` makes exactly the calls the batch path would make, in order;

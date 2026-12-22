@@ -55,6 +55,11 @@ default**); a saved device that is disconnected falls back to the system default
   new unfinished thought (`origin = .scratch`) with the caret at the end. Continue writing,
   use Refine, or Keep or Discard with the usual commands; any previous scratch stays
   searchable in Home.
+- **Recorder:** Settings → Voice → Recorder shapes the capsule shown while recording, with
+  a live preview. **Position** is Bottom (default, above the Dock) or Notch, where it grows
+  out of the camera housing (**Top**, under the menu bar, on a Mac without a notch).
+  **Style** is Full or Minimal: only the ink line and the time, with the controls appearing
+  when you point at it. **Show words as you speak** turns live text off in Full.
 - **Live text:** while recording, the HUD shows the last words heard (one or two lines,
   refreshed at most every 500 ms) in place of Listening/Dictating. It is display-only:
   Dictate never inserts it, it is hidden while Secure Input is active, and on Stop the
@@ -113,6 +118,15 @@ default**); a saved device that is disconnected falls back to the system default
   does not change transcripts. It is not stored, not shown in Settings, and has no guessed
   "sounds like" spellings. A term saved in Custom Words keeps that spelling when it is the
   same word.
+
+## Meeting (in development)
+
+Not in any release: Debug builds only, behind a flag. A meeting is a transcript of a call, not a
+note. When a call app or browser uses the microphone, Rasc asks whether to transcribe it, and asks
+whether to stop when the call ends. A small capsule shows that it is running and opens the live
+transcript, with **You** and **Others** apart. Saved transcripts are in Home → **Meetings**, where
+they can be named, copied, exported and searched. Everything runs on this Mac, audio is never saved
+or sent, and Refine does not touch a meeting. See [Meeting](meetings/MEETING.md).
 
 ## Integrations
 

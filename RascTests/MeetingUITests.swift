@@ -40,47 +40,21 @@ struct MeetingUITests {
         #expect(MeetingHeaderFormatting.elapsed(724) == "12:04")
         #expect(MeetingHeaderFormatting.elapsed(3725) == "1:02:05")
 
-        #expect(MeetingHeaderFormatting.metadata(durationSeconds: -10) == "Meeting · 0 min")
-        #expect(MeetingHeaderFormatting.metadata(durationSeconds: 0) == "Meeting · 0 min")
-        #expect(MeetingHeaderFormatting.metadata(durationSeconds: 15) == "Meeting · 1 min")
-        #expect(MeetingHeaderFormatting.metadata(durationSeconds: 42 * 60) == "Meeting · 42 min")
-        #expect(MeetingHeaderFormatting.metadata(durationSeconds: 42 * 60 + 35) == "Meeting · 43 min")
-
-        let youLine = MeetingUITranscriptLine(
-            speaker: .you,
-            startMilliseconds: 724_000,
-            endMilliseconds: 729_000,
-            text: "Let's ship it Friday."
-        )
-        let othersLine = MeetingUITranscriptLine(
-            speaker: .others,
-            startMilliseconds: 725_000,
-            endMilliseconds: 731_000,
-            text: "Agreed, after the check."
-        )
-        #expect(MeetingHeaderFormatting.transcriptRow(youLine) == "You 12:04 — Let's ship it Friday.")
-        #expect(MeetingHeaderFormatting.transcriptRow(othersLine) == "Others 12:05 — Agreed, after the check.")
-        #expect(MeetingHeaderFormatting.formattedQuote(othersLine) == "> Others 12:05 — Agreed, after the check.")
-        #expect(MeetingHeaderFormatting.formattedQuote(youLine) == "> You 12:04 — Let's ship it Friday.")
-        #expect(
-            MeetingHeaderFormatting.plainTranscript(lines: [youLine, othersLine])
-                == "You 12:04 — Let's ship it Friday.\nOthers 12:05 — Agreed, after the check."
-        )
+        #expect(MeetingHeaderFormatting.duration(-10) == "0 s")
+        #expect(MeetingHeaderFormatting.duration(18) == "18 s")
+        #expect(MeetingHeaderFormatting.duration(42 * 60) == "42 min")
+        #expect(MeetingHeaderFormatting.duration(42 * 60 + 35) == "43 min")
     }
 
     @Test
     func copySatisfiesProductInvariants() {
-        #expect(MeetingCopy.featureName == "Meeting Notes")
-        #expect(MeetingCopy.startCommand == "Start Meeting Notes")
-        #expect(MeetingCopy.stopCommand == "Stop Meeting Notes")
+        #expect(MeetingCopy.featureName == "Meeting")
+        #expect(MeetingCopy.startCommand == "Transcribe Meeting")
+        #expect(MeetingCopy.stopCommand == "Stop Transcribing")
         #expect(MeetingCopy.transcriptTitle == "Transcript")
         #expect(MeetingCopy.speakerYou == "You")
         #expect(MeetingCopy.speakerOthers == "Others")
-        #expect(MeetingCopy.shapeMeetingAction == "Shape Meeting")
-        #expect(MeetingCopy.openNoteButtonTitle == "Open note")
         #expect(MeetingCopy.firstRunNoBotNote == "No bot joins the call.")
-        #expect(MeetingCopy.systemAudioDeniedBanner == "System audio isn't allowed · Open Settings")
-        #expect(MeetingCopy.silentOthersWarning == "Others aren't being recorded · Open Settings")
         #expect(MeetingCopy.remainingWarning(minutes: 5) == "5 min left")
 
         for string in MeetingCopy.allStaticStrings {
@@ -141,7 +115,7 @@ struct MeetingUITests {
 
     @Test
     @MainActor
-    func stubControllerSupportsPreparingSilentOthersAndRemainingWarning() {
+    func stubControllerSupportsPreparingAndRemainingWarning() {
         let (defaults, cleanup) = makeIsolatedDefaults()
         defer { cleanup() }
         MeetingConsentStore.markAccepted(in: defaults)
@@ -162,9 +136,6 @@ struct MeetingUITests {
         #expect(abs(controller.levels.you - 0.40) < 1e-9)
         #expect(abs(controller.levels.others - 0.85) < 1e-9)
 
-        controller.setSilentOthersWarning(true)
-        #expect(controller.showsSilentOthersWarning)
-
         // 5-minute warning at the 4-hour cap (14,400 s).
         controller.setElapsedSeconds(MeetingUIConstants.maxDurationSeconds - 300)
         #expect(controller.remainingWarningMinutes == 5)
@@ -181,65 +152,64 @@ struct MeetingUITests {
     func transcriptScrollTrackerFollowsBottomUntilUserScrollsUp() {
         var tracker = MeetingTranscriptScrollTracker()
         #expect(tracker.isFollowingBottom)
-        #expect(tracker.shouldAutoScrollOnNewLine())
+        #expect(tracker.isFollowingBottom)
 
         // Scrolling near the bottom keeps auto-follow active.
         tracker.didScroll(distanceFromBottom: 16)
-        #expect(tracker.shouldAutoScrollOnNewLine())
+        #expect(tracker.isFollowingBottom)
 
         // Scrolling upward pauses auto-follow.
         tracker.didScroll(distanceFromBottom: 120)
         #expect(!tracker.isFollowingBottom)
-        #expect(!tracker.shouldAutoScrollOnNewLine())
 
         // Explicit jump-to-latest re-engages auto-follow.
         tracker.jumpToLatest()
         #expect(tracker.isFollowingBottom)
-        #expect(tracker.shouldAutoScrollOnNewLine())
+        #expect(tracker.isFollowingBottom)
     }
 
     @Test
     @MainActor
-    func paletteCommandsGateMeetingNotesBehindExplicitFlags() {
+    func paletteCommandsGateMeetingsBehindExplicitFlags() {
         let defaultCommands = PaletteCommand.availableCommands(
             isKept: false,
             hasPersistableContent: false,
             canPerformCompletion: true
         )
-        #expect(!defaultCommands.contains(.startMeetingNotes))
-        #expect(!defaultCommands.contains(.stopMeetingNotes))
+        #expect(!defaultCommands.contains(.startMeeting))
+        #expect(!defaultCommands.contains(.stopMeeting))
 
         let startCommands = PaletteCommand.availableCommands(
             isKept: false,
             hasPersistableContent: false,
             canPerformCompletion: true,
-            includesStartMeetingNotes: true
+            includesStartMeeting: true
         )
-        #expect(startCommands.contains(.startMeetingNotes))
-        #expect(!startCommands.contains(.stopMeetingNotes))
-        #expect(PaletteCommand.filtered(by: "meeting", in: startCommands) == [.startMeetingNotes])
+        #expect(startCommands.contains(.startMeeting))
+        #expect(!startCommands.contains(.stopMeeting))
+        #expect(PaletteCommand.filtered(by: "meeting", in: startCommands) == [.startMeeting])
 
         let stopCommands = PaletteCommand.availableCommands(
             isKept: false,
             hasPersistableContent: true,
             canPerformCompletion: true,
-            includesStopMeetingNotes: true
+            includesStopMeeting: true
         )
-        #expect(stopCommands.contains(.stopMeetingNotes))
-        #expect(!stopCommands.contains(.startMeetingNotes))
-        #expect(PaletteCommand.filtered(by: "stop meeting", in: stopCommands) == [.stopMeetingNotes])
+        #expect(stopCommands.contains(.stopMeeting))
+        #expect(!stopCommands.contains(.startMeeting))
+        #expect(PaletteCommand.filtered(by: "stop trans", in: stopCommands) == [.stopMeeting])
     }
 
     @Test
     func permissionChecklistModelsStatesAndSettingsURLs() {
         #expect(MeetingUIConstants.microphoneSettingsURL?.absoluteString ==
             "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
-        #expect(MeetingUIConstants.screenRecordingSettingsURL?.absoluteString ==
+        #expect(MeetingUIConstants.systemAudioSettingsURL?.absoluteString ==
             "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
 
         #expect(!MeetingPermissionState.granted.needsSettingsLink)
         #expect(MeetingPermissionState.denied.needsSettingsLink)
-        #expect(MeetingPermissionState.needsPrompt.needsSettingsLink)
+        #expect(!MeetingPermissionState.needsPrompt.needsSettingsLink)
 
         let unknown = MeetingPermissionStatus.unknown
         #expect(!unknown.isAllGranted)
@@ -280,81 +250,159 @@ struct MeetingUITests {
 
     @Test
     @MainActor
-    func insertMeetingQuoteAppendsAndPreservesUndo() throws {
-        let (repository, cleanupRepo) = try makeIsolatedRepository()
-        defer { cleanupRepo() }
+    func recorderPreferencesPersistAndStartAtTheBottom() {
         let (defaults, cleanup) = makeIsolatedDefaults()
         defer { cleanup() }
+        let first = VoiceCapture(preferences: defaults, presentWindows: false)
+        #expect(first.recorderPosition == .bottom)
+        #expect(first.recorderStyle == .full)
+        #expect(first.recorderShowsWords)
 
-        let session = ScratchpadSession(repository: repository, userDefaults: defaults)
-        let undoManager = UndoManager()
-        undoManager.groupsByEvent = false
-
-        session.text = "Follow up on launch checklist"
-        session.updateEditorSelection(nil)
-        let line = MeetingUITranscriptLine(
-            speaker: .others,
-            startMilliseconds: 724_000,
-            endMilliseconds: 728_000,
-            text: "Let's ship Friday morning."
-        )
-        let quote = MeetingHeaderFormatting.formattedQuote(line)
-        #expect(quote == "> Others 12:04 — Let's ship Friday morning.")
-
-        undoManager.beginUndoGrouping()
-        session.insertMeetingQuote(quote, undoManager: undoManager)
-        undoManager.endUndoGrouping()
-        #expect(session.text == "Follow up on launch checklist\n> Others 12:04 — Let's ship Friday morning.\n")
-        #expect(undoManager.canUndo)
-
-        undoManager.undo()
-        #expect(session.text == "Follow up on launch checklist")
-
-        // Insert into an empty note cleanly without a leading blank line.
-        session.text = ""
-        session.updateEditorSelection(nil)
-        session.insertMeetingQuote(quote, undoManager: nil)
-        #expect(session.text == "> Others 12:04 — Let's ship Friday morning.\n")
+        first.setRecorderPosition(.top)
+        first.setRecorderStyle(.minimal)
+        first.setRecorderShowsWords(false)
+        let second = VoiceCapture(preferences: defaults, presentWindows: false)
+        #expect(second.recorderPosition == .top)
+        #expect(second.recorderStyle == .minimal)
+        #expect(!second.recorderShowsWords)
     }
 
     @Test
     @MainActor
-    func shapeMeetingGatingAndPostCallMetadata() throws {
-        #expect(!MeetingShapeAvailability.isSupported(majorOSVersion: 15))
-        #expect(!MeetingShapeAvailability.isSupported(majorOSVersion: 25))
-        #expect(MeetingShapeAvailability.isSupported(majorOSVersion: 26))
-        #expect(MeetingShapeAvailability.isSupported(majorOSVersion: 27))
+    func dismissingAFailedStartReturnsToIdleOnlyFromFailure() {
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let failed = StubMeetingSessionController(defaults: defaults, state: .failed("No model"))
+        failed.dismissFailure()
+        #expect(failed.state == .idle)
+        let recording = StubMeetingSessionController(defaults: defaults, state: .recording)
+        recording.dismissFailure()
+        #expect(recording.state == .recording)
+    }
 
-        let postCall = MeetingPostCallInfo(
-            noteID: UUID(),
-            durationSeconds: 42 * 60,
-            transcriptLines: [
-                MeetingUITranscriptLine(
-                    speaker: .you,
-                    startMilliseconds: 10_000,
-                    endMilliseconds: 14_000,
-                    text: "We agree on the scope."
-                )
-            ]
-        )
-        #expect(postCall.metadataLabel == "Meeting · 42 min")
-        #expect(postCall.hasTranscript)
+    @Test
+    func aLostSourceOutranksPermissionHints() {
+        #expect(MeetingCopy.activeWarning(capture: .microphoneLost, isSystemAudioDenied: true) == MeetingCopy.microphoneLostWarning)
+        #expect(MeetingCopy.activeWarning(capture: nil, isSystemAudioDenied: true) == MeetingCopy.systemAudioDeniedBanner)
+        #expect(MeetingCopy.activeWarning(capture: nil, isSystemAudioDenied: false) == nil)
+    }
 
+    // MARK: - Meeting Window
+
+    @MainActor
+    private func savedMeeting(_ repository: NoteRepository, content: String = "") async throws -> UUID {
+        let start = Date(timeIntervalSince1970: 1_760_000_000)
+        let (note, _) = try await repository.createMeetingNote(startedAt: start, initialText: content)
+        _ = try await repository.appendMeetingSegment(noteID: note.id, track: .others, startMs: 1_000, endMs: 3_000, text: "Budget is approved.")
+        _ = try await repository.appendMeetingSegment(noteID: note.id, track: .you, startMs: 4_000, endMs: 5_000, text: "Great.")
+        _ = try await repository.finalizeMeeting(noteID: note.id, endedAt: start.addingTimeInterval(90))
+        return note.id
+    }
+
+    @Test
+    @MainActor
+    func aMeetingCanBeNamedWithoutTouchingItsTranscript() async throws {
+        let (repository, cleanup) = try makeIsolatedRepository()
+        defer { cleanup() }
+        let id = try await savedMeeting(repository)
+        let model = MeetingWindowModel(session: StubMeetingSessionController(), repository: repository)
+
+        await model.open(noteID: id)
+        guard case let .saved(saved) = model.page else { Issue.record("Expected a saved transcript"); return }
+        #expect(saved.title.isEmpty)
+        #expect(saved.durationSeconds == 90)
+        #expect(saved.turns.map(\.text) == ["Budget is approved.", "Great."])
+        #expect(saved.matching("budg").map(\.text) == ["Budget is approved."])
+        #expect(saved.matching("nothing like it").isEmpty)
+
+        model.titleDraft = "  Q1\nbudget "
+        await model.saveTitle()
+        #expect(try await repository.fetch(id: id)?.content == "Q1 budget")
+        #expect(try await repository.fetchMeetingSegments(noteID: id).count == 2)
+        guard case let .saved(renamed) = model.page else { Issue.record("Expected a saved transcript"); return }
+        #expect(renamed.title == "Q1 budget")
+    }
+
+    @Test
+    @MainActor
+    func aNameBeingTypedSurvivesANewMeetingAndADiscardedOneLeavesTheWindow() async throws {
+        let (repository, cleanup) = try makeIsolatedRepository()
+        defer { cleanup() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        MeetingConsentStore.markAccepted(in: defaults)
+        let id = try await savedMeeting(repository)
+        let model = MeetingWindowModel(session: StubMeetingSessionController(defaults: defaults), repository: repository)
+
+        await model.open(noteID: id)
+        model.titleDraft = "Budget"
+        model.start()
+        #expect(model.page == .session)
+        let deadline = ContinuousClock.now + .seconds(60)
+        while try await repository.fetch(id: id)?.content != "Budget", ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(try await repository.fetch(id: id)?.content == "Budget")
+
+        await model.open(noteID: id)
+        _ = try await repository.delete(id: id)
+        await model.refresh()
+        #expect(model.page == .unavailable)
+    }
+
+    @Test
+    @MainActor
+    func notesTypedIntoOlderMeetingsAreShownAndNeverOverwritten() async throws {
+        let (repository, cleanup) = try makeIsolatedRepository()
+        defer { cleanup() }
+        let typed = "Plan\n- check installer"
+        let id = try await savedMeeting(repository, content: typed)
+        let model = MeetingWindowModel(session: StubMeetingSessionController(), repository: repository)
+
+        await model.open(noteID: id)
+        guard case let .saved(saved) = model.page else { Issue.record("Expected a saved transcript"); return }
+        #expect(saved.olderNotes == typed)
+        model.titleDraft = "New name"
+        await model.saveTitle()
+        #expect(try await repository.fetch(id: id)?.content == typed)
+    }
+
+    @Test
+    @MainActor
+    func theWindowReturnsToTheRunningMeetingAndReportsMissingOnes() async throws {
+        let (repository, cleanup) = try makeIsolatedRepository()
+        defer { cleanup() }
+        let live = UUID()
+        let session = StubMeetingSessionController(state: .recording, activeNoteID: live)
+        let model = MeetingWindowModel(session: session, repository: repository)
+
+        await model.open(noteID: UUID())
+        #expect(model.page == .unavailable)
+        #expect(model.showsReturnToLive)
+        await model.open(noteID: live)
+        #expect(model.page == .session)
+
+        await model.sessionChanged(from: .finishing, to: .idle)
+        #expect(model.endedWithoutSpeech)
+    }
+
+    @Test
+    @MainActor
+    func theScratchpadNeverAdoptsAMeeting() async throws {
         let (repository, cleanupRepo) = try makeIsolatedRepository()
         defer { cleanupRepo() }
         let (defaults, cleanup) = makeIsolatedDefaults()
         defer { cleanup() }
+        let id = try await savedMeeting(repository, content: "Weekly")
+        let scratchpad = ScratchpadSession(repository: repository, userDefaults: defaults)
+        var opened: [UUID] = []
+        scratchpad.onOpenMeeting = { opened.append($0) }
 
-        let session = ScratchpadSession(repository: repository, userDefaults: defaults)
-        session.activeMeetingPostCallInfo = postCall
-        var shapedID: UUID?
-        session.onShapeMeeting = { shapedID = $0 }
-
-        session.shapeActiveMeeting()
-        if #available(macOS 26.0, *) {
-            #expect(shapedID == postCall.noteID)
-        } else {
-            #expect(shapedID == nil)
-        }
+        try await scratchpad.restore()
+        #expect(scratchpad.currentNoteID == nil)
+        #expect(try await scratchpad.openNote(id: id) == false)
+        #expect(opened == [id])
+        #expect(scratchpad.currentNoteID == nil)
+        #expect(scratchpad.text.isEmpty)
     }
 }

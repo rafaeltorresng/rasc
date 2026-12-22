@@ -98,8 +98,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     var onOpenSettings: (() -> Void)?
     var onVoiceCapture: (() -> Void)?
     var onVoiceDictate: (() -> Void)?
-    var onStartMeetingNotes: (() -> Void)?
-    var onStopMeetingNotes: (() -> Void)?
+    var onStartMeeting: (() -> Void)?
+    var onStopMeeting: (() -> Void)?
     var onVoiceCaptureShortcut: ((NSEvent) -> Bool)?
     var onDidHide: (() -> Void)?
     var onNotesMutated: (() -> Void)?
@@ -180,6 +180,12 @@ final class PanelController: NSObject, NSWindowDelegate {
                 }
             )
             .environment(\.onboardingScratchpadActions, onboardingActions)
+            .environment(\.meetingRowInfoLoader) { [repository = self.repository] ids in
+                (try? await repository.fetchMeetingRowInfo(noteIDs: ids)) ?? [:]
+            }
+            .environment(\.meetingSnippetLoader) { [repository = self.repository] ids, query in
+                (try? await repository.searchMeetingSnippets(for: ids, matching: query)) ?? [:]
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
 
@@ -1036,12 +1042,12 @@ final class PanelController: NSObject, NSWindowDelegate {
                 }
                 self?.onVoiceDictate?()
             }
-        case .startMeetingNotes:
+        case .startMeeting:
             session.closeCommandPalette()
-            onStartMeetingNotes?()
-        case .stopMeetingNotes:
+            onStartMeeting?()
+        case .stopMeeting:
             session.closeCommandPalette()
-            onStopMeetingNotes?()
+            onStopMeeting?()
         case .openHome:
             session.closeCommandPalette()
             onOpenHome?()

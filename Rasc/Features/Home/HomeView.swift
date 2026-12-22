@@ -37,6 +37,7 @@ struct HomeView: View {
     var onNoteKept: (UUID) -> Void = { _ in }
     /// Opens the note in the existing Refine preview. The suggestion is not applied.
     var onRefineNote: (UUID) -> Void = { _ in }
+    var onStartMeeting: () -> Void = {}
     let onNoteUnkept: (UUID) -> Void
     let onExportThought: (UUID) -> Void
     /// Batch export of an explicit selection.
@@ -89,6 +90,10 @@ struct HomeView: View {
                             .monospacedDigit()
                             .foregroundStyle(palette.metadataText(for: colorScheme))
                             .lineLimit(1)
+                    }
+                    if session.browseView == .meetings, !session.showsEmptyHome {
+                        Button(MeetingCopy.startCommand, action: onStartMeeting)
+                            .buttonStyle(MeetingButtonStyle(isOn: true))
                     }
                 }
                 .padding(.bottom, 10)
@@ -222,7 +227,7 @@ struct HomeView: View {
         .onChange(of: session.selectedNoteID) { _, selectedID in
             guard let selectedID,
                   let note = session.displayedNotes.first(where: { $0.id == selectedID }) else { return }
-            RascAccessibility.announce(note.displayTitle)
+            RascAccessibility.announce(HomeMeetingPresentation.title(for: note))
         }
         .onChange(of: session.actionErrorMessage) { _, message in
             if let message { RascAccessibility.announce(message) }
@@ -325,7 +330,7 @@ struct HomeView: View {
 
             ThoughtSearchField(
                 text: $session.searchQuery,
-                prompt: session.browseView == .thoughts ? "Search thoughts…" : "Search dictation history…",
+                prompt: session.browseView.searchPrompt,
                 isFocused: $searchIsFocused
             )
                 .onSubmit {
@@ -405,6 +410,9 @@ struct HomeView: View {
         }
         let total = session.noteCount
         guard total > 0 else { return nil }
+        if session.browseView == .meetings {
+            return total == 1 ? "1 meeting" : "\(total) meetings"
+        }
         if session.browseView == .dictationHistory {
             return total == 1 ? "1 dictation" : "\(total) dictations"
         }
@@ -456,6 +464,7 @@ struct HomeView: View {
     private var returnSection: some View {
         HomeReturnSection(
             notes: session.returnNotes,
+            meetingInfo: session.meetingInfo,
             timestamp: { session.formattedReturnTimestamp(for: $0) },
             onKeep: { keepNote($0) },
             onRefine: { onRefineNote($0) },
@@ -472,7 +481,7 @@ struct HomeView: View {
         if let loadErrorMessage = session.loadErrorMessage {
             quietStateLabel(loadErrorMessage)
         } else if session.showsNoSearchResults {
-            quietStateLabel(session.browseView == .thoughts ? "No thoughts found." : "No dictations found.")
+            quietStateLabel(session.browseView.noMatches)
         } else if session.isSearching {
             searchResultsList
         } else {
@@ -511,6 +520,23 @@ struct HomeView: View {
                     HomeNewScratchButton(style: .prominent, action: onNewScratch)
                         .keyboardShortcut(.defaultAction)
                         .padding(.top, 4)
+                } else if session.browseView == .meetings {
+                    RascDrawnVignette(kind: .voiceWaves)
+                        .padding(.bottom, 2)
+
+                    VStack(spacing: 6) {
+                        Text("No meetings yet.")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(.primary.opacity(0.92))
+                        Text("Rasc writes down what you and the others say, on this Mac.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.homeSupportingText(for: colorScheme))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Button(MeetingCopy.startCommand, action: onStartMeeting)
+                        .buttonStyle(MeetingButtonStyle(isProminent: true, height: 32))
+                        .padding(.top, 4)
                 } else {
                     RascDrawnVignette(kind: .voiceWaves)
                         .padding(.bottom, 2)
@@ -545,9 +571,7 @@ struct HomeView: View {
         .padding(.bottom, HomeLayout.actionZoneTopPadding)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
-            session.browseView == .thoughts
-                ? "Nothing here yet. Your thoughts appear here as you write."
-                : "No dictations yet. Local copies of your Dictate transcripts appear here when history saving is enabled in Settings."
+            session.browseView.emptyLabel
         )
     }
 
@@ -621,6 +645,8 @@ struct HomeView: View {
                 let keyboardFocused = session.selectedNoteID == note.id
                 HomeNoteCardView(
                     note: note,
+                    meetingInfo: session.meetingInfo[note.id],
+                    transcriptSnippet: session.transcriptSnippets[note.id],
                     isSelected: showSelectionIndicators ? multiSelected : keyboardFocused,
                     isKeyboardFocused: keyboardFocused,
                     isSelectionMode: session.isSelectionMode,
@@ -656,6 +682,8 @@ struct HomeView: View {
                 let keyboardFocused = session.selectedNoteID == note.id
                 HomeNoteRowView(
                     note: note,
+                    meetingInfo: session.meetingInfo[note.id],
+                    transcriptSnippet: session.transcriptSnippets[note.id],
                     isSelected: showSelectionIndicators ? multiSelected : keyboardFocused,
                     isKeyboardFocused: keyboardFocused,
                     isSelectionMode: session.isSelectionMode,
@@ -903,6 +931,8 @@ struct ThoughtSearchField: View {
 
 private struct HomeNoteRowView: View {
     let note: Note
+    var meetingInfo: MeetingRowInfo?
+    var transcriptSnippet: String?
     let isSelected: Bool
     var isKeyboardFocused: Bool = false
     var isSelectionMode: Bool = false
@@ -935,11 +965,13 @@ private struct HomeNoteRowView: View {
     }
 
     private var rowExcerpt: String? {
-        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty {
-            return note.displayHomeExcerpt
-        }
-        return note.retrievalSnippet(matching: searchQuery)
+        let isBrowsing = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if !isBrowsing, let transcriptSnippet { return transcriptSnippet }
+        return HomeMeetingPresentation.excerpt(
+            for: note,
+            info: meetingInfo,
+            otherwise: isBrowsing ? note.displayHomeExcerpt : note.retrievalSnippet(matching: searchQuery)
+        )
     }
 
     private var matchMark: Color {
@@ -1010,7 +1042,7 @@ private struct HomeNoteRowView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2.5) {
-                    Text(RascSearchMatch.highlighted(note.displayTitle, query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
+                    Text(RascSearchMatch.highlighted(HomeMeetingPresentation.title(for: note), query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
                         .font(.system(size: noteTextSize.points(13.5), weight: .semibold))
                         .foregroundStyle(palette.noteText(for: colorScheme, fallback: .primary.opacity(0.92)))
                         .lineLimit(1)
@@ -1057,6 +1089,13 @@ private struct HomeNoteRowView: View {
                         .accessibilityLabel("Dictated")
                 }
 
+                if let metadata = HomeMeetingPresentation.metadata(for: meetingInfo) {
+                    Text(metadata)
+                        .font(.system(size: 11, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.metadataText(for: colorScheme))
+                        .lineLimit(1)
+                }
                 Text(timestamp)
                     .font(.system(size: 11, weight: .medium))
                     .monospacedDigit()
@@ -1096,13 +1135,15 @@ private struct HomeNoteRowView: View {
     private var noteActionsMenuContent: some View {
         if note.isKept {
             Button("Unkeep", action: onUnkeep)
-        } else if note.hasMeaningfulContent || note.hasImages {
+        } else if HomeMeetingPresentation.canKeep(note, info: meetingInfo) {
             Button("Keep", action: onKeep)
         }
         Button("Copy content", action: onCopy)
         Button("Export Thought…", action: onExport)
-        Button("Duplicate", action: onDuplicate)
-            .disabled(!note.hasMeaningfulContent)
+        if note.origin != .meeting {
+            Button("Duplicate", action: onDuplicate)
+                .disabled(!note.hasMeaningfulContent)
+        }
         Button("Discard Note", role: .destructive, action: onDiscard)
     }
 
@@ -1116,7 +1157,7 @@ private struct HomeNoteRowView: View {
     }
 
     private var accessibilityLabel: String {
-        var components = [note.displayTitle]
+        var components = [HomeMeetingPresentation.title(for: note)]
         if note.isKept {
             components.append("Kept")
         }
@@ -1125,6 +1166,9 @@ private struct HomeNoteRowView: View {
         }
         if let excerpt = rowExcerpt {
             components.append(excerpt)
+        }
+        if let metadata = HomeMeetingPresentation.metadata(for: meetingInfo) {
+            components.append(metadata)
         }
         components.append(timestamp)
         return components.joined(separator: ", ")
@@ -1305,6 +1349,48 @@ private struct HomeNewScratchButton: View {
 
 /// Discrete Home navigation between intentionally captured Thoughts and automatic Dictation History.
 /// Neutral capsule matching HomeViewModeToggle; copper stays reserved for Keep and Kept.
+private extension HomeSession.BrowseView {
+    var shortcut: KeyEquivalent {
+        switch self {
+        case .thoughts: "1"
+        case .dictationHistory: "2"
+        case .meetings: "3"
+        }
+    }
+
+    var hint: String {
+        switch self {
+        case .thoughts: "Show intentionally captured thoughts"
+        case .dictationHistory: "Show automatic dictation history"
+        case .meetings: "Show meeting transcripts"
+        }
+    }
+
+    var searchPrompt: String {
+        switch self {
+        case .thoughts: "Search thoughts…"
+        case .dictationHistory: "Search dictation history…"
+        case .meetings: "Search meetings…"
+        }
+    }
+
+    var noMatches: String {
+        switch self {
+        case .thoughts: "No thoughts found."
+        case .dictationHistory: "No dictations found."
+        case .meetings: "No meetings found."
+        }
+    }
+
+    var emptyLabel: String {
+        switch self {
+        case .thoughts: "Nothing here yet. Your thoughts appear here as you write."
+        case .dictationHistory: "No dictations yet. Local copies of your Dictate transcripts appear here when history saving is enabled in Settings."
+        case .meetings: "No meetings yet. Rasc writes down what you and the others say, on this Mac."
+        }
+    }
+}
+
 private struct HomeBrowseScopeToggle: View {
     @Binding var selection: HomeSession.BrowseView
 
@@ -1314,7 +1400,7 @@ private struct HomeBrowseScopeToggle: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(HomeSession.BrowseView.allCases) { option in
+            ForEach(HomeSession.BrowseView.available()) { option in
                 let isSelected = selection == option
                 Button {
                     selection = option
@@ -1344,13 +1430,9 @@ private struct HomeBrowseScopeToggle: View {
                         .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .keyboardShortcut(option == .thoughts ? "1" : "2", modifiers: .command)
+                .keyboardShortcut(option.shortcut, modifiers: .command)
                 .accessibilityLabel(option.title)
-                .accessibilityHint(
-                    option == .thoughts
-                        ? "Show intentionally captured thoughts"
-                        : "Show automatic dictation history"
-                )
+                .accessibilityHint(option.hint)
                 .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
             }
         }
@@ -1430,6 +1512,8 @@ private struct HomeViewModeToggle: View {
 /// row, rendered as a stable solid surface that shows a multi-line excerpt.
 private struct HomeNoteCardView: View {
     let note: Note
+    var meetingInfo: MeetingRowInfo?
+    var transcriptSnippet: String?
     let isSelected: Bool
     var isKeyboardFocused: Bool = false
     var isSelectionMode: Bool = false
@@ -1463,11 +1547,13 @@ private struct HomeNoteCardView: View {
     }
 
     private var cardExcerpt: String? {
-        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty {
-            return note.displayHomeExcerpt
-        }
-        return note.retrievalSnippet(matching: searchQuery)
+        let isBrowsing = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if !isBrowsing, let transcriptSnippet { return transcriptSnippet }
+        return HomeMeetingPresentation.excerpt(
+            for: note,
+            info: meetingInfo,
+            otherwise: isBrowsing ? note.displayHomeExcerpt : note.retrievalSnippet(matching: searchQuery)
+        )
     }
 
     private var showsTrailingActions: Bool {
@@ -1557,7 +1643,7 @@ private struct HomeNoteCardView: View {
                         .accessibilityHidden(true)
                 }
 
-                Text(RascSearchMatch.highlighted(note.displayTitle, query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
+                Text(RascSearchMatch.highlighted(HomeMeetingPresentation.title(for: note), query: searchQuery, mark: matchMark, tokenStartOnly: true, underline: palette.preset == .custom))
                     .font(.system(size: noteTextSize.points(HomeLayout.cardTitleFontSize), weight: .semibold))
                     .foregroundStyle(palette.noteText(for: colorScheme, fallback: .primary.opacity(0.92)))
                     .lineLimit(2)
@@ -1578,6 +1664,13 @@ private struct HomeNoteCardView: View {
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundStyle(palette.metadataText(for: colorScheme))
                             .accessibilityLabel("Dictated")
+                    }
+                    if let metadata = HomeMeetingPresentation.metadata(for: meetingInfo) {
+                        Text(metadata)
+                            .font(.system(size: 11, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.metadataText(for: colorScheme))
+                            .lineLimit(1)
                     }
                     Text(timestamp)
                         .font(.system(size: 11, weight: .medium))
@@ -1649,13 +1742,15 @@ private struct HomeNoteCardView: View {
     private var noteActionsMenuContent: some View {
         if note.isKept {
             Button("Unkeep", action: onUnkeep)
-        } else if note.hasMeaningfulContent || note.hasImages {
+        } else if HomeMeetingPresentation.canKeep(note, info: meetingInfo) {
             Button("Keep", action: onKeep)
         }
         Button("Copy content", action: onCopy)
         Button("Export Thought…", action: onExport)
-        Button("Duplicate", action: onDuplicate)
-            .disabled(!note.hasMeaningfulContent)
+        if note.origin != .meeting {
+            Button("Duplicate", action: onDuplicate)
+                .disabled(!note.hasMeaningfulContent)
+        }
         Button("Discard Note", role: .destructive, action: onDiscard)
     }
 
@@ -1669,7 +1764,7 @@ private struct HomeNoteCardView: View {
     }
 
     private var accessibilityLabel: String {
-        var components = [note.displayTitle]
+        var components = [HomeMeetingPresentation.title(for: note)]
         if note.isKept {
             components.append("Kept")
         }
@@ -1678,6 +1773,9 @@ private struct HomeNoteCardView: View {
         }
         if let excerpt = cardExcerpt {
             components.append(excerpt)
+        }
+        if let metadata = HomeMeetingPresentation.metadata(for: meetingInfo) {
+            components.append(metadata)
         }
         components.append(timestamp)
         return components.joined(separator: ", ")
