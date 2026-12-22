@@ -44,4 +44,4 @@ macOS asks for Microphone and System Audio Recording the first time. Tell the ot
   - Binary deltas: `Rasc43-42.delta` (3,013,994 B), `Rasc43-41.delta` (3,253,122 B), `Rasc43-40.delta` (3,463,838 B), `Rasc43-39.delta` (3,467,026 B), `Rasc43-38.delta` (5,943,526 B), `Rasc43-37.delta` (5,952,374 B)
 
   Verify with `shasum -a 256 -c Rasc-0.3.0.dmg.sha256`.
-- **Verification (this build):** `Scripts/test-domain.py`: 998 tests in 76 suites and `AppReliabilityScaleTests` passed; notarization accepted for the app and the DMG; `verify-release.sh` passed for both; appcast signatures verified and a tampered payload rejected; every delta rebuilds the 0.3.0 app byte for byte.
+- **Verification (this build):** `xcodebuild test`: 1,038 tests in 82 suites passed in CI; `Scripts/test-domain.py`: 998 tests in 76 suites and `AppReliabilityScaleTests` passed; notarization accepted for the app and the DMG; `verify-release.sh` passed for both; appcast signatures verified and a tampered payload rejected; every delta rebuilds the 0.3.0 app byte for byte.
