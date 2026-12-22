@@ -136,6 +136,55 @@ struct VoiceGlossaryTests {
         #expect(elapsed < .seconds(5),"Correcting \(transcript.split(separator: " ").count) words took \(elapsed)")
     }
 
+    @Test func aSoundsLikeThatIsARealWordApplies() {
+        let claude = [Self.word("Claude", alias: "cloud")]
+        let dictionary: (String) -> Bool = { ["ask", "cloud", "clouds", "to", "review", "claude"].contains($0) }
+        let glossary = VoiceGlossary(words: claude)
+        #expect(glossary.correct("Ask cloud to review.", isDictionaryWord: dictionary) == "Ask Claude to review.")
+        #expect(glossary.correct("Cloud, review.", isDictionaryWord: dictionary) == "Claude, review.")
+        // Only the word typed: not a near one, and the term's own casing guard stays.
+        #expect(glossary.correct("Ask clouds.", isDictionaryWord: dictionary) == "Ask clouds.")
+        let merge = VoiceGlossary(words: [Self.word("merge", alias: "murge")])
+        #expect(merge.correct("Merge it.") { ["merge", "it"].contains($0) } == "Merge it.")
+    }
+
+    @Test func possessivesOfMisheardTermsAreCorrected() async {
+        let words = [Self.word("Kleiton"), Self.word("Pydantic")]
+        let check: @MainActor (String) -> String = { text in
+            VoiceGlossary(words: words).correct(text, isDictionaryWord: VoiceGlossary.dictionaryLookup(for: text))
+        }
+        #expect(await check("Cleiton's branch is broken.") == "Kleiton's branch is broken.")
+        #expect(await check("Read Pyndanic’s docs.") == "Read Pydantic’s docs.")
+        // An ordinary word stays ordinary with or without its ending.
+        let isDictionary = await VoiceGlossary.dictionaryLookup(for: "The team's plan.")
+        #expect(isDictionary("team"))
+    }
+
+    @Test(arguments: [
+        ("Os datadogs da vida.", "Os Datadogs da vida."),
+        ("Two data dogs.", "Two Datadogs."),
+        ("Write the Docker files.", "Write the Dockerfiles."),
+        ("Check the data dog dashboard.", "Check the Datadog dashboard."),
+        // A dictionary word keeps its own spelling.
+        ("We need bears.", "We need bears."),
+    ])
+    func pluralsKeepTheirEnding(input: String, expected: String) {
+        let glossary = VoiceGlossary(words: Self.words)
+        #expect(glossary.correct(input) { Self.dictionary.union(["bears"]).contains($0) } == expected)
+    }
+
+    @Test func namesThatDifferByAFinalVowelStayApart() {
+        for (heard, saved) in [
+            ("Rafaela", "Rafael"), ("Daniela", "Daniel"), ("Fernanda", "Fernando"),
+            ("Gabriela", "Gabriel"), ("Adriana", "Adriano"), ("Andre", "Andrea"), ("Luciano", "Luciana"),
+        ] {
+            let text = "Hoje a \(heard) falou."
+            #expect(corrected(text, words: [Self.word(saved)]) == text)
+        }
+        #expect(corrected("Hoje o Cleiton falou.", words: [Self.word("Kleiton")]) == "Hoje o Kleiton falou.")
+        #expect(corrected("Hoje a Rafaela falou.", words: [Self.word("Rafael", alias: "Rafaela")]) == "Hoje a Rafael falou.")
+    }
+
     // MARK: - Entries
 
     @Test func entriesAreTrimmedValidatedAndLimited() throws {

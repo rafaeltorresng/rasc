@@ -37,6 +37,35 @@ struct DictateTextFitTests {
         #expect(Self.fit("GitHub caiu.", "Hoje o ") == "GitHub caiu.")
     }
 
+    @Test func keepsAProperNameAfterAnArticle() {
+        let fit = { (text: String, field: String) in
+            VoiceTextInsertion.textFittedToInsertionPoint(
+                text, in: field, location: field.utf16.count, length: 0, isOrdinaryWord: { _ in true }
+            )
+        }
+        #expect(fit("Santos ligou.", "Ontem a ") == "Santos ligou.")
+        #expect(fit("Vitória ligou.", "Falei com o que a ") == "Vitória ligou.")
+        #expect(fit("Costa agora.", "Moro em ") == "Costa agora.")
+        #expect(fit("Hope agreed.", "In the ") == "Hope agreed.")
+        #expect(fit("March we ship.", "Ship it before ") == "March we ship.")
+        #expect(fit("English only.", "I think ") == "English only.")
+        // Closed-class words are never names, and other words are lowered elsewhere as before.
+        #expect(fit("We ship.", "Then in ") == "we ship.")
+        #expect(fit("Deploy feito.", "Eu quero ") == "deploy feito.")
+    }
+
+    @Test func aSearchFieldTakesNoClosingPeriod() {
+        let fit = { (text: String) in
+            VoiceTextInsertion.textFittedToInsertionPoint(
+                text, in: "", location: 0, length: 0, isSearchField: true, isOrdinaryWord: { _ in false }
+            )
+        }
+        #expect(fit("Notas da reunião.") == "Notas da reunião")
+        #expect(fit("Why not?") == "Why not?")
+        #expect(fit("Espera...") == "Espera...")
+        #expect(Self.fit("Notas.", "") == "Notas.")
+    }
+
     @Test func beforeMoreTextDropsTheClosingPeriod() {
         let field = "Eu acho que agora."
         #expect(Self.fit("Devemos fazer.", field, cursor: field.index(field.startIndex, offsetBy: 12)) == "devemos fazer ")
@@ -56,12 +85,32 @@ struct DictateTextFitTests {
     }
 
     @Test(arguments: [
+        ("Mm, I think so.", "I think so."),
+        ("Mmm, não sei.", "Não sei."),
+        ("Ahm, vamos lá.", "Vamos lá."),
+        ("Ãhn, qual era a pergunta?", "Qual era a pergunta?"),
+        ("Eee, deixa pra lá.", "Deixa pra lá."),
+        ("Uh uh, never.", "Uh uh, never."),
+        ("Uh, uh, I think so.", "I think so."),
+        ("Use 5 mm, depois corte.", "Use 5 mm, depois corte."),
+        ("The EEE program.", "The EEE program."),
+        ("Er sagt nein.", "Er sagt nein."),
+    ])
+    func dropsHesitationsButNotWords(input: String, expected: String) {
+        #expect(VoiceTranscriptSanitizer.clean(input) == expected)
+    }
+
+    @Test(arguments: [
         ("O o problema é aqui.", "O problema é aqui."),
         ("The the bug is here.", "The bug is here."),
         ("Eu eu acho que sim.", "Eu acho que sim."),
         ("Faz o o o deploy.", "Faz o deploy."),
         ("Abre um um PR.", "Abre um PR."),
         ("Usa el el servidor.", "Usa el servidor."),
+        ("We we should go.", "We should go."),
+        ("Com com certeza.", "Com certeza."),
+        ("Mas mas e o prazo?", "Mas e o prazo?"),
+        ("It's it's broken.", "It's broken."),
     ])
     func dropsStutters(input: String, expected: String) {
         #expect(VoiceTranscriptSanitizer.clean(input) == expected)
@@ -77,6 +126,8 @@ struct DictateTextFitTests {
         "O, o problema.",
         "Vamos vamos lá.",
         "o_o",
+        "Go to rasc.com com certeza.",
+        "Más mas no.",
         "Bora bora.",
     ])
     func keepsDeliberateRepeats(input: String) {

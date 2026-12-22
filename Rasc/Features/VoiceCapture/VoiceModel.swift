@@ -891,11 +891,53 @@ enum VoiceRecordingTranscription {
         // can discard or interleave independently decoded subword tokens at joins.
         var components: [String] = []
         for range in windows(in: samples) {
-            let text = try await window(range, in: samples, decode: decode)
-            if !text.isEmpty { components.append(text) }
+            var text = try await window(range, in: samples, decode: decode)
+            try await repairJoin(&components, &text, at: range.lowerBound, in: samples, decode: decode)
+            components.append(text)
         }
-        return components.joined(separator: " ")
+        return joined(components)
     }
+
+    static func joined(_ windows: [String]) -> String {
+        windows.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// Each window is read on its own, so the model can close one with a period, or open the next with
+    /// a capital, in the middle of a sentence. A lowercase next word proves the period false. Otherwise
+    /// the audio around the cut is read once more, and only a reading that runs the same two words
+    /// together changes the join. Words are never changed, only that period and that capital.
+    static func repairJoin(
+        _ earlier: inout [String], _ text: inout String, at cut: Int, in samples: [Float], decode: Decode
+    ) async throws {
+        guard var before = earlier.last, let last = before.split(separator: " ").last,
+              let first = text.split(separator: " ").first, let initial = first.first
+        else { return }
+        let closed = before.hasSuffix(".") && !before.hasSuffix("..")
+        if closed, initial.isLowercase {
+            before.removeLast()
+        } else {
+            guard initial.isUppercase, closed || before.last?.isLetter == true else { return }
+            try Task.checkCancellation()
+            let around = max(0, cut - joinContext)..<min(samples.count, cut + joinContext)
+            guard let reading = try? await decode(Array(samples[around])).text else { return }
+            let words = reading.split(separator: " ")
+            let keys = words.map { VoiceGlossary.letters(String($0)) }
+            let pair = [String(last), String(first)].map(VoiceGlossary.letters)
+            let found = words.indices.dropLast().filter { keys[$0] == pair[0] && keys[$0 + 1] == pair[1] }
+            guard !pair.contains(""), found.count == 1, let index = found.first,
+                  words[index].last.map({ !".!?…".contains($0) }) == true
+            else { return }
+            if closed { before.removeLast() }
+            // The capital goes only when this reading writes the same word without it.
+            if words[index + 1].first?.isLowercase == true {
+                text = initial.lowercased() + text.drop(while: \.isWhitespace).dropFirst()
+            }
+        }
+        earlier[earlier.count - 1] = before
+    }
+
+    /// Audio read on each side of a cut; both sides together stay within one model window.
+    private static let joinContext = sampleRate * 7
 
     /// Transcribes one utterance of a conversation in the same model window as the ones before it, the
     /// way Dictate hears a whole recording. A few words on their own are misheard, and even taken for
@@ -1162,7 +1204,9 @@ struct VoiceIncrementalTranscription {
         samples.append(contentsOf: chunk)
         while samples.count >= start + Self.maximum - Self.frame + Self.sampleRate {
             let cut = VoiceRecordingTranscription.nextCut(in: samples, from: start)
-            frozen.append(try await VoiceRecordingTranscription.window(start..<cut, in: samples, decode: decode))
+            var text = try await VoiceRecordingTranscription.window(start..<cut, in: samples, decode: decode)
+            try await VoiceRecordingTranscription.repairJoin(&frozen, &text, at: start, in: samples, decode: decode)
+            frozen.append(text)
             start = cut
         }
     }
@@ -1184,16 +1228,18 @@ struct VoiceIncrementalTranscription {
         samples = final
         // Nothing frozen: the batch path itself, with its short-clip blank retry.
         guard !frozen.isEmpty else { return try await VoiceRecordingTranscription.transcribe(samples, decode: decode) }
-        var components = frozen.filter { !$0.isEmpty }
+        var components = frozen
         while samples.count - start > Self.maximum {
             let cut = VoiceRecordingTranscription.nextCut(in: samples, from: start)
-            let text = try await VoiceRecordingTranscription.window(start..<cut, in: samples, decode: decode)
-            if !text.isEmpty { components.append(text) }
+            var text = try await VoiceRecordingTranscription.window(start..<cut, in: samples, decode: decode)
+            try await VoiceRecordingTranscription.repairJoin(&components, &text, at: start, in: samples, decode: decode)
+            components.append(text)
             start = cut
         }
-        let text = try await VoiceRecordingTranscription.window(start..<samples.count, in: samples, decode: decode)
-        if !text.isEmpty { components.append(text) }
-        return components.joined(separator: " ")
+        var text = try await VoiceRecordingTranscription.window(start..<samples.count, in: samples, decode: decode)
+        try await VoiceRecordingTranscription.repairJoin(&components, &text, at: start, in: samples, decode: decode)
+        components.append(text)
+        return VoiceRecordingTranscription.joined(components)
     }
 
     static func isPrefix(_ prefix: [Float], of whole: [Float]) -> Bool {
@@ -1252,7 +1298,7 @@ enum VoiceTranscriptSanitizer {
     /// keeps one copy. Only words that are never doubled on purpose; punctuation between the
     /// two ("o, o") keeps both. "que que", "no no", "la la", "is is" and "that that" stay.
     private static let stutterPattern = try! NSRegularExpression(
-        pattern: #"(?<![\p{L}\p{N}'’_-])(o|a|os|as|um|uma|de|do|da|dos|das|em|e|eu|the|an|to|of|and|i|el|los|las|un|una|del|en|y|yo)(?:[ \t]+\1)+(?![\p{L}\p{N}'’_-])"#,
+        pattern: #"(?<![\p{L}\p{N}'’_.-])(o|a|os|as|um|uma|de|do|da|dos|das|em|e|eu|the|an|to|of|and|i|el|los|las|un|una|del|en|y|yo|we|com|mas|it['’]s)(?:[ \t]+\1)+(?![\p{L}\p{N}'’_-])"#,
         options: [.caseInsensitive]
     )
 
@@ -1269,7 +1315,9 @@ enum VoiceTranscriptSanitizer {
     /// Also real words or questions ("um carro", "um zu", "I hum", "eh?", "hã?").
     /// Removed only when set off as an interjection: after a sentence start or
     /// punctuation, and followed by a comma or an ellipsis.
-    private static let interjections: Set<String> = ["um", "hm", "eh", "hã", "ahn", "hum"]
+    private static let interjections: Set<String> = ["um", "hm", "eh", "hã", "ahn", "hum", "ahm", "ãhn"]
+    /// Drawn-out spellings of the same, removed only when set off like the ones above.
+    private static let drawnOutInterjectionPattern = #"^(?:mm+|e{3,})$"#
     private static let quotes = "\"'“”‘’«»`"
 
     /// Removes standalone hesitation fillers with the pause marks the recognizer
@@ -1313,8 +1361,13 @@ enum VoiceTranscriptSanitizer {
             let nextWord = index + 1 < words.count ? words[index + 1].lowercased() : ""
             let quoted = before.last.map { quotes.contains($0) } == true || after.first.map { quotes.contains($0) } == true
             let isHesitation = key.range(of: hesitationPattern, options: .regularExpression) != nil
-                || (interjections.contains(key) && setOff && !(key == "um" && ["dois", "duas"].contains(nextWord)))
-            guard isHesitation, !quoted else {
+                || ((interjections.contains(key) || key.range(of: drawnOutInterjectionPattern, options: .regularExpression) != nil)
+                    && setOff && !(key == "um" && ["dois", "duas"].contains(nextWord)))
+            // "Uh uh" is a spoken no.
+            let previousWord = index > 0 ? words[index - 1].lowercased() : ""
+            let saysNo = key == "uh" && ((nextWord == "uh" && after.allSatisfy(\.isWhitespace))
+                || (previousWord == "uh" && before.allSatisfy(\.isWhitespace)))
+            guard isHesitation, !quoted, !saysNo else {
                 index += 1
                 continue
             }
@@ -1369,8 +1422,11 @@ enum VoiceTranscriptSanitizer {
                     while let last = result.last, last.isWhitespace { result.removeLast() }
                     break
                 }
-                let letter = characters[next]
-                if letter.isLetter {
+                // A number or a quote resumes the sentence too, when the pause is attached to a word.
+                let resumes = index > 0 && characters[index - 1].isLetter
+                    && characters[next - 1].isWhitespace
+                    && (characters[next].isNumber || "\"“«".contains(characters[next]))
+                if characters[next].isLetter || resumes {
                     while let last = result.last, last.isWhitespace { result.removeLast() }
                     if !result.isEmpty { result.append(" ") }
                     index = next

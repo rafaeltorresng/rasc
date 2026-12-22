@@ -187,4 +187,14 @@ struct VoiceTranscriptPauseTests {
         #expect(tail.hasPrefix("…"))
         #expect(tail.hasSuffix("vamos continuar"))
     }
+
+    @Test(arguments: [
+        ("Custa... 50 reais.", "Custa 50 reais."),
+        ("Temos... \"três\" opções.", "Temos \"três\" opções."),
+        ("Espera 1... 2... 3.", "Espera 1... 2... 3."),
+        ("See v...2 now.", "See v...2 now."),
+    ])
+    func dropsAPauseBeforeANumberOrAQuote(input: String, expected: String) {
+        #expect(VoiceTranscriptSanitizer.clean(input) == expected)
+    }
 }
