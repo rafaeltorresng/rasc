@@ -290,14 +290,14 @@ struct MeetingAudioCaptureTests {
         #expect(primed == nil)
 
         // Window 1 at 24 kHz: disagrees with 48 kHz, must NOT switch yet.
-        let first = feedRateWindow(monitor: &monitor, hostTimeNs: &t, actualRate: 24_000, durationSeconds: 2.1)
+        let first = feedRateWindow(monitor: &monitor, hostTimeNs: &t, actualRate: 24_000, durationSeconds: 1.05)
         #expect(first.isEmpty)
         #expect(monitor.activeSampleRate == 48_000)
         #expect(monitor.lastMeasuredSampleRate == 24_000)
         #expect(monitor.rateChangeCount == 0)
 
         // Window 2 at 24 kHz: second consecutive agreeing window -> MUST switch to 24 kHz.
-        let second = feedRateWindow(monitor: &monitor, hostTimeNs: &t, actualRate: 24_000, durationSeconds: 2.1)
+        let second = feedRateWindow(monitor: &monitor, hostTimeNs: &t, actualRate: 24_000, durationSeconds: 1.05)
         #expect(second == [.init(from: 48_000, to: 24_000)])
         #expect(monitor.activeSampleRate == 24_000)
         #expect(monitor.rateChangeCount == 1)
@@ -338,9 +338,9 @@ struct MeetingAudioCaptureTests {
         #expect(primed == nil)
 
         // One spurious 24 kHz window followed by recovery to 48 kHz.
-        let jitter = feedRateWindow(monitor: &monitor, hostTimeNs: &t, actualRate: 24_000, durationSeconds: 2.1)
-        let recovery = feedRateWindow(monitor: &monitor, hostTimeNs: &t, actualRate: 48_000, durationSeconds: 2.1)
-        let steady = feedRateWindow(monitor: &monitor, hostTimeNs: &t, actualRate: 48_000, durationSeconds: 2.1)
+        let jitter = feedRateWindow(monitor: &monitor, hostTimeNs: &t, actualRate: 24_000, durationSeconds: 1.05)
+        let recovery = feedRateWindow(monitor: &monitor, hostTimeNs: &t, actualRate: 48_000, durationSeconds: 1.05)
+        let steady = feedRateWindow(monitor: &monitor, hostTimeNs: &t, actualRate: 48_000, durationSeconds: 1.05)
 
         #expect(jitter.isEmpty)
         #expect(recovery.isEmpty)
@@ -417,6 +417,12 @@ struct MeetingAudioCaptureTests {
         source.pushRawForTesting(second)
         source.drainToOutputRing()
         #expect((output.pop()?.samples.count ?? 0) > 8_000)
+    }
+
+    @Test
+    func aFailedDeviceRestartIsTriedAgainSoonAndThenNowAndAgain() {
+        let waits = (1...8).map { MeetingAudioCapture.restartRetryMs(afterFailures: $0) }
+        #expect(waits == [250, 500, 1_000, 2_000, 4_000, 8_000, 8_000, 8_000])
     }
 
     @Test

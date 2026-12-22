@@ -155,6 +155,7 @@ final class MeetingWindowModel {
         do {
             try await repository.update(id: saved.noteID, content: title)
             titleError = false
+            if case let .saved(current) = page, current.noteID == saved.noteID, titleDraft == draft { titleDraft = title }
             if case let .saved(current) = page, current.noteID == saved.noteID,
                let note = try await repository.fetch(id: saved.noteID) {
                 let record = try await repository.fetchMeeting(noteID: saved.noteID)

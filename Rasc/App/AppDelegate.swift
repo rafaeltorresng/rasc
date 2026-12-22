@@ -656,6 +656,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             }
         }
         meetingSession = session
+        VoiceCapture.shared.isMeetingActive = { [weak session] in session?.state.isActive == true }
+        let launchedAt = Date()
+        Task { [weak self] in
+            try? await panel.repository.finishInterruptedMeetings(startedBefore: launchedAt)
+            self?.bootstrap.reloadHomeIfVisible()
+        }
         let model = MeetingWindowModel(session: session, repository: panel.repository)
         model.onChanged = { [weak self] in self?.bootstrap.reloadHomeIfVisible() }
         model.onExport = { [weak self, weak panel] id in

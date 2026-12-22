@@ -3,6 +3,7 @@ import os
 import Testing
 @testable import Rasc
 @testable import RascCore
+import SQLite3
 
 // MARK: - Deterministic Test Doubles
 
@@ -414,7 +415,7 @@ struct MeetingSessionIntegrationTests {
         _ repository: NoteRepository,
         _ defaults: UserDefaults,
         capture: FakeMeetingAudioCapture,
-        decoder: FakeMeetingDecoder = FakeMeetingDecoder(),
+        decoder: any MeetingTranscriptDecoding = FakeMeetingDecoder(),
         drainInterval: Duration = .milliseconds(20),
         tickInterval: Duration = .seconds(60)
     ) -> MeetingSession {
@@ -452,14 +453,106 @@ struct MeetingSessionIntegrationTests {
         }
         var clock = MeetingTrackClock()
         clock.start(with: [chunk(.you, at: 0)])
-        #expect(clock.missingSamples(before: chunk(.you, at: 0)) == 0)
+        #expect(clock.correction(for: chunk(.you, at: 0)) == 0)
         // The tap opened 400 ms after the microphone.
-        #expect(abs(clock.missingSamples(before: chunk(.others, at: 0.4)) - 6_400) <= 1)
-        #expect(clock.missingSamples(before: chunk(.others, at: 1.41)) == 0)
+        #expect(abs(clock.correction(for: chunk(.others, at: 0.4)) - 6_400) <= 1)
+        #expect(clock.correction(for: chunk(.others, at: 1.41)) == 0)
         // A headset was connected: the microphone was away from 1 s to 2.5 s.
-        #expect(abs(clock.missingSamples(before: chunk(.you, at: 2.5)) - 24_000) <= 1)
-        #expect(clock.missingSamples(before: chunk(.you, at: 3.5)) == 0)
-        #expect(clock.missingSamples(before: chunk(.you, at: 9_000)) == 0)
+        #expect(abs(clock.correction(for: chunk(.you, at: 2.5)) - 24_000) <= 1)
+        #expect(clock.correction(for: chunk(.you, at: 3.5)) == 0)
+        #expect(clock.correction(for: chunk(.you, at: 9_000)) == 0)
+    }
+
+    @Test
+    func aTrackThatRunsAheadIsBroughtBackInAPauseAndNeverLosesWords() {
+        func chunk(_ seconds: Double, _ samples: [Float]) -> MeetingAudioChunk {
+            MeetingAudioChunk(track: .others, samples: samples, startHostTimeNs: UInt64((100 + seconds) * 1e9), sampleRate: 16_000)
+        }
+        var clock = MeetingTrackClock()
+        let first = chunk(0, silenceSamples(durationMs: 100))
+        clock.start(with: [first])
+        #expect(clock.correction(for: first) == 0)
+        // Read at half the real rate for 0.3 s: 0.6 s of sound arrived in that time.
+        for i in 0..<3 {
+            #expect(clock.correction(for: chunk(0.1 + Double(i) * 0.1, toneSamples(durationMs: 200))) == 0)
+        }
+        #expect(clock.correction(for: chunk(0.4, toneSamples(durationMs: 100))) == 0)
+        // 0.3 s ahead: this pause gives back what it can, the next one the rest.
+        #expect(clock.correction(for: chunk(0.5, silenceSamples(durationMs: 200))) == -3_200)
+        #expect(abs(clock.correction(for: chunk(0.7, silenceSamples(durationMs: 200))) + 1_600) <= 1)
+        #expect(clock.correction(for: chunk(0.9, silenceSamples(durationMs: 200))) == 0)
+    }
+
+    private actor StalledDecoder: MeetingTranscriptDecoding {
+        private var isOpen = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        private(set) var calls = 0
+        func acquire() async throws {}
+        func release() async {}
+        func open() {
+            isOpen = true
+            waiting.forEach { $0.resume() }
+            waiting = []
+        }
+        func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String {
+            calls += 1
+            if !isOpen { await withCheckedContinuation { waiting.append($0) } }
+            return "Line."
+        }
+    }
+
+    @Test
+    @MainActor
+    func listeningGoesOnWhileADecodeIsStalled() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let capture = FakeMeetingAudioCapture()
+        let decoder = StalledDecoder()
+        let session = makeSession(repository, defaults, capture: capture, decoder: decoder)
+        #expect(await session.startAndWait())
+        let second: UInt64 = 1_000_000_000
+        capture.enqueue(speech(.others, hostTimeNs: 100 * second))
+        #expect(await waitUntil { await decoder.calls == 1 })
+        // The decoder is stuck; what is said meanwhile still leaves the capture buffers.
+        for i in 1...3 {
+            capture.enqueue(speech(i == 2 ? .you : .others, hostTimeNs: (100 + UInt64(i) * 3) * second))
+            #expect(await waitUntil { capture.pendingChunkCount == 0 })
+        }
+        await decoder.open()
+        let info = await session.stopAndWait()
+        #expect(info?.transcriptLines.count == 4)
+    }
+
+    @Test
+    @MainActor
+    func aLineTheDatabaseRefusesStaysOnScreenAndIsSavedLater() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "RascMeetingSessionTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "rasc.sqlite")
+        let repository = try NoteRepository(databaseURL: url)
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        func run(_ sql: String) {
+            var handle: OpaquePointer?
+            #expect(sqlite3_open(url.path, &handle) == SQLITE_OK)
+            sqlite3_busy_timeout(handle, 5_000)
+            #expect(sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK)
+            sqlite3_close(handle)
+        }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeSession(repository, defaults, capture: capture, decoder: FakeMeetingDecoder(others: ["Kept anyway."]))
+        #expect(await session.startAndWait())
+        run("CREATE TRIGGER refuse BEFORE INSERT ON meeting_segments BEGIN SELECT RAISE(ABORT, 'full'); END")
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { session.transcriptLines.count == 1 })
+        let noteID = try #require(session.activeNoteID)
+        #expect(try await repository.fetchMeetingSegments(noteID: noteID).isEmpty)
+        run("DROP TRIGGER refuse")
+        #expect(await session.stopAndWait()?.transcriptLines.map(\.text) == ["Kept anyway."])
+        #expect(try await repository.fetchMeetingSegments(noteID: noteID).map(\.text) == ["Kept anyway."])
     }
 
     @Test

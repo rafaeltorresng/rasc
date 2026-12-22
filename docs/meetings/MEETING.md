@@ -50,14 +50,31 @@ A word that lasts a quarter of a second ("sim") is kept; the click of a key is n
 Dictate hears a whole recording at once. A meeting is cut into utterances, and a few words heard alone are misread, sometimes as another language. So:
 
 - An utterance under 6 s is decoded in one model window (15 s) with the ones before it on the same track, and words are given to utterances by their time. The model always runs a full window, so this costs nothing extra.
-- That second hearing also corrects the lines before it, on screen and in the database, unless it would lose words.
+- That gives every line several readings, each next to different words. The one the others agree with most is kept, on screen and in the database, unless it would lose words: a mistake rarely repeats, the right word does.
 - The microphone is the one chosen in Settings → Voice. Echo cancellation, which reshapes the voice, only runs when sound comes out of speakers; with headphones the microphone is heard as Dictate hears it.
-- When you talk over a loud echo, your words are kept once your usual level is known.
+- When you talk over a loud echo, your words are kept once your usual level is known. When you answer right after the others, in the same breath as their echo, only the echo is cut. Answering with their own words ("Tudo bem?", "Tudo bem") is not an echo when the voice is plainly yours.
 - Both tracks share one timeline (`MeetingTrackClock`), so a source that starts late or is switched does not put lines out of order.
 
-Word error on ten simulated conversations (FLEURS clips cut into phrases with pauses, 3,156 words, four of them from clips not used for tuning):
+Nothing said may be lost on the way:
 
-| | Dictate | Meeting before | Meeting now |
+- Listening never waits for decoding, so a slow model load or a long Dictate does not drop sound.
+- A decode that fails is tried again; a line the database refuses stays on screen and is saved with the next one.
+- A microphone or output that does not reopen after a switch is tried again, quickly and then every 8 s. A microphone that stops delivering is reopened after 3 s. The usual voice level is learned again after a switch.
+- A device read at the wrong rate is noticed after about 2 s, and the time it added is given back in a pause, never by cutting words.
+- After a crash, a meeting ends with its last saved words, and an empty one is discarded.
+
+Word error on sixteen simulated conversations (FLEURS clips cut into phrases with pauses, 5,080 words). Six of them imitate a call: every clip is another person, up to 22 dB apart, through Opus at 24 kbit/s with room noise. Others and You are the two tracks, which treat quiet sounds differently:
+
+| | Dictate | Before (Others / You) | Now (Others / You) |
+|---|---|---|---|
+| All sixteen | 6.7% | 7.2% / 7.2% | 6.5% / 6.7% |
+| Seven not used to choose the method | 7.0% | 7.4% / 7.1% | 7.0% / 6.9% |
+
+Levelling the volume of each voice and adding silence between utterances were tried and did not help.
+
+The first version of this, on ten of those conversations (3,156 words, four of them from clips not used for tuning):
+
+| | Dictate | Each phrase alone | Phrases in context |
 |---|---|---|---|
 | All ten | 6.0% | 9.2% | 6.5% |
 | Short phrases, Portuguese | 5.6% | 11.6% | 7.9% |

@@ -33,7 +33,7 @@ struct MeetingSampleRateMonitor: Sendable, Equatable {
 
     init(
         initialSampleRate: Double,
-        windowDurationSeconds: Double = 2.0,
+        windowDurationSeconds: Double = 1.0,
         deviationThreshold: Double = 0.03,
         snapTolerance: Double = 0.05,
         requiredConsecutiveWindows: Int = 2

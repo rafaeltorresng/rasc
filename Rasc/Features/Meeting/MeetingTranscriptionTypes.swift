@@ -43,6 +43,14 @@ struct MeetingEchoEvaluation: Equatable, Sendable {
     let correlation: Float?
     let energyRatio: Float?
     let textSimilarity: Double?
+    /// The part of the segment to transcribe when the rest is echo; `nil` for all of it.
+    var ownSamples: Range<Int>? = nil
+    /// At this person's usual level and unlike anything the others said, so no text can make it an echo.
+    var isOwnVoice = false
+
+    static let ownVoice = MeetingEchoEvaluation(
+        shouldDrop: false, reason: nil, correlation: nil, energyRatio: nil, textSimilarity: nil, isOwnVoice: true
+    )
 
     static let keep = MeetingEchoEvaluation(
         shouldDrop: false,
@@ -80,6 +88,16 @@ struct MeetingSpeechSegment: Equatable, Sendable {
         self.samples = samples
         self.rms = rms ?? MeetingSegmenter.rms(of: samples[...])
         self.enqueuedAtMs = enqueuedAtMs
+    }
+
+    func part(_ range: Range<Int>, sampleRate: Int) -> MeetingSpeechSegment {
+        MeetingSpeechSegment(
+            track: track,
+            startMs: startMs + range.lowerBound * 1_000 / sampleRate,
+            endMs: startMs + range.upperBound * 1_000 / sampleRate,
+            samples: Array(samples[range]),
+            enqueuedAtMs: enqueuedAtMs
+        )
     }
 }
 

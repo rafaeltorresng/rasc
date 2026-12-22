@@ -132,7 +132,7 @@ enum UIGallery {
         }
         func draw(_ model: MeetingWindowModel, _ name: String, _ size: CGSize) throws {
             for scheme in [ColorScheme.light, .dark] {
-                try render(MeetingView(model: model), size: size, scheme: scheme, to: directory.appending(path: "meeting-\(name)-\(scheme == .dark ? "dark" : "light").png"))
+                try render(MeetingView(model: model), size: size, scheme: scheme, titled: true, to: directory.appending(path: "meeting-\(name)-\(scheme == .dark ? "dark" : "light").png"))
                 count += 1
             }
         }
@@ -298,19 +298,22 @@ enum UIGallery {
         }
     }
 
-    static func render<V: View>(_ view: V, size: CGSize, scheme: ColorScheme, to url: URL) throws {
+    static func render<V: View>(_ view: V, size: CGSize, scheme: ColorScheme, titled: Bool = false, to url: URL) throws {
         let palette = RascSurfacePalette.standard
         let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: size.width, height: size.height), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
-        let host = NSHostingView(rootView: ZStack(alignment: .topLeading) {
-            palette.canvas(for: scheme)
+        let page = ZStack(alignment: .topLeading) {
+            palette.canvas(for: scheme).ignoresSafeArea()
             view
         }
         .environment(\.colorScheme, scheme)
         .environment(\.rascPalette, palette)
         .rascDrawnFrozenTime(0.78)
-        .frame(width: size.width, height: size.height))
+        // A real title bar's scroll edge can't be captured offscreen, so its space is reserved the same way.
+        let host: NSView = titled
+            ? NSHostingView(rootView: page.safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 32) })
+            : NSHostingView(rootView: page.frame(width: size.width, height: size.height))
         host.frame = NSRect(origin: .zero, size: size)
         window.contentView = host
         host.layoutSubtreeIfNeeded()

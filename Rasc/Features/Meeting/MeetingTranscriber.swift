@@ -94,6 +94,7 @@ actor MeetingTranscriber {
     private struct HeardUtterance {
         let segment: MeetingSpeechSegment
         var text: String
+        var readings: [String]
     }
 
     init(
@@ -129,6 +130,11 @@ actor MeetingTranscriber {
 
     func setCustomWords(_ words: [VoiceCustomWord]) {
         glossary = Self.makeGlossary(customWords: words, useDeveloperVocabulary: config.useDeveloperVocabulary)
+    }
+
+    /// Another microphone, or the same one with echo cancellation switched, hears the voice at another level.
+    func microphoneChanged() {
+        echoGuard.forgetUsualLevel()
     }
 
     // MARK: - Lifecycle
@@ -184,26 +190,20 @@ actor MeetingTranscriber {
     func processReady(nowMs: Int) async -> [MeetingTranscriptEmission] {
         var emissions: [MeetingTranscriptEmission] = []
         await drainOthersQueue(into: &emissions)
-
-        youQueue.sort {
-            if $0.startMs != $1.startMs { return $0.startMs < $1.startMs }
-            return $0.endMs < $1.endMs
+        while let segment = nextYouSegment(where: { nowMs - $0.enqueuedAtMs >= config.youDeferralMs }) {
+            if let emission = await processYouSegment(segment) { emissions.append(emission) }
+            await drainOthersQueue(into: &emissions)
         }
-
-        var remainingYou: [MeetingSpeechSegment] = []
-        for segment in youQueue {
-            let waitedMs = nowMs - segment.enqueuedAtMs
-            guard waitedMs >= config.youDeferralMs else {
-                remainingYou.append(segment)
-                continue
-            }
-            if let emission = await processYouSegment(segment) {
-                emissions.append(emission)
-            }
-        }
-        youQueue = remainingYou
         syncEchoMetrics()
         return emissions
+    }
+
+    /// Takes one at a time: audio keeps arriving while a segment is decoded, and may add to the queue.
+    private func nextYouSegment(where isReady: (MeetingSpeechSegment) -> Bool) -> MeetingSpeechSegment? {
+        let next = youQueue.indices.filter { isReady(youQueue[$0]) }.min {
+            (youQueue[$0].startMs, youQueue[$0].endMs) < (youQueue[$1].startMs, youQueue[$1].endMs)
+        }
+        return next.map { youQueue.remove(at: $0) }
     }
 
     /// Flushes both segmenters and drains every queued segment (`Others` first, then `You`,
@@ -220,19 +220,10 @@ actor MeetingTranscriber {
 
         var emissions: [MeetingTranscriptEmission] = []
         await drainOthersQueue(into: &emissions)
-
-        youQueue.sort {
-            if $0.startMs != $1.startMs { return $0.startMs < $1.startMs }
-            return $0.endMs < $1.endMs
+        while let segment = nextYouSegment(where: { _ in true }) {
+            if let emission = await processYouSegment(segment) { emissions.append(emission) }
+            await drainOthersQueue(into: &emissions)
         }
-        let pendingYou = youQueue
-        youQueue.removeAll(keepingCapacity: false)
-        for segment in pendingYou {
-            if let emission = await processYouSegment(segment) {
-                emissions.append(emission)
-            }
-        }
-
         syncEchoMetrics()
         return emissions
     }
@@ -292,7 +283,23 @@ actor MeetingTranscriber {
             || heard.last.map({ segment.startMs - $0.segment.endMs > Self.conversationGapMs }) == true { heard = [] }
         while heard.reduce(segment.samples.count, { $0 + $1.segment.samples.count }) > Self.windowSamples { heard.removeFirst() }
         conversation[segment.track] = heard
-        return try await decoder.transcribe(segment.samples, after: heard.map(\.segment.samples), track: segment.track)
+        let earlier = heard.map(\.segment.samples)
+        do {
+            return try await decoder.transcribe(segment.samples, after: earlier, track: segment.track)
+        } catch {
+            // The model rebuilds itself after a failure, and these words exist nowhere else.
+            Self.logger.warning("Segment decode failed; trying again")
+            return try await decoder.transcribe(segment.samples, after: earlier, track: segment.track)
+        }
+    }
+
+    /// The reading the others agree with most. Each one hears the same words next to different ones, so
+    /// a mistake rarely repeats and the right word does. Between equals the latest, which heard the most.
+    static func consensus(of readings: [String]) -> String? {
+        let words = readings.map { $0.lowercased().split { !$0.isLetter && !$0.isNumber } }
+        let disagreement = words.map { one in words.reduce(0) { $0 + one.difference(from: $1).count } }
+        guard let least = disagreement.min() else { return nil }
+        return disagreement.lastIndex(of: least).map { readings[$0] }
     }
 
     /// A second reading corrects words; one that loses many of them is a worse reading.
@@ -302,13 +309,15 @@ actor MeetingTranscriber {
         return after > 0 && before - after <= max(1, before * 2 / 5)
     }
 
-    /// Adopts the second reading of earlier lines, then remembers the new one.
+    /// Weighs the new reading of earlier lines against the ones before it, then remembers the new line.
     private func revise(with readings: [String?], adding segment: MeetingSpeechSegment, text: String) async {
         var heard = conversation[segment.track] ?? []
         for (index, reading) in readings.enumerated() where heard.indices.contains(index) {
             guard let reading else { continue }
-            let revised = await cleanTranscript(reading)
-            guard revised != heard[index].text, Self.keepsTheWords(of: heard[index].text, in: revised) else { continue }
+            let latest = await cleanTranscript(reading)
+            guard Self.keepsTheWords(of: heard[index].text, in: latest) else { continue }
+            heard[index].readings.append(latest)
+            guard let revised = Self.consensus(of: heard[index].readings), revised != heard[index].text else { continue }
             heard[index].text = revised
             let earlier = heard[index].segment
             if earlier.track == .others { echoGuard.reviseOthersTranscript(text: revised, startMs: earlier.startMs) }
@@ -316,7 +325,7 @@ actor MeetingTranscriber {
                 track: earlier.track, startMs: earlier.startMs, endMs: earlier.endMs, text: revised, isRevision: true
             ))
         }
-        conversation[segment.track] = heard + [HeardUtterance(segment: segment, text: text)]
+        conversation[segment.track] = heard + [HeardUtterance(segment: segment, text: text, readings: [text])]
     }
 
     private func drainOthersQueue(into emissions: inout [MeetingTranscriptEmission]) async {
@@ -373,8 +382,9 @@ actor MeetingTranscriber {
         return emission
     }
 
-    private func processYouSegment(_ segment: MeetingSpeechSegment) async -> MeetingTranscriptEmission? {
+    private func processYouSegment(_ whole: MeetingSpeechSegment) async -> MeetingTranscriptEmission? {
         metricsState.totalSegments += 1
+        var segment = whole
 
         // Layer 1: acoustic echo guard runs BEFORE ASR decode to drop speaker bleed cheaply.
         let acoustic = echoGuard.evaluateAndRecordAcoustic(segment: segment)
@@ -392,6 +402,8 @@ actor MeetingTranscriber {
             await onEmission?(emission)
             return emission
         }
+        // The rest of it is the others, coming out of the speakers.
+        if let own = acoustic.ownSamples { segment = segment.part(own, sampleRate: config.sampleRate) }
 
         let audioMs = max(1.0, Double(segment.samples.count) * 1_000.0 / Double(config.sampleRate))
         let start = ContinuousClock.now
@@ -414,7 +426,10 @@ actor MeetingTranscriber {
         }
 
         // Layer 2: text similarity fallback against chronologically concatenated overlapping `Others`.
-        let textEval = echoGuard.evaluateText(text: cleaned, startMs: segment.startMs, endMs: segment.endMs)
+        // Answering "Tudo bem?" with "Tudo bem" is not an echo when the voice is plainly this person's.
+        let textEval = acoustic.isOwnVoice
+            ? .keep
+            : echoGuard.evaluateText(text: cleaned, startMs: segment.startMs, endMs: segment.endMs)
         if textEval.shouldDrop {
             echoGuard.recordTextDrop()
             let emission = MeetingTranscriptEmission(

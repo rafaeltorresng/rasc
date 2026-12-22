@@ -223,10 +223,11 @@ final class NotchSurfaceController {
             model.setPresented(false)
             model.apply(displayState: displayState, layout: targetLayout, actions: actions)
             panel.setFrame(targetLayout.panelRect, display: true)
-            panel.alphaValue = 1
+            panel.alphaValue = reduceMotion ? 0 : 1
             panel.orderFrontRegardless()
             if reduceMotion {
                 model.setPresented(true)
+                fade(panel, to: 1)
             } else {
                 let generation = visibilityGeneration
                 DispatchQueue.main.async { [weak self] in
@@ -237,6 +238,8 @@ final class NotchSurfaceController {
             }
             return
         }
+
+        if wasFadingOut { fade(panel, to: 1) }
 
         // The window never animates: it covers both shapes while SwiftUI morphs the silhouette, then
         // tightens so the menu bar around it is clickable again.
@@ -250,7 +253,7 @@ final class NotchSurfaceController {
         if panel.frame != target {
             settleTask = Task { @MainActor [weak self] in
                 do { try await Task.sleep(for: .seconds(NotchSurfaceMotion.settleDuration)) } catch { return }
-                guard let self, !self.isFadingOut, self.isVisible else { return }
+                guard let self, !Task.isCancelled, !self.isFadingOut, self.isVisible else { return }
                 self.panel?.setFrame(self.model.layout.panelRect, display: true)
                 self.panel?.invalidateShadow()
             }
@@ -264,7 +267,7 @@ final class NotchSurfaceController {
         hoverTask = Task { @MainActor [weak self] in
             let delay = hovering ? NotchSurfaceMotion.hoverOpenDelay : NotchSurfaceMotion.hoverCloseDelay
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-            guard let self, self.isVisible, !self.isFadingOut else { return }
+            guard let self, !Task.isCancelled, self.isVisible, !self.isFadingOut else { return }
             self.isHovered = hovering
             self.applyActiveRequest()
         }
@@ -311,26 +314,16 @@ final class NotchSurfaceController {
             return
         }
 
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if reduceMotion {
-            isFadingOut = false
-            activeDisplayID = nil
-            model.apply(displayState: .idle, layout: .idle, actions: .none)
-            panel.orderOut(nil)
-            panel.alphaValue = 1
-            panel.setFrame(.zero, display: false)
-            scheduleDeferredRelease(generation: generation)
-            return
-        }
-
         // Retain the last visible display state and layout until fade-out finishes.
         isFadingOut = true
         model.updateActions(.none)
 
         // The silhouette slides back behind the camera housing; then the window goes away.
-        model.setPresented(false)
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if reduceMotion { fade(panel, to: 0) } else { model.setPresented(false) }
+        let duration = reduceMotion ? NotchSurfaceMotion.fadeDuration : NotchSurfaceMotion.morphDuration
         settleTask = Task { @MainActor [weak self] in
-            do { try await Task.sleep(for: .seconds(NotchSurfaceMotion.morphDuration + 0.05)) } catch { return }
+            do { try await Task.sleep(for: .seconds(duration + 0.05)) } catch { return }
             guard let self, self.visibilityGeneration == generation else { return }
             self.isFadingOut = false
             self.activeDisplayID = nil
@@ -338,7 +331,16 @@ final class NotchSurfaceController {
             self.panel?.orderOut(nil)
             self.panel?.ignoresMouseEvents = true
             self.panel?.setFrame(.zero, display: false)
+            self.panel?.alphaValue = 1
             self.scheduleDeferredRelease(generation: generation)
+        }
+    }
+
+    private func fade(_ panel: NSPanel, to alpha: CGFloat) {
+        guard panel.alphaValue != alpha else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = NotchSurfaceMotion.fadeDuration
+            panel.animator().alphaValue = alpha
         }
     }
 

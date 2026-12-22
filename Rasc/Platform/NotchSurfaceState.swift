@@ -5,6 +5,8 @@ import SwiftUI
 /// Every transition stays strictly within the 250 ms budget; Reduce Motion uses opacity cross-fade.
 enum NotchSurfaceMotion {
     static let morphDuration: Double = 0.25
+    /// Reduce Motion: the surface fades in place instead of growing.
+    static let fadeDuration: Double = 0.12
     static let reduceMotionFadeDuration: Double = 0.12
     /// When the spring has visibly settled and the panel can shrink to the silhouette.
     static let settleDuration: Double = 0.42

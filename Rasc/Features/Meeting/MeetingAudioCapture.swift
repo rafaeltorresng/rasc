@@ -210,6 +210,8 @@ final class MeetingMicSource: @unchecked Sendable {
     private static let logger = Logger(subsystem: "app.rasc", category: "MeetingAudioCapture")
     private static let restartDebounce: DispatchTimeInterval = .milliseconds(400)
     private static let minRestartCooldown: Duration = .milliseconds(1_500)
+    /// A microphone delivers sound all the time, silence included. When it stops, it has to be reopened.
+    private static let stalledAfterNs: UInt64 = 3_000_000_000
 
     private struct RingState {
         var rawRing: MeetingAudioRingBuffer
@@ -217,6 +219,7 @@ final class MeetingMicSource: @unchecked Sendable {
         var latestRMS: Float = 0
         var aecActive: Bool = false
         var deviceChangeCount: UInt64 = 0
+        var lastFrameNs: UInt64 = 0
     }
 
     private let outputRing: MeetingAudioRingBuffer
@@ -230,6 +233,7 @@ final class MeetingMicSource: @unchecked Sendable {
     private var deviceListener: AudioObjectPropertyListenerBlock?
     private var pendingRestartWorkItem: DispatchWorkItem?
     private var lastRestartAt: ContinuousClock.Instant?
+    private var failedRestarts = 0
     private var isRunning = false
     private var isRestarting = false
     private var startedForRoomOutput = false
@@ -316,6 +320,10 @@ final class MeetingMicSource: @unchecked Sendable {
     #endif
 
     func drainToOutputRing(finish: Bool = false) {
+        if !finish, reportsStall() {
+            Self.logger.warning("mic stopped delivering; reopening it")
+            scheduleRestart()
+        }
         drainLock.withLock {
             let (rawRing, currentRate) = ringState.withLock { ($0.rawRing, $0.rawSampleRate) }
             if resampler == nil || resampler?.inputRate != currentRate {
@@ -340,6 +348,17 @@ final class MeetingMicSource: @unchecked Sendable {
                 // even when the next device runs at the same sample rate.
                 resampler = nil
             }
+        }
+    }
+
+    /// True once per stall, so one silent device asks for one reopening at a time.
+    private func reportsStall() -> Bool {
+        let now = MeetingHostTimeClock.nowNs()
+        return ringState.withLock { state in
+            guard state.lastFrameNs > 0, now > state.lastFrameNs, now - state.lastFrameNs > Self.stalledAfterNs else { return false }
+            state.lastFrameNs = now
+            state.latestRMS = 0
+            return true
         }
     }
 
@@ -391,9 +410,10 @@ final class MeetingMicSource: @unchecked Sendable {
         }
 
         // The microphone chosen in Settings → Voice, as in Dictate; the default one while it is away.
+        // With echo cancellation the unit has two devices: element 0 is what plays, 1 is what listens.
         if let uid = preferredInputUID(), var device = VoiceInputDevices.deviceID(forUID: uid), let unit = input.audioUnit,
            AudioUnitSetProperty(
-               unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
+               unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, aecActive ? 1 : 0,
                &device, UInt32(MemoryLayout<AudioDeviceID>.size)
            ) != noErr {
             Self.logger.warning("chosen microphone refused; using the default")
@@ -415,6 +435,7 @@ final class MeetingMicSource: @unchecked Sendable {
             state.rawRing = newRing
             state.rawSampleRate = format.sampleRate
             state.aecActive = resolvedAECActive
+            state.lastFrameNs = MeetingHostTimeClock.nowNs()
         }
         drainLock.withLock {
             resampler = newResampler
@@ -451,7 +472,10 @@ final class MeetingMicSource: @unchecked Sendable {
             targetRing.push(samples, hostTimeNs: hostNs)
             let rms = vDSP.rootMeanSquare(samples)
             let safeRMS = rms.isFinite ? rms : 0
-            ringStateLock.withLock { $0.latestRMS = safeRMS }
+            ringStateLock.withLock {
+                $0.latestRMS = safeRMS
+                $0.lastFrameNs = MeetingHostTimeClock.nowNs()
+            }
         }
 
         configObserver = NotificationCenter.default.addObserver(
@@ -577,9 +601,13 @@ final class MeetingMicSource: @unchecked Sendable {
                     guard self.isRunning else { return }
                     do {
                         try self.startEngineLocked()
+                        self.failedRestarts = 0
                     } catch {
-                        Self.logger.warning("mic restart failed")
-                        self.onEvent(.warning(code: "mic_restart_failed"))
+                        // Headphones that are still connecting refuse for a moment, so try again.
+                        self.failedRestarts += 1
+                        Self.logger.warning("mic restart failed attempt=\(self.failedRestarts, privacy: .public)")
+                        if self.failedRestarts == 2 { self.onEvent(.warning(code: "mic_restart_failed")) }
+                        self.scheduleRestartAfter(milliseconds: MeetingAudioCapture.restartRetryMs(afterFailures: self.failedRestarts))
                     }
                 }
             }
@@ -612,6 +640,7 @@ final class MeetingSystemSource: @unchecked Sendable {
         var rateMonitor: MeetingSampleRateMonitor
         var pendingRateNotice: MeetingSampleRateMonitor.RateChange?
         var latestRMS: Float = 0
+        var lastFrameNs: UInt64 = 0
         var deviceChangeCount: UInt64 = 0
     }
 
@@ -627,6 +656,7 @@ final class MeetingSystemSource: @unchecked Sendable {
     private var pendingRestartWorkItem: DispatchWorkItem?
     private var isRunning = false
     private var isRestarting = false
+    private var failedRestarts = 0
     private var isDenied = false
     private let checkPermission: @Sendable () -> MeetingSystemAudioCheck.Verdict
     private let checkQueue = DispatchQueue(label: "app.rasc.meeting.system.check", qos: .userInitiated)
@@ -786,9 +816,11 @@ final class MeetingSystemSource: @unchecked Sendable {
         overflows: UInt64,
         outputDeviceChanges: UInt64
     ) {
+        let now = MeetingHostTimeClock.nowNs()
         let io = ioState.withLock { state in
             (
-                state.latestRMS,
+                // A tap may stop delivering when nothing plays: the last level heard is then over.
+                now > state.lastFrameNs + 1_000_000_000 ? 0 : state.latestRMS,
                 state.rawSampleRate,
                 state.rateMonitor.rateChangeCount,
                 state.rawRing.stats().overflowSamples,
@@ -934,6 +966,7 @@ final class MeetingSystemSource: @unchecked Sendable {
                 state.rawRing.push(UnsafeBufferPointer(start: dstBase, count: frameCount), hostTimeNs: hostNs)
             }
             state.latestRMS = rms.isFinite ? rms : 0
+            state.lastFrameNs = MeetingHostTimeClock.nowNs()
 
             // Measure real delivered sample rate from host time (zero allocation on IOProc thread).
             // Resampler recreation happens off-thread on the next `drainToOutputRing()`.
@@ -1016,9 +1049,17 @@ final class MeetingSystemSource: @unchecked Sendable {
                     guard self.isRunning else { return }
                     do {
                         try self.startTapLocked()
+                        self.failedRestarts = 0
                     } catch {
-                        Self.logger.warning("system tap reattach failed")
-                        self.onEvent(.warning(code: "system_tap_restart_failed"))
+                        self.failedRestarts += 1
+                        Self.logger.warning("system tap reattach failed attempt=\(self.failedRestarts, privacy: .public)")
+                        if self.failedRestarts == 2 { self.onEvent(.warning(code: "system_tap_restart_failed")) }
+                        let retry = DispatchWorkItem { [weak self] in self?.scheduleRestart() }
+                        self.pendingRestartWorkItem = retry
+                        self.stateQueue.asyncAfter(
+                            deadline: .now() + .milliseconds(MeetingAudioCapture.restartRetryMs(afterFailures: self.failedRestarts)),
+                            execute: retry
+                        )
                     }
                 }
             }
@@ -1041,6 +1082,11 @@ final class MeetingAudioCapture: @unchecked Sendable {
     /// System sleep (including lid close) ends a meeting; the display turning off does not.
     static let sleepNotification = NSWorkspace.willSleepNotification
     static let outputRingCapacityFrames: Int = 16_000 * 30 // ~1.92 MB per track
+
+    /// Quick at first, for headphones that are connecting, then every 8 s for as long as the meeting runs.
+    static func restartRetryMs(afterFailures count: Int) -> Int {
+        min(8_000, 250 << min(5, max(0, count - 1)))
+    }
 
     private struct CoordinatorState: Sendable {
         var isRunning = false
