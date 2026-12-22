@@ -309,7 +309,11 @@ struct VoiceGlossary: Sendable {
             unknown = unknown.map { $0.intersection(flagged) } ?? flagged
         }
         // No dictionary available: treat every word as ordinary, the most conservative choice.
-        return unknown ?? []
+        guard var result = unknown else { return [] }
+        // Judge "cleiton's" by "cleiton" too: the glossary looks the word up without its ending.
+        let stems = result.filter { $0.hasSuffix("'s") || $0.hasSuffix("’s") }.map { String($0.dropLast(2)) }
+        if !stems.isEmpty { result.formUnion(unknownWords(in: stems.joined(separator: " "))) }
+        return result
     }
 
     // MARK: - Text helpers

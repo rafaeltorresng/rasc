@@ -148,6 +148,18 @@ struct VoiceGlossaryTests {
         #expect(merge.correct("Merge it.") { ["merge", "it"].contains($0) } == "Merge it.")
     }
 
+    @Test func possessivesOfMisheardTermsAreCorrected() async {
+        let words = [Self.word("Kleiton"), Self.word("Pydantic")]
+        let check: @MainActor (String) -> String = { text in
+            VoiceGlossary(words: words).correct(text, isDictionaryWord: VoiceGlossary.dictionaryLookup(for: text))
+        }
+        #expect(await check("Cleiton's branch is broken.") == "Kleiton's branch is broken.")
+        #expect(await check("Read Pyndanic’s docs.") == "Read Pydantic’s docs.")
+        // An ordinary word stays ordinary with or without its ending.
+        let isDictionary = await VoiceGlossary.dictionaryLookup(for: "The team's plan.")
+        #expect(isDictionary("team"))
+    }
+
     // MARK: - Entries
 
     @Test func entriesAreTrimmedValidatedAndLimited() throws {
