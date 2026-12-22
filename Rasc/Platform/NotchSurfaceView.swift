@@ -419,7 +419,7 @@ struct NotchSurfaceView: View {
             }
         case let .meetingExpanded(_, _, _, speaker, line, warning):
             HStack(spacing: 8) {
-                meetingSummary(speaker: speaker, line: line, warning: warning)
+                meetingSummary(speaker: speaker, line: line, warning: warning.map { model.meetingWarning ?? $0 })
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let onOpen = model.actions.onTapBody {
                     actionButton("Open", label: "Open transcript", action: onOpen)

@@ -128,7 +128,7 @@ final class VoiceCapture: ObservableObject {
     }
 
     enum Issue: Equatable {
-        case permission, microphone, noSpeech, modelUnavailable, modelTimeout, lowDiskSpace, transcription, persistence, blocked, secureInputBlocked
+        case permission, microphone, noSpeech, modelUnavailable, modelTimeout, lowDiskSpace, transcription, persistence, blocked, secureInputBlocked, speechModelNeeded
 
         var message: String {
             switch self {
@@ -142,6 +142,7 @@ final class VoiceCapture: ObservableObject {
             case .persistence: "Rasc couldn’t save the recorded thought. Try again to save it."
             case .blocked: "Finish the open dialog before recording."
             case .secureInputBlocked: "Paused — a secure text field is active. Nothing was inserted or copied."
+            case .speechModelNeeded: "Download the speech model in Settings → Voice."
             }
         }
     }
@@ -284,7 +285,8 @@ final class VoiceCapture: ObservableObject {
     private let accessibilityTrusted: @Sendable () -> Bool
     private let accessibilityPrompt: @Sendable () -> Void
     private let accessibilitySettingsOpener: @MainActor @Sendable () -> Void
-    private let promptSettlingDelay: Duration
+    private let issueDismissDelay: Duration
+    private let escapeReleaseDelay: Duration
     private let pasteboard: NSPasteboard
     private let insertText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result)?
     private let deliverExternalText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard, Bool, Int) async -> VoiceTextInsertion.Result?)?
@@ -328,7 +330,7 @@ final class VoiceCapture: ObservableObject {
     private var announcedTimeLimitWarning = false
     private var deliveryDismissTask: Task<Void, Never>?
     private var standaloneHistoryTask: Task<Void, Never>?
-    private var accessibilityPromptTask: Task<Void, Never>?
+    private var escapeReleaseTask: Task<Void, Never>?
     private var accessibilityWatchTask: Task<Void, Never>?
     private var microphoneWatchTask: Task<Void, Never>?
     private var lastActivation: ContinuousClock.Instant?
@@ -378,7 +380,8 @@ final class VoiceCapture: ObservableObject {
         accessibilitySettingsOpener: @escaping @MainActor @Sendable () -> Void = {
             ModifierShortcutAccess.openSettings()
         },
-        promptSettlingDelay: Duration = .seconds(1.2),
+        issueDismissDelay: Duration = .seconds(4),
+        escapeReleaseDelay: Duration = .seconds(4),
         pasteboard: NSPasteboard = .general,
         insertText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result)? = nil,
         deliverExternalText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard, Bool, Int) async -> VoiceTextInsertion.Result?)? = nil,
@@ -418,8 +421,9 @@ final class VoiceCapture: ObservableObject {
         self.modifierStore = modifierStore
         self.accessibilityTrusted = accessibilityTrusted
         self.accessibilityPrompt = accessibilityPrompt
+        self.issueDismissDelay = issueDismissDelay
+        self.escapeReleaseDelay = escapeReleaseDelay
         self.accessibilitySettingsOpener = accessibilitySettingsOpener
-        self.promptSettlingDelay = promptSettlingDelay
         self.pasteboard = pasteboard
         self.insertText = insertText
         self.deliverExternalText = deliverExternalText
@@ -736,6 +740,127 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
+    /// Adds what was typed or pasted: one entry, or a list separated by new lines or commas.
+    /// `message` is nil after a single successful add; `alias` applies to a single entry only.
+    func addCustomWords(_ text: String, alias: String) async -> (added: Int, message: String?) {
+        let entries = text.split { $0.isNewline || $0 == "," }.map(String.init)
+            .filter { $0.contains { $0.isLetter || $0.isNumber } }
+        guard entries.count > 1 else {
+            let problem = await addCustomWord(term: entries.first ?? text, alias: alias)
+            return (problem == nil ? 1 : 0, problem)
+        }
+        var added = 0, listed = 0, long = 0, over = 0
+        for entry in entries {
+            guard let repository else { return (added, "Custom Words are available once your notes finish loading.") }
+            do {
+                let word = try VoiceCustomWord.make(term: entry, alias: "", existing: customWords)
+                try await repository.addVoiceCustomWord(word)
+                applyCustomWords(customWords + [word])
+                added += 1
+            } catch let problem as VoiceCustomWord.Problem {
+                switch problem {
+                case .duplicate: listed += 1
+                case .tooLong: long += 1
+                case .limitReached: over += 1
+                case .empty: break
+                }
+            } catch {
+                return (added, "Added \(added). Couldn’t save the rest.")
+            }
+        }
+        var parts = ["Added \(added)."]
+        if listed > 0 { parts.append("\(listed) \(listed == 1 ? "was" : "were") already there.") }
+        if long > 0 { parts.append("\(long) \(long == 1 ? "was" : "were") over \(VoiceCustomWord.maximumLength) characters.") }
+        if over > 0 { parts.append("\(over) didn’t fit: the list holds \(VoiceCustomWord.maximumCount).") }
+        return (added, parts.joined(separator: " "))
+    }
+
+    /// Saves an edited entry in place. Returns a plain-language problem, or nil once it is saved.
+    func updateCustomWord(id: UUID, term: String, alias: String) async -> String? {
+        guard let repository else { return "Custom Words are available once your notes finish loading." }
+        guard let current = customWords.first(where: { $0.id == id }) else { return "That word is no longer in your list." }
+        do {
+            let checked = try VoiceCustomWord.make(term: term, alias: alias, existing: customWords.filter { $0.id != id })
+            let word = VoiceCustomWord(id: id, term: checked.term, alias: checked.alias, createdAt: current.createdAt)
+            try await repository.updateVoiceCustomWord(word)
+            applyCustomWords(customWords.map { $0.id == id ? word : $0 })
+            return nil
+        } catch let problem as VoiceCustomWord.Problem {
+            return problem.message
+        } catch {
+            return "Couldn’t save this word. Your list was not changed."
+        }
+    }
+
+    /// Puts a removed entry back where it was.
+    func restoreCustomWord(_ word: VoiceCustomWord) async -> String? {
+        guard let repository else { return "Custom Words are available once your notes finish loading." }
+        do {
+            try await repository.addVoiceCustomWord(word)
+            applyCustomWords((customWords + [word]).sorted { $0.createdAt < $1.createdAt })
+            return nil
+        } catch {
+            return "Couldn’t restore this word."
+        }
+    }
+
+    /// The entry already spelled like `spelling`, ignoring case and spacing.
+    func customWord(spelled spelling: String) -> VoiceCustomWord? {
+        let key = VoiceCustomWord.duplicateKey(spelling)
+        return customWords.first { VoiceCustomWord.duplicateKey($0.term) == key }
+    }
+
+    /// A correction made where the mistake was seen: Rasc heard `heard`, the user spells it `spelling`.
+    func teachCustomWord(heard: String, spelling: String) async -> String? {
+        guard let current = customWord(spelled: spelling) else {
+            return await addCustomWord(term: spelling, alias: heard)
+        }
+        let others = customWords.filter { $0.id != current.id }
+        let alias = (try? VoiceCustomWord.make(term: spelling, alias: heard, existing: others))?.alias
+        return await updateCustomWord(id: current.id, term: spelling, alias: alias ?? current.alias ?? "")
+    }
+
+    // MARK: - Last dictation
+
+    /// Copies the newest dictation saved in Rasc.
+    func copyLastDictation() async {
+        await standaloneHistoryTask?.value
+        guard let repository,
+              let note = try? await repository.fetchAllNonDeleted()
+                .filter({ $0.origin == .dictation })
+                .max(by: { $0.createdAt < $1.createdAt })
+        else { return }
+        VoiceTextInsertion.copy(note.content, to: pasteboard)
+        guard phase == .idle else { return }
+        activeIntent = .dictate
+        if presentWindows { windows.showStatus() }
+        transition(.copied)
+        scheduleDeliveryDismiss(.copied, after: .milliseconds(1400))
+    }
+
+    /// Menu bar item shown when a single-key Voice shortcut is dead outside Rasc.
+    static func accessibilityMenuTitle(
+        enabled: Bool, trusted: Bool, dictate: ModifierShortcut?, scratchpad: ModifierShortcut?
+    ) -> String? {
+        guard enabled, !trusted, let modifier = dictate ?? scratchpad else { return nil }
+        return "Allow Accessibility to use \(modifier.displayString)…"
+    }
+
+    /// Download progress of the speech model, when one is running.
+    var modelDownloadPercent: Int? {
+        guard case .downloading(let downloaded, let total) = setup else { return nil }
+        return total > 0 ? Int(min(downloaded, total) * 100 / total) : 0
+    }
+
+    /// Text that exists nowhere else yet: only an explicit button may discard it.
+    private var holdsUnsavedText: Bool {
+        switch phase {
+        case .issue(.persistence): pendingTranscript != nil
+        case .copiedFallback: fallbackNeedsCopy && !standaloneKeepsHistory
+        default: false
+        }
+    }
+
     private func applyCustomWords(_ words: [VoiceCustomWord]) {
         customWords = words
         // The user's list is what Settings shows. The built-in vocabulary, when on,
@@ -768,8 +893,6 @@ final class VoiceCapture: ObservableObject {
         modifierShortcutHasAccess = trusted
         if trusted {
             accessibilitySetupGuidance = false
-            accessibilityPromptTask?.cancel()
-            accessibilityPromptTask = nil
             stopAccessibilityTrustWatch()
         }
         if !wasTrusted && trusted {
@@ -797,38 +920,27 @@ final class VoiceCapture: ObservableObject {
         accessibilityWatchTask = nil
     }
 
+    /// The first request shows only the macOS prompt; asking again opens System Settings.
+    /// macOS shows that prompt at most once per app identity, so the second click is the way through
+    /// when an older Rasc entry suppressed it.
     func requestAccessibilityForInsertion() {
-        // macOS shows its Accessibility prompt at most once per app identity.
-        // For an ad-hoc rebuild it can be suppressed entirely while an older
-        // Rasc entry stays enabled, leaving the user with no way to grant.
-        // Prompt first, then, if trust did not change, open Settings once and
-        // explain how to replace that entry with this build.
         deliveryDismissTask?.cancel()
         deliveryDismissTask = nil
+        guard !accessibilitySetupGuidance else {
+            openAccessibilitySettings()
+            return
+        }
         accessibilityPrompt()
         refreshAccessibilityStatus()
         refreshModifierShortcut()
-        guard !hasAccessibilityAccess else {
-            accessibilitySetupGuidance = false
-            return
-        }
-        accessibilityPromptTask?.cancel()
-        accessibilityPromptTask = Task { [weak self] in
-            do { try await Task.sleep(for: self?.promptSettlingDelay ?? .seconds(1.2)) } catch { return }
-            guard let self, !Task.isCancelled else { return }
-            self.refreshAccessibilityStatus()
-            guard !self.hasAccessibilityAccess else { return }
-            self.accessibilitySetupGuidance = true
-            self.accessibilitySettingsOpener()
-            self.beginAccessibilityTrustWatch()
-        }
+        guard !hasAccessibilityAccess else { return }
+        accessibilitySetupGuidance = true
+        beginAccessibilityTrustWatch()
     }
 
     func openAccessibilitySettings() {
         deliveryDismissTask?.cancel()
         deliveryDismissTask = nil
-        accessibilityPromptTask?.cancel()
-        accessibilityPromptTask = nil
         accessibilitySettingsOpener()
         refreshAccessibilityStatus()
         if !hasAccessibilityAccess {
@@ -1173,6 +1285,12 @@ final class VoiceCapture: ObservableObject {
         case .checking where resolvedIntent == activeIntent,
              .starting where resolvedIntent == activeIntent:
             cancel()
+        case .copiedFallback where holdsUnsavedText:
+            // Starting over would drop the only copy of the last dictation.
+            if presentWindows {
+                windows.showStatus()
+                windows.announce(phase)
+            }
         case .copied, .inserted, .insertedAndCopied, .copiedFallback:
             dismiss()
             activeIntent = resolvedIntent
@@ -1276,11 +1394,7 @@ final class VoiceCapture: ObservableObject {
             guard owns(token) else { return }
             guard available else {
                 if case .downloading = setup { } else { setup = .missing }
-                transition(.idle)
-                if presentWindows {
-                    windows.hideStatus()
-                    SettingsNavigation.revealVoiceCapture()
-                }
+                transition(.issue(.speechModelNeeded))
                 return
             }
 
@@ -1923,6 +2037,7 @@ final class VoiceCapture: ObservableObject {
     /// Recordings under `cancelConfirmationThreshold` (30s) cancel immediately;
     /// longer recordings prompt for confirmation without interrupting capture or stealing focus.
     func requestCancel(fromEscape: Bool = false) {
+        if fromEscape && holdsUnsavedText { return }
         if isConfirmingCancel {
             if fromEscape,
                let started = confirmingCancelStartedAt,
@@ -2117,6 +2232,7 @@ final class VoiceCapture: ObservableObject {
     }
 
     private func transition(_ next: Phase) {
+        deliveryDismissTask?.cancel()
         phase = next
         updateEscapeInterceptor(for: next)
         switch next {
@@ -2129,17 +2245,39 @@ final class VoiceCapture: ObservableObject {
             break
         }
         if presentWindows { windows.announce(next) }
+        // An error with nothing to recover leaves by itself.
+        if case .issue(let issue) = next, issue != .persistence, !canRetryAudio {
+            // One that offers a button stays long enough to be read and clicked.
+            let offersButton = [.permission, .speechModelNeeded].contains(issue)
+            scheduleDeliveryDismiss(next, after: offersButton ? issueDismissDelay * 2 : issueDismissDelay)
+        }
     }
 
     private func updateEscapeInterceptor(for phase: Phase) {
-        let shouldArm: Bool = switch phase {
-        case .checking, .starting, .listening, .finishing, .waitingForModel, .transcribing,
-             .copiedFallback, .ready, .copied, .inserted, .insertedAndCopied, .issue:
-            true
+        escapeReleaseTask?.cancel()
+        escapeReleaseTask = nil
+        var settled = false
+        let shouldArm: Bool
+        switch phase {
+        case .checking, .starting, .listening, .finishing, .waitingForModel, .transcribing:
+            shouldArm = true
+        case .copiedFallback, .ready, .copied, .inserted, .insertedAndCopied, .issue:
+            settled = true
+            shouldArm = !holdsUnsavedText
         default:
-            false
+            shouldArm = false
         }
         isEscapeCancelArmed = shouldArm
+        // Once nothing is in flight, Escape goes back to the other apps after a moment.
+        if shouldArm && settled {
+            let delay = escapeReleaseDelay
+            escapeReleaseTask = Task { [weak self] in
+                do { try await Task.sleep(for: delay) } catch { return }
+                guard let self, !Task.isCancelled else { return }
+                self.isEscapeCancelArmed = false
+                if self.presentWindows { ActiveCaptureEscapeInterceptor.shared.releaseGlobalHotKey() }
+            }
+        }
         guard presentWindows else { return }
         if shouldArm {
             ActiveCaptureEscapeInterceptor.shared.start(

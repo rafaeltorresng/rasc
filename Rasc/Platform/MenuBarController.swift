@@ -38,6 +38,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private var meetingStatusItem: NSMenuItem?
     private var meetingShowItem: NSMenuItem?
     private var meetingPauseItem: NSMenuItem?
+    private var accessibilityItem: NSMenuItem?
+    private var lastDictationItem: NSMenuItem?
     private var meetingItem: NSMenuItem?
     private var noteRequiringItems: [NSMenuItem] = []
     private var storageRecoveryItem: NSMenuItem?
@@ -102,12 +104,20 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         noteRequiringItems.append(searchItem)
         menu.addItem(searchItem)
         if VoiceCapture.isSupported {
+            let accessibility = makeItem(title: "", action: #selector(allowVoiceAccessibility), keyEquivalent: "")
+            accessibility.isHidden = true
+            accessibilityItem = accessibility
+            menu.addItem(accessibility)
             voiceItems = [
                 makeItem(title: "Voice to Scratchpad…", action: #selector(voiceToScratchpad), keyEquivalent: ""),
                 makeItem(title: "Dictate…", action: #selector(voiceDictate), keyEquivalent: ""),
                 makeItem(title: "Cancel Recording", action: #selector(cancelVoiceCapture), keyEquivalent: ""),
             ]
             voiceItems.forEach(menu.addItem)
+            let lastDictation = makeItem(title: "Copy Last Dictation", action: #selector(copyLastDictation), keyEquivalent: "")
+            lastDictation.isHidden = true
+            lastDictationItem = lastDictation
+            menu.addItem(lastDictation)
         }
         let statusLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         statusLine.isEnabled = false
@@ -316,6 +326,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         guard voiceItems.count == 3 else { return }
         let capture = VoiceCapture.shared
         let phase = capture.phase
+        capture.refreshAccessibilityStatus()
+        let accessibilityTitle = VoiceCapture.accessibilityMenuTitle(
+            enabled: capture.enabled,
+            trusted: capture.hasAccessibilityAccess,
+            dictate: GlobalShortcutStore.shared.trigger(for: .voiceDictate)?.asModifier,
+            scratchpad: GlobalShortcutStore.shared.trigger(for: .voiceScratchpad)?.asModifier
+        )
+        accessibilityItem?.title = accessibilityTitle ?? ""
+        accessibilityItem?.isHidden = accessibilityTitle == nil
+        lastDictationItem?.isHidden = !capture.standaloneKeepsHistory
+        lastDictationItem?.isEnabled = !needsRecovery
 
         let scratchItem = voiceItems[0]
         let dictateItem = voiceItems[1]
@@ -413,6 +434,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func voiceDictate() {
         VoiceCapture.shared.activate(intent: .dictate)
+    }
+
+    @objc private func allowVoiceAccessibility() {
+        VoiceCapture.shared.requestAccessibilityForInsertion()
+    }
+
+    @objc private func copyLastDictation() {
+        Task { await VoiceCapture.shared.copyLastDictation() }
     }
 
     @objc private func cancelVoiceCapture() {

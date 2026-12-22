@@ -615,7 +615,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     var menuBarMeeting: MeetingMenuState {
         guard let session = meetingSession else { return .idle }
         return MeetingMenuState(
-            state: session.state, isPaused: session.isPaused, elapsedSeconds: session.elapsedSeconds
+            state: session.state, isPaused: session.isPaused, elapsedSeconds: session.elapsedSeconds,
+            hasUnsavedLines: session.hasUnsavedLines
         )
     }
 
@@ -634,6 +635,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     private func saveMeetingForTermination(bounded: Bool) async -> Bool {
         var saved = await meetingWindow?.model.flush() ?? true
         guard let meeting = meetingSession else { return saved || bounded }
+        // What was typed during a meeting that already ended may still be waiting out its pause.
+        await meeting.flushOwnNotes()
         if meeting.state.isActive {
             if bounded {
                 Task { _ = await meeting.stopAndWait() }
@@ -729,11 +732,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         }
         let accept: @MainActor () -> Void
         switch prompt {
-        case let .started(app):
+        case .started:
             accept = { [weak self] in
                 guard let self, let session = self.meetingSession, let window = self.meetingWindow else { return }
                 self.meetingCallWatcher?.accept()
-                Task { await window.startQuietly(session, callApp: app.name) }
+                let callApp = self.meetingCallWatcher?.acceptedAppName
+                Task { await window.startQuietly(session, callApp: callApp) }
             }
         case .ended:
             accept = { [weak self] in
@@ -773,7 +777,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         if let announcement = MeetingStatus.announcement(from: old, to: new) {
             RascAccessibility.announce(announcement)
         }
-        meetingRelaunchGate.meetingChanged(isActive: new.state.isActive)
+        meetingRelaunchGate.meetingChanged(isActive: new.holdsRelaunch)
     }
 }
 
@@ -786,7 +790,8 @@ extension AppDelegate: SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
         untilInvokingBlock installHandler: @escaping () -> Void
     ) -> Bool {
         meetingRelaunchGate.postpone(
-            isMeetingActive: meetingSession?.state.isActive == true, relaunch: installHandler
+            isMeetingActive: meetingSession.map { MeetingStatus($0).holdsRelaunch } == true,
+            relaunch: installHandler
         )
     }
 

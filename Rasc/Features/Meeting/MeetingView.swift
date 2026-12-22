@@ -50,6 +50,15 @@ struct MeetingView: View {
 
     @ViewBuilder
     private func sessionPage(_ width: MeetingWidth) -> some View {
+        if model.showsUnsaved {
+            MeetingUnsavedView(model: model)
+        } else {
+            statePage(width)
+        }
+    }
+
+    @ViewBuilder
+    private func statePage(_ width: MeetingWidth) -> some View {
         switch model.session.state {
         case .firstRunConsent:
             ScrollView {
@@ -77,10 +86,13 @@ struct MeetingView: View {
             }
         case .preparing, .recording, .finishing:
             MeetingLiveTranscriptView(model: model, width: width)
-        case .saved where model.showsUnsaved:
-            MeetingUnsavedView(model: model)
         case .idle, .saved:
             MeetingMessageView(text: idleMessage) {
+                if model.didDiscardLive, model.session.lastDiscardReceipt != nil {
+                    Button(MeetingCopy.undo) { Task { await model.undoLiveDiscard() } }
+                        .buttonStyle(MeetingButtonStyle(isOn: true))
+                        .keyboardShortcut("z", modifiers: .command)
+                }
                 Button(MeetingCopy.startCommand) { model.start() }.buttonStyle(MeetingButtonStyle(isProminent: true))
             }
         }
@@ -117,7 +129,7 @@ struct MeetingView: View {
 enum MeetingLayout {
     static let horizontal: CGFloat = 28
     static let readingWidth: CGFloat = 640
-    static let speakerColumn: CGFloat = 68
+    static let speakerColumn: CGFloat = 74
     static let marginWidth: CGFloat = 256
     /// The window keeps the page below its traffic lights; this is the air under them.
     static let top: CGFloat = 12
@@ -480,17 +492,28 @@ struct MeetingSavedTranscriptView: View {
     @ViewBuilder
     private var transcript: some View {
         if saved.segments.isEmpty, saved.olderNotes == nil {
-            centered(MeetingCopy.nothingSaved)
+            centered(speechWasNotRead ? MeetingCopy.speechNotRead : MeetingCopy.nothingSaved)
         } else if visibleTurns.isEmpty, model.isFinding {
             centered("No matches.")
         } else {
-            MeetingTurnList(
-                turns: visibleTurns, width: width, speakers: saved.speakers,
-                olderNotes: model.isFinding ? nil : saved.olderNotes,
-                query: model.isFinding ? model.findQuery : "",
-                offersSingleLines: true,
-                onRename: { turn, name, scope in Task { await model.rename(turn, to: name, scope: scope) } }
-            )
+            VStack(spacing: 0) {
+                if speechWasNotRead {
+                    Text(MeetingCopy.speechNotRead)
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.secondaryText(for: colorScheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
+                }
+                MeetingTurnList(
+                    turns: visibleTurns, width: width, speakers: saved.speakers,
+                    olderNotes: model.isFinding ? nil : saved.olderNotes,
+                    query: model.isFinding ? model.findQuery : "",
+                    offersSingleLines: true,
+                    onRename: { turn, name, scope in Task { await model.rename(turn, to: name, scope: scope) } }
+                )
+            }
         }
     }
 
@@ -605,6 +628,10 @@ struct MeetingSavedTranscriptView: View {
         }
     }
 
+    private var speechWasNotRead: Bool {
+        model.session.activeNoteID == saved.noteID && model.session.endedWithFailedTranscription
+    }
+
     private var keepButton: some View {
         Button { Task { await model.toggleKeep() } } label: {
             HStack(spacing: 5) {
@@ -624,8 +651,9 @@ struct MeetingSavedTranscriptView: View {
         if !saved.title.isEmpty, let app = saved.callApp { parts.append(app) }
         if model.session.activeNoteID == saved.noteID {
             switch model.session.endReason {
-            case .systemSleep: parts.append(MeetingCopy.endedBySleep)
-            case .durationLimit: parts.append(MeetingCopy.endedByLimit)
+            case .sleep: parts.append(MeetingCopy.endedBySleep)
+            case .timeLimit: parts.append(MeetingCopy.endedByLimit)
+            case .callEnded: parts.append(MeetingCopy.endedByCall)
             case .stopped, nil: break
             }
         }
@@ -695,8 +723,24 @@ struct MeetingUnsavedView: View {
                         RascAccessibility.announce("Transcript copied")
                     }
                     .buttonStyle(MeetingButtonStyle(isOn: true))
+                    Spacer(minLength: 0)
+                    Button(model.isConfirmingDiscard ? MeetingCopy.discardKeep : MeetingCopy.discardConfirm + "…") {
+                        model.isConfirmingDiscard.toggle()
+                    }
+                    .buttonStyle(MeetingButtonStyle())
                 }
                 .padding(.leading, 24)
+                if model.isConfirmingDiscard {
+                    HStack(spacing: 8) {
+                        Text(MeetingCopy.discardQuestion + " " + MeetingCopy.discardUnsavedDetail)
+                            .font(.system(size: 12))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Button(MeetingCopy.discardConfirm) { model.discardLive() }
+                            .buttonStyle(MeetingButtonStyle(isProminent: true))
+                    }
+                    .padding(.leading, 24)
+                }
             }
             .foregroundStyle(palette.noteText(for: colorScheme))
             .padding(12)
@@ -705,6 +749,7 @@ struct MeetingUnsavedView: View {
             .padding(.horizontal, 14)
             .padding(.top, MeetingLayout.top)
             MeetingTurnList(
+                emptyText: MeetingCopy.noWords,
                 turns: MeetingTranscriptFormatter.turns(for: model.session.transcriptLines),
                 width: MeetingWidth(MeetingWindowController.defaultSize.width), speakers: model.session.speakers
             )
@@ -751,6 +796,8 @@ struct MeetingTranscriptScrollTracker: Equatable, Sendable {
 
 /// The transcript set like an interview: who and when in the margin, words in the column.
 struct MeetingTurnList: View {
+    /// What a finished transcript with no words says.
+    var emptyText = ""
     let turns: [MeetingTurn]
     var width = MeetingWidth(MeetingWindowController.defaultSize.width)
     var speakers = MeetingSpeakers()
@@ -785,6 +832,11 @@ struct MeetingTurnList: View {
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(palette.subtleFill(for: colorScheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    if turns.isEmpty, olderNotes == nil, !emptyText.isEmpty {
+                        Text(emptyText)
+                            .font(.system(size: 14))
+                            .foregroundStyle(palette.metadataText(for: colorScheme))
                     }
                     ForEach(turns) { turn in
                         MeetingTurnRow(
@@ -867,11 +919,17 @@ private struct MeetingTurnRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 speaker
-                Text(time)
-                    .font(.system(size: 11))
-                    .monospacedDigit()
-                    .foregroundStyle(palette.metadataText(for: colorScheme))
-                    .accessibilityHidden(true)
+                HStack(spacing: 4) {
+                    Text(time)
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.metadataText(for: colorScheme))
+                    // Beside the time, so names of any length start on the same edge.
+                    if let number = turn.speaker, number > 0, speakers.names[number] != nil {
+                        RascInkSpeakerMark(number: number, ink: palette.secondaryText(for: colorScheme))
+                    }
+                }
+                .accessibilityHidden(true)
             }
             .frame(width: MeetingLayout.speakerColumn, alignment: .leading)
             words
@@ -887,18 +945,12 @@ private struct MeetingTurnRow: View {
 
     @ViewBuilder
     private var speaker: some View {
-        let label = HStack(alignment: .firstTextBaseline, spacing: 4) {
-            if let number = turn.speaker, number > 0, speakers.names[number] != nil {
-                RascInkSpeakerMark(number: number, ink: palette.secondaryText(for: colorScheme))
-                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] }
-            }
-            Text(name)
-                .font(.system(size: 12.5, weight: .semibold))
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .underline(isHovered || isNaming, color: palette.border(for: colorScheme))
-        }
-        .foregroundStyle(turn.track == .you ? palette.noteText(for: colorScheme) : palette.secondaryText(for: colorScheme))
+        let label = Text(name)
+            .font(.system(size: 12.5, weight: .semibold))
+            .lineLimit(2)
+            .multilineTextAlignment(.leading)
+            .underline(isHovered || isNaming, color: palette.border(for: colorScheme))
+            .foregroundStyle(turn.track == .you ? palette.noteText(for: colorScheme) : palette.secondaryText(for: colorScheme))
         if canRename {
             Button { isNaming = true } label: { label.contentShape(Rectangle()) }
                 .buttonStyle(.plain)

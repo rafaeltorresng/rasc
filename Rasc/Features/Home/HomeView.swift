@@ -1140,7 +1140,7 @@ private struct HomeNoteRowView: View {
         } else if HomeMeetingPresentation.canKeep(note, info: meetingInfo) {
             Button("Keep", action: onKeep)
         }
-        Button("Copy content", action: onCopy)
+        Button("Copy", action: onCopy)
         Button("Export Thought…", action: onExport)
         if note.origin != .meeting {
             Button("Duplicate", action: onDuplicate)
@@ -1747,7 +1747,7 @@ private struct HomeNoteCardView: View {
         } else if HomeMeetingPresentation.canKeep(note, info: meetingInfo) {
             Button("Keep", action: onKeep)
         }
-        Button("Copy content", action: onCopy)
+        Button("Copy", action: onCopy)
         Button("Export Thought…", action: onExport)
         if note.origin != .meeting {
             Button("Duplicate", action: onDuplicate)

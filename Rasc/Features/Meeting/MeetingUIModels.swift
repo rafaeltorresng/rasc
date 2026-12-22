@@ -80,7 +80,6 @@ enum MeetingCopy {
 
     static let notSavingWarning = "Rasc can't save this transcript. Check your free disk space."
     static let notTranscribingWarning = "Rasc hears the call but can't transcribe it right now."
-    static let microphoneSilentWarning = "Your microphone has been silent for a while. Check your audio input."
 
     static let paused = "Paused"
     static let pauseButtonTitle = "Pause"
@@ -122,6 +121,13 @@ enum MeetingCopy {
 
     static let endedBySleep = "Stopped when this Mac went to sleep"
     static let endedByLimit = "Stopped at the 4 hour limit"
+    static let endedByCall = "Stopped after the call ended"
+    static let discardUnsavedDetail = "What isn't saved is lost."
+    static let noWords = "There are no words in this transcript."
+    static let speechNotRead = "Some speech couldn't be read, so words may be missing."
+
+    static let microphoneSilentWarning = "Nothing is coming from your microphone. Check that it isn't muted."
+    static let transcriptNotSaved = "Rasc couldn't save all of this transcript. Check your free disk space."
 
     /// The one warning worth showing. A lost source outranks a permission hint.
     static func activeWarning(
@@ -167,7 +173,7 @@ enum MeetingCopy {
         copyCallNote, callNote,
         notSavedTitle, retrySave, retrySaveFailed, openMicrophoneSettings,
         modelTitle, modelBody, modelDownload, modelCancel, modelReady, modelFailed, modelNoSpace,
-        endedBySleep, endedByLimit,
+        endedBySleep, endedByLimit, endedByCall, speechNotRead, noWords, discardUnsavedDetail,
         permissionMicrophone,
         permissionSystemAudio,
         permissionAllowed,
@@ -190,6 +196,7 @@ enum MeetingCopy {
         systemAudioLostWarning,
         notSavingWarning,
         notTranscribingWarning,
+        transcriptNotSaved,
         transcriptCopy,
         transcriptCopied,
         transcriptJumpToLatest,
@@ -394,13 +401,6 @@ enum MeetingCaptureWarning: Equatable, Sendable {
     case microphoneSilent
 }
 
-/// Why the last meeting ended.
-enum MeetingEndReason: Equatable, Sendable {
-    case stopped
-    case systemSleep
-    case durationLimit
-}
-
 /// What the meeting window needs from a session. The gallery and UI tests use the in-memory stub below.
 @MainActor
 protocol MeetingSessionControlling: AnyObject {
@@ -422,7 +422,12 @@ protocol MeetingSessionControlling: AnyObject {
     /// Lines on screen that the database has refused.
     var hasUnsavedLines: Bool { get }
     var endReason: MeetingEndReason? { get }
+    /// Some speech of the last meeting could not be read, so no words does not mean nobody spoke.
+    var endedWithFailedTranscription: Bool { get }
+    /// Set a moment after `discard()`, once the meeting is gone and can be brought back.
+    var lastDiscardReceipt: NoteDiscardReceipt? { get }
 
+    func flushOwnNotes() async
     func requestStart()
     /// Starts, remembering which app the call is in.
     func requestStart(callApp: String?)
@@ -446,6 +451,9 @@ extension MeetingSessionControlling {
     var captureWarning: MeetingCaptureWarning? { nil }
     var hasUnsavedLines: Bool { false }
     var endReason: MeetingEndReason? { nil }
+    var endedWithFailedTranscription: Bool { false }
+    var lastDiscardReceipt: NoteDiscardReceipt? { nil }
+    func flushOwnNotes() async {}
     func requestStart(callApp: String?) { requestStart() }
     func retrySaving() async -> Bool { !hasUnsavedLines }
 }
@@ -471,6 +479,8 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     private(set) var hasUnsavedLines: Bool
     private(set) var endReason: MeetingEndReason?
     private(set) var callApp: String?
+    var endedWithFailedTranscription = false
+    var lastDiscardReceipt: NoteDiscardReceipt?
     /// What `retrySaving()` finds: whether the database takes the lines now.
     var retrySucceeds = false
 
@@ -534,7 +544,10 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     }
 
     func retrySaving() async -> Bool {
-        if retrySucceeds { hasUnsavedLines = false }
+        if retrySucceeds, hasUnsavedLines {
+            hasUnsavedLines = false
+            if isFailed { setState(.saved) }
+        }
         return !hasUnsavedLines
     }
 
@@ -579,7 +592,8 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     }
 
     func discard() {
-        guard state.isActive else { return }
+        guard state.isActive || hasUnsavedLines else { return }
+        hasUnsavedLines = false
         reset()
     }
 

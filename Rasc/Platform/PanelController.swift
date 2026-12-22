@@ -96,6 +96,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     weak var onboardingDelegate: OnboardingPanelDelegate?
     var onOpenHome: (() -> Void)?
     var onOpenSettings: (() -> Void)?
+    var onOpenDictationHistory: (() -> Void)?
     var onVoiceCapture: (() -> Void)?
     var onVoiceDictate: (() -> Void)?
     var onStartMeeting: (() -> Void)?
@@ -1043,6 +1044,24 @@ final class PanelController: NSObject, NSWindowDelegate {
                 }
                 self?.onVoiceDictate?()
             }
+        case .addToCustomWords:
+            session.closeCommandPalette()
+            focusActiveSurface()
+            Task { @MainActor [weak self] in
+                for _ in 0..<12 {
+                    if let editor = self?.panel.firstResponder as? ListTextView {
+                        editor.addSelectionToCustomWords(nil)
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(10))
+                }
+            }
+        case .customWords:
+            session.closeCommandPalette()
+            SettingsNavigation.revealCustomWords()
+        case .dictationHistory:
+            session.closeCommandPalette()
+            onOpenDictationHistory?()
         case .startMeeting:
             session.closeCommandPalette()
             onStartMeeting?()

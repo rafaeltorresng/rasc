@@ -7,13 +7,13 @@ import Testing
 
 @Suite
 struct MeetingUITests {
-    private func makeIsolatedDefaults() -> (UserDefaults, () -> Void) {
+    fileprivate func makeIsolatedDefaults() -> (UserDefaults, () -> Void) {
         let suiteName = "RascTests.MeetingUI.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         return (defaults, { defaults.removePersistentDomain(forName: suiteName) })
     }
 
-    private func makeIsolatedRepository() throws -> (NoteRepository, () -> Void) {
+    fileprivate func makeIsolatedRepository() throws -> (NoteRepository, () -> Void) {
         let directory = FileManager.default.temporaryDirectory
             .appending(path: "RascMeetingUITests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -481,8 +481,10 @@ struct MeetingUITests {
         #expect(said(paused, recording) == "Meeting resumed")
         #expect(said(recording, .init(state: .recording, warning: MeetingCopy.microphoneLostWarning)) == MeetingCopy.microphoneLostWarning)
         #expect(said(recording, .init(state: .saved)) == "Meeting transcription stopped")
-        #expect(said(recording, .init(state: .saved, endReason: .systemSleep)) == MeetingCopy.endedBySleep)
-        #expect(said(recording, .init(state: .saved, endReason: .durationLimit)) == MeetingCopy.endedByLimit)
+        #expect(said(recording, .init(state: .saved, endReason: .sleep)) == MeetingCopy.endedBySleep)
+        #expect(said(recording, .init(state: .saved, endReason: .timeLimit)) == MeetingCopy.endedByLimit)
+        #expect(said(recording, .init(state: .saved, endReason: .callEnded)) == MeetingCopy.endedByCall)
+        #expect(said(.init(state: .finishing), .init(state: .failed("x"), hasUnsavedLines: true)) == MeetingCopy.notSavedTitle)
         #expect(said(recording, recording) == nil)
     }
 
@@ -724,5 +726,43 @@ struct MeetingUITests {
         #expect(model.findQuery == "budg")
         await model.open(noteID: id, find: "weekly")
         #expect(!model.isFinding)
+    }
+}
+
+@MainActor
+struct MeetingEndingUITests {
+    private let lines = [MeetingUITranscriptLine(speaker: .you, startMilliseconds: 0, endMilliseconds: 1_000, text: "Still here.")]
+
+    @Test
+    func unsavedWordsKeepTheirPageAndHoldAnUpdate() {
+        let session = StubMeetingSessionController(
+            state: .failed(MeetingCopy.transcriptNotSaved), transcriptLines: lines, hasUnsavedLines: true
+        )
+        #expect(MeetingStatus(session).holdsRelaunch)
+        #expect(!MeetingStatus(state: .saved).holdsRelaunch)
+        let menu = MeetingMenuState(state: session.state, hasUnsavedLines: true)
+        #expect(menu.commands == [.showTranscript])
+        #expect(menu.title == "Transcript not saved")
+    }
+
+    @Test
+    func aDiscardedMeetingComesBackWithTheReceiptThatArrivesLater() async throws {
+        let (repository, cleanupRepository) = try MeetingUITests().makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let (defaults, cleanup) = MeetingUITests().makeIsolatedDefaults()
+        defer { cleanup() }
+        let (note, _) = try await repository.createMeetingNote()
+        _ = try await repository.appendMeetingSegment(noteID: note.id, track: .you, startMs: 0, endMs: 900, text: "Hello")
+        let session = StubMeetingSessionController(defaults: defaults, state: .recording)
+        let model = MeetingWindowModel(session: session, repository: repository, defaults: defaults)
+
+        model.discardLive()
+        await model.undoLiveDiscard()
+        #expect(model.page == .session)
+
+        session.lastDiscardReceipt = try await repository.delete(id: note.id)
+        await model.undoLiveDiscard()
+        #expect(try await repository.fetch(id: note.id) != nil)
+        guard case .saved = model.page else { Issue.record("Expected the transcript back"); return }
     }
 }

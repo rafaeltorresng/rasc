@@ -1,3 +1,4 @@
+import AppKit
 import KeyboardShortcuts
 import Testing
 @testable import Rasc
@@ -120,5 +121,34 @@ struct PaletteCommandTests {
         #expect(hidden.firstIndex(of: .showOlderThanAWeek) == home.map { $0 + 1 })
         #expect(PaletteCommand.filtered(by: "older", in: hidden) == [.showOlderThanAWeek])
         #expect(PaletteCommand.filtered(by: "week", in: hidden) == [.showOlderThanAWeek])
+    }
+
+    @Test
+    func customWordsAndDictationHistoryAreReachable() {
+        let without = PaletteCommand.availableCommands(isKept: false, hasPersistableContent: true, canPerformCompletion: true)
+        #expect(without.contains(.dictationHistory))
+        #expect(!without.contains(.customWords))
+        #expect(!without.contains(.addToCustomWords))
+
+        let voice = PaletteCommand.availableCommands(
+            isKept: false, hasPersistableContent: true, canPerformCompletion: true,
+            includesVoiceCapture: true, includesAddToCustomWords: true
+        )
+        #expect(PaletteCommand.filtered(by: "custom", in: voice) == [.addToCustomWords, .customWords])
+        #expect(PaletteCommand.filtered(by: "history", in: voice) == [.dictationHistory])
+    }
+
+    @Test
+    func commandReturnIsTheSecondActionOfATransientField() throws {
+        func event(_ code: UInt16, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+                characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: code
+            ))
+        }
+        #expect(RascTransientFieldCommand(keyEquivalent: try event(36, .command)) == .alternate)
+        #expect(RascTransientFieldCommand(keyEquivalent: try event(36, [])) == nil)
+        #expect(RascTransientFieldCommand(keyEquivalent: try event(36, [.command, .shift])) == nil)
+        #expect(RascTransientFieldCommand(keyEquivalent: try event(0, .command)) == nil)
     }
 }

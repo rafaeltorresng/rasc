@@ -452,7 +452,8 @@ enum NotchSurfaceVoiceMapper {
         fallbackNeedsCopy: Bool,
         accessibilitySetupGuidance: Bool,
         canRetryAudio: Bool,
-        awaitingMicrophonePermission: Bool
+        awaitingMicrophonePermission: Bool,
+        modelDownloadPercent: Int? = nil
     ) -> NotchSurfaceDisplayState {
         let showsConfirmation = VoiceHUDPresentation.showsConfirmation(
             phase: phase,
@@ -468,7 +469,8 @@ enum NotchSurfaceVoiceMapper {
             hasAccessibilityAccess: hasAccessibilityAccess,
             fallbackNeedsCopy: fallbackNeedsCopy,
             accessibilitySetupGuidance: accessibilitySetupGuidance,
-            awaitingMicrophonePermission: awaitingMicrophonePermission
+            awaitingMicrophonePermission: awaitingMicrophonePermission,
+            modelDownloadPercent: modelDownloadPercent
         )
         let primaryAction = VoiceHUDPresentation.primaryAction(
             phase: phase,
@@ -477,11 +479,12 @@ enum NotchSurfaceVoiceMapper {
             hasAccessibilityAccess: hasAccessibilityAccess,
             fallbackNeedsCopy: fallbackNeedsCopy,
             accessibilitySetupGuidance: accessibilitySetupGuidance,
-            canRetryAudio: canRetryAudio
+            canRetryAudio: canRetryAudio,
+            isDownloadingModel: modelDownloadPercent != nil
         )
 
         if showsConfirmation {
-            return .error(message: title, actionTitle: primaryAction?.title, secondaryTitle: "Keep")
+            return .error(message: title, actionTitle: primaryAction?.title, secondaryTitle: "Resume")
         }
 
         switch phase {

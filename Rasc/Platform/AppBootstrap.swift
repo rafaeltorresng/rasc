@@ -43,6 +43,12 @@ final class AppBootstrap {
                         await self?.openSettings()
                     }
                 }
+                controller.onOpenDictationHistory = { [weak self] in
+                    Task { @MainActor in
+                        await self?.openHome()
+                        self?.homeWindowController?.showDictationHistory()
+                    }
+                }
                 controller.onVoiceCapture = { VoiceCapture.shared.activate(intent: .scratchpad) }
                 controller.onVoiceDictate = { VoiceCapture.shared.activate(intent: .dictate) }
                 controller.onVoiceCaptureShortcut = { VoiceCapture.shared.handleScratchpadShortcut($0) }

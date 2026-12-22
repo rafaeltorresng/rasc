@@ -178,7 +178,16 @@ enum UIGallery {
         try meeting("warning-silent", state: .recording, warning: .microphoneSilent)
         try meeting("warning-not-saving", size: narrow, state: .recording, warning: .notSaving)
         try meeting("saving", state: .finishing)
-        try meeting("unsaved", state: .saved, unsaved: true)
+        for (name, size) in [("unsaved", MeetingWindowController.defaultSize), ("unsaved-small", MeetingWindowController.minimumSize)] {
+            try meeting(name, size: size, state: .failed(MeetingCopy.transcriptNotSaved), unsaved: true)
+        }
+        try meeting("unsaved-discard", size: narrow, state: .failed(MeetingCopy.transcriptNotSaved), unsaved: true, prepare: { $0.isConfirmingDiscard = true })
+        let thrownAway = StubMeetingSessionController(defaults: defaults, state: .recording)
+        let afterDiscard = MeetingWindowModel(session: thrownAway, repository: repository, defaults: defaults)
+        afterDiscard.discardLive()
+        let (gone, _) = try await repository.createMeetingNote()
+        thrownAway.lastDiscardReceipt = try await repository.delete(id: gone.id)
+        try draw(afterDiscard, "discarded-live", MeetingWindowController.defaultSize)
         try meeting("failed", state: .failed("Couldn't load the local speech model."))
         try meeting("failed-microphone", state: .failed("Rasc needs Microphone access to transcribe a meeting."), microphone: .denied)
 
@@ -270,6 +279,15 @@ enum UIGallery {
         _ = try await repository.assignMeetingSpeakers([segments[2].id!: 1, segments[3].id!: 1], noteID: savedIDs[0])
         _ = try await repository.keep(id: savedIDs[0])
         try await saved("saved-named-kept", savedIDs[0])
+        for (name, reason, unread) in [("saved-ended-by-call", MeetingEndReason.callEnded, false), ("saved-speech-not-read", .sleep, true)] {
+            let ended = StubMeetingSessionController(defaults: defaults, state: .saved, activeNoteID: savedIDs[2], endReason: reason)
+            ended.endedWithFailedTranscription = unread
+            let model = MeetingWindowModel(session: ended, repository: repository, defaults: defaults)
+            await model.open(noteID: savedIDs[2])
+            try draw(model, name, MeetingWindowController.defaultSize)
+        }
+        let (silent, _) = try await repository.createMeetingNote()
+        try await saved("saved-no-words", silent.id)
         try await saved("discarded", savedIDs[2]) { await $0.discardSaved() }
         let during = MeetingWindowModel(session: StubMeetingSessionController(defaults: defaults, state: .recording, elapsedSeconds: 724, levels: .init(you: 0.2, others: 0.7)), repository: repository, defaults: defaults)
         await during.open(noteID: savedIDs[1])
@@ -316,6 +334,69 @@ enum UIGallery {
             }
             capture.cancel()
         }
+        count += try await renderVoiceWords(to: directory, defaults: defaults, repository: repository)
+        return count
+    }
+
+    /// Custom Words, its popover, Settings → Voice before and after setup, and the capsules that ask for it.
+    static func renderVoiceWords(to directory: URL, defaults: UserDefaults, repository: NoteRepository) async throws -> Int {
+        var count = 0
+        func save<V: View>(_ name: String, _ size: CGSize, @ViewBuilder _ view: () -> V) throws {
+            for scheme in [ColorScheme.light, .dark] {
+                try render(view(), size: size, scheme: scheme, to: directory.appending(path: "\(name)-\(scheme == .dark ? "dark" : "light").png"))
+                count += 1
+            }
+        }
+        func makeCapture(installed: Bool) async throws -> VoiceCapture {
+            let capture = VoiceCapture(
+                preferences: defaults,
+                supported: true,
+                input: .init(authorization: { .authorized }, requestAccess: { true }, start: { _, _ in MicBuffer(rate: 16_000) }, stop: { _ in }),
+                presentWindows: false,
+                speech: .init(assetsAvailable: { installed }, prepare: {}, transcribe: { _, _ in "" }, release: {}),
+                issueDismissDelay: .seconds(60)
+            )
+            capture.setEnabled(true)
+            capture.connect(repository: repository)
+            let expected: VoiceCapture.Setup = installed ? .installed : .missing
+            for _ in 0..<300 where capture.setup != expected { try await Task.sleep(for: .milliseconds(10)) }
+            return capture
+        }
+
+        let capture = try await makeCapture(installed: true)
+        try save("words-empty", CGSize(width: 550, height: 220)) { VoiceCustomWordsSection(capture: capture).padding(16) }
+        for (term, alias) in [("Kubeflow", ""), ("Okafor", "o caffer"), ("Claude", "cloud"), ("C++", "see plus plus")] {
+            _ = await capture.addCustomWord(term: term, alias: alias)
+        }
+        try save("words-few", CGSize(width: 550, height: 400)) { VoiceCustomWordsSection(capture: capture).padding(16) }
+        if capture.customWords.count > 1 {
+            try save("words-editing", CGSize(width: 550, height: 460)) {
+                VoiceCustomWordsSection(
+                    capture: capture, editing: capture.customWords[1],
+                    removed: VoiceCustomWord(id: UUID(), term: "Zelle", alias: nil, createdAt: Date()), message: "Added 18. 2 were already there."
+                ).padding(16)
+            }
+        }
+        _ = await capture.addCustomWords(
+            "Pydantic, FastAPI, Datadog, Zelle, Django, Alembic, Tailwind, Nginx, Terraform, Supabase, Figma, Postgres", alias: ""
+        )
+        try save("words-many", CGSize(width: 550, height: 860)) { VoiceCustomWordsSection(capture: capture).padding(16) }
+        try save("words-popover", CGSize(width: 260, height: 160)) {
+            AddCustomWordView(heard: "cloud", replacedAlias: { _ in "clod" }, onSave: { _ in nil }, onCancel: {})
+        }
+        try save("settings-voice-installed", CGSize(width: 550, height: 1_900)) { VoiceCaptureSettings(capture: capture).padding(16) }
+
+        let missing = try await makeCapture(installed: false)
+        // Only the first screenful: what a new user sees without scrolling.
+        try save("settings-voice-missing", CGSize(width: 550, height: 900)) {
+            VoiceCaptureSettings(capture: missing).padding(16)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(height: 900, alignment: .top)
+        }
+        missing.activate(intent: .dictate)
+        for _ in 0..<300 where missing.phase != .issue(.speechModelNeeded) { try await Task.sleep(for: .milliseconds(10)) }
+        try save("voice-model-needed", CGSize(width: 472, height: 78)) { VoiceStatusView(capture: missing) }
+        missing.cancel()
         return count
     }
 

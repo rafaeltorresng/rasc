@@ -149,7 +149,7 @@ final class MeetingWindowModel {
     }
 
     /// The meeting is over but the database has not taken all of it.
-    var showsUnsaved: Bool { page == .session && session.state == .saved && session.hasUnsavedLines }
+    var showsUnsaved: Bool { page == .session && !session.state.isActive && session.hasUnsavedLines }
 
     func toggleNotes(isWide: Bool) {
         guard isWide else {
@@ -191,8 +191,8 @@ final class MeetingWindowModel {
     }
 
     func start(callApp: String? = nil) {
-        // Lines the database never took would be lost with a new meeting, unless they were copied out.
-        if session.hasUnsavedLines, !didCopyUnsaved, !session.state.isActive {
+        // Words the database never took are saved or discarded before another meeting starts.
+        if session.hasUnsavedLines, !session.state.isActive {
             showSession()
             return
         }
@@ -411,6 +411,16 @@ final class MeetingWindowModel {
         guard case let .discarded(receipt) = page,
               (try? await repository.restoreDiscard(receipt)) != nil
         else { return }
+        onChanged()
+        await open(noteID: receipt.noteID)
+    }
+
+    /// Brings back the meeting `discardLive()` threw away.
+    func undoLiveDiscard() async {
+        guard let receipt = session.lastDiscardReceipt,
+              (try? await repository.restoreDiscard(receipt)) != nil
+        else { return }
+        didDiscardLive = false
         onChanged()
         await open(noteID: receipt.noteID)
     }

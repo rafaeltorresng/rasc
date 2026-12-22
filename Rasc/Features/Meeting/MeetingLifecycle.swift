@@ -10,6 +10,10 @@ struct MeetingStatus: Equatable, Sendable {
     var isPaused = false
     var warning: String?
     var endReason: MeetingEndReason?
+    var hasUnsavedLines = false
+
+    /// An update must not relaunch now: words would be cut off or dropped.
+    var holdsRelaunch: Bool { state.isActive || hasUnsavedLines }
 
     @MainActor
     init(_ session: any MeetingSessionControlling) {
@@ -19,22 +23,29 @@ struct MeetingStatus: Equatable, Sendable {
             capture: session.captureWarning, isSystemAudioDenied: session.isSystemAudioDenied
         )
         endReason = session.endReason
+        hasUnsavedLines = session.hasUnsavedLines
     }
 
-    init(state: MeetingUIState, isPaused: Bool = false, warning: String? = nil, endReason: MeetingEndReason? = nil) {
+    init(
+        state: MeetingUIState, isPaused: Bool = false, warning: String? = nil,
+        endReason: MeetingEndReason? = nil, hasUnsavedLines: Bool = false
+    ) {
         self.state = state
         self.isPaused = isPaused
         self.warning = warning
         self.endReason = endReason
+        self.hasUnsavedLines = hasUnsavedLines
     }
 
     /// What VoiceOver says when the meeting changes. A meeting that stops on its own says why.
     static func announcement(from old: Self, to new: Self) -> String? {
         let wasRecording = old.state == .recording || old.state == .finishing
+        if wasRecording, !new.state.isActive, new.hasUnsavedLines { return MeetingCopy.notSavedTitle }
         if wasRecording, new.state == .saved || new.state == .idle {
             return switch new.endReason {
-            case .systemSleep: MeetingCopy.endedBySleep
-            case .durationLimit: MeetingCopy.endedByLimit
+            case .sleep: MeetingCopy.endedBySleep
+            case .timeLimit: MeetingCopy.endedByLimit
+            case .callEnded: MeetingCopy.endedByCall
             case .stopped, nil: "Meeting transcription stopped"
             }
         }
@@ -153,6 +164,7 @@ struct MeetingMenuState: Equatable, Sendable {
     var state: MeetingUIState
     var isPaused = false
     var elapsedSeconds = 0
+    var hasUnsavedLines = false
 
     var isActive: Bool { state.isActive }
 
@@ -163,7 +175,7 @@ struct MeetingMenuState: Equatable, Sendable {
         case .finishing: MeetingCopy.finishingStatus
         case .recording:
             "\(isPaused ? MeetingCopy.paused : "Transcribing") · \(MeetingHeaderFormatting.elapsed(elapsedSeconds))"
-        case .idle, .firstRunConsent, .saved, .failed: nil
+        case .idle, .firstRunConsent, .saved, .failed: hasUnsavedLines ? "Transcript not saved" : nil
         }
     }
 
@@ -176,7 +188,7 @@ struct MeetingMenuState: Equatable, Sendable {
         case .preparing: [.showTranscript, .stop]
         case .recording: [.showTranscript, isPaused ? .resume : .pause, .stop]
         case .finishing: [.showTranscript]
-        case .idle, .firstRunConsent, .saved, .failed: [.start]
+        case .idle, .firstRunConsent, .saved, .failed: hasUnsavedLines ? [.showTranscript] : [.start]
         }
     }
 }

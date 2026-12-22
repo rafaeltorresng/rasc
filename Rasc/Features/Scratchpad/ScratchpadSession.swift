@@ -703,6 +703,18 @@ final class ScratchpadSession {
         return try await openNote(id: searchResults[selectedSearchIndex].id, fromSearchQuery: searchQuery)
     }
 
+    /// ⌘↩ in Quick Search: the selected thought on the clipboard, without opening it.
+    func copySelectedSearchResult(to pasteboard: NSPasteboard = .general) async throws {
+        guard surface == .search, searchResults.indices.contains(selectedSearchIndex) else { return }
+        let id = searchResults[selectedSearchIndex].id
+        if id == noteID { try await flush() }
+        let document = try await HomeSession(repository: repository).documentForCopy(id: id)
+        try await NoteHandoff.copy(document, to: pasteboard)
+        guard surface == .search else { return }
+        closeSearch()
+        showTransientFeedback("Copied")
+    }
+
     @discardableResult
     func openNote(id: UUID, canOpen: () -> Bool = { true }) async throws -> Bool {
         try await openNote(id: id, fromSearchQuery: nil, canOpen: canOpen)
@@ -1636,7 +1648,9 @@ final class ScratchpadSession {
             includesShowOlderThanAWeek: returnSectionHidden(),
             includesStartMeeting: meetingController != nil && !meetingActive,
             includesStopMeeting: meetingActive,
-            isMeetingPaused: isRecording ? meetingController?.isPaused : nil
+            isMeetingPaused: isRecording ? meetingController?.isPaused : nil,
+            includesAddToCustomWords: includesVoiceCapture()
+                && editorSelection.map { CustomWordSelection.accepts(String(text[$0])) } == true
         )
     }
 

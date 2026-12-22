@@ -48,6 +48,7 @@ enum VoiceHUDPresentation {
             case openAccessibilitySettings
             case requestAccessibility
             case openMicrophoneSettings
+            case setUpSpeech
             case retry
             case retrySave
             case tryAgain
@@ -82,7 +83,8 @@ enum VoiceHUDPresentation {
         hasAccessibilityAccess: Bool,
         fallbackNeedsCopy: Bool,
         accessibilitySetupGuidance: Bool,
-        awaitingMicrophonePermission: Bool
+        awaitingMicrophonePermission: Bool,
+        modelDownloadPercent: Int? = nil
     ) -> String {
         if showsConfirmation {
             return "Discard \(formattedDuration(confirmCancelDurationSeconds))?"
@@ -142,6 +144,9 @@ enum VoiceHUDPresentation {
             return "Close the open dialog"
         case .issue(.secureInputBlocked):
             return "Secure field active"
+        case .issue(.speechModelNeeded):
+            if let modelDownloadPercent { return "Downloading speech model, \(modelDownloadPercent)%" }
+            return "Speech model needed"
         }
     }
 
@@ -179,7 +184,8 @@ enum VoiceHUDPresentation {
         hasAccessibilityAccess: Bool,
         fallbackNeedsCopy: Bool,
         accessibilitySetupGuidance: Bool,
-        canRetryAudio: Bool
+        canRetryAudio: Bool,
+        isDownloadingModel: Bool = false
     ) -> PrimaryAction? {
         if showsConfirmation {
             return PrimaryAction(
@@ -200,6 +206,14 @@ enum VoiceHUDPresentation {
         case .issue(let issue):
             if issue == .secureInputBlocked {
                 return nil
+            }
+            if issue == .speechModelNeeded {
+                return isDownloadingModel ? nil : PrimaryAction(
+                    title: "Set up",
+                    accessibilityLabel: "Set up the speech model in Settings",
+                    kind: .setUpSpeech,
+                    isProminent: true
+                )
             }
             if issue == .permission {
                 return PrimaryAction(
@@ -264,6 +278,9 @@ enum VoiceHUDPresentation {
             capture.requestAccessibilityForInsertion()
         case .openMicrophoneSettings:
             capture.openMicrophoneSettings()
+        case .setUpSpeech:
+            capture.cancel()
+            SettingsNavigation.revealVoiceCapture()
         case .retry, .retrySave, .tryAgain:
             capture.recover()
         }
@@ -323,7 +340,7 @@ final class VoiceCaptureWindows {
             )
             let capture = self.capture
             panel.contentView = NSHostingView(rootView: RascAppearanceView { VoiceStatusView(capture: capture) })
-            panel.title = "Voice Capture"
+            panel.title = "Voice"
             panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.hasShadow = false
@@ -488,7 +505,8 @@ final class VoiceCaptureWindows {
             fallbackNeedsCopy: capture.fallbackNeedsCopy,
             accessibilitySetupGuidance: capture.accessibilitySetupGuidance,
             canRetryAudio: capture.canRetryAudio,
-            awaitingMicrophonePermission: capture.awaitingMicrophonePermission
+            awaitingMicrophonePermission: capture.awaitingMicrophonePermission,
+            modelDownloadPercent: capture.modelDownloadPercent
         )
 
         let capture = self.capture
@@ -503,7 +521,8 @@ final class VoiceCaptureWindows {
             hasAccessibilityAccess: capture.hasAccessibilityAccess,
             fallbackNeedsCopy: capture.fallbackNeedsCopy,
             accessibilitySetupGuidance: capture.accessibilitySetupGuidance,
-            canRetryAudio: capture.canRetryAudio
+            canRetryAudio: capture.canRetryAudio,
+            isDownloadingModel: capture.modelDownloadPercent != nil
         )
 
         let onTapBody: (@MainActor () -> Void)?
@@ -590,7 +609,7 @@ final class VoiceCaptureWindows {
             element: app,
             notification: .announcementRequested,
             userInfo: [
-                .announcement: "Discard \(seconds) second recording? Press Return or Escape to discard, or choose Keep.",
+                .announcement: "Discard \(seconds) second recording? Press Return or Escape to discard, or choose Resume.",
                 .priority: NSAccessibilityPriorityLevel.high.rawValue
             ]
         )
@@ -662,7 +681,7 @@ struct VoiceStatusView: View {
                 if let partial = livePartial {
                     // Display-only, newest words last; the committed text comes on Stop.
                     Text(partial)
-                        .font(.system(size: 12.5))
+                        .font(.system(size: RecorderCapsuleMetrics.wordsSize))
                         .foregroundStyle(palette.noteText(for: scheme))
                         .lineLimit(2)
                         .truncationMode(.head)
@@ -670,7 +689,7 @@ struct VoiceStatusView: View {
                         .accessibilityHidden(true)
                 } else {
                     Text(title)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: RecorderCapsuleMetrics.titleSize, weight: .semibold))
                         .foregroundStyle(palette.noteText(for: scheme))
                         .monospacedDigit()
                         .lineLimit(1)
@@ -686,8 +705,8 @@ struct VoiceStatusView: View {
             actions
                 .layoutPriority(1)
         }
-        .padding(.leading, 14)
-        .padding(.trailing, isCollapsed ? 14 : 10)
+        .padding(.leading, RecorderCapsuleMetrics.leading)
+        .padding(.trailing, isCollapsed ? RecorderCapsuleMetrics.leading : RecorderCapsuleMetrics.trailing)
         .frame(minWidth: isCollapsed ? nil : 288, maxWidth: isCollapsed ? nil : 440)
         .frame(height: isCollapsed ? 40 : 48)
         .fixedSize(horizontal: true, vertical: false)
@@ -699,7 +718,7 @@ struct VoiceStatusView: View {
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(capture.activeIntent == .dictate ? "Dictation" : "Voice Capture")
+        .accessibilityLabel(capture.activeIntent == .dictate ? "Dictation" : "Voice")
         .accessibilityValue(livePartial == nil ? "" : capture.livePartialAccessibilityValue)
     }
 
@@ -753,8 +772,8 @@ struct VoiceStatusView: View {
         if showsConfirmation {
             Group {
                 action(
-                    "Keep",
-                    accessibilityLabel: "Keep recording",
+                    "Resume",
+                    accessibilityLabel: "Resume recording",
                     restingFill: palette.subtleFill(for: scheme)
                 ) {
                     capture.keepRecording()
@@ -807,7 +826,7 @@ struct VoiceStatusView: View {
                                 .accessibilityLabel("\(remaining) seconds remaining")
                         } else {
                             Text(formattedDuration(capture.recordingElapsedSeconds))
-                                .font(.system(size: 11.5, weight: .medium))
+                                .font(.system(size: RecorderCapsuleMetrics.timeSize, weight: .medium))
                                 .monospacedDigit()
                                 .foregroundStyle(palette.metadataText(for: scheme))
                                 .contentTransition(reduceMotion ? .identity : .numericText())
@@ -889,7 +908,8 @@ struct VoiceStatusView: View {
             hasAccessibilityAccess: capture.hasAccessibilityAccess,
             fallbackNeedsCopy: capture.fallbackNeedsCopy,
             accessibilitySetupGuidance: capture.accessibilitySetupGuidance,
-            canRetryAudio: capture.canRetryAudio
+            canRetryAudio: capture.canRetryAudio,
+            isDownloadingModel: capture.modelDownloadPercent != nil
         )
     }
 
@@ -904,7 +924,8 @@ struct VoiceStatusView: View {
             hasAccessibilityAccess: capture.hasAccessibilityAccess,
             fallbackNeedsCopy: capture.fallbackNeedsCopy,
             accessibilitySetupGuidance: capture.accessibilitySetupGuidance,
-            awaitingMicrophonePermission: capture.awaitingMicrophonePermission
+            awaitingMicrophonePermission: capture.awaitingMicrophonePermission,
+            modelDownloadPercent: capture.modelDownloadPercent
         )
     }
 
@@ -1035,7 +1056,7 @@ struct VoiceCaptureSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if VoiceCapture.isSupported {
-                SettingsSectionCard(title: "Voice Capture") {
+                SettingsSectionCard(title: "Voice") {
                     SettingsRow(
                         title: "Enable Voice",
                         subtitle: "On-device speech recognition. Audio stays in memory and is never sent off this Mac."
@@ -1057,6 +1078,10 @@ struct VoiceCaptureSettings: View {
                 }
 
                 if capture.enabled {
+                    if needsModel { modelSection }
+
+                    if needsContextualAccessibilityPrompt { permissionsSection }
+
                     SettingsSectionCard(title: "Voice to Scratchpad") {
                         RascDrawnBadgeGlyph(kind: .inkLine)
                             .accessibilityHidden(true)
@@ -1109,16 +1134,16 @@ struct VoiceCaptureSettings: View {
                             SettingsRowDivider()
 
                             SettingsRow(
-                                title: "Also keep on clipboard",
-                                subtitle: "Keep the dictated text on the clipboard after inserting so you can paste again with ⌘V."
+                                title: "Leave on clipboard too",
+                                subtitle: "The dictated text stays on the clipboard after inserting, so you can paste it again with ⌘V."
                             ) {
-                                Toggle("Also keep on clipboard", isOn: Binding(
+                                Toggle("Leave on clipboard too", isOn: Binding(
                                     get: { capture.dictationAlsoCopiesToClipboard },
                                     set: { capture.setDictationAlsoCopiesToClipboard($0) }
                                 ))
                                 .labelsHidden()
                                 .toggleStyle(.switch)
-                                .accessibilityHint("Keep the dictated text on the clipboard after inserting so you can paste again with Command V.")
+                                .accessibilityHint("The dictated text stays on the clipboard after inserting, so you can paste it again with Command V.")
                             }
                         }
 
@@ -1126,7 +1151,7 @@ struct VoiceCaptureSettings: View {
 
                         SettingsRow(
                             title: "Save a copy in Rasc",
-                            subtitle: "Keep dictated transcripts as unfinished thoughts inside Rasc."
+                            subtitle: "Save dictated text as unfinished thoughts in Rasc."
                         ) {
                             Toggle("Save a copy in Rasc", isOn: Binding(
                                 get: { capture.standaloneKeepsHistory },
@@ -1134,48 +1159,14 @@ struct VoiceCaptureSettings: View {
                             ))
                             .labelsHidden()
                             .toggleStyle(.switch)
-                            .accessibilityHint("Keep dictated transcripts as unfinished thoughts inside Rasc.")
+                            .accessibilityHint("Save dictated text as unfinished thoughts in Rasc.")
                         }
                     }
 
                     VoiceRecorderSettingsSection(capture: capture)
 
                     VoiceCustomWordsSection(capture: capture)
-
-                    if needsContextualAccessibilityPrompt {
-                        SettingsSectionCard(title: "Permissions") {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Accessibility access required")
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(palette.noteText(for: scheme))
-                                detail(accessibilityPromptReason)
-                                HStack(spacing: 8) {
-                                    Button("Allow Rasc…") {
-                                        capture.requestAccessibilityForInsertion()
-                                    }
-                                    .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
-
-                                    Button("Open System Settings…") {
-                                        capture.openAccessibilitySettings()
-                                    }
-                                    .buttonStyle(SettingsPillButtonStyle())
-                                }
-                                if capture.accessibilitySetupGuidance {
-                                    detail(capture.accessibilitySetupInstructions)
-                                        .accessibilityLabel("Accessibility setup: \(capture.accessibilitySetupInstructions)")
-                                }
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 12)
-                            .onAppear { capture.beginAccessibilityTrustWatch() }
-                            .onDisappear { capture.stopAccessibilityTrustWatch() }
-                        }
-                        .onChange(of: capture.accessibilitySetupGuidance) { _, shown in
-                            if shown {
-                                RascAccessibility.announce(capture.accessibilitySetupInstructions)
-                            }
-                        }
-                    }
+                        .id(SettingsNavigation.customWordsID)
 
                     if showsStatusSection {
                         SettingsSectionCard(title: "Session") {
@@ -1185,14 +1176,12 @@ struct VoiceCaptureSettings: View {
                         }
                     }
 
-                    SettingsSectionCard(title: "Speech Model") {
-                        setupRows
-                    }
+                    if !needsModel { modelSection }
                 }
 
                 MeetingSettingsSection()
             } else {
-                SettingsSectionCard(title: "Voice Capture") {
+                SettingsSectionCard(title: "Voice") {
                     detail("Voice requires an Apple silicon Mac with macOS 15 or later.")
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
@@ -1211,6 +1200,59 @@ struct VoiceCaptureSettings: View {
         }
     }
 
+    /// A missing or failed model is the first thing to fix; once installed it rests at the bottom.
+    private var needsModel: Bool {
+        Self.needsModel(capture.setup)
+    }
+
+    static func needsModel(_ setup: VoiceCapture.Setup) -> Bool {
+        switch setup {
+        case .unchecked, .preparing, .installed: false
+        case .missing, .downloading, .importing, .downloadFailed, .failed, .lowDiskSpace: true
+        }
+    }
+
+    private var modelSection: some View {
+        SettingsSectionCard(title: "Speech Model") {
+            setupRows
+        }
+    }
+
+    private var permissionsSection: some View {
+        SettingsSectionCard(title: "Permissions") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Accessibility access required")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.noteText(for: scheme))
+                detail(accessibilityPromptReason)
+                HStack(spacing: 8) {
+                    Button("Allow Rasc…") {
+                        capture.requestAccessibilityForInsertion()
+                    }
+                    .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
+
+                    Button("Open System Settings…") {
+                        capture.openAccessibilitySettings()
+                    }
+                    .buttonStyle(SettingsPillButtonStyle())
+                }
+                if capture.accessibilitySetupGuidance {
+                    detail(capture.accessibilitySetupInstructions)
+                        .accessibilityLabel("Accessibility setup: \(capture.accessibilitySetupInstructions)")
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .onAppear { capture.beginAccessibilityTrustWatch() }
+            .onDisappear { capture.stopAccessibilityTrustWatch() }
+        }
+        .onChange(of: capture.accessibilitySetupGuidance) { _, shown in
+            if shown {
+                RascAccessibility.announce(capture.accessibilitySetupInstructions)
+            }
+        }
+    }
+
     private var savedInputDeviceIsMissing: Bool {
         guard let uid = capture.inputDeviceUID else { return false }
         return !inputDevices.devices.contains { $0.uid == uid }
@@ -1220,7 +1262,7 @@ struct VoiceCaptureSettings: View {
         if savedInputDeviceIsMissing {
             return "\(capture.inputDeviceName ?? "The chosen microphone") isn’t connected. Rasc uses the system default until it is."
         }
-        return "Used by Voice to Scratchpad and Dictate."
+        return "Used by Voice to Scratchpad, Dictate and Meetings."
     }
 
     private var microphoneRow: some View {
@@ -1432,7 +1474,7 @@ struct VoiceCaptureSettings: View {
                             .rotationEffect(.degrees(modelDisclosureExpanded ? 90 : 0))
                             .frame(width: 12)
 
-                        Text("On-device Model")
+                        Text("Speech model")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(palette.noteText(for: scheme))
 
@@ -1450,7 +1492,7 @@ struct VoiceCaptureSettings: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("On-device Model")
+                .accessibilityLabel("Speech model")
                 .accessibilityValue(
                     "\(capture.canRemoveInstalledModel ? "Ready, \(formattedSize(capture.modelDownloadSizeBytes))" : "Ready"), \(modelDisclosureExpanded ? "Expanded" : "Collapsed")"
                 )
@@ -1537,7 +1579,7 @@ struct VoiceCaptureSettings: View {
 
     private func importModel() {
         let panel = NSOpenPanel()
-        panel.title = "Choose Voice Capture Model"
+        panel.title = "Choose Speech Model Folder"
         panel.prompt = "Use Model"
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -1554,22 +1596,49 @@ struct VoiceCaptureSettings: View {
 }
 
 /// Settings → Voice → Custom Words: names and terms Voice to Scratchpad and Dictate spell the user's way.
-private struct VoiceCustomWordsSection: View {
+struct VoiceCustomWordsSection: View {
+    /// Past this many entries a filter helps more than it clutters.
+    static let filterThreshold = 12
+
     @ObservedObject var capture: VoiceCapture
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var scheme
     @State private var term = ""
     @State private var alias = ""
-    @State private var problem: String?
+    @State private var filter = ""
+    @State private var message: String?
+    @State private var removed: VoiceCustomWord?
+    @State private var editing: UUID?
+    @State private var editTerm = ""
+    @State private var editAlias = ""
+    @State private var hovered: UUID?
     @FocusState private var focusedField: Field?
 
     private enum Field {
-        case term
-        case alias
+        case term, alias, editTerm, editAlias
+    }
+
+    init(capture: VoiceCapture, editing: VoiceCustomWord? = nil, removed: VoiceCustomWord? = nil, message: String? = nil) {
+        self.capture = capture
+        _editing = State(initialValue: editing?.id)
+        _editTerm = State(initialValue: editing?.term ?? "")
+        _editAlias = State(initialValue: editing?.alias ?? "")
+        _removed = State(initialValue: removed)
+        _message = State(initialValue: message)
     }
 
     private var canAdd: Bool {
         term.contains { $0.isLetter || $0.isNumber }
+    }
+
+    /// Newest first, so a word just taught is where the eye is.
+    static func listed(_ words: [VoiceCustomWord], matching filter: String) -> [VoiceCustomWord] {
+        let query = filter.trimmingCharacters(in: .whitespaces)
+        return words.reversed().filter { word in
+            query.isEmpty
+                || word.term.localizedStandardContains(query)
+                || word.alias?.localizedStandardContains(query) == true
+        }
     }
 
     var body: some View {
@@ -1577,17 +1646,20 @@ private struct VoiceCustomWordsSection: View {
             title: "Custom Words",
             footer: "If Rasc keeps hearing a word differently, add how it sounds. Your list stays on this Mac."
         ) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Names and terms Rasc should spell your way.")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(palette.secondaryText(for: scheme))
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Use your own words")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(palette.noteText(for: scheme))
+                    secondary("Names and terms Rasc should spell your way. You can paste a list.")
+                }
                 HStack(spacing: 8) {
-                    TextField("Word or phrase", text: limited($term))
+                    TextField("Word or phrase", text: $term)
                         .focused($focusedField, equals: .term)
-                        .onSubmit { focusedField = .alias }
+                        .onSubmit(add)
                         .accessibilityLabel("Word or phrase")
-                    TextField("Sounds like (optional)", text: limited($alias))
+                        .accessibilityHint("Paste a list separated by new lines or commas to add several.")
+                    TextField("Sounds like (optional)", text: $alias)
                         .focused($focusedField, equals: .alias)
                         .onSubmit(add)
                         .accessibilityLabel("Sounds like, optional")
@@ -1599,61 +1671,135 @@ private struct VoiceCustomWordsSection: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 12.5))
 
-                if let problem {
-                    Text(problem)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(palette.secondaryText(for: scheme))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                if let message { secondary(message) }
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 11)
+            .padding(.vertical, 12)
 
-            ForEach(capture.customWords) { word in
+            if !capture.customWords.isEmpty || removed != nil {
                 SettingsRowDivider()
-                row(word)
+                list
             }
         }
     }
 
-    private func row(_ word: VoiceCustomWord) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(word.term)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(palette.noteText(for: scheme))
-                    .lineLimit(1)
-                if let alias = word.alias {
-                    Text("Sounds like “\(alias)”")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(palette.secondaryText(for: scheme))
-                        .lineLimit(1)
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if capture.customWords.count > Self.filterThreshold {
+                TextField("Filter \(capture.customWords.count) words", text: $filter)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 12.5))
+                    .accessibilityLabel("Filter Custom Words")
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 4)
+            }
+            let shown = Self.listed(capture.customWords, matching: capture.customWords.count > Self.filterThreshold ? filter : "")
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(shown) { word in
+                    if editing == word.id {
+                        editor(word)
+                    } else {
+                        row(word)
+                    }
                 }
             }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 8)
+            if shown.isEmpty, !capture.customWords.isEmpty {
+                secondary("No words match.")
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 8)
+            }
+            if let removed {
+                HStack(spacing: 8) {
+                    secondary("Removed “\(removed.term)”.")
+                    Spacer(minLength: 8)
+                    Button("Undo") { restore(removed) }
+                        .buttonStyle(SettingsPillButtonStyle())
+                        .accessibilityLabel("Undo remove \(removed.term)")
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
+    }
+
+    private func row(_ word: VoiceCustomWord) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                startEditing(word)
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(word.term)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(palette.noteText(for: scheme))
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                    if let alias = word.alias {
+                        secondary("sounds like \(alias)")
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Edits this word")
+
             Button {
                 remove(word)
             } label: {
-                Image(systemName: "minus.circle")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(palette.secondaryText(for: scheme))
+                RascInkGlyph(kind: .cross, ink: palette.secondaryText(for: scheme), size: 10)
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .opacity(hovered == word.id ? 1 : 0.55)
             .help("Remove")
             .accessibilityLabel("Remove \(word.term)")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.leading, 8)
+        .padding(.trailing, 4)
+        .frame(height: 36)
+        .background {
+            if hovered == word.id {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(palette.subtleFill(for: scheme))
+            }
+        }
+        .onHover { inside in
+            if inside { hovered = word.id } else if hovered == word.id { hovered = nil }
+        }
     }
 
-    private func limited(_ binding: Binding<String>) -> Binding<String> {
-        Binding(
-            get: { binding.wrappedValue },
-            set: { binding.wrappedValue = String($0.prefix(VoiceCustomWord.maximumLength)) }
-        )
+    private func editor(_ word: VoiceCustomWord) -> some View {
+        HStack(spacing: 8) {
+            TextField("Word or phrase", text: $editTerm)
+                .focused($focusedField, equals: .editTerm)
+                .onSubmit { save(word) }
+                .accessibilityLabel("Word or phrase")
+            TextField("Sounds like (optional)", text: $editAlias)
+                .focused($focusedField, equals: .editAlias)
+                .onSubmit { save(word) }
+                .accessibilityLabel("Sounds like, optional")
+            Button("Save") { save(word) }
+                .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
+            Button("Cancel") { editing = nil }
+                .buttonStyle(SettingsPillButtonStyle())
+        }
+        .textFieldStyle(.roundedBorder)
+        .font(.system(size: 12.5))
+        .padding(.horizontal, 8)
+        .frame(height: 36)
+        .onExitCommand { editing = nil }
+    }
+
+    private func secondary(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11.5))
+            .foregroundStyle(palette.secondaryText(for: scheme))
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func add() {
@@ -1661,18 +1807,48 @@ private struct VoiceCustomWordsSection: View {
         let newTerm = term
         let newAlias = alias
         Task {
-            problem = await capture.addCustomWord(term: newTerm, alias: newAlias)
-            if problem == nil {
+            let result = await capture.addCustomWords(newTerm, alias: newAlias)
+            message = result.message
+            removed = nil
+            if result.added > 0 || result.message == nil {
                 term = ""
                 alias = ""
                 focusedField = .term
             }
+            if let message { RascAccessibility.announce(message) }
+        }
+    }
+
+    private func startEditing(_ word: VoiceCustomWord) {
+        editing = word.id
+        editTerm = word.term
+        editAlias = word.alias ?? ""
+        message = nil
+        focusedField = .editTerm
+    }
+
+    private func save(_ word: VoiceCustomWord) {
+        let newTerm = editTerm
+        let newAlias = editAlias
+        Task {
+            message = await capture.updateCustomWord(id: word.id, term: newTerm, alias: newAlias)
+            if message == nil, editing == word.id { editing = nil }
         }
     }
 
     private func remove(_ word: VoiceCustomWord) {
         Task {
-            problem = await capture.removeCustomWord(id: word.id)
+            message = await capture.removeCustomWord(id: word.id)
+            guard message == nil else { return }
+            removed = word
+            RascAccessibility.announce("Removed \(word.term). Undo is available.")
+        }
+    }
+
+    private func restore(_ word: VoiceCustomWord) {
+        Task {
+            message = await capture.restoreCustomWord(word)
+            if message == nil { removed = nil }
         }
     }
 }

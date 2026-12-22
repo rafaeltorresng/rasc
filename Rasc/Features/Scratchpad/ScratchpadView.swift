@@ -777,6 +777,7 @@ private struct ScratchEditor: NSViewRepresentable {
 /// List syntax is deliberately plain text, so no separate formatting state can diverge.
 final class ListTextView: NSTextView {
     var escapeAction: (() -> Void)?
+    var voiceCapture: @MainActor () -> VoiceCapture = { .shared }
     var imagePaste: (([NoteImageImport.Source]) -> Void)?
     var imagePasteFailure: (() -> Void)?
     var imageBoundaryFailure: (() -> Void)?
@@ -1065,20 +1066,76 @@ final class ListTextView: NSTextView {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
+        // AppKit selects the word under the pointer here, so ask about the selection afterwards.
         let base = super.menu(for: event)
-        guard let container = textContainer, let layout = layoutManager else { return base }
-        var point = convert(event.locationInWindow, from: nil)
-        point.x -= textContainerOrigin.x
-        point.y -= textContainerOrigin.y
-        let index = layout.characterIndex(for: point, in: container, fractionOfDistanceBetweenInsertionPoints: nil)
-        guard let attachment = imageAttachment(at: index) else { return base }
+        var items: [NSMenuItem] = []
+        if let container = textContainer, let layout = layoutManager {
+            var point = convert(event.locationInWindow, from: nil)
+            point.x -= textContainerOrigin.x
+            point.y -= textContainerOrigin.y
+            let index = layout.characterIndex(for: point, in: container, fractionOfDistanceBetweenInsertionPoints: nil)
+            if let attachment = imageAttachment(at: index) {
+                let item = NSMenuItem(title: "Open Image", action: #selector(openImageFromMenu(_:)), keyEquivalent: "")
+                item.representedObject = attachment
+                items.append(item)
+            }
+        }
+        if customWordSelection != nil, voiceCapture().enabled {
+            items.append(NSMenuItem(title: "Add to Custom Words…", action: #selector(addSelectionToCustomWords(_:)), keyEquivalent: ""))
+        }
+        guard !items.isEmpty else { return base }
         let menu = (base?.copy() as? NSMenu) ?? NSMenu()
-        let item = NSMenuItem(title: "Open Image", action: #selector(openImageFromMenu(_:)), keyEquivalent: "")
-        item.target = self
-        item.representedObject = attachment
         menu.insertItem(.separator(), at: 0)
-        menu.insertItem(item, at: 0)
+        for item in items.reversed() {
+            item.target = self
+            menu.insertItem(item, at: 0)
+        }
         return menu
+    }
+
+    /// The single selected word or phrase Custom Words can learn.
+    var customWordSelection: CustomWordSelection? {
+        guard isEditable, selectedRanges.count == 1 else { return nil }
+        return CustomWordSelection(in: string, range: selectedRange())
+    }
+
+    @objc func addSelectionToCustomWords(_ sender: Any?) {
+        guard let selection = customWordSelection, window != nil,
+              let container = textContainer, let layout = layoutManager else { return }
+        let glyphs = layout.glyphRange(forCharacterRange: selection.range, actualCharacterRange: nil)
+        let rect = layout.boundingRect(forGlyphRange: glyphs, in: container)
+            .offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
+        let popover = NSPopover()
+        popover.behavior = .transient
+        let capture = voiceCapture()
+        let view = AddCustomWordView(
+            heard: selection.text,
+            replacedAlias: { capture.customWord(spelled: $0)?.alias },
+            onSave: { [weak self, weak popover] spelling in
+                guard let self else { return nil }
+                let problem = await self.teach(selection, spelling: spelling)
+                if problem == nil { popover?.close() }
+                return problem
+            },
+            onCancel: { [weak popover] in popover?.close() }
+        )
+        popover.contentViewController = NSHostingController(rootView: RascAppearanceView { view })
+        popover.show(relativeTo: rect, of: self, preferredEdge: .maxY)
+    }
+
+    /// Saves the correction, then spells the selection the same way, as one undoable edit.
+    func teach(_ selection: CustomWordSelection, spelling: String) async -> String? {
+        let spelling = spelling.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if let problem = await voiceCapture().teachCustomWord(heard: selection.text, spelling: spelling) {
+            return problem
+        }
+        // The note may have changed while saving; only the text that was selected is replaced.
+        let note = string as NSString
+        if NSMaxRange(selection.range) <= note.length, note.substring(with: selection.range) == selection.text,
+           selection.text != spelling {
+            insertText(spelling, replacementRange: selection.range)
+        }
+        return nil
     }
 
     @objc private func openImageFromMenu(_ item: NSMenuItem) {
@@ -1472,6 +1529,87 @@ final class ListTextView: NSTextView {
             return true
         }
         return false
+    }
+}
+
+/// A selection worth teaching to Custom Words: one line, short, with a letter or number.
+struct CustomWordSelection: Equatable {
+    let text: String
+    /// UTF-16 range of `text`, without the spaces around it.
+    let range: NSRange
+
+    init?(in string: String, range: NSRange) {
+        guard range.length > 0, let selected = Range(range, in: string) else { return nil }
+        let trimmed = string[selected].trimmingCharacters(in: .whitespaces)
+        guard Self.accepts(trimmed), let found = string.range(of: trimmed, range: selected) else { return nil }
+        text = trimmed
+        self.range = NSRange(found, in: string)
+    }
+
+    static func accepts(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        return trimmed.count <= VoiceCustomWord.maximumLength
+            && trimmed.contains { $0.isLetter || $0.isNumber }
+            && !trimmed.contains { $0.isNewline || $0 == "\u{FFFC}" }
+    }
+}
+
+/// The popover behind "Add to Custom Words…": one field, prefilled with what Rasc heard.
+struct AddCustomWordView: View {
+    let heard: String
+    /// The "sounds like" an entry with this spelling already has.
+    let replacedAlias: (String) -> String?
+    let onSave: (String) async -> String?
+    let onCancel: () -> Void
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var scheme
+    @State private var spelling: String
+    @State private var problem: String?
+    @FocusState private var focused: Bool
+
+    init(
+        heard: String,
+        replacedAlias: @escaping (String) -> String? = { _ in nil },
+        onSave: @escaping (String) async -> String?,
+        onCancel: @escaping () -> Void
+    ) {
+        self.heard = heard
+        self.replacedAlias = replacedAlias
+        self.onSave = onSave
+        self.onCancel = onCancel
+        _spelling = State(initialValue: heard)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text("Spell it as")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(palette.noteText(for: scheme))
+            TextField("Word or phrase", text: $spelling)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 13))
+                .focused($focused)
+                .onSubmit { Task { problem = await onSave(spelling) } }
+                .accessibilityLabel("Spell it as")
+            note("Rasc heard: \(heard)")
+            if let alias = replacedAlias(spelling), alias.localizedCaseInsensitiveCompare(heard) != .orderedSame {
+                note("Replaces “\(alias)” as how it sounds.")
+            }
+            if let problem { note(problem) }
+            note("Return saves to Custom Words.")
+        }
+        .padding(14)
+        .frame(width: 260, alignment: .leading)
+        .onExitCommand(perform: onCancel)
+        .onAppear { focused = true }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11.5))
+            .foregroundStyle(palette.secondaryText(for: scheme))
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

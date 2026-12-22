@@ -1731,7 +1731,7 @@ struct VoiceCaptureTests {
         ) == "Enable Rasc in Accessibility")
     }
 
-    @Test func accessibilityRequestGuidesManualGrantWhenPromptIsSuppressed() async throws {
+    @Test func accessibilityRequestPromptsFirstAndOpensSettingsOnTheSecondClick() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let flow = AccessibilityFlowBox()
@@ -1747,18 +1747,20 @@ struct VoiceCaptureTests {
             ),
             accessibilityTrusted: { false },
             accessibilityPrompt: { flow.prompts += 1 },
-            accessibilitySettingsOpener: { flow.settingsOpens += 1 },
-            promptSettlingDelay: .milliseconds(10)
+            accessibilitySettingsOpener: { flow.settingsOpens += 1 }
         )
 
         capture.requestAccessibilityForInsertion()
-        try await wait { capture.accessibilitySetupGuidance && flow.settingsOpens == 1 }
+        #expect(capture.accessibilitySetupGuidance)
+        #expect(flow.prompts == 1)
+        #expect(flow.settingsOpens == 0)
+        capture.requestAccessibilityForInsertion()
         #expect(flow.prompts == 1)
         #expect(flow.settingsOpens == 1)
         #expect(capture.accessibilitySetupInstructions.contains("Accessibility"))
     }
 
-    @Test func openAccessibilitySettingsCancelsPromptAndTrustRefreshReArmsState() async throws {
+    @Test func trustRefreshClearsAccessibilityGuidance() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let flow = AccessibilityFlowBox()
@@ -1774,17 +1776,12 @@ struct VoiceCaptureTests {
             ),
             accessibilityTrusted: { flow.trusted },
             accessibilityPrompt: { flow.prompts += 1 },
-            accessibilitySettingsOpener: { flow.settingsOpens += 1 },
-            promptSettlingDelay: .milliseconds(80)
+            accessibilitySettingsOpener: { flow.settingsOpens += 1 }
         )
 
         capture.requestAccessibilityForInsertion()
         capture.openAccessibilitySettings()
         #expect(capture.accessibilitySetupGuidance)
-        #expect(flow.settingsOpens == 1)
-
-        // Cancelled prompt timer should not reopen System Settings a second time.
-        try await Task.sleep(for: .milliseconds(120))
         #expect(flow.settingsOpens == 1)
 
         flow.trusted = true
@@ -2629,6 +2626,219 @@ struct VoiceCaptureTests {
         #expect(tail.count <= 91)
     }
 
+    // MARK: Capsules that leave, and text that does not
+
+    @Test func errorWithNothingToRecoverLeavesByItself() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(audible: false, issueDismissDelay: .milliseconds(30))
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .idle }
+    }
+
+    @Test func errorHoldingTheRecordingStaysAndOnlyReleasesEscape() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(
+            issueDismissDelay: .milliseconds(20), escapeReleaseDelay: .milliseconds(20),
+            decode: { _ in throw VoiceModel.PreparationError.unavailable }
+        )
+        capture.activate()
+        try await wait {
+            if capture.phase == .listening { capture.finish() }
+            return capture.phase == .issue(.modelUnavailable)
+        }
+        try await wait { !capture.isEscapeCancelArmed }
+        #expect(capture.phase == .issue(.modelUnavailable))
+        #expect(capture.canRetryAudio)
+    }
+
+    @Test func heldTranscriptSurvivesTheNextShortcutAndEscape() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let name = pasteboard.name
+        let capture = fixture.capture(pasteboard: pasteboard, decode: { _ in
+            // Something else is copied while recording.
+            await MainActor.run {
+                let board = NSPasteboard(name: name)
+                board.clearContents()
+                board.setString("mine", forType: .string)
+            }
+            return "The only copy."
+        })
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+        capture.activate()
+        try await wait {
+            if capture.phase == .listening { capture.finish() }
+            return capture.phase == .copiedFallback
+        }
+        #expect(capture.fallbackNeedsCopy)
+        #expect(!capture.isEscapeCancelArmed)
+        capture.activate(intent: .dictate)
+        capture.activate(intent: .scratchpad)
+        capture.requestCancel(fromEscape: true)
+        #expect(capture.phase == .copiedFallback)
+        capture.copyPendingClipboardTranscript()
+        #expect(pasteboard.string(forType: .string) == "The only copy.")
+    }
+
+    @Test func missingModelStaysInTheCapsule() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(speech: .init(
+            assetsAvailable: { false }, prepare: {}, transcribe: { _, _ in "" }, release: {}
+        ))
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .issue(.speechModelNeeded) }
+
+        func title(_ percent: Int?) -> String {
+            VoiceHUDPresentation.title(
+                phase: capture.phase, intent: .dictate, showsConfirmation: false, confirmCancelDurationSeconds: 0,
+                interruptionReason: .none, lastFallbackReason: nil, hasAccessibilityAccess: true,
+                fallbackNeedsCopy: false, accessibilitySetupGuidance: false, awaitingMicrophonePermission: false,
+                modelDownloadPercent: percent
+            )
+        }
+        func action(downloading: Bool) -> VoiceHUDPresentation.PrimaryAction? {
+            VoiceHUDPresentation.primaryAction(
+                phase: capture.phase, showsConfirmation: false, lastFallbackReason: nil, hasAccessibilityAccess: true,
+                fallbackNeedsCopy: false, accessibilitySetupGuidance: false, canRetryAudio: false,
+                isDownloadingModel: downloading
+            )
+        }
+        #expect(title(nil) == "Speech model needed")
+        #expect(action(downloading: false)?.kind == .setUpSpeech)
+        #expect(title(42) == "Downloading speech model, 42%")
+        #expect(action(downloading: true) == nil)
+    }
+
+    @Test func settingsPutsAMissingModelFirst() {
+        #expect(VoiceCaptureSettings.needsModel(.missing))
+        #expect(VoiceCaptureSettings.needsModel(.downloading(downloaded: 1, total: 2)))
+        #expect(VoiceCaptureSettings.needsModel(.downloadFailed))
+        #expect(!VoiceCaptureSettings.needsModel(.installed))
+        #expect(!VoiceCaptureSettings.needsModel(.preparing))
+        #expect(!VoiceCaptureSettings.needsModel(.unchecked))
+    }
+
+    @Test func menuOffersAccessibilityOnlyForADeadSingleKeyShortcut() {
+        func title(enabled: Bool = true, trusted: Bool = false, dictate: ModifierShortcut? = .option) -> String? {
+            VoiceCapture.accessibilityMenuTitle(enabled: enabled, trusted: trusted, dictate: dictate, scratchpad: nil)
+        }
+        #expect(title() == "Allow Accessibility to use ⌥…")
+        #expect(title(trusted: true) == nil)
+        #expect(title(enabled: false) == nil)
+        #expect(title(dictate: nil) == nil)
+    }
+
+    @Test func copyLastDictationTakesTheNewestSavedOne() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        _ = try await fixture.repository.createScratch(content: "older dictation", origin: .dictation)
+        try await Task.sleep(for: .milliseconds(5))
+        _ = try await fixture.repository.createScratch(content: "newest dictation", origin: .dictation)
+        _ = try await fixture.repository.createScratch(content: "a typed thought")
+        let capture = fixture.capture(pasteboard: pasteboard)
+        await capture.copyLastDictation()
+        #expect(pasteboard.string(forType: .string) == "newest dictation")
+        #expect(capture.phase == .copied)
+    }
+
+    // MARK: Custom Words
+
+    @Test func pastedListAddsEveryEntryAndSaysWhatItSkipped() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture()
+        try await wait { capture.customWords.isEmpty }
+        #expect(await capture.addCustomWord(term: "Kubeflow", alias: "") == nil)
+        #expect(await capture.addCustomWord(term: "Zelle", alias: "") == nil)
+
+        let long = String(repeating: "x", count: VoiceCustomWord.maximumLength + 1)
+        let result = await capture.addCustomWords("Okafor, kubeflow\nTailwind\r\n,zelle\n\(long)", alias: "")
+        #expect(result.added == 2)
+        #expect(result.message == "Added 2. 2 were already there. 1 was over 60 characters.")
+        #expect(VoiceCustomWordsSection.listed(capture.customWords, matching: "").map(\.term)
+                == ["Tailwind", "Okafor", "Zelle", "Kubeflow"])
+        #expect(VoiceCustomWordsSection.listed(capture.customWords, matching: "kube").map(\.term) == ["Kubeflow"])
+    }
+
+    @Test func symbolsKeepEntriesApart() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture()
+        let result = await capture.addCustomWords("C, C++, C#, c ++", alias: "")
+        #expect(result.added == 3)
+        #expect(result.message == "Added 3. 1 was already there.")
+    }
+
+    @Test func editingInPlaceAndUndoingARemoveKeepTheEntry() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture()
+        _ = await capture.addCustomWords("Github, Zelle", alias: "")
+        let first = try #require(capture.customWords.first)
+
+        #expect(await capture.updateCustomWord(id: first.id, term: "GitHub", alias: "get hub") == nil)
+        #expect(await capture.updateCustomWord(id: first.id, term: "zelle", alias: "") == "“Zelle” is already in your list.")
+        var stored = try await fixture.repository.voiceCustomWords()
+        #expect(stored.map(\.term) == ["GitHub", "Zelle"])
+        #expect(stored.first?.alias == "get hub")
+
+        let removed = try #require(capture.customWords.first)
+        #expect(await capture.removeCustomWord(id: removed.id) == nil)
+        #expect(await capture.restoreCustomWord(removed) == nil)
+        stored = try await fixture.repository.voiceCustomWords()
+        #expect(stored.map(\.term) == ["GitHub", "Zelle"])
+        #expect(capture.customWords.map(\.term) == ["GitHub", "Zelle"])
+    }
+
+    @Test func teachingFromANoteSavesTheSoundAndRewritesTheSelectionUndoably() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture()
+        let editor = ListTextView(frame: NSRect(x: 0, y: 0, width: 320, height: 100))
+        let window = NSWindow(contentRect: editor.frame, styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = editor
+        defer { window.close() }
+        editor.voiceCapture = { capture }
+        editor.allowsUndo = true
+        editor.string = "ask cloud to review the github pr"
+
+        editor.setSelectedRange((editor.string as NSString).range(of: "cloud "))
+        let heard = try #require(editor.customWordSelection)
+        #expect(heard.text == "cloud")
+        #expect(await editor.teach(heard, spelling: "Claude") == nil)
+        #expect(editor.string == "ask Claude to review the github pr")
+        #expect(capture.customWords.map(\.term) == ["Claude"])
+        #expect(capture.customWords.first?.alias == "cloud")
+        editor.undoManager?.undo()
+        #expect(editor.string == "ask cloud to review the github pr")
+
+        // Only case differs: no "sounds like" is stored.
+        editor.setSelectedRange((editor.string as NSString).range(of: "github"))
+        #expect(await editor.teach(try #require(editor.customWordSelection), spelling: "GitHub") == nil)
+        #expect(capture.customWords.last?.alias == nil)
+
+        // A spelling already listed learns the new sound instead of being refused.
+        #expect(await capture.teachCustomWord(heard: "clod", spelling: "claude") == nil)
+        #expect(capture.customWords.map(\.term) == ["claude", "GitHub"])
+        #expect(capture.customWords.first?.alias == "clod")
+    }
+
+    @Test(arguments: ["", "   ", "two\nlines", "...", String(repeating: "a", count: 61), "\u{FFFC}"])
+    func selectionsCustomWordsCannotLearn(_ text: String) {
+        #expect(CustomWordSelection(in: text, range: NSRange(location: 0, length: (text as NSString).length)) == nil)
+    }
+
     /// Polls until `predicate` holds. It returns as soon as it does, so the long ceiling only
     /// matters on a slow CI runner; on failure the caller's line is reported.
     private func wait(
@@ -2675,6 +2885,8 @@ struct VoiceCaptureTests {
             cancelConfirmationThreshold: Duration = .seconds(30),
             escapeConfirmGuard: Duration = .milliseconds(400),
             cancelConfirmationTimeout: Duration = .seconds(6),
+            issueDismissDelay: Duration = .seconds(60),
+            escapeReleaseDelay: Duration = .seconds(60),
             accessibilityTrusted: Bool = false,
             pasteboard: NSPasteboard = .general,
             insertResult: VoiceTextInsertion.Result? = nil,
@@ -2710,6 +2922,8 @@ struct VoiceCaptureTests {
                 escapeConfirmGuard: escapeConfirmGuard,
                 cancelConfirmationTimeout: cancelConfirmationTimeout,
                 accessibilityTrusted: resolvedAccessibilityTrusted,
+                issueDismissDelay: issueDismissDelay,
+                escapeReleaseDelay: escapeReleaseDelay,
                 pasteboard: pasteboard,
                 insertText: resolvedInsertText,
                 deliverExternalText: deliverExternalText,

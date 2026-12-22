@@ -1376,6 +1376,12 @@ public actor NoteRepository {
         }
     }
 
+    public func updateVoiceCustomWord(_ word: VoiceCustomWord) throws {
+        try database.write { db in
+            try word.update(db)
+        }
+    }
+
     public func removeVoiceCustomWord(id: UUID) throws {
         _ = try database.write { db in
             try VoiceCustomWord.deleteOne(db, key: id)

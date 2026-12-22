@@ -40,7 +40,7 @@ final class MeetingWindowController: NSObject, NSWindowDelegate {
     }
 
     /// Starts without a window: the capsule says it is running, and a click on it shows the words.
-    func startQuietly(_ session: MeetingSession, callApp: String) async {
+    func startQuietly(_ session: MeetingSession, callApp: String?) async {
         // Something has to be answered first: the disclosure, a missing model or an unsaved transcript.
         guard MeetingConsentStore.hasAccepted(), model.voice?.hasSpeechModel != false, !session.hasUnsavedLines else {
             startOrShowSession(callApp: callApp)
