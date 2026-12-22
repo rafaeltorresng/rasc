@@ -87,6 +87,8 @@ actor MeetingTranscriber {
     private var youQueue: [MeetingSpeechSegment] = []
     private var isStarted = false
     private var metricsState = MeetingTranscriptionMetrics()
+    /// Utterances in a row that could not be read, each after its second try.
+    private(set) var consecutiveFailures = 0
     private var rawOthersSampleCursor: Int64 = 0
     /// The latest utterances of each track, at most one model window, so short ones are heard in context.
     private var conversation: [MeetingSpeaker: [HeardUtterance]] = [:]
@@ -247,6 +249,25 @@ actor MeetingTranscriber {
         return next.map { youQueue.remove(at: $0) }
     }
 
+    /// Ends what is being said without ending the meeting. Nothing is decoded here; the cut utterances
+    /// wait for the next `processReady`. Both tracks carry on from the same moment.
+    func interrupt(nowMs: Int) {
+        let behind = othersSegmenter.position - youSegmenter.position
+        var missing = Int(abs(behind))
+        while missing > 0 {
+            let block = min(missing, config.sampleRate)
+            pushAudio([Float](repeating: 0, count: block), track: behind > 0 ? .you : .others, enqueuedAtMs: nowMs)
+            missing -= block
+        }
+        for segment in othersSegmenter.cut(enqueuedAtMs: nowMs) {
+            echoGuard.recordOthersAudio(segment.samples, startMs: segment.startMs)
+            othersQueue.append(segment)
+        }
+        // Already past their deferral: the meeting's clock stands still while it is paused.
+        youQueue += youSegmenter.cut(enqueuedAtMs: nowMs - config.youDeferralMs)
+        previews.removeAll()
+    }
+
     /// Flushes both segmenters and drains every queued segment (`Others` first, then `You`,
     /// ignoring deferral so trailing speech is never lost).
     @discardableResult
@@ -404,9 +425,11 @@ actor MeetingTranscriber {
             decoded = try await decode(segment)
         } catch {
             metricsState.failedSegments += 1
+            consecutiveFailures += 1
             Self.logger.error("Others segment decode failed")
             return nil
         }
+        consecutiveFailures = 0
         let decodeMs = Self.ms(start.duration(to: .now))
         let rtf = decodeMs / audioMs
         recordDecodeTiming(decodeMs: decodeMs, audioMs: audioMs, rtf: rtf)
@@ -464,9 +487,11 @@ actor MeetingTranscriber {
             decoded = try await decode(segment)
         } catch {
             metricsState.failedSegments += 1
+            consecutiveFailures += 1
             Self.logger.error("You segment decode failed")
             return nil
         }
+        consecutiveFailures = 0
         let decodeMs = Self.ms(start.duration(to: .now))
         let rtf = decodeMs / audioMs
         recordDecodeTiming(decodeMs: decodeMs, audioMs: audioMs, rtf: rtf)
@@ -550,6 +575,7 @@ actor MeetingTranscriber {
         conversation.removeAll()
         previews.removeAll()
         rawOthersSampleCursor = 0
+        consecutiveFailures = 0
         metricsState = MeetingTranscriptionMetrics()
     }
 

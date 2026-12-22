@@ -25,6 +25,8 @@ private final class FakeMeetingAudioCapture: MeetingAudioCapturing, @unchecked S
         )
         var startCount = 0
         var stopCount = 0
+        var drainsSinceStart = 0
+        var startError: MeetingAudioCaptureError?
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -36,10 +38,20 @@ private final class FakeMeetingAudioCapture: MeetingAudioCapturing, @unchecked S
 
     var pendingChunkCount: Int { state.withLock { $0.pendingChunks.count } }
     var startCount: Int { state.withLock { $0.startCount } }
+    var drainsSinceStart: Int { state.withLock { $0.drainsSinceStart } }
     var stopCount: Int { state.withLock { $0.stopCount } }
 
     func start(aecEnabled: Bool) async throws {
-        state.withLock { $0.startCount += 1 }
+        let error = state.withLock { s in
+            s.startCount += 1
+            s.drainsSinceStart = 0
+            return s.startError
+        }
+        if let error { throw error }
+    }
+
+    func setStartError(_ error: MeetingAudioCaptureError?) {
+        state.withLock { $0.startError = error }
     }
 
     func stop() {
@@ -61,6 +73,7 @@ private final class FakeMeetingAudioCapture: MeetingAudioCapturing, @unchecked S
 
     func drainChunks() -> [MeetingAudioChunk] {
         state.withLock { s in
+            s.drainsSinceStart += 1
             let out = s.pendingChunks
             s.pendingChunks.removeAll()
             return out
@@ -120,6 +133,80 @@ private final class ClockBox: @unchecked Sendable {
 
     func now() -> Date { lock.withLock { $0 } }
     func advance(by seconds: TimeInterval) { lock.withLock { $0 = $0.addingTimeInterval(seconds) } }
+}
+
+/// Holds the model load, or fails every reading, until told otherwise.
+private actor ScriptedDecoder: MeetingTranscriptDecoding {
+    private var failing: Bool
+    private var holdsAcquire: Bool
+    private var waiting: CheckedContinuation<Void, Never>?
+    private(set) var attempts = 0
+    private var onDecode: @Sendable () -> Void = {}
+
+    init(failing: Bool = false, holdsAcquire: Bool = false) {
+        self.failing = failing
+        self.holdsAcquire = holdsAcquire
+    }
+
+    struct Unreadable: Error {}
+
+    func setFailing(_ value: Bool) { failing = value }
+    func setOnDecode(_ action: @escaping @Sendable () -> Void) { onDecode = action }
+
+    func acquire() async throws {
+        if holdsAcquire { await withCheckedContinuation { waiting = $0 } }
+    }
+
+    var isHolding: Bool { waiting != nil }
+
+    func open() {
+        holdsAcquire = false
+        waiting?.resume()
+        waiting = nil
+    }
+
+    func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String {
+        attempts += 1
+        onDecode()
+        if failing { throw Unreadable() }
+        return "Words."
+    }
+
+    func release() async {}
+}
+
+/// The session's monotonic clock, moved by hand.
+private final class TickBox: Sendable {
+    private let start = ContinuousClock.now
+    private let offset = OSAllocatedUnfairLock(initialState: Duration.zero)
+
+    func now() -> ContinuousClock.Instant { start + offset.withLock { $0 } }
+    func advance(by duration: Duration) { offset.withLock { $0 += duration } }
+}
+
+/// A database that can be told to refuse new lines, as a full disk would.
+private struct RefusingDatabase {
+    let repository: NoteRepository
+    private let url: URL
+
+    init() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "RascMeetingSessionTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        url = directory.appending(path: "rasc.sqlite")
+        repository = try NoteRepository(databaseURL: url)
+    }
+
+    func refuse() { run("CREATE TRIGGER refuse BEFORE INSERT ON meeting_segments BEGIN SELECT RAISE(ABORT, 'full'); END") }
+    func accept() { run("DROP TRIGGER refuse") }
+    func cleanUp() { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+
+    private func run(_ sql: String) {
+        var handle: OpaquePointer?
+        #expect(sqlite3_open(url.path, &handle) == SQLITE_OK)
+        sqlite3_busy_timeout(handle, 5_000)
+        #expect(sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(handle)
+    }
 }
 
 // MARK: - Helpers
@@ -732,6 +819,437 @@ struct MeetingSessionIntegrationTests {
         #expect(session.captureWarning == .systemAudioLost)
         capture.enqueue(speech(.others, hostTimeNs: MeetingHostTimeClock.nowNs()))
         #expect(await waitUntil { session.captureWarning == nil })
+        _ = await session.stopAndWait()
+    }
+
+    // MARK: - Release Behaviour
+
+    @MainActor
+    private func makeControlled(
+        _ repository: NoteRepository,
+        _ defaults: UserDefaults,
+        capture: FakeMeetingAudioCapture,
+        decoder: any MeetingTranscriptDecoding = FakeMeetingDecoder(),
+        clock: TickBox = TickBox(),
+        date: ClockBox = ClockBox(Date(timeIntervalSince1970: 1_750_000_000)),
+        sleep: NotificationCenter = NotificationCenter(),
+        maxDurationSeconds: Int = MeetingUIConstants.maxDurationSeconds
+    ) -> MeetingSession {
+        MeetingSession(
+            repository: repository,
+            makeCapture: { capture },
+            decoder: decoder,
+            defaults: defaults,
+            microphonePermissionProvider: { .authorized },
+            transcriberConfig: MeetingTranscriber.Config(youDeferralMs: 0),
+            dictionaryLookupProvider: { _ in { _ in false } },
+            drainInterval: .milliseconds(20),
+            tickInterval: .milliseconds(20),
+            maxDurationSeconds: maxDurationSeconds,
+            usesNotchSurface: false,
+            listensToMemoryPressure: false,
+            nowProvider: { date.now() },
+            clockProvider: { clock.now() },
+            sleepNotifications: sleep
+        )
+    }
+
+    /// The pause may still read its last words after the microphone is reopened, but only once: a
+    /// second read is the new loop's.
+    @MainActor
+    private func listeningAgain(_ capture: FakeMeetingAudioCapture, starts: Int = 2) async {
+        #expect(await waitUntil { capture.startCount == starts && capture.drainsSinceStart >= 2 })
+    }
+
+    @Test
+    @MainActor
+    func refusedLinesAreSaidSoAndSavedAsSoonAsTheDatabaseTakesThem() async throws {
+        let database = try RefusingDatabase()
+        defer { database.cleanUp() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeControlled(database.repository, defaults, capture: capture, decoder: FakeMeetingDecoder(others: ["Kept."]))
+        #expect(await session.startAndWait())
+        let noteID = try #require(session.activeNoteID)
+        database.refuse()
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { session.captureWarning == .notSaving })
+        database.accept()
+        // No further speech: the retry alone has to do it.
+        #expect(await waitUntil { session.captureWarning == nil })
+        #expect(try await database.repository.fetchMeetingSegments(noteID: noteID).map(\.text) == ["Kept."])
+        _ = await session.stopAndWait()
+    }
+
+    @Test
+    @MainActor
+    func linesStillRefusedAtStopStayOnScreenUntilTheyCanBeSaved() async throws {
+        let database = try RefusingDatabase()
+        defer { database.cleanUp() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeControlled(database.repository, defaults, capture: capture, decoder: FakeMeetingDecoder(others: ["Kept."]))
+        #expect(await session.startAndWait())
+        let noteID = try #require(session.activeNoteID)
+        database.refuse()
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { session.transcriptLines.count == 1 })
+
+        let postCall = await session.stopAndWait()
+        #expect(postCall?.transcriptLines.map(\.text) == ["Kept."])
+        #expect(session.state == .failed(MeetingCopy.transcriptNotSaved))
+        #expect(session.hasUnsavedLines)
+        #expect(session.transcriptLines.map(\.text) == ["Kept."])
+        // Starting over must not drop them.
+        session.requestStart()
+        #expect(await session.retrySaving() == false)
+        #expect(session.transcriptLines.map(\.text) == ["Kept."])
+        #expect(capture.startCount == 1)
+
+        database.accept()
+        #expect(await session.retrySaving())
+        #expect(session.state == .saved)
+        #expect(!session.hasUnsavedLines)
+        #expect(try await database.repository.fetchMeetingSegments(noteID: noteID).map(\.text) == ["Kept."])
+    }
+
+    @Test
+    @MainActor
+    func repeatedDecodeFailureWarnsAndAMeetingThatFailedIsNeverDiscarded() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let decoder = ScriptedDecoder(failing: true)
+        let session = makeControlled(repository, defaults, capture: capture, decoder: decoder)
+        #expect(await session.startAndWait())
+        let noteID = try #require(session.activeNoteID)
+        // One chunk with silence enough to end the utterance wherever the frames fall.
+        let utterance = MeetingAudioChunk(
+            track: .others, samples: toneSamples(durationMs: 1_200) + silenceSamples(durationMs: 1_500),
+            startHostTimeNs: 0, sampleRate: 16_000
+        )
+        for index in 1...3 {
+            capture.enqueue(utterance)
+            #expect(await waitUntil { await decoder.attempts >= index * 2 })
+        }
+        #expect(await waitUntil { session.captureWarning == .notTranscribing })
+
+        await decoder.setFailing(false)
+        capture.enqueue(utterance)
+        #expect(await waitUntil { session.captureWarning == nil && session.transcriptLines.count == 1 })
+        _ = await session.stopAndWait()
+
+        await decoder.setFailing(true)
+        #expect(await session.startAndWait())
+        let silentID = try #require(session.activeNoteID)
+        #expect(silentID != noteID)
+        capture.enqueue(speech(.others))
+        #expect(await session.stopAndWait() != nil)
+        #expect(session.state == .saved)
+        #expect(session.endedWithFailedTranscription)
+        #expect(try await repository.fetch(id: silentID) != nil)
+    }
+
+    @Test
+    @MainActor
+    func sleepWhileStartingCancelsTheStart() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let decoder = ScriptedDecoder(holdsAcquire: true)
+        let center = NotificationCenter()
+        let session = makeControlled(repository, defaults, capture: capture, decoder: decoder, sleep: center)
+        session.requestStart()
+        #expect(await waitUntil { await decoder.isHolding })
+        center.post(name: MeetingAudioCapture.sleepNotification, object: nil)
+        #expect(await waitUntil { session.endReason == .sleep })
+        await decoder.open()
+        #expect(await waitUntil { session.state == .idle })
+        #expect(capture.startCount == 0)
+    }
+
+    @Test
+    @MainActor
+    func pausingClosesTheMicrophoneAndTheMeetingCarriesOnWithoutTheGap() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let clock = TickBox()
+        let date = ClockBox(Date(timeIntervalSince1970: 1_750_000_000))
+        let center = NotificationCenter()
+        let session = makeControlled(
+            repository, defaults, capture: capture,
+            decoder: FakeMeetingDecoder(others: ["Before the pause.", "After the pause."]),
+            clock: clock, date: date, sleep: center
+        )
+        #expect(await session.startAndWait())
+        let noteID = try #require(session.activeNoteID)
+        clock.advance(by: .seconds(10))
+        date.advance(by: 10)
+        #expect(await waitUntil { session.elapsedSeconds == 10 })
+        // Still being said when the pause comes: no silence after it.
+        capture.enqueue(MeetingAudioChunk(
+            track: .others, samples: toneSamples(durationMs: 1_200), startHostTimeNs: 0, sampleRate: 16_000
+        ))
+        #expect(await waitUntil { capture.pendingChunkCount == 0 })
+
+        session.pause()
+        #expect(session.isPaused)
+        #expect(session.state == .recording)
+        #expect(capture.stopCount == 1)
+        #expect(session.levels == .silent)
+        #expect(await waitUntil { session.transcriptLines.map(\.text) == ["Before the pause."] })
+
+        clock.advance(by: .seconds(3_600))
+        date.advance(by: 3_600)
+        center.post(name: MeetingAudioCapture.sleepNotification, object: nil)
+        #expect(session.state == .recording)
+        #expect(session.elapsedSeconds == 10)
+
+        session.resume()
+        await listeningAgain(capture)
+        #expect(capture.startCount == 2)
+        capture.enqueue(speech(.others, hostTimeNs: 3_700_000_000_000))
+        #expect(await waitUntil { session.transcriptLines.count == 2 })
+        // Meeting time, not wall time: the second utterance starts where the first track position was.
+        let second = try #require(session.transcriptLines.dropFirst().first)
+        #expect(second.startMilliseconds >= 1_000 && second.startMilliseconds < 3_000)
+        clock.advance(by: .seconds(5))
+        date.advance(by: 5)
+        #expect(await waitUntil { session.elapsedSeconds == 15 })
+
+        let postCall = try #require(await session.stopAndWait())
+        #expect(postCall.durationSeconds == 15)
+        #expect(postCall.transcriptLines.map(\.text) == ["Before the pause.", "After the pause."])
+        #expect(try await repository.fetchMeetingSegments(noteID: noteID).count == 2)
+    }
+
+    @Test
+    @MainActor
+    func quickPauseResumeAndStopLeaveNoMicrophoneOpen() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeControlled(repository, defaults, capture: capture)
+        #expect(await session.startAndWait())
+        session.pause()
+        session.resume()
+        session.pause()
+        session.resume()
+        #expect(await waitUntil { capture.startCount >= 2 })
+        session.pause()
+        session.resume()
+        _ = await session.stopAndWait()
+        #expect(!session.state.isActive)
+        #expect(!session.isPaused)
+        // Every microphone that was opened was closed again.
+        #expect(capture.stopCount >= capture.startCount)
+
+        #expect(await session.startAndWait())
+        session.pause()
+        _ = await session.stopAndWait()
+        #expect(!session.state.isActive)
+    }
+
+    @Test
+    @MainActor
+    func aResumeThatFailsStaysPausedAndKeepsTheTranscript() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeControlled(repository, defaults, capture: capture, decoder: FakeMeetingDecoder(others: ["Kept."]))
+        #expect(await session.startAndWait())
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { session.transcriptLines.count == 1 })
+        session.pause()
+        capture.setStartError(.microphoneDenied)
+        session.resume()
+        #expect(await waitUntil { session.captureWarning == .microphoneLost })
+        #expect(session.isPaused)
+        #expect(session.state == .recording)
+        #expect(session.transcriptLines.map(\.text) == ["Kept."])
+
+        capture.setStartError(nil)
+        session.resume()
+        #expect(await waitUntil { capture.startCount == 3 && !session.isPaused && session.captureWarning == nil })
+        _ = await session.stopAndWait()
+    }
+
+    @Test
+    @MainActor
+    func theTimeLimitCountsOnlyRecordedTimeAndSaysWhy() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let clock = TickBox()
+        let session = makeControlled(
+            repository, defaults, capture: capture, decoder: FakeMeetingDecoder(others: ["Kept."]),
+            clock: clock, maxDurationSeconds: 100
+        )
+        #expect(await session.startAndWait())
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { session.transcriptLines.count == 1 })
+        session.pause()
+        clock.advance(by: .seconds(1_000))
+        session.resume()
+        await listeningAgain(capture)
+        clock.advance(by: .seconds(50))
+        #expect(await waitUntil { session.elapsedSeconds == 50 })
+        #expect(session.state == .recording)
+        clock.advance(by: .seconds(50))
+        #expect(await waitUntil { session.state == .saved })
+        #expect(session.endReason == .timeLimit)
+    }
+
+    @Test
+    @MainActor
+    func theMeetingEndsWhenStopIsAskedForNotWhenDecodingFinishes() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let date = ClockBox(Date(timeIntervalSince1970: 1_750_000_000))
+        let decoder = ScriptedDecoder()
+        // The Mac sleeps for eight hours while the last words are read.
+        await decoder.setOnDecode { date.advance(by: 8 * 3_600) }
+        let session = makeControlled(repository, defaults, capture: capture, decoder: decoder, date: date)
+        #expect(await session.startAndWait())
+        capture.enqueue(MeetingAudioChunk(
+            track: .others, samples: toneSamples(durationMs: 1_200), startHostTimeNs: 0, sampleRate: 16_000
+        ))
+        date.advance(by: 1_800)
+        let postCall = try #require(await session.stopAndWait())
+        #expect(postCall.durationSeconds == 1_800)
+        #expect(session.endReason == .stopped)
+    }
+
+    @Test
+    @MainActor
+    func typedNotesAreSavedAsTheyGoAndKeepAMeetingWithoutWords() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let decoder = ScriptedDecoder(holdsAcquire: true)
+        let session = makeControlled(repository, defaults, capture: capture, decoder: decoder)
+        session.requestStart()
+        #expect(await waitUntil { await decoder.isHolding })
+        session.setOwnNotes("Typed while starting")
+        session.nameSpeaker(MeetingSpeakers.everyoneElse, as: "Sam")
+        await decoder.open()
+        #expect(await waitUntil { session.state == .recording })
+        let noteID = try #require(session.activeNoteID)
+        #expect(await waitUntil { (try? await repository.fetchMeeting(noteID: noteID))?.notes == "Typed while starting" })
+        #expect(await waitUntil {
+            (try? await repository.fetchMeetingSpeakers(noteID: noteID))?.names[MeetingSpeakers.everyoneElse] == "Sam"
+        })
+
+        session.setOwnNotes("Typed later")
+        #expect(await waitUntil { (try? await repository.fetchMeeting(noteID: noteID))?.notes == "Typed later" })
+        // Stop does not wait for the typing to pause.
+        session.setOwnNotes("Typed just before Stop")
+        #expect(await session.stopAndWait() != nil)
+        #expect(session.state == .saved)
+        #expect(try await repository.fetchMeeting(noteID: noteID)?.notes == "Typed just before Stop")
+        #expect(try await repository.fetch(id: noteID) != nil)
+    }
+
+    @Test
+    @MainActor
+    func discardStopsAtOnceAndCanBeUndone() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeControlled(repository, defaults, capture: capture, decoder: FakeMeetingDecoder(others: ["Kept."]))
+        #expect(await session.startAndWait())
+        let noteID = try #require(session.activeNoteID)
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { session.transcriptLines.count == 1 })
+        session.setOwnNotes("Mine")
+
+        session.discard()
+        #expect(session.state == .idle)
+        #expect(capture.stopCount == 1)
+        #expect(await waitUntil { session.lastDiscardReceipt != nil && session.activeNoteID == nil })
+        #expect(try await repository.fetch(id: noteID) == nil)
+
+        _ = try await repository.restoreDiscard(try #require(session.lastDiscardReceipt))
+        #expect(try await repository.fetchMeetingSegments(noteID: noteID).map(\.text) == ["Kept."])
+        #expect(try await repository.fetchMeeting(noteID: noteID)?.notes == "Mine")
+    }
+
+    @Test
+    @MainActor
+    func theCallsAppIsSavedWithTheMeetingThroughFirstRunConsent() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults(consentAccepted: false)
+        defer { cleanup() }
+        let session = makeControlled(repository, defaults, capture: FakeMeetingAudioCapture())
+        session.requestStart(callApp: "Zoom")
+        #expect(session.state == .firstRunConsent)
+        session.confirmFirstRunConsent()
+        #expect(await waitUntil { session.state == .recording })
+        let noteID = try #require(session.activeNoteID)
+        #expect(try await repository.fetchMeeting(noteID: noteID)?.callApp == "Zoom")
+        _ = await session.stopAndWait()
+    }
+
+    @Test
+    @MainActor
+    func aMicrophoneThatDeliversNothingIsSaidSoButAQuietRoomIsNot() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let clock = TickBox()
+        let session = makeControlled(repository, defaults, capture: capture, clock: clock)
+        capture.setMetrics(MeetingAudioCaptureMetrics(
+            micRMS: 0, systemRMS: 0.05, micSampleRate: 16_000, systemSampleRate: 16_000, systemRateChanges: 0,
+            micOverflows: 0, systemOverflows: 0, micDeviceChanges: 0, outputDeviceChanges: 0, aecActive: false
+        ))
+        func microphone(_ level: Float) -> MeetingAudioChunk {
+            MeetingAudioChunk(
+                track: .you, samples: [Float](repeating: level, count: 1_600), startHostTimeNs: 0, sampleRate: 16_000
+            )
+        }
+        #expect(await session.startAndWait())
+        capture.enqueue(microphone(0))
+        #expect(await waitUntil { capture.pendingChunkCount == 0 })
+        #expect(session.captureWarning == nil)
+        clock.advance(by: .seconds(21))
+        #expect(await waitUntil { session.captureWarning == .microphoneSilent })
+        // The faintest room noise is enough.
+        capture.enqueue(microphone(0.000_02))
+        #expect(await waitUntil { session.captureWarning == nil })
+        _ = await session.stopAndWait()
+
+        #expect(await session.startAndWait())
+        capture.enqueue(microphone(0.000_02))
+        #expect(await waitUntil { capture.pendingChunkCount == 0 })
+        clock.advance(by: .seconds(30))
+        #expect(await waitUntil { session.elapsedSeconds >= 30 })
+        await session.drainAndProcessNow()
+        #expect(session.captureWarning == nil)
         _ = await session.stopAndWait()
     }
 }

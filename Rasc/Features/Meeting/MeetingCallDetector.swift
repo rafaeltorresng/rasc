@@ -90,6 +90,9 @@ struct CallTracker {
         }
     }
 
+    /// Whether the app held the microphone at the last look.
+    func usesMicrophone(_ app: CallApp) -> Bool { calls[app]?.lastMicrophone == now }
+
     /// Calls going on right now, the newest first.
     private var settled: [CallApp] {
         calls.compactMap { app, call in call.twoWaySince.map { (app, $0) } }
