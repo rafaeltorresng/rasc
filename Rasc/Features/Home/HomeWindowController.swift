@@ -47,6 +47,10 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
     }
 
     var isKeyWindow: Bool { window?.isKeyWindow == true }
+    func showDictationHistory() {
+        session?.browseView = .dictationHistory
+    }
+
     var selectedNoteID: UUID? { session?.selectedNote()?.id }
     var exportWindow: NSWindow? { window }
     var hasAttachedContentViewController: Bool { window?.contentViewController != nil }

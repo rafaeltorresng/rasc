@@ -219,6 +219,8 @@ struct CommandPaletteView: View {
                 // The Discard row shows a deliberate confirmation; the next Return executes.
                 break
             }
+        case .alternate:
+            break
         case .close:
             session.closeCommandPalette()
         }

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import GRDB
 import Testing
@@ -1559,5 +1560,31 @@ extension ScratchpadSessionTests {
         #expect(session.completionFailure == .copy)
         session.text = "Existing thought edited"
         #expect(session.completionFailure == nil)
+    }
+}
+
+extension ScratchpadSessionTests {
+    @Test
+    func commandReturnCopiesTheSelectedResultAndClosesQuickSearch() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "QuickSearchCopy.\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try NoteRepository(databaseURL: dir.appending(path: "rasc.sqlite"))
+        defer { try? repo.closeForTesting() }
+        let suite = "QuickSearchCopy.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+
+        _ = try await repo.createScratch(content: "quarterly numbers from last week")
+        let session = ScratchpadSession(repository: repo, userDefaults: defaults)
+        try await session.openSearch(query: "quarterly")
+        #expect(session.searchResults.count == 1)
+        try await session.copySelectedSearchResult(to: pasteboard)
+
+        #expect(pasteboard.string(forType: .string) == "quarterly numbers from last week")
+        #expect(session.surface == .editor)
+        #expect(session.text.isEmpty)
     }
 }

@@ -16,6 +16,9 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     case refine
     case voiceCapture
     case dictate
+    case addToCustomWords
+    case customWords
+    case dictationHistory
     case startMeeting
     case stopMeeting
     case keyboardShortcuts
@@ -53,6 +56,12 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Voice to Scratchpad"
         case .dictate:
             "Dictate"
+        case .addToCustomWords:
+            "Add to Custom Words…"
+        case .customWords:
+            "Custom Words"
+        case .dictationHistory:
+            "Dictation History"
         case .startMeeting:
             MeetingCopy.startCommand
         case .stopMeeting:
@@ -94,6 +103,12 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "mic"
         case .dictate:
             "waveform"
+        case .addToCustomWords:
+            "text.badge.plus"
+        case .customWords:
+            "character.book.closed"
+        case .dictationHistory:
+            "clock.arrow.circlepath"
         case .startMeeting:
             "waveform.and.mic"
         case .stopMeeting:
@@ -113,7 +128,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             ""
         case .copyNote:
             ""
-        case .shareNote, .exportThought, .exportThoughts, .voiceCapture, .dictate, .startMeeting, .stopMeeting, .showOlderThanAWeek:
+        case .shareNote, .exportThought, .exportThoughts, .voiceCapture, .dictate, .addToCustomWords, .customWords, .dictationHistory, .startMeeting,
+             .stopMeeting, .showOlderThanAWeek:
             ""
         case .discardNote:
             ""
@@ -187,6 +203,12 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Record a thought directly into Scratchpad"
         case .dictate:
             "Dictate into the active app or clipboard without opening Rasc"
+        case .addToCustomWords:
+            "Teaches Voice how to spell the selected text"
+        case .customWords:
+            "Opens the words Voice spells your way"
+        case .dictationHistory:
+            "Opens Dictation History on Home"
         case .startMeeting:
             "Write down this meeting on this Mac"
         case .stopMeeting:
@@ -205,7 +227,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         includesVoiceCapture: Bool = false,
         includesShowOlderThanAWeek: Bool = false,
         includesStartMeeting: Bool = false,
-        includesStopMeeting: Bool = false
+        includesStopMeeting: Bool = false,
+        includesAddToCustomWords: Bool = false
     ) -> [PaletteCommand] {
         var commands: [PaletteCommand] = []
 
@@ -231,6 +254,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         if includesShowOlderThanAWeek {
             commands.append(.showOlderThanAWeek)
         }
+        commands.append(.dictationHistory)
         commands.append(contentsOf: [
             .exportThoughts,
             .refine,
@@ -239,6 +263,12 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         ])
         if includesVoiceCapture, let index = commands.firstIndex(of: .newScratch) {
             commands.insert(contentsOf: [.voiceCapture, .dictate], at: index + 1)
+        }
+        if includesVoiceCapture, let index = commands.firstIndex(of: .keyboardShortcuts) {
+            commands.insert(.customWords, at: index)
+        }
+        if includesAddToCustomWords, let index = commands.firstIndex(of: .newScratch) {
+            commands.insert(.addToCustomWords, at: index)
         }
         if includesStopMeeting, let index = commands.firstIndex(of: .newScratch) {
             commands.insert(.stopMeeting, at: index + 1)

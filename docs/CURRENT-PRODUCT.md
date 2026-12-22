@@ -87,7 +87,15 @@ default**); a saved device that is disconnected falls back to the system default
   non-activating HUD feedback capsule (`.copiedFallback` auto-dismisses after 4
   seconds, or stays visible until `Esc`, dismissal, or **Allow…** when
   Accessibility permission is missing). If you copied something else while
-  recording, Rasc leaves your clipboard alone and the HUD offers **Copy** instead.
+  recording, Rasc leaves your clipboard alone and the HUD offers **Copy** instead; with no
+  local copy saved, only **Copy** or dismiss closes that capsule, so the next shortcut or
+  `Esc` cannot lose the text. Errors with nothing to retry leave after about 4 seconds,
+  and other settled states give `Esc` back to other apps after the same time. Without the
+  speech model the capsule says so (with download progress, or **Set up**) instead of
+  opening Settings. With **Save a copy** on, the menu bar offers **Copy Last Dictation**,
+  and Quick Search copies the selected result with `⌘↩`. A single-key Voice shortcut
+  without Accessibility adds **Allow Accessibility to use …** to the menu; the first
+  Allow shows the macOS prompt and a second one opens System Settings.
   Defaults keep a copy on the clipboard and save a local note in Rasc
   (`origin = .dictation`). Home separates these automatic copies into
   **Dictation History** while keeping written notes, Voice to Scratchpad, and
@@ -111,6 +119,12 @@ default**); a saved device that is disconnected falls back to the system default
   "bar", "not when"). A dictionary word that already has the term's letters keeps the
   case that was spoken ("Merge" stays Merge). With an empty list transcripts are unchanged.
   The list is stored in the local notes database and included in **Back Up Database…**.
+  A paste separated by new lines or commas adds every entry. Entries are listed newest
+  first, edited in place, filtered once there are more than 12, and a removal can be
+  undone. Symbols count, so C, C++ and C# are separate entries. Selecting a wrong word in
+  Scratchpad and choosing **Add to Custom Words…** (context menu or Command Palette) asks
+  how to spell it, saves the selection as how it sounds, and corrects it in the note
+  (undoable). The Command Palette also opens **Custom Words** and **Dictation History**.
 - **Developer vocabulary (both modes):** A built-in list of 115 programming terms (PR,
   pull request, merge, branch, commit, deploy, rebase, Git, API, PostgreSQL, and the rest)
   is ready for that same on-device pass. Ordinary English words were removed. It is still
