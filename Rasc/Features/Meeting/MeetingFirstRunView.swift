@@ -1,9 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// First-start plain-language disclosure and live permissions checklist for Meeting Notes.
+/// First-start plain-language disclosure and live permissions checklist, shown inside the meeting window.
 /// Uses neutral graphite/paper surfaces only (no copper, no orb, no decorative animation).
-struct MeetingFirstRunSheetView: View {
+struct MeetingFirstRunView: View {
     var permissionStatus: MeetingPermissionStatus = .unknown
     let onContinue: () -> Void
     let onCancel: () -> Void
@@ -59,7 +59,7 @@ struct MeetingFirstRunSheetView: View {
                 permissionRow(
                     title: MeetingCopy.permissionSystemAudio,
                     state: permissionStatus.systemAudio,
-                    settingsURL: MeetingUIConstants.screenRecordingSettingsURL,
+                    settingsURL: MeetingUIConstants.systemAudioSettingsURL,
                     accessibilityHint: "Opens Privacy & Security, Screen & System Audio Recording"
                 )
             }
@@ -76,17 +76,16 @@ struct MeetingFirstRunSheetView: View {
                 Spacer(minLength: 0)
 
                 Button(MeetingCopy.firstRunCancel, action: onCancel)
-                    .buttonStyle(MeetingBarButtonStyle())
+                    .buttonStyle(MeetingButtonStyle())
                     .keyboardShortcut(.cancelAction)
                 Button(MeetingCopy.firstRunContinue, action: onContinue)
-                    .buttonStyle(MeetingBarButtonStyle(isProminent: true))
+                    .buttonStyle(MeetingButtonStyle(isProminent: true))
                     .keyboardShortcut(.defaultAction)
             }
             .padding(.top, 2)
         }
         .padding(20)
         .frame(width: 416)
-        .background(palette.canvas(for: colorScheme))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(MeetingCopy.featureName)
     }

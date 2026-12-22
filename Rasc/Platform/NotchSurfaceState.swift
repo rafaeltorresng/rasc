@@ -52,7 +52,7 @@ struct NotchSurfaceActions {
     }
 }
 
-/// Equatable display model for Voice to Scratchpad, Dictate, and Meeting Notes transient states.
+/// Equatable display model for Voice to Scratchpad, Dictate, and Meeting transient states.
 enum NotchSurfaceDisplayState: Equatable, Sendable {
     case idle
     /// The microphone is not open yet. The clock appears only once it is.
@@ -68,6 +68,8 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
     case transcribing(elapsedSeconds: Int, statusLabel: String = "Transcribing")
     case confirmation(label: String)
     case error(message: String, actionTitle: String?, secondaryTitle: String? = nil)
+    /// A question about a call: two short lines and two answers.
+    case callPrompt(title: String, detail: String, decline: String, accept: String)
     case meetingCompact(
         elapsedSeconds: Int,
         youLevel: Double = 0,
@@ -209,6 +211,8 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return .confirmation
         case .error:
             return .error
+        case .callPrompt:
+            return .callPrompt
         case .meetingCompact:
             return .meetingCompact
         case .meetingExpanded:
@@ -228,10 +232,12 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return label
         case let .error(message, _, _):
             return message
+        case let .callPrompt(title, _, _, _):
+            return title
         case let .meetingCompact(_, _, _, isMutedOrSilentWarning):
-            return isMutedOrSilentWarning ? "Meeting Notes recording, warning" : "Meeting Notes recording"
+            return isMutedOrSilentWarning ? "Transcribing meeting, warning" : "Transcribing meeting"
         case .meetingExpanded:
-            return "Meeting Notes recording"
+            return "Transcribing meeting"
         }
     }
 
@@ -256,6 +262,8 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         case let .error(_, actionTitle, secondaryTitle):
             let titles = [actionTitle, secondaryTitle].compactMap { $0 }
             return titles.isEmpty ? "" : "Action available: \(titles.joined(separator: ", "))"
+        case let .callPrompt(_, detail, _, _):
+            return detail
         case let .meetingCompact(elapsedSeconds, _, _, isMutedOrSilentWarning):
             let duration = Self.spokenDuration(elapsedSeconds)
             return isMutedOrSilentWarning ? "\(duration), others aren't being recorded" : duration
@@ -301,7 +309,7 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
     }
 }
 
-/// Public presentation contract for transient Dictate, Voice to Scratchpad, and Meeting Notes states.
+/// Public presentation contract for transient Dictate, Voice to Scratchpad, and Meeting states.
 enum NotchSurfacePresentation {
     case idle
     case listening(

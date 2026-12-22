@@ -74,7 +74,7 @@ actor MeetingTranscriber {
 
     private var youSegmenter: MeetingSegmenter
     private var othersSegmenter: MeetingSegmenter
-    private var youEstimator = MeetingEnergyActivityEstimator()
+    private var youEstimator = MeetingEnergyActivityEstimator.microphone
     private var othersEstimator = MeetingEnergyActivityEstimator()
     private var echoGuard: MeetingEchoGuard
     private var glossary: VoiceGlossary?
@@ -420,7 +420,7 @@ actor MeetingTranscriber {
     private func resetSessionState(releaseAudioMemory: Bool) {
         youSegmenter.reset()
         othersSegmenter.reset()
-        youEstimator = MeetingEnergyActivityEstimator()
+        youEstimator = MeetingEnergyActivityEstimator.microphone
         othersEstimator = MeetingEnergyActivityEstimator()
         echoGuard.reset(releaseAudioMemory: releaseAudioMemory)
         othersQueue.removeAll(keepingCapacity: false)

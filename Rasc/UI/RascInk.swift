@@ -47,7 +47,7 @@ enum RascInkGeometry {
     }
 }
 
-/// One voice as one line of ink. Used by the notch, the recorder capsule and Meeting Notes, so
+/// One voice as one line of ink. Used by the notch, the recorder capsule and Meeting, so
 /// "someone is speaking" looks the same everywhere. Motionless in silence and under Reduce Motion.
 struct RascInkLine: View {
     let level: Double

@@ -442,6 +442,8 @@ public enum NoteBrowseScope: String, CaseIterable, Equatable, Sendable {
     case thoughts
     /// Automatic local copies saved by Dictate that have not been kept.
     case dictationHistory
+    /// Meeting transcripts. They are records of a conversation, not thoughts, kept or not.
+    case meetings
     /// All non-deleted notes regardless of origin or kept status.
     case all
 
@@ -449,6 +451,7 @@ public enum NoteBrowseScope: String, CaseIterable, Equatable, Sendable {
         switch self {
         case .thoughts: "Thoughts"
         case .dictationHistory: "Dictation History"
+        case .meetings: "Meetings"
         case .all: "All"
         }
     }
@@ -456,9 +459,11 @@ public enum NoteBrowseScope: String, CaseIterable, Equatable, Sendable {
     public func includes(_ note: Note) -> Bool {
         switch self {
         case .thoughts:
-            note.origin != .dictation || note.isKept
+            note.origin != .meeting && (note.origin != .dictation || note.isKept)
         case .dictationHistory:
             note.origin == .dictation && !note.isKept
+        case .meetings:
+            note.origin == .meeting
         case .all:
             true
         }

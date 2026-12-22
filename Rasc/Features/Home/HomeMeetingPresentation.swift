@@ -11,24 +11,24 @@ enum HomeMeetingPresentation {
         locale: Locale = .autoupdatingCurrent,
         timeZone: TimeZone = .autoupdatingCurrent
     ) -> String {
-        guard isUntypedMeeting(note) else { return note.displayTitle }
+        guard note.origin == .meeting, !note.hasMeaningfulContent else { return note.displayTitle }
         var style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale)
         style.timeZone = timeZone
         return "Meeting, \(note.createdAt.formatted(style))"
     }
 
     static func metadata(for info: MeetingRowInfo?) -> String? {
-        info?.duration.map { MeetingHeaderFormatting.metadata(durationSeconds: Int($0.rounded())) }
+        info?.duration.map { MeetingHeaderFormatting.duration(Int($0.rounded())) }
     }
 
-    /// A meeting without typed notes shows its first transcript line; any other note shows `otherwise`.
+    /// A meeting shows how it began; any other note shows `otherwise`.
     static func excerpt(
         for note: Note,
         info: MeetingRowInfo?,
         otherwise: @autoclosure () -> String?
     ) -> String? {
-        guard isUntypedMeeting(note) else { return otherwise() }
-        guard let track = info?.firstTrack, let text = info?.firstText else { return nil }
+        guard note.origin == .meeting else { return otherwise() }
+        guard let track = info?.firstTrack, let text = info?.firstText else { return note.displayHomeExcerpt }
         let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !line.isEmpty else { return nil }
         let excerpt = "\(track.displayName): \(line)"
@@ -39,10 +39,6 @@ enum HomeMeetingPresentation {
     /// Matches what `NoteRepository.keep` accepts: text, an image, or a meeting's transcript.
     static func canKeep(_ note: Note, info: MeetingRowInfo?) -> Bool {
         note.hasMeaningfulContent || note.hasImages || (note.origin == .meeting && info?.firstText != nil)
-    }
-
-    private static func isUntypedMeeting(_ note: Note) -> Bool {
-        note.origin == .meeting && !note.hasMeaningfulContent
     }
 }
 

@@ -1,8 +1,8 @@
 # Notch Surface
 
-The surface at the top of the screen for **Dictate**, **Voice to Scratchpad** and **Meeting Notes**. On a MacBook with a notch it grows out of the camera housing. Everywhere else it is a small capsule under the menu bar.
+The surface at the top of the screen for **Dictate**, **Voice to Scratchpad** and **Meeting**. On a MacBook with a notch it grows out of the camera housing. Everywhere else it is a small capsule under the menu bar.
 
-Dictate and Voice to Scratchpad use it only when the user picks **Settings → Voice → Recorder → Position → Notch** (**Top** on a Mac without one). The default stays **Bottom**, the capsule above the Dock. Meeting Notes (Debug builds only) always uses it.
+Dictate and Voice to Scratchpad use it only when the user picks **Settings → Voice → Recorder → Position → Notch** (**Top** on a Mac without one). The default stays **Bottom**, the capsule above the Dock. Meeting (Debug builds only) always uses it.
 
 ## Design invariants
 
@@ -26,13 +26,14 @@ Dictate and Voice to Scratchpad use it only when the user picks **Settings → V
 | `transcribing` | Settling ink, status label | Status and Cancel on hover |
 | `confirmation` | Drawn check, label | Dismiss and Open on hover, when there is a thought to open |
 | `error` | none | Message with up to two actions, such as Discard and Keep |
-| `meetingCompact` | You and Others ink lines, elapsed time | On hover: last line, open note, Stop, or the active warning |
+| `meetingCompact` | The Rasc mark and one ink line, or an alert mark when a source is missing. A click anywhere opens the live transcript | On hover: You and Others, elapsed time, last line or the active warning, Open, Stop |
+| `callPrompt` | A question about a call, with two answers. It leaves after 20 s when a call starts, and stays until answered when a call ends | Same |
 
 Minimal style leaves out the live words. Pointing at the surface still opens its controls.
 
 ## Who owns it
 
-`NotchSurfaceController` keeps one state per owner, `voice` and `meeting`. Voice outranks a meeting while it records. The meeting keeps updating underneath and returns when voice is done.
+`NotchSurfaceController` keeps one state per owner: `voice`, `callPrompt` and `meeting`, in that order. Voice outranks the others while it records. The meeting keeps updating underneath and returns when voice is done.
 
 ## Geometry (`NotchSurfaceGeometry.swift`)
 
@@ -51,7 +52,7 @@ One spring (`0.25s`, bounce `0.14`) moves the silhouette. What leaves disappears
 
 ## Looking at it
 
-A Debug build renders every state of the notch, the recorder, its Settings card and the Meeting Notes views, in light and dark, against a temporary database, and films the real window through a dictation:
+A Debug build renders every state of the notch, the recorder, its Settings card and the Meeting window, in light and dark, against a temporary database, and films the real window through a dictation:
 
 ```sh
 Rasc.app/Contents/MacOS/Rasc --ui-gallery <folder>

@@ -26,18 +26,18 @@ struct MeetingAudioCaptureMetrics: Sendable, Equatable {
     let micSampleRate: Double
     let systemSampleRate: Double
     let systemRateChanges: UInt64
-    let zeroFilledSystemBuffers: UInt64
     let micOverflows: UInt64
     let systemOverflows: UInt64
     let micDeviceChanges: UInt64
     let outputDeviceChanges: UInt64
-    let silentTapAlertTriggered: Bool
-    let isOutputRunningWhileZero: Bool
     let aecActive: Bool
 }
 
 enum MeetingAudioCaptureEvent: Sendable, Equatable {
-    case silentTapDenied
+    /// macOS refuses system audio, proven by `MeetingSystemAudioCheck`, never inferred from silence.
+    case systemAudioDenied
+    /// Permission arrived mid-meeting and the tap was reattached.
+    case systemAudioAllowed
     case systemRateChanged(from: Double, to: Double)
     case deviceChanged(track: MeetingAudioTrack)
     case systemWillSleep
@@ -125,19 +125,6 @@ enum MeetingCoreAudioHelpers {
         let status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &uid)
         guard status == noErr, let uid else { return nil }
         return uid.takeRetainedValue() as String
-    }
-
-    static func isOutputRunningSomewhere() -> Bool {
-        guard let deviceID = defaultDeviceID(output: true) else { return false }
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var running: UInt32 = 0
-        var size = UInt32(MemoryLayout<UInt32>.size)
-        let status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &running)
-        return status == noErr && running != 0
     }
 
     static func ownProcessObjectID() -> AudioObjectID? {
@@ -554,11 +541,6 @@ final class MeetingSystemSource: @unchecked Sendable {
         var pendingRateNotice: MeetingSampleRateMonitor.RateChange?
         var latestRMS: Float = 0
         var deviceChangeCount: UInt64 = 0
-        var pendingZeroBuffers: UInt64 = 0
-        var pendingSilentDurationSeconds: Double = 0
-        var pendingTotalBuffers: UInt64 = 0
-        var pendingTotalDurationSeconds: Double = 0
-        var lastBufferWasSilent: Bool = true
     }
 
     private let outputRing: MeetingAudioRingBuffer
@@ -573,19 +555,24 @@ final class MeetingSystemSource: @unchecked Sendable {
     private var pendingRestartWorkItem: DispatchWorkItem?
     private var isRunning = false
     private var isRestarting = false
+    private var isDenied = false
+    private let checkPermission: @Sendable () -> MeetingSystemAudioCheck.Verdict
+    private let checkQueue = DispatchQueue(label: "app.rasc.meeting.system.check", qos: .userInitiated)
+    /// While refused, how often to look again, so allowing Rasc in Settings takes effect by itself.
+    private static let deniedRecheckInterval: DispatchTimeInterval = .seconds(2)
 
-    // Lock order: stateQueue -> drainLock -> ioState / detectorLock
+    // Lock order: stateQueue -> drainLock -> ioState
     private let drainLock = OSAllocatedUnfairLock()
     private let ioState: OSAllocatedUnfairLock<IOState>
-    private let detectorLock: OSAllocatedUnfairLock<MeetingSilentTapDetector>
     private var resampler: MeetingPCMResampler?
 
     init(
         outputRing: MeetingAudioRingBuffer,
-        silentTapThresholdSeconds: Double = MeetingSilentTapDetector.defaultAlertThresholdSeconds,
+        checkPermission: @escaping @Sendable () -> MeetingSystemAudioCheck.Verdict = MeetingSystemAudioCheck.run,
         onEvent: @escaping @Sendable (MeetingAudioCaptureEvent) -> Void
     ) {
         self.outputRing = outputRing
+        self.checkPermission = checkPermission
         self.onEvent = onEvent
         self.ioState = OSAllocatedUnfairLock(
             initialState: IOState(
@@ -594,9 +581,6 @@ final class MeetingSystemSource: @unchecked Sendable {
                 rawSampleRate: 48_000,
                 rateMonitor: MeetingSampleRateMonitor(initialSampleRate: 48_000)
             )
-        )
-        self.detectorLock = OSAllocatedUnfairLock(
-            initialState: MeetingSilentTapDetector(alertThresholdSeconds: silentTapThresholdSeconds)
         )
     }
 
@@ -613,11 +597,54 @@ final class MeetingSystemSource: @unchecked Sendable {
                 throw error
             }
         }
+        verifyPermission()
+    }
+
+    /// The tap starts either way; this only decides whether to say that Others can't be heard.
+    private func verifyPermission() {
+        checkQueue.async { [weak self] in
+            guard let self, self.stateQueue.sync(execute: { self.isRunning }) else { return }
+            let verdict = self.checkPermission()
+            self.stateQueue.async { [weak self] in
+                self?.applyLocked(verdict)
+            }
+        }
+    }
+
+    private func applyLocked(_ verdict: MeetingSystemAudioCheck.Verdict) {
+        guard isRunning else { return }
+        switch verdict {
+        case .allowed:
+            guard isDenied else { return }
+            isDenied = false
+            Self.logger.info("system audio allowed during the meeting")
+            // A tap created while refused can stay silent, so take a new one.
+            onEvent(.systemAudioAllowed)
+            scheduleRestart()
+        case .denied:
+            if !isDenied {
+                isDenied = true
+                Self.logger.warning("system audio refused by macOS")
+                onEvent(.systemAudioDenied)
+            }
+            recheckLater()
+        case .inconclusive:
+            Self.logger.warning("system audio permission check could not run")
+            if isDenied { recheckLater() }
+        }
+    }
+
+    private func recheckLater() {
+        stateQueue.asyncAfter(deadline: .now() + Self.deniedRecheckInterval) { [weak self] in
+            guard let self, self.isRunning else { return }
+            self.verifyPermission()
+        }
     }
 
     func stop() {
         stateQueue.sync {
             isRunning = false
+            isDenied = false
             pendingRestartWorkItem?.cancel()
             pendingRestartWorkItem = nil
             removeDefaultOutputListenerLocked()
@@ -637,28 +664,14 @@ final class MeetingSystemSource: @unchecked Sendable {
             let drained = ioState.withLock { state -> (
                 rawRing: MeetingAudioRingBuffer,
                 currentRate: Double,
-                rateNotice: MeetingSampleRateMonitor.RateChange?,
-                zeroCount: UInt64,
-                silentSec: Double,
-                totalCount: UInt64,
-                totalSec: Double,
-                lastSilent: Bool
+                rateNotice: MeetingSampleRateMonitor.RateChange?
             ) in
                 let result = (
                     state.rawRing,
                     state.rawSampleRate,
-                    state.pendingRateNotice,
-                    state.pendingZeroBuffers,
-                    state.pendingSilentDurationSeconds,
-                    state.pendingTotalBuffers,
-                    state.pendingTotalDurationSeconds,
-                    state.lastBufferWasSilent
+                    state.pendingRateNotice
                 )
                 state.pendingRateNotice = nil
-                state.pendingZeroBuffers = 0
-                state.pendingSilentDurationSeconds = 0
-                state.pendingTotalBuffers = 0
-                state.pendingTotalDurationSeconds = 0
                 return result
             }
 
@@ -670,47 +683,6 @@ final class MeetingSystemSource: @unchecked Sendable {
             if let notice = drained.rateNotice {
                 Self.logger.info("system sample rate changed from=\(Int(notice.from), privacy: .public) to=\(Int(notice.to), privacy: .public)")
                 onEvent(.systemRateChanged(from: notice.from, to: notice.to))
-            }
-
-            if drained.totalCount > 0 {
-                let outputRunning = MeetingCoreAudioHelpers.isOutputRunningSomewhere()
-                let triggered = detectorLock.withLock { detector -> Bool in
-                    var didTrigger = false
-                    let nonZeroCount = drained.totalCount > drained.zeroCount ? drained.totalCount - drained.zeroCount : 0
-                    if nonZeroCount > 0 && drained.zeroCount == 0 {
-                        didTrigger = detector.observe(
-                            isSilent: false,
-                            durationSeconds: drained.totalSec,
-                            isOutputRunningSomewhere: outputRunning
-                        )
-                    } else if drained.zeroCount > 0 && nonZeroCount == 0 {
-                        let perBuf = drained.silentSec / Double(drained.zeroCount)
-                        for _ in 0..<drained.zeroCount {
-                            if detector.observe(
-                                isSilent: true,
-                                durationSeconds: perBuf,
-                                isOutputRunningSomewhere: outputRunning
-                            ) {
-                                didTrigger = true
-                            }
-                        }
-                    } else {
-                        _ = detector.observe(isSilent: false, durationSeconds: 0, isOutputRunningSomewhere: outputRunning)
-                        for _ in 0..<drained.zeroCount {
-                            _ = detector.observe(isSilent: true, durationSeconds: 0, isOutputRunningSomewhere: false)
-                        }
-                        didTrigger = detector.observe(
-                            isSilent: drained.lastSilent,
-                            durationSeconds: drained.lastSilent ? drained.silentSec : 0,
-                            isOutputRunningSomewhere: outputRunning
-                        )
-                    }
-                    return didTrigger
-                }
-                if triggered {
-                    Self.logger.warning("silent tap alert triggered")
-                    onEvent(.silentTapDenied)
-                }
             }
 
             while let popped = drained.rawRing.pop(maxCount: 16_384) {
@@ -739,11 +711,8 @@ final class MeetingSystemSource: @unchecked Sendable {
         rms: Float,
         sampleRate: Double,
         rateChanges: UInt64,
-        zeroFilledBuffers: UInt64,
         overflows: UInt64,
-        outputDeviceChanges: UInt64,
-        silentTapAlertTriggered: Bool,
-        isOutputRunningWhileZero: Bool
+        outputDeviceChanges: UInt64
     ) {
         let io = ioState.withLock { state in
             (
@@ -754,23 +723,7 @@ final class MeetingSystemSource: @unchecked Sendable {
                 state.deviceChangeCount
             )
         }
-        let det = detectorLock.withLock { detector in
-            (
-                detector.zeroFilledBufferCount,
-                detector.didTriggerAlert,
-                detector.isOutputRunningWhileZero
-            )
-        }
-        return (
-            io.0,
-            io.1,
-            io.2,
-            det.0,
-            io.3 &+ outputRing.stats().overflowSamples,
-            io.4,
-            det.1,
-            det.2
-        )
+        return (io.0, io.1, io.2, io.3 &+ outputRing.stats().overflowSamples, io.4)
     }
 
     private func startTapLocked() throws {
@@ -902,11 +855,9 @@ final class MeetingSystemSource: @unchecked Sendable {
             }
             guard frameCount > 0 else { return }
 
-            var maxAbs: Float = 0
             var rms: Float = 0
             state.mixScratch.withUnsafeBufferPointer { dst in
                 guard let dstBase = dst.baseAddress else { return }
-                vDSP_maxmgv(dstBase, 1, &maxAbs, vDSP_Length(frameCount))
                 vDSP_rmsqv(dstBase, 1, &rms, vDSP_Length(frameCount))
                 state.rawRing.push(UnsafeBufferPointer(start: dstBase, count: frameCount), hostTimeNs: hostNs)
             }
@@ -919,16 +870,6 @@ final class MeetingSystemSource: @unchecked Sendable {
                 state.rawRing.updateSampleRate(change.to)
                 state.pendingRateNotice = change
             }
-
-            let isSilent = !maxAbs.isFinite || maxAbs < 1e-6
-            let duration = Double(frameCount) / max(1.0, state.rawSampleRate)
-            state.pendingTotalBuffers &+= 1
-            state.pendingTotalDurationSeconds += duration
-            if isSilent {
-                state.pendingZeroBuffers &+= 1
-                state.pendingSilentDurationSeconds += duration
-            }
-            state.lastBufferWasSilent = isSilent
         }
     }
 
@@ -1174,11 +1115,8 @@ final class MeetingAudioCapture: @unchecked Sendable {
             rms: 0,
             sampleRate: 0,
             rateChanges: 0,
-            zeroFilledBuffers: 0,
             overflows: 0,
-            outputDeviceChanges: 0,
-            silentTapAlertTriggered: false,
-            isOutputRunningWhileZero: false
+            outputDeviceChanges: 0
         )
         return MeetingAudioCaptureMetrics(
             micRMS: mic.rms,
@@ -1186,13 +1124,10 @@ final class MeetingAudioCapture: @unchecked Sendable {
             micSampleRate: mic.sampleRate,
             systemSampleRate: sys.sampleRate,
             systemRateChanges: sys.rateChanges,
-            zeroFilledSystemBuffers: sys.zeroFilledBuffers,
             micOverflows: mic.overflows,
             systemOverflows: sys.overflows,
             micDeviceChanges: mic.deviceChanges,
             outputDeviceChanges: sys.outputDeviceChanges,
-            silentTapAlertTriggered: sys.silentTapAlertTriggered,
-            isOutputRunningWhileZero: sys.isOutputRunningWhileZero,
             aecActive: mic.aecActive
         )
     }

@@ -27,16 +27,17 @@ struct HomeMeetingPresentationTests {
 
     @Test
     func metadataShowsDurationOnlyWhenTheMeetingEnded() {
-        #expect(HomeMeetingPresentation.metadata(for: MeetingRowInfo(duration: 2_520)) == "Meeting · 42 min")
+        #expect(HomeMeetingPresentation.metadata(for: MeetingRowInfo(duration: 2_520)) == "42 min")
         #expect(HomeMeetingPresentation.metadata(for: MeetingRowInfo(duration: nil)) == nil)
         #expect(HomeMeetingPresentation.metadata(for: nil) == nil)
     }
 
     @Test
-    func excerptUsesTheFirstTranscriptLineOnlyWithoutTypedNotes() {
+    func excerptShowsHowAMeetingBeganNamedOrNot() {
         let info = MeetingRowInfo(duration: 60, firstTrack: .others, firstText: "Ship it\nFriday")
         #expect(HomeMeetingPresentation.excerpt(for: note(""), info: info, otherwise: nil) == "Others: Ship it Friday")
-        #expect(HomeMeetingPresentation.excerpt(for: note("Typed"), info: info, otherwise: "body") == "body")
+        #expect(HomeMeetingPresentation.excerpt(for: note("Named"), info: info, otherwise: "body") == "Others: Ship it Friday")
+        #expect(HomeMeetingPresentation.excerpt(for: note("Typed", origin: .scratch), info: info, otherwise: "body") == "body")
         #expect(HomeMeetingPresentation.excerpt(for: note(""), info: MeetingRowInfo(duration: 60), otherwise: "x") == nil)
 
         let long = MeetingRowInfo(duration: 60, firstTrack: .you, firstText: String(repeating: "a", count: 200))

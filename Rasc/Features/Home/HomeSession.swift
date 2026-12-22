@@ -10,6 +10,7 @@ final class HomeSession {
     enum BrowseView: String, CaseIterable, Identifiable, Equatable, Sendable {
         case thoughts
         case dictationHistory
+        case meetings
 
         var id: String { rawValue }
 
@@ -17,10 +18,16 @@ final class HomeSession {
             switch self {
             case .thoughts: .thoughts
             case .dictationHistory: .dictationHistory
+            case .meetings: .meetings
             }
         }
 
         var title: String { scope.title }
+
+        /// Meetings stay out of the way until the feature is on.
+        static func available(meetings: Bool = MeetingUIFeatureFlag.isEnabled()) -> [Self] {
+            meetings ? allCases : [.thoughts, .dictationHistory]
+        }
     }
 
     static let searchResultLimit = 500
@@ -326,9 +333,7 @@ final class HomeSession {
         }
         var documents: [NoteDocument] = []
         for note in notes {
-            let document = try await repository.fetchDocument(id: note.id)
-                ?? NoteDocument(parts: [.text(note.content)])
-            documents.append(document)
+            documents.append(try await copyableDocument(id: note.id) ?? NoteDocument(parts: [.text(note.content)]))
         }
         let includesImages = documents.contains(where: \.hasImages)
         let parts = documents
@@ -478,10 +483,22 @@ final class HomeSession {
     }
 
     func documentForCopy(id: UUID) async throws -> NoteDocument {
-        guard let document = try await repository.fetchDocument(id: id) else {
+        guard let document = try await copyableDocument(id: id) else {
             throw NoteRepository.PersistenceError.staleContent
         }
         return document
+    }
+
+    /// Copying a meeting copies what was said, under its name when it has one.
+    private func copyableDocument(id: UUID) async throws -> NoteDocument? {
+        guard let document = try await repository.fetchDocument(id: id), !document.hasImages else {
+            return try await repository.fetchDocument(id: id)
+        }
+        let segments = try await repository.fetchMeetingSegments(noteID: id)
+        guard !segments.isEmpty else { return document }
+        let title = document.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let transcript = MeetingTranscriptFormatter.plainText(for: segments)
+        return NoteDocument(parts: [.text(title.isEmpty ? transcript : "\(title)\n\n\(transcript)")])
     }
 
     func duplicateNote(id: UUID) async throws -> Note {

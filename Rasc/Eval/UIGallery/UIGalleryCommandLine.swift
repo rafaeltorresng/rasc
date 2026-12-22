@@ -3,7 +3,7 @@ import AppKit
 import RascCore
 import SwiftUI
 
-/// DEBUG-only renderer for eye-checking transient surfaces and Meeting Notes without a call,
+/// DEBUG-only renderer for eye-checking transient surfaces and meetings without a call,
 /// a microphone or the note database.
 ///
 /// `Rasc.app/Contents/MacOS/Rasc --ui-gallery <output dir>` writes one PNG per state and exits.
@@ -66,8 +66,11 @@ enum UIGallery {
             ("error", .error(message: "Microphone access needed", actionTitle: "Settings")),
             ("discard", .error(message: "Discard 0:42?", actionTitle: "Discard ↵", secondaryTitle: "Keep")),
             ("meeting", .meetingCompact(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0.7, isMutedOrSilentWarning: false)),
+            ("meeting-alert", .meetingCompact(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0, isMutedOrSilentWarning: true)),
+            ("call-started", MeetingCallWatcher.Prompt.started(CallApp(name: "Zoom")).displayState),
+            ("call-ended", MeetingCallWatcher.Prompt.ended(CallApp(name: "Zoom")).displayState),
             ("meeting-hover", .meetingExpanded(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0.7, lastSpeakerLabel: "Others", lastLine: "Perfeito. E o orçamento de janeiro, ficou em quanto?", warningText: nil)),
-            ("meeting-warning", .meetingExpanded(elapsedSeconds: 724, youLevel: 0.5, othersLevel: 0, lastSpeakerLabel: nil, lastLine: nil, warningText: "Others aren't being recorded · Open Settings")),
+            ("meeting-warning", .meetingExpanded(elapsedSeconds: 724, youLevel: 0.5, othersLevel: 0, lastSpeakerLabel: nil, lastLine: nil, warningText: MeetingCopy.systemAudioDeniedBanner)),
         ]
         for (name, state) in notchStates {
             for hasNotch in [true, false] {
@@ -83,26 +86,6 @@ enum UIGallery {
         }
 
         for scheme in [ColorScheme.light, .dark] {
-            try save("meeting-header", CGSize(width: 640, height: 44), scheme) {
-                MeetingHeaderView(state: .recording, elapsedSeconds: 724, levels: .init(you: 0.2, others: 0.7), isTranscriptOpen: false,
-                                  showsSilentOthersWarning: false, remainingWarningMinutes: nil, onToggleTranscript: {}, onStop: {})
-            }
-            try save("meeting-header-warning", CGSize(width: 640, height: 66), scheme) {
-                MeetingHeaderView(state: .recording, elapsedSeconds: 14_120, levels: .init(you: 0.2, others: 0), isTranscriptOpen: true, isSystemAudioDenied: true,
-                                  showsSilentOthersWarning: false, remainingWarningMinutes: 5, onToggleTranscript: {}, onStop: {})
-            }
-            try save("meeting-drawer", CGSize(width: 260, height: 380), scheme) {
-                MeetingTranscriptDrawerView(lines: lines, onInsertQuote: { _ in })
-            }
-            try save("meeting-drawer-empty", CGSize(width: 260, height: 380), scheme) {
-                MeetingTranscriptDrawerView(lines: [], onInsertQuote: { _ in })
-            }
-            try save("meeting-first-run", CGSize(width: 416, height: 380), scheme) {
-                MeetingFirstRunSheetView(permissionStatus: .init(microphone: .granted, systemAudio: .needsPrompt), onContinue: {}, onCancel: {})
-            }
-            try save("meeting-transcript-open", CGSize(width: 640, height: 280), scheme) {
-                MeetingTranscriptSectionView(lines: lines, isExpanded: true, onInsertQuote: { _ in })
-            }
             for position in VoiceRecorderPosition.allCases {
                 for style in VoiceRecorderStyle.allCases where position == .bottom || style == .full {
                     for hasNotch in [true, false] where position == .top || hasNotch {
@@ -111,9 +94,6 @@ enum UIGallery {
                         }
                     }
                 }
-            }
-            try save("meeting-transcript-section", CGSize(width: 640, height: 60), scheme) {
-                MeetingTranscriptSectionView(lines: lines)
             }
         }
         return count
@@ -132,34 +112,45 @@ enum UIGallery {
         }
         let repository = try NoteRepository(databaseURL: root.appending(path: "gallery.sqlite"))
 
-        func scratchpad(_ name: String, text: String, size: CGSize, isOpen: Bool = false, configure: (ScratchpadSession) -> Void) throws {
+        let long = (0..<6).flatMap { round in
+            lines.map { line in
+                MeetingUITranscriptLine(
+                    speaker: line.speaker,
+                    startMilliseconds: line.startMilliseconds + round * 70_000,
+                    endMilliseconds: line.endMilliseconds + round * 70_000,
+                    text: line.text
+                )
+            }
+        }
+        func meeting(_ name: String, size: CGSize = MeetingWindowController.defaultSize, state: MeetingUIState, lines: [MeetingUITranscriptLine] = lines, others: Double = 0.7, denied: Bool = false, minutesLeft: Int? = nil) throws {
+            let stub = StubMeetingSessionController(
+                defaults: defaults, state: state, elapsedSeconds: 724, levels: .init(you: 0.2, others: others),
+                transcriptLines: lines, permissionStatus: .init(microphone: .granted, systemAudio: .needsPrompt),
+                isSystemAudioDenied: denied, remainingWarningMinutes: minutesLeft
+            )
+            try draw(MeetingWindowModel(session: stub, repository: repository), name, size)
+        }
+        func draw(_ model: MeetingWindowModel, _ name: String, _ size: CGSize) throws {
             for scheme in [ColorScheme.light, .dark] {
-                let session = ScratchpadSession(repository: repository, userDefaults: defaults)
-                session.text = text
-                configure(session)
-                let view = ScratchpadView(session: session, isMeetingTranscriptOpen: isOpen, onEscape: {}, onPaletteCommand: { _ in }, onOpenHome: {}, onKeep: {}, onUnkeep: {})
-                try render(view, size: size, scheme: scheme, to: directory.appending(path: "pad-\(name)-\(scheme == .dark ? "dark" : "light").png"))
+                try render(MeetingView(model: model), size: size, scheme: scheme, to: directory.appending(path: "meeting-\(name)-\(scheme == .dark ? "dark" : "light").png"))
                 count += 1
             }
         }
-        let notes = "Lançamento sexta\n- validar instalador\n- Marina revisa as notas até quinta"
-        func controller(_ state: MeetingUIState, lines: [MeetingUITranscriptLine] = lines) -> StubMeetingSessionController {
-            StubMeetingSessionController(defaults: defaults, state: state, elapsedSeconds: 724, levels: .init(you: 0.2, others: 0.7), transcriptLines: lines)
-        }
-        let live = controller(.recording), quiet = controller(.recording, lines: [])
-        let failed = controller(.failed("Download the local speech model in Settings → Voice first."))
-        try scratchpad("recording", text: notes, size: CGSize(width: 640, height: 400)) { $0.meetingController = live }
-        try scratchpad("recording-transcript", text: notes, size: CGSize(width: 640, height: 400), isOpen: true) { $0.meetingController = live }
-        try scratchpad("recording-narrow", text: notes, size: CGSize(width: 460, height: 460), isOpen: true) { $0.meetingController = live }
-        try scratchpad("recording-empty", text: "", size: CGSize(width: 640, height: 400), isOpen: true) { $0.meetingController = quiet }
-        try scratchpad("failed", text: notes, size: CGSize(width: 640, height: 400)) { $0.meetingController = failed }
-        try scratchpad("post-call", text: notes, size: CGSize(width: 640, height: 400)) {
-            $0.activeMeetingPostCallInfo = MeetingPostCallInfo(noteID: nil, durationSeconds: 2_520, transcriptLines: lines)
-            $0.onShapeMeeting = { _ in }
-        }
+        try meeting("first-run", state: .firstRunConsent)
+        try meeting("ready", state: .idle, lines: [])
+        try meeting("preparing", state: .preparing, lines: [], others: 0)
+        try meeting("live-empty", state: .recording, lines: [], others: 0)
+        try meeting("live", state: .recording)
+        try meeting("live-long", state: .recording, lines: long)
+        try meeting("live-small", size: MeetingWindowController.minimumSize, state: .recording, minutesLeft: 5)
+        try meeting("live-wide", size: CGSize(width: 1_100, height: 640), state: .recording, lines: long)
+        try meeting("live-denied", state: .recording, lines: [], others: 0, denied: true)
+        try meeting("saving", state: .finishing)
+        try meeting("failed", state: .failed("Download the local speech model in Settings → Voice first."))
 
         let day = Date(timeIntervalSince1970: 1_766_000_000)
-        for (index, typed) in ["", notes].enumerated() {
+        var savedIDs: [UUID] = []
+        for (index, typed) in ["", "Lançamento de sexta", "Plano\n- validar instalador\n- Marina revisa até quinta"].enumerated() {
             let start = day.addingTimeInterval(Double(index) * 86_400)
             let saved = try await repository.createMeetingNote(startedAt: start, initialText: typed)
             for line in lines {
@@ -172,10 +163,28 @@ enum UIGallery {
                 )
             }
             _ = try await repository.finalizeMeeting(noteID: saved.note.id, endedAt: start.addingTimeInterval(2_520))
+            savedIDs.append(saved.note.id)
         }
+        for (name, id) in zip(["saved-unnamed", "saved", "saved-older"], savedIDs) {
+            let model = MeetingWindowModel(session: StubMeetingSessionController(defaults: defaults), repository: repository)
+            await model.open(noteID: id)
+            try draw(model, name, MeetingWindowController.defaultSize)
+        }
+        let during = MeetingWindowModel(session: StubMeetingSessionController(defaults: defaults, state: .recording, elapsedSeconds: 724, levels: .init(you: 0.2, others: 0.7)), repository: repository)
+        await during.open(noteID: savedIDs[1])
+        try draw(during, "saved-during-live", MeetingWindowController.defaultSize)
+        if case let .saved(saved) = during.page {
+            for scheme in [ColorScheme.light, .dark] {
+                try render(MeetingSavedTranscriptView(model: during, saved: saved, query: "orçamento", isSearching: true), size: MeetingWindowController.defaultSize, scheme: scheme, to: directory.appending(path: "meeting-find-\(scheme == .dark ? "dark" : "light").png"))
+                count += 1
+            }
+        }
+        UserDefaults.standard.register(defaults: [MeetingUIFeatureFlag.defaultsKey: true])
         _ = try await repository.createScratch(content: "Lista de viagem\npassaporte\ncarregador")
-        for (name, query) in [("list", ""), ("search", "orçamento")] {
-            let home = HomeSession(repository: repository)
+        let empty = try NoteRepository(databaseURL: root.appending(path: "empty.sqlite"))
+        for (name, query, view) in [("list", "", HomeSession.BrowseView.thoughts), ("meetings", "", .meetings), ("meetings-search", "orçamento", .meetings), ("meetings-empty", "", .meetings)] {
+            let home = HomeSession(repository: name == "meetings-empty" ? empty : repository)
+            home.browseView = view
             home.searchQuery = query
             await home.reloadImmediately()
             for scheme in [ColorScheme.light, .dark] {
@@ -207,6 +216,7 @@ enum UIGallery {
             capture.inputLevel.update(0.085)
             for scheme in [ColorScheme.light, .dark] {
                 try render(VoiceStatusView(capture: capture), size: CGSize(width: 472, height: 78), scheme: scheme, to: directory.appending(path: "voice-\(style)-\(scheme == .dark ? "dark" : "light").png"))
+                try render(MeetingSettingsSection().padding(16), size: CGSize(width: 550, height: 130), scheme: scheme, to: directory.appending(path: "settings-meetings-\(scheme == .dark ? "dark" : "light").png"))
                 try render(VoiceRecorderSettingsSection(capture: capture, hasNotch: true).padding(16), size: CGSize(width: 550, height: 420), scheme: scheme, to: directory.appending(path: "settings-section-\(style)-\(scheme == .dark ? "dark" : "light").png"))
                 count += 2
             }

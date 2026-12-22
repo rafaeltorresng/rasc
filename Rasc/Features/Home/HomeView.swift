@@ -37,6 +37,7 @@ struct HomeView: View {
     var onNoteKept: (UUID) -> Void = { _ in }
     /// Opens the note in the existing Refine preview. The suggestion is not applied.
     var onRefineNote: (UUID) -> Void = { _ in }
+    var onStartMeeting: () -> Void = {}
     let onNoteUnkept: (UUID) -> Void
     let onExportThought: (UUID) -> Void
     /// Batch export of an explicit selection.
@@ -89,6 +90,10 @@ struct HomeView: View {
                             .monospacedDigit()
                             .foregroundStyle(palette.metadataText(for: colorScheme))
                             .lineLimit(1)
+                    }
+                    if session.browseView == .meetings, !session.showsEmptyHome {
+                        Button(MeetingCopy.startCommand, action: onStartMeeting)
+                            .buttonStyle(MeetingButtonStyle(isOn: true))
                     }
                 }
                 .padding(.bottom, 10)
@@ -325,7 +330,7 @@ struct HomeView: View {
 
             ThoughtSearchField(
                 text: $session.searchQuery,
-                prompt: session.browseView == .thoughts ? "Search thoughts…" : "Search dictation history…",
+                prompt: session.browseView.searchPrompt,
                 isFocused: $searchIsFocused
             )
                 .onSubmit {
@@ -405,6 +410,9 @@ struct HomeView: View {
         }
         let total = session.noteCount
         guard total > 0 else { return nil }
+        if session.browseView == .meetings {
+            return total == 1 ? "1 meeting" : "\(total) meetings"
+        }
         if session.browseView == .dictationHistory {
             return total == 1 ? "1 dictation" : "\(total) dictations"
         }
@@ -473,7 +481,7 @@ struct HomeView: View {
         if let loadErrorMessage = session.loadErrorMessage {
             quietStateLabel(loadErrorMessage)
         } else if session.showsNoSearchResults {
-            quietStateLabel(session.browseView == .thoughts ? "No thoughts found." : "No dictations found.")
+            quietStateLabel(session.browseView.noMatches)
         } else if session.isSearching {
             searchResultsList
         } else {
@@ -512,6 +520,23 @@ struct HomeView: View {
                     HomeNewScratchButton(style: .prominent, action: onNewScratch)
                         .keyboardShortcut(.defaultAction)
                         .padding(.top, 4)
+                } else if session.browseView == .meetings {
+                    RascDrawnVignette(kind: .voiceWaves)
+                        .padding(.bottom, 2)
+
+                    VStack(spacing: 6) {
+                        Text("No meetings yet.")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(.primary.opacity(0.92))
+                        Text("Rasc writes down what you and the others say, on this Mac.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.homeSupportingText(for: colorScheme))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Button(MeetingCopy.startCommand, action: onStartMeeting)
+                        .buttonStyle(MeetingButtonStyle(isProminent: true, height: 32))
+                        .padding(.top, 4)
                 } else {
                     RascDrawnVignette(kind: .voiceWaves)
                         .padding(.bottom, 2)
@@ -546,9 +571,7 @@ struct HomeView: View {
         .padding(.bottom, HomeLayout.actionZoneTopPadding)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
-            session.browseView == .thoughts
-                ? "Nothing here yet. Your thoughts appear here as you write."
-                : "No dictations yet. Local copies of your Dictate transcripts appear here when history saving is enabled in Settings."
+            session.browseView.emptyLabel
         )
     }
 
@@ -1117,8 +1140,10 @@ private struct HomeNoteRowView: View {
         }
         Button("Copy content", action: onCopy)
         Button("Export Thought…", action: onExport)
-        Button("Duplicate", action: onDuplicate)
-            .disabled(!note.hasMeaningfulContent)
+        if note.origin != .meeting {
+            Button("Duplicate", action: onDuplicate)
+                .disabled(!note.hasMeaningfulContent)
+        }
         Button("Discard Note", role: .destructive, action: onDiscard)
     }
 
@@ -1324,6 +1349,48 @@ private struct HomeNewScratchButton: View {
 
 /// Discrete Home navigation between intentionally captured Thoughts and automatic Dictation History.
 /// Neutral capsule matching HomeViewModeToggle; copper stays reserved for Keep and Kept.
+private extension HomeSession.BrowseView {
+    var shortcut: KeyEquivalent {
+        switch self {
+        case .thoughts: "1"
+        case .dictationHistory: "2"
+        case .meetings: "3"
+        }
+    }
+
+    var hint: String {
+        switch self {
+        case .thoughts: "Show intentionally captured thoughts"
+        case .dictationHistory: "Show automatic dictation history"
+        case .meetings: "Show meeting transcripts"
+        }
+    }
+
+    var searchPrompt: String {
+        switch self {
+        case .thoughts: "Search thoughts…"
+        case .dictationHistory: "Search dictation history…"
+        case .meetings: "Search meetings…"
+        }
+    }
+
+    var noMatches: String {
+        switch self {
+        case .thoughts: "No thoughts found."
+        case .dictationHistory: "No dictations found."
+        case .meetings: "No meetings found."
+        }
+    }
+
+    var emptyLabel: String {
+        switch self {
+        case .thoughts: "Nothing here yet. Your thoughts appear here as you write."
+        case .dictationHistory: "No dictations yet. Local copies of your Dictate transcripts appear here when history saving is enabled in Settings."
+        case .meetings: "No meetings yet. Rasc writes down what you and the others say, on this Mac."
+        }
+    }
+}
+
 private struct HomeBrowseScopeToggle: View {
     @Binding var selection: HomeSession.BrowseView
 
@@ -1333,7 +1400,7 @@ private struct HomeBrowseScopeToggle: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(HomeSession.BrowseView.allCases) { option in
+            ForEach(HomeSession.BrowseView.available()) { option in
                 let isSelected = selection == option
                 Button {
                     selection = option
@@ -1363,13 +1430,9 @@ private struct HomeBrowseScopeToggle: View {
                         .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .keyboardShortcut(option == .thoughts ? "1" : "2", modifiers: .command)
+                .keyboardShortcut(option.shortcut, modifiers: .command)
                 .accessibilityLabel(option.title)
-                .accessibilityHint(
-                    option == .thoughts
-                        ? "Show intentionally captured thoughts"
-                        : "Show automatic dictation history"
-                )
+                .accessibilityHint(option.hint)
                 .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
             }
         }
@@ -1684,8 +1747,10 @@ private struct HomeNoteCardView: View {
         }
         Button("Copy content", action: onCopy)
         Button("Export Thought…", action: onExport)
-        Button("Duplicate", action: onDuplicate)
-            .disabled(!note.hasMeaningfulContent)
+        if note.origin != .meeting {
+            Button("Duplicate", action: onDuplicate)
+                .disabled(!note.hasMeaningfulContent)
+        }
         Button("Discard Note", role: .destructive, action: onDiscard)
     }
 

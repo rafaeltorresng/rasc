@@ -1140,6 +1140,8 @@ struct VoiceCaptureSettings: View {
 
                     VoiceRecorderSettingsSection(capture: capture)
 
+                    if MeetingUIFeatureFlag.isEnabled() { MeetingSettingsSection() }
+
                     VoiceCustomWordsSection(capture: capture)
 
                     if needsContextualAccessibilityPrompt {

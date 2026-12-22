@@ -90,6 +90,24 @@ struct VoiceRecorderSettingsSection: View {
     }
 }
 
+/// Shown only while Meeting is available.
+struct MeetingSettingsSection: View {
+    @State private var offersOnCall = MeetingCallOfferStore.isEnabled()
+
+    var body: some View {
+        SettingsSectionCard(title: "Meetings") {
+            EmptyView()
+        } content: {
+            SettingsRow(title: MeetingCopy.callOfferSetting, subtitle: MeetingCopy.callOfferSettingDetail) {
+                Toggle(MeetingCopy.callOfferSetting, isOn: $offersOnCall)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .onChange(of: offersOnCall) { _, value in MeetingCallOfferStore.set(value) }
+            }
+        }
+    }
+}
+
 /// Still by default; the ink moves while the pointer rests on it.
 struct VoiceRecorderPreview: View {
     let position: VoiceRecorderPosition

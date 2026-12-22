@@ -63,6 +63,7 @@ Use synthetic thoughts and a temporary test account/profile when exercising fail
 - [ ] VoiceOver announces preview/errors and can complete Capture → Accept/Keep → retrieval.
 - [ ] Full Keyboard Access reaches note rows, action menus, Undo, comparison and Settings.
 - [ ] Recorder position, style and live words: change each in Settings → Voice, then dictate. Notch lines up with the camera housing, opens on hover and returns behind it; Minimal shows its controls on hover; Bottom is unchanged by default. Full checklist: [notch surface](meetings/NOTCH-SURFACE.md).
+- [ ] Meeting (Debug): join a call in Zoom, Meet, Teams, Slack and FaceTime. The question appears once; Transcribe starts without a window; the small mark opens the live transcript; muting for minutes does not ask to stop; leaving the call does. Details: [Meeting](meetings/MEETING.md).
 - [ ] Reduce Motion preserves state without loops; Reduce Transparency preserves readable surfaces.
 - [ ] Increase Contrast strengthens focus/borders; larger text/display scaling has no clipped essential copy.
 - [ ] Onboarding explains Keep versus Esc without requiring Refine.

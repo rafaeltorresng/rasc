@@ -95,6 +95,10 @@ struct NotchSurfaceView: View {
                     }
                 }
                 .onHover { model.actions.onHoverChanged?($0) }
+                .onTapGesture {
+                    // Anywhere on a running meeting opens it, not just the mark.
+                    if state.isMeetingState { model.actions.onTapBody?() }
+                }
                 .animation(motion, value: layout)
                 .animation(motion, value: model.isPresented)
                 .accessibilityElement(children: .contain)
@@ -118,14 +122,23 @@ struct NotchSurfaceView: View {
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
                 // The stacks hold each wing's width even when it has nothing to show.
+                // With a body below, the band lines up with its text and buttons.
                 ZStack { leading(state) }
-                    .frame(width: layout.leftWingWidth, height: layout.notchBandHeight)
+                    .padding(.leading, layout.isExpandedBelowNotch ? 18 : 0)
+                    .frame(
+                        width: layout.leftWingWidth, height: layout.notchBandHeight,
+                        alignment: layout.isExpandedBelowNotch ? .leading : .center
+                    )
                 // Physical camera housing: nothing is drawn or clickable here.
                 Color.clear
                     .frame(width: layout.notchGapWidth, height: layout.notchBandHeight)
                     .accessibilityHidden(true)
                 ZStack { trailing(state) }
-                    .frame(width: layout.rightWingWidth, height: layout.notchBandHeight)
+                    .padding(.trailing, layout.isExpandedBelowNotch ? 18 : 0)
+                    .frame(
+                        width: layout.rightWingWidth, height: layout.notchBandHeight,
+                        alignment: layout.isExpandedBelowNotch ? .trailing : .center
+                    )
             }
             if layout.isExpandedBelowNotch {
                 detail(state, kind: layout.kind)
@@ -155,7 +168,8 @@ struct NotchSurfaceView: View {
     private func capsuleBody(state: NotchSurfaceDisplayState, layout: NotchSurfaceLayout) -> some View {
         let isOpen = model.isPresented
         let isCompact = layout.panelRect.height <= NotchSurfaceMetrics.standard.floatingCapsuleCompactHeight
-        let isError = layout.kind == .error
+        let isError = layout.kind == .error || layout.kind == .callPrompt
+        let isMeeting = layout.kind == .meetingCompact
         let shape = RoundedRectangle(cornerRadius: isCompact ? layout.panelRect.height / 2 : 18, style: .continuous)
 
         return VStack(spacing: 0) {
@@ -165,7 +179,7 @@ struct NotchSurfaceView: View {
                     if isCompact, state.trailingLabel != nil {
                         trailing(state)
                     } else {
-                        Spacer(minLength: 8)
+                        Spacer(minLength: isMeeting ? 0 : 8)
                         trailing(state)
                     }
                 }
@@ -177,7 +191,7 @@ struct NotchSurfaceView: View {
                     .padding(.bottom, isError ? 0 : 8)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, isMeeting ? 11 : 16)
         .frame(width: layout.panelRect.width, height: layout.panelRect.height)
         .background { shape.fill(palette.raisedFill(for: scheme)) }
         .overlay {
@@ -211,11 +225,13 @@ struct NotchSurfaceView: View {
         case .confirmation:
             RascInkGlyph(kind: .check, ink: inks.primary, size: 15, drawsOn: true)
                 .transition(Self.swap)
-        case let .meetingCompact(_, you, others, warning):
-            openTarget { meetingLines(you: you, others: others, showsWarning: warning) }
+        case .callPrompt where isNotch:
+            rascMark
+        case .meetingCompact:
+            openTarget { rascMark }
         case let .meetingExpanded(_, you, others, _, _, warning):
             openTarget { meetingLines(you: you, others: others, showsWarning: warning != nil) }
-        case .error, .idle:
+        case .error, .callPrompt, .idle:
             EmptyView()
         }
     }
@@ -255,9 +271,18 @@ struct NotchSurfaceView: View {
             } else {
                 text.accessibilityHidden(true)
             }
-        case let .meetingCompact(elapsed, _, _, _), let .meetingExpanded(elapsed, _, _, _, _, _):
+        case let .meetingCompact(_, you, others, warning):
+            openTarget {
+                if warning {
+                    RascInkGlyph(kind: .alert, ink: inks.primary, size: 13)
+                } else {
+                    RascInkLine(level: max(you, others), ink: inks.primary, ghost: inks.ghost, weight: 1.6)
+                        .frame(width: 26, height: 16)
+                }
+            }
+        case let .meetingExpanded(elapsed, _, _, _, _, _):
             openTarget { clock(NotchSurfaceDisplayState.formattedElapsed(elapsed), ink: inks.metadata) }
-        case .error, .idle, .preparing:
+        case .error, .callPrompt, .idle, .preparing:
             EmptyView()
         }
     }
@@ -269,6 +294,18 @@ struct NotchSurfaceView: View {
             .foregroundStyle(ink)
             .lineLimit(1)
             .contentTransition(.identity)
+            .transition(Self.swap)
+            .accessibilityHidden(true)
+    }
+
+    private var rascMark: some View {
+        Image("MenuBarIcon")
+            .renderingMode(.template)
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(width: 17, height: 17)
+            .foregroundStyle(inks.primary)
             .transition(Self.swap)
             .accessibilityHidden(true)
     }
@@ -349,15 +386,35 @@ struct NotchSurfaceView: View {
                     iconButton(.cross, label: "Dismiss", action: onDismiss)
                 }
             }
+        case let .callPrompt(title, detail, decline, accept):
+            HStack(spacing: 8) {
+                if !isNotch { rascMark }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(inks.primary)
+                    Text(detail)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(inks.metadata)
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let onDecline = model.actions.onSecondaryAction {
+                    actionButton(decline, label: decline, action: onDecline)
+                }
+                if let onAccept = model.actions.onPrimaryAction {
+                    actionButton(accept, isProminent: true, label: accept, action: onAccept)
+                }
+            }
         case let .meetingExpanded(_, _, _, speaker, line, warning):
             HStack(spacing: 8) {
                 meetingSummary(speaker: speaker, line: line, warning: warning)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let onOpen = model.actions.onTapBody {
-                    actionButton("Open", label: "Open meeting note", action: onOpen)
+                    actionButton("Open", label: "Open transcript", action: onOpen)
                 }
                 if let onStop = model.actions.onPrimaryAction {
-                    actionButton("Stop", isProminent: true, label: "Stop Meeting Notes", action: onStop)
+                    actionButton("Stop", isProminent: true, label: MeetingCopy.stopCommand, action: onStop)
                 }
             }
         default:
@@ -425,8 +482,8 @@ struct NotchSurfaceView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Open meeting note")
-            .accessibilityHint("Brings the meeting note forward")
+            .accessibilityLabel("Open transcript")
+            .accessibilityHint("Shows what is being said")
         } else {
             content()
         }

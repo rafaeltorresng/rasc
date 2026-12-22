@@ -82,6 +82,10 @@ shown in Home's **Dictation History** view unless intentionally Kept (which pres
 preferences, logs or diagnostics, and are included in **Back Up Database…**. They are
 applied on-device to the final transcript text; nothing about them leaves the Mac.
 
+## Meeting (in development, Debug builds only)
+
+While a meeting is being transcribed, Rasc uses the microphone and this Mac's audio. Audio stays in memory and is never saved or sent; the transcript is stored in the local database. To offer a transcript when a call starts, Rasc reads which call apps are using the microphone. That gives it no audio, no window titles and no addresses, and nothing about it is stored or logged. See [Meeting](meetings/MEETING.md).
+
 ## Inbound integrations
 
 Shortcuts/Spotlight actions (App Intents), `rasc://` links and the **New Rasc Thought from

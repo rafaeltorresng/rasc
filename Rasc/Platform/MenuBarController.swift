@@ -18,8 +18,8 @@ protocol MenuBarControllerDelegate: AnyObject {
     #if DEBUG
     func menuBarResetOnboarding()
     var menuBarIsMeetingActive: Bool { get }
-    func menuBarStartMeetingNotes()
-    func menuBarStopMeetingNotes()
+    func menuBarStartMeeting()
+    func menuBarStopMeeting()
     #endif
 }
 
@@ -112,7 +112,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         #if DEBUG
         let debugMeetingItem = makeItem(
             title: MeetingCopy.startCommand,
-            action: #selector(toggleMeetingNotes),
+            action: #selector(toggleMeeting),
             keyEquivalent: ""
         )
         debugMeetingItem.isHidden = !MeetingUIFeatureFlag.isEnabled()
@@ -429,12 +429,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         delegate?.menuBarResetOnboarding()
     }
 
-    @objc private func toggleMeetingNotes() {
+    @objc private func toggleMeeting() {
         guard MeetingUIFeatureFlag.isEnabled() else { return }
         if delegate?.menuBarIsMeetingActive == true {
-            delegate?.menuBarStopMeetingNotes()
+            delegate?.menuBarStopMeeting()
         } else {
-            delegate?.menuBarStartMeetingNotes()
+            delegate?.menuBarStartMeeting()
         }
     }
     #endif

@@ -8,6 +8,7 @@ private final class HomeActionCallbacks {
     var onOpenNote: (UUID) -> Void = { _ in }
     var onRefineNote: (UUID) -> Void = { _ in }
     var onNewScratch: () -> Void = {}
+    var onStartMeeting: () -> Void = {}
     var onNoteDiscarded: (UUID) -> Void = { _ in }
     var onNoteKept: (UUID) -> Void = { _ in }
     var onNoteUnkept: (UUID) -> Void = { _ in }
@@ -77,7 +78,8 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
         onNoteKept: @escaping (UUID) -> Void = { _ in },
         onNoteUnkept: @escaping (UUID) -> Void = { _ in },
         onExportThought: @escaping (UUID) -> Void = { _ in },
-        onExportSelected: @escaping (Set<UUID>) -> Void = { _ in }
+        onExportSelected: @escaping (Set<UUID>) -> Void = { _ in },
+        onStartMeeting: @escaping () -> Void = {}
     ) {
         deferredReleaseTask?.cancel()
         deferredReleaseTask = nil
@@ -100,6 +102,7 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
         callbacks.onNoteUnkept = onNoteUnkept
         callbacks.onExportThought = onExportThought
         callbacks.onExportSelected = onExportSelected
+        callbacks.onStartMeeting = onStartMeeting
 
         let window = self.window ?? makeWindow()
         (window as? HomeWindow)?.homeSession = session
@@ -112,6 +115,7 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
                     onNoteDiscarded: { callbacks?.onNoteDiscarded($0) },
                     onNoteKept: { callbacks?.onNoteKept($0) },
                     onRefineNote: { callbacks?.onRefineNote($0) },
+                    onStartMeeting: { callbacks?.onStartMeeting() },
                     onNoteUnkept: { callbacks?.onNoteUnkept($0) },
                     onExportThought: { callbacks?.onExportThought($0) },
                     onExportSelected: { callbacks?.onExportSelected($0) }

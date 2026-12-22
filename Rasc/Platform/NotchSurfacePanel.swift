@@ -56,14 +56,15 @@ private final class NotchSurfacePanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// Who is asking for the surface. A recording always outranks a running meeting, and the meeting
-/// comes back on its own when the recording is done.
+/// Who is asking for the surface. A recording outranks a question about a call, which outranks a
+/// running meeting; each comes back on its own when the one above it is done.
 enum NotchSurfaceOwner: Int, CaseIterable, Sendable {
     case voice
+    case callPrompt
     case meeting
 }
 
-/// AppKit host for the shared notch surface used by Dictate, Voice to Scratchpad, and Meeting Notes.
+/// AppKit host for the shared notch surface used by Dictate, Voice to Scratchpad, and Meeting.
 ///
 /// Window level trade-off: uses `.statusBar` rather than `.screenSaver` so the surface renders in
 /// the menu bar / notch layer across Spaces and full-screen auxiliary windows without sitting above

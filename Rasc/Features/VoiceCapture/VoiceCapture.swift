@@ -174,7 +174,7 @@ final class VoiceCapture: ObservableObject {
         var startLive: @Sendable (UUID) async -> Bool = { _ in false }
         var previewLive: @Sendable (UUID, MicBuffer) async -> String? = { _, _ in nil }
         var endLive: @Sendable (UUID) async -> Void = { _ in }
-        /// Meeting Notes hooks reusing the app's single `VoiceModel` actor.
+        /// Meeting hooks reusing the app's single `VoiceModel` actor.
         var acquireMeetingSession: @Sendable () async throws -> Void = { throw VoiceModel.PreparationError.unavailable }
         var transcribeMeetingSegment: @Sendable ([Float]) async throws -> String = { _ in throw VoiceModel.PreparationError.unavailable }
         var releaseMeetingSession: @Sendable () async -> Void = {}

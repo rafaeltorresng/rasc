@@ -207,6 +207,7 @@ struct NoteExportTests {
         ## Transcript
 
         You 00:12 — Ship on Friday?
+
         Others 1:01:05 — Maybe Friday after QA.
         """)
 

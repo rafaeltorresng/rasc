@@ -14,6 +14,7 @@ enum NotchSurfaceLayoutKind: Equatable, Sendable {
     case transcribing
     case confirmation
     case error
+    case callPrompt
     case meetingCompact
     case meetingExpanded
 }
@@ -85,7 +86,8 @@ struct NotchSurfaceMetrics: Equatable, Sendable {
 
     // Both wings always share one width, so the surface stays centered on the camera.
     var compactWingWidth: CGFloat = 66
-    var meetingWingWidth: CGFloat = 70
+    /// The smallest surface: a mark on one side, a line of ink on the other.
+    var meetingWingWidth: CGFloat = 40
     var maximumWingWidth: CGFloat = 148
     var wingLabelPadding: CGFloat = 26
 
@@ -96,6 +98,8 @@ struct NotchSurfaceMetrics: Equatable, Sendable {
     var controlsDropHeight: CGFloat = 52
     var errorBodyWidth: CGFloat = 392
     var errorDropHeight: CGFloat = 48
+    var promptBodyWidth: CGFloat = 400
+    var promptDropHeight: CGFloat = 54
     var meetingExpandedBodyWidth: CGFloat = 430
     var meetingExpandedDropHeight: CGFloat = 62
 
@@ -104,6 +108,7 @@ struct NotchSurfaceMetrics: Equatable, Sendable {
     var floatingCapsuleCompactHeight: CGFloat = 40
     var floatingCapsuleExpandedHeight: CGFloat = 88
     var floatingCapsuleCompactWidth: CGFloat = 168
+    var meetingCapsuleSize = CGSize(width: 84, height: 30)
     var floatingCapsuleMaximumCompactWidth: CGFloat = 260
 }
 
@@ -309,6 +314,9 @@ enum NotchSurfaceGeometry {
         case .error:
             desiredWing = wing(forBody: metrics.errorBodyWidth)
             dropDownHeight = metrics.errorDropHeight
+        case .callPrompt:
+            desiredWing = wing(forBody: metrics.promptBodyWidth)
+            dropDownHeight = metrics.promptDropHeight
         case .meetingExpanded:
             desiredWing = wing(forBody: metrics.meetingExpandedBodyWidth)
             dropDownHeight = metrics.meetingExpandedDropHeight
@@ -369,7 +377,11 @@ enum NotchSurfaceGeometry {
         switch kind {
         case .idle:
             return .idle
-        case .listening, .transcribing, .confirmation, .meetingCompact:
+        case .meetingCompact:
+            desiredSize = metrics.meetingCapsuleSize
+        case .callPrompt:
+            desiredSize = CGSize(width: metrics.promptBodyWidth, height: metrics.promptDropHeight + 4)
+        case .listening, .transcribing, .confirmation:
             desiredSize = CGSize(width: compactWidth, height: metrics.floatingCapsuleCompactHeight)
         case .listeningWithLiveText:
             desiredSize = CGSize(width: metrics.liveTextBodyWidth, height: metrics.floatingCapsuleExpandedHeight)

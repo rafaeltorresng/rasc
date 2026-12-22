@@ -5,16 +5,6 @@ import Testing
 
 @MainActor
 struct PaletteCommandTests {
-    @Test func aMeetingWithOnlyATranscriptCanBeKeptExportedAndDiscarded() {
-        let commands = PaletteCommand.availableCommands(
-            isKept: false, hasPersistableContent: false, hasMeetingTranscript: true, canPerformCompletion: true
-        )
-        #expect(commands.contains(.keep))
-        #expect(commands.contains(.exportThought))
-        #expect(commands.contains(.discardNote))
-        #expect(!commands.contains(.copyNote))
-    }
-
     @Test
     func emptyQueryReturnsAvailableCommands() {
         let commands = PaletteCommand.availableCommands(

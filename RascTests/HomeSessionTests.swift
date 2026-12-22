@@ -18,7 +18,12 @@ struct HomeSessionTests {
         )
 
         let session = await MainActor.run { HomeSession(repository: repository) }
+        // Meetings have their own tab; Thoughts must not find them.
         await MainActor.run { session.searchQuery = "deploy" }
+        await session.reloadImmediately()
+        #expect(await MainActor.run { session.transcriptSnippets.isEmpty })
+
+        await MainActor.run { session.browseView = .meetings }
         await session.reloadImmediately()
         let found = await MainActor.run { session.transcriptSnippets }
         #expect(found == [meeting.id: "You 00:00 — Deployment on Friday"])

@@ -272,28 +272,48 @@ struct MeetingTranscriptionTests {
     }
 
     @Test
-    func segmenterForceCutsNearThirtySecondsAtQuietestWindow() {
+    func anUninterruptedSpeakerIsCutAtTheQuietestMomentWithinFifteenSeconds() throws {
         var segmenter = MeetingSegmenter(track: .others)
         var estimator = MeetingEnergyActivityEstimator()
 
-        // 32 s of continuous speech with a quiet 400 ms dip centered around 28.0 s.
-        var stream = Self.speechLikeWave(durationMs: 32_000, amplitude: 0.3, seed: 5)
-        let dipStart = 27_800 * Self.sampleRate / 1_000
-        let dipEnd = 28_200 * Self.sampleRate / 1_000
-        for i in dipStart..<dipEnd {
-            stream[i] *= 0.02
-        }
+        // 17 s without a pause; a dip too short to be a breath sits around 13 s.
+        var stream = Self.speechLikeWave(durationMs: 17_000, amplitude: 0.3, seed: 5)
+        let dip = (12_900 * Self.sampleRate / 1_000)..<(13_100 * Self.sampleRate / 1_000)
+        for i in dip { stream[i] *= 0.02 }
 
-        let emitted = segmenter.push(stream, enqueuedAtMs: 32_000, estimator: &estimator)
-        #expect(emitted.count >= 1)
-        if let first = emitted.first {
-            #expect(first.durationMs >= 26_000 && first.durationMs <= 30_000)
-            // Cut midpoint should land inside the quiet dip around 28_000 ms (±300 ms).
-            #expect(abs(first.endMs - 28_000) <= 350)
-        }
-        let flushed = segmenter.flush(enqueuedAtMs: 32_500)
-        #expect(flushed.count >= 1)
+        let first = try #require(segmenter.push(stream, enqueuedAtMs: 17_000, estimator: &estimator).first)
+        #expect(abs(first.endMs - 13_000) <= 350)
+        #expect(segmenter.flush(enqueuedAtMs: 17_500).count == 1)
         #expect(segmenter.bufferedSampleCount == 0)
+    }
+
+    @Test
+    func aBreathEndsOnlyALongSegment() {
+        func segments(speechMs: Int) -> Int {
+            var segmenter = MeetingSegmenter(track: .others)
+            var estimator = MeetingEnergyActivityEstimator()
+            let speech = Self.speechLikeWave(durationMs: speechMs, amplitude: 0.3, seed: 7)
+            return segmenter.push(
+                speech + Self.silence(durationMs: 540) + Self.speechLikeWave(durationMs: 1_000, amplitude: 0.3, seed: 8),
+                estimator: &estimator
+            ).count
+        }
+        #expect(segments(speechMs: 9_000) == 1)
+        #expect(segments(speechMs: 3_000) == 0)
+    }
+
+    @Test
+    func aSoftVoiceIsSpeechAndASteadyRoomIsNot() {
+        // About -52 dBFS: far below what used to be the fixed floor.
+        var segmenter = MeetingSegmenter(track: .others)
+        var estimator = MeetingEnergyActivityEstimator()
+        let soft = Self.silence(durationMs: 512) + Self.speechLikeWave(durationMs: 2_000, amplitude: 0.01, seed: 3) + Self.silence(durationMs: 1_200)
+        #expect(segmenter.push(soft, estimator: &estimator).count == 1)
+
+        var room = MeetingSegmenter(track: .others)
+        var roomEstimator = MeetingEnergyActivityEstimator()
+        #expect(room.push(Self.noiseWave(durationMs: 20_000, amplitude: 0.006, seed: 4), estimator: &roomEstimator).isEmpty)
+        #expect(room.flush().isEmpty)
     }
 
     @Test

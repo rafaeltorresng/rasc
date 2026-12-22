@@ -121,16 +121,11 @@ final class ScratchpadSession {
     }
 
     var scratchpadGuidance = OnboardingScratchpadGuidance.inactive
-    /// Optional Meeting Notes controller attached when the Debug flag is enabled (nil in Release).
+    /// Tells the Command Palette whether a meeting is running. `nil` when meetings are unavailable.
     var meetingController: (any MeetingSessionControlling)?
-    /// Optional post-call meeting metadata/transcript attached when viewing a saved meeting Thought.
-    var activeMeetingPostCallInfo: MeetingPostCallInfo?
-    /// Clean hook for W5's `MeetingShapeService` (macOS 26+). When nil, Shape Meeting stays hidden.
-    var onShapeMeeting: (@MainActor (UUID?) -> Void)?
-    /// Notifies the host when the displayed note identity changes (e.g., to attach post-call meeting metadata).
-    var onActiveNoteChanged: (@MainActor (Note?) -> Void)?
+    /// Opens a meeting transcript in its own window. It never becomes the Scratchpad's note.
+    var onOpenMeeting: (@MainActor (UUID) -> Void)?
     var currentNoteID: UUID? { noteID }
-    var currentNoteOrigin: Note.Origin? { activeNoteOrigin }
     var onTextDidChange: ((String) -> Void)?
     var onSurfaceDidChange: ((Surface) -> Void)?
     var onMessageDidShow: ((RefinementMessage?) -> Void)?
@@ -186,7 +181,6 @@ final class ScratchpadSession {
     private(set) var completionFailure: CompletionFailure?
     private(set) var searchErrorMessage: String?
     private(set) var activeNoteKeptAt: Date?
-    private(set) var activeNoteOrigin: Note.Origin?
     private(set) var transientFeedback: String?
     private(set) var activeRefinementRequest: RefinementRequest?
     private(set) var refinementPreview: RefinementPreview?
@@ -321,12 +315,6 @@ final class ScratchpadSession {
         document?.hasImages == true || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// A meeting with a transcript is worth keeping even when nothing was typed.
-    var hasMeetingTranscript: Bool {
-        guard let noteID, let info = activeMeetingPostCallInfo else { return false }
-        return info.noteID == noteID && info.hasTranscript
-    }
-
     var isActiveNoteKept: Bool {
         activeNoteKeptAt != nil
     }
@@ -371,7 +359,7 @@ final class ScratchpadSession {
             return
         }
 
-        guard let note = try await repository.fetch(id: activeNoteID) else {
+        guard let note = try await repository.fetch(id: activeNoteID), note.origin != .meeting else {
             clearDisplayedIdentity()
             text = ""
             return
@@ -383,7 +371,7 @@ final class ScratchpadSession {
     func keepActiveNote() async throws -> ThoughtCompletionOutcome {
         guard canPerformThoughtCompletion, !isActiveNoteKept else { return .none }
         try await prepareForThoughtCompletionAction()
-        guard hasPersistableContent || hasMeetingTranscript, let noteID else { return .none }
+        guard hasPersistableContent, let noteID else { return .none }
 
         _ = try await repository.keep(id: noteID)
         clearActiveScratchSession()
@@ -416,7 +404,7 @@ final class ScratchpadSession {
     }
 
     func activeThoughtForExport() async throws -> UUID? {
-        guard canPerformThoughtCompletion, hasPersistableContent || hasMeetingTranscript || pendingImageImport != nil else { return nil }
+        guard canPerformThoughtCompletion, hasPersistableContent || pendingImageImport != nil else { return nil }
         let epoch = sessionEpoch
         try await prepareForThoughtCompletionAction()
         guard epoch == sessionEpoch else { throw NoteExportError.thoughtChanged }
@@ -754,6 +742,11 @@ final class ScratchpadSession {
         }
 
         guard sessionEpoch == openingEpoch, contentRevision == openingRevision, canOpen() else { return false }
+        if selected.note.origin == .meeting, let onOpenMeeting {
+            resetSearchState()
+            onOpenMeeting(id)
+            return false
+        }
         editorSelection = nil
         editorHasMultipleSelections = false
         adoptDisplayedNote(selected.note, document: selected.document)
@@ -873,161 +866,6 @@ final class ScratchpadSession {
             text: text,
             selection: selection
         ).selection
-    }
-
-    /// Inserts a formatted meeting quote (e.g., `> Others 12:04 — …`) below the caret's line or at the end of the note,
-    /// preserving Undo, image attachments, and refocusing the editor so typing continues uninterrupted.
-    func insertMeetingQuote(_ quote: String, undoManager: UndoManager? = nil) {
-        let trimmed = quote.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-
-        let before = text
-        let beforeDocument = document
-        // A quote never replaces or splits what was typed: it goes below the line holding the caret.
-        let anchor: String.Index
-        if let selection = editorSelection, selection.upperBound <= before.endIndex {
-            anchor = selection.upperBound
-        } else if let offset = editorCaretUTF16Offset,
-                  let caret = Range(NSRange(location: offset, length: 0), in: before) {
-            anchor = caret.lowerBound
-        } else {
-            anchor = before.endIndex
-        }
-        let lineEnd = before[anchor...].firstIndex(of: "\n") ?? before.endIndex
-        let insertedRange = lineEnd..<lineEnd
-
-        let prefix = before[..<insertedRange.lowerBound]
-        let leading = prefix.isEmpty || prefix.hasSuffix("\n") ? "" : "\n"
-        let trailing = before[lineEnd...].hasPrefix("\n") ? "" : "\n"
-        let inserted = "\(leading)\(trimmed)\(trailing)"
-
-        if let beforeDocument {
-            let nsRange = NSRange(insertedRange, in: before)
-            guard let insertion = try? beforeDocument.insertingDocument(
-                NoteDocument(parts: [.text(inserted)]),
-                replacing: nsRange
-            ) else { return }
-            if let undoManager {
-                registerUndo(
-                    with: undoManager,
-                    restoring: beforeDocument.editorText,
-                    inverse: insertion.document.editorText,
-                    restoringDocument: beforeDocument,
-                    inverseDocument: insertion.document,
-                    actionName: "Insert Quote"
-                )
-            }
-            replaceDocumentFromEditor(insertion.document)
-            let visible = text
-            let clampedUTF16 = min(insertion.caretUTF16Offset, visible.utf16.count)
-            if let utf16Index = visible.utf16.index(visible.utf16.startIndex, offsetBy: clampedUTF16, limitedBy: visible.utf16.endIndex),
-               let index = utf16Index.samePosition(in: visible) {
-                editorSelection = index..<index
-            }
-        } else {
-            var updated = before
-            updated.replaceSubrange(insertedRange, with: inserted)
-            let newCaretOffset = prefix.count + inserted.count
-            if let undoManager {
-                registerUndo(
-                    with: undoManager,
-                    restoring: before,
-                    inverse: updated,
-                    actionName: "Insert Quote"
-                )
-            }
-            text = updated
-            scheduleAutosave()
-            if let index = text.index(text.startIndex, offsetBy: min(newCaretOffset, text.count), limitedBy: text.endIndex) {
-                editorSelection = index..<index
-            }
-        }
-        requestEditorFocus()
-    }
-
-    /// Launches W5's Shape Meeting hook (macOS 26+). Quiet no-op on earlier macOS or when unset.
-    func shapeActiveMeeting() {
-        guard MeetingShapeAvailability.isSupportedOnCurrentOS,
-              let onShapeMeeting
-        else { return }
-        onShapeMeeting(activeMeetingPostCallInfo?.noteID ?? noteID)
-    }
-
-    /// Transitions the scratchpad into the refining state while **Shape Meeting** runs.
-    /// Returns the captured snapshot token needed to safely present the preview if unchanged.
-    func beginMeetingShape() -> (noteID: UUID, text: String, revision: Int, requestID: UUID)? {
-        guard surface != .search, acceptanceTask == nil else { return nil }
-        guard document?.hasImages != true else {
-            showMessage(.containsImages)
-            return nil
-        }
-        guard let noteID else { return nil }
-        completionFailure = nil
-        cancelRefinement()
-        clearMessage(returnToEditor: false)
-        let requestID = UUID()
-        activeRefinementID = requestID
-        surface = .refining
-        return (noteID: noteID, text: text, revision: contentRevision, requestID: requestID)
-    }
-
-    /// Presents a guarded `MeetingShapeResult` inside the standard Refine preview so
-    /// Accept / Use Original / Undo / `refinement_revisions` work identically.
-    func presentMeetingShapeResult(
-        _ result: RefinementResult,
-        metadata: RefinementMetadata,
-        for requestID: UUID,
-        noteID targetNoteID: UUID,
-        expectedText: String,
-        expectedRevision: Int
-    ) {
-        guard activeRefinementID == requestID,
-              noteID == targetNoteID,
-              contentRevision == expectedRevision,
-              text == expectedText
-        else { return }
-
-        switch result.decision {
-        case .noChange:
-            finishRefinement(with: .alreadyUseful)
-        case .changed:
-            let request = RefinementRequest(
-                requestID: requestID,
-                snapshot: NoteSnapshot(
-                    noteID: targetNoteID,
-                    revision: expectedRevision,
-                    text: expectedText,
-                    selection: nil
-                ),
-                languagePolicy: languageSettings.resolveEffectivePreference().effectivePolicy,
-                instruction: nil
-            )
-            activeRefinementRequest = request
-            refinementPreview = RefinementPreview(
-                request: request,
-                result: result,
-                metadata: metadata
-            )
-            previewMode = .suggested
-            surface = .refinementPreview
-            refinementTask = nil
-        }
-    }
-
-    /// Ends an in-flight Shape Meeting run with a plain-language message without modifying the note.
-    func finishMeetingShape(requestID: UUID, message: String?) {
-        guard activeRefinementID == requestID else { return }
-        activeRefinementID = nil
-        activeRefinementRequest = nil
-        refinementPreview = nil
-        refinementTask = nil
-        if let message {
-            showTransientFeedback(message, duration: .seconds(4))
-        }
-        if surface == .refining {
-            surface = .editor
-            requestEditorFocus()
-        }
     }
 
     func startRefinement() {
@@ -1721,12 +1559,7 @@ final class ScratchpadSession {
         documentWriteTask = nil
         text = document?.editorText ?? note.content
         activeNoteKeptAt = note.keptAt
-        activeNoteOrigin = note.origin
         activeNoteStore.noteID = note.id
-        if activeMeetingPostCallInfo?.noteID != note.id {
-            activeMeetingPostCallInfo = nil
-        }
-        onActiveNoteChanged?(note)
     }
 
     private func clearDisplayedIdentity() {
@@ -1741,10 +1574,7 @@ final class ScratchpadSession {
         persistedDocument = nil
         documentWriteTask = nil
         activeNoteKeptAt = nil
-        activeNoteOrigin = nil
-        activeMeetingPostCallInfo = nil
         activeNoteStore.noteID = nil
-        onActiveNoteChanged?(nil)
     }
 
     private func applySearchResults(_ results: [Note]) {
@@ -1797,12 +1627,11 @@ final class ScratchpadSession {
         return PaletteCommand.availableCommands(
             isKept: isActiveNoteKept,
             hasPersistableContent: hasPersistableContent,
-            hasMeetingTranscript: hasMeetingTranscript,
             canPerformCompletion: canPerformThoughtCompletion,
             includesVoiceCapture: includesVoiceCapture(),
             includesShowOlderThanAWeek: returnSectionHidden(),
-            includesStartMeetingNotes: meetingEnabled && !meetingActive,
-            includesStopMeetingNotes: meetingActive
+            includesStartMeeting: meetingEnabled && !meetingActive,
+            includesStopMeeting: meetingActive
         )
     }
 

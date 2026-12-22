@@ -470,10 +470,12 @@ public actor NoteRepository {
         }
     }
 
+    /// The latest editable note. Meeting transcripts open in their own window, never in the Scratchpad.
     public func fetchMostRecent() throws -> Note? {
         try database.read { database in
             try Note
                 .filter(Note.Columns.deletedAt == nil)
+                .filter(Note.Columns.origin != Note.Origin.meeting.rawValue)
                 .order(Note.Columns.updatedAt.desc, Column.rowID.desc)
                 .fetchOne(database)
         }
@@ -500,7 +502,7 @@ public actor NoteRepository {
 
     /// Unkept notes created strictly before `cutoff`, oldest first. `cutoff` is exclusive:
     /// a note created at that instant is not included. Discarded notes and Dictate copies
-    /// (Dictation History, not Thoughts) stay out, as do `excluding` ids. `limit` caps the rows read.
+    /// (Dictation History, not Thoughts) and meeting transcripts stay out, as do `excluding` ids. `limit` caps the rows read.
     public func fetchUnkeptCreatedBefore(
         _ cutoff: Date,
         excluding excludedIDs: Set<UUID> = [],
@@ -511,6 +513,7 @@ public actor NoteRepository {
                 .filter(Note.Columns.deletedAt == nil)
                 .filter(Note.Columns.keptAt == nil)
                 .filter(Note.Columns.origin != Note.Origin.dictation.rawValue)
+                .filter(Note.Columns.origin != Note.Origin.meeting.rawValue)
                 .filter(Note.Columns.createdAt < cutoff)
             if !excludedIDs.isEmpty {
                 request = request.filter(!excludedIDs.contains(Note.Columns.id))
@@ -716,9 +719,13 @@ public actor NoteRepository {
         let base = Note.filter(Note.Columns.deletedAt == nil)
         switch scope {
         case .thoughts:
-            return base.filter(Note.Columns.origin != Note.Origin.dictation.rawValue || Note.Columns.keptAt != nil)
+            return base
+                .filter(Note.Columns.origin != Note.Origin.meeting.rawValue)
+                .filter(Note.Columns.origin != Note.Origin.dictation.rawValue || Note.Columns.keptAt != nil)
         case .dictationHistory:
             return base.filter(Note.Columns.origin == Note.Origin.dictation.rawValue && Note.Columns.keptAt == nil)
+        case .meetings:
+            return base.filter(Note.Columns.origin == Note.Origin.meeting.rawValue)
         case .all:
             return base
         }
@@ -727,9 +734,11 @@ public actor NoteRepository {
     private nonisolated static func scopeSQLCondition(_ scope: NoteBrowseScope) -> String {
         switch scope {
         case .thoughts:
-            "AND (notes.origin != 'dictation' OR notes.kept_at IS NOT NULL)"
+            "AND notes.origin != 'meeting' AND (notes.origin != 'dictation' OR notes.kept_at IS NOT NULL)"
         case .dictationHistory:
             "AND (notes.origin = 'dictation' AND notes.kept_at IS NULL)"
+        case .meetings:
+            "AND notes.origin = 'meeting'"
         case .all:
             ""
         }
