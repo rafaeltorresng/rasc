@@ -399,8 +399,9 @@ struct MeetingTranscriptionTests {
         }
         #expect(MeetingTranscriber.keepsTheWords(of: "we do not know", in: "we don't know"))
         #expect(MeetingTranscriber.keepsTheWords(of: "Fechamos a pinta.", in: "Fechamos na quinta."))
-        // A tie keeps the fuller reading.
-        #expect(MeetingTranscriber.consensus(of: ["Vamos fechar isso na quinta.", "Vamos fechar na quinta."]) == "Vamos fechar isso na quinta.")
+        // A tie keeps the reading that did not lose a phrase; one word fewer can be the correction.
+        #expect(MeetingTranscriber.consensus(of: ["Vamos fechar isso na quinta.", "Vamos na quinta."]) == "Vamos fechar isso na quinta.")
+        #expect(MeetingTranscriber.consensus(of: ["Come on", "Como"]) == "Como")
     }
 
     @Test

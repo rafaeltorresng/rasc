@@ -351,9 +351,11 @@ actor MeetingTranscriber {
         let words = readings.map { $0.lowercased().split { !$0.isLetter && !$0.isNumber } }
         let disagreement = words.map { one in words.reduce(0) { $0 + one.difference(from: $1).count } }
         guard let least = disagreement.min() else { return nil }
-        // Two readings always tie: the one that heard more words wins, then the later one.
-        return readings.indices.filter { disagreement[$0] == least }
-            .max { (words[$0].count, $0) < (words[$1].count, $1) }.map { readings[$0] }
+        // Two readings always tie. The later one wins, unless it lost a phrase: two words or more. One
+        // word fewer is often the correction itself ("come on" → "como").
+        let tied = readings.indices.filter { disagreement[$0] == least }
+        guard let latest = tied.last, let fullest = tied.max(by: { words[$0].count < words[$1].count }) else { return nil }
+        return readings[words[fullest].count - words[latest].count >= 2 ? fullest : latest]
     }
 
     private static let negations: Set<String> = [
