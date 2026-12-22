@@ -37,6 +37,23 @@ struct DictateTextFitTests {
         #expect(Self.fit("GitHub caiu.", "Hoje o ") == "GitHub caiu.")
     }
 
+    @Test func keepsAProperNameAfterAnArticle() {
+        let fit = { (text: String, field: String) in
+            VoiceTextInsertion.textFittedToInsertionPoint(
+                text, in: field, location: field.utf16.count, length: 0, isOrdinaryWord: { _ in true }
+            )
+        }
+        #expect(fit("Santos ligou.", "Ontem a ") == "Santos ligou.")
+        #expect(fit("Vitória ligou.", "Falei com o que a ") == "Vitória ligou.")
+        #expect(fit("Costa agora.", "Moro em ") == "Costa agora.")
+        #expect(fit("Hope agreed.", "In the ") == "Hope agreed.")
+        #expect(fit("March we ship.", "Ship it before ") == "March we ship.")
+        #expect(fit("English only.", "I think ") == "English only.")
+        // Closed-class words are never names, and other words are lowered elsewhere as before.
+        #expect(fit("We ship.", "Then in ") == "we ship.")
+        #expect(fit("Deploy feito.", "Eu quero ") == "deploy feito.")
+    }
+
     @Test func beforeMoreTextDropsTheClosingPeriod() {
         let field = "Eu acho que agora."
         #expect(Self.fit("Devemos fazer.", field, cursor: field.index(field.startIndex, offsetBy: 12)) == "devemos fazer ")

@@ -930,7 +930,14 @@ enum VoiceTextInsertion {
 
         var output = text
         if let lastOnLine, lastOnLine.isLetter || lastOnLine.isNumber || ",;:(".contains(lastOnLine) {
-            output = loweringFirstWord(output, isOrdinaryWord: isOrdinaryWord)
+            var head = string[..<start]
+            while head.last?.isWhitespace == true { head.removeLast() }
+            let previous = String(head.reversed().prefix(while: \.isLetter).reversed()).lowercased()
+            // After an article or "in", a word the tagger cannot place is as often a name ("a Santos").
+            let namesFollow = articlesBeforeNames.contains(previous)
+            output = loweringFirstWord(output) { word in
+                (!namesFollow || alwaysOrdinaryWords.contains(VoiceGlossary.letters(word))) && isOrdinaryWord(word)
+            }
         }
         if let nextOnLine {
             let beforeWord = nextOnLine.isLetter || nextOnLine.isNumber
@@ -944,6 +951,16 @@ enum VoiceTextInsertion {
         return textWithSmartLeadingSpace(output, precedingCharacter: preceding)
     }
 
+    private static let articlesBeforeNames: Set<String> = ["a", "o", "as", "os", "em", "no", "na", "nos", "nas", "the", "in"]
+
+    /// English writes these with a capital wherever they stand.
+    private static let alwaysCapitalized: Set<String> = [
+        "january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+        "november", "december", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        "english", "portuguese", "spanish", "french", "german", "italian", "japanese", "chinese", "korean",
+        "russian", "arabic", "dutch",
+    ]
+
     private static func loweringFirstWord(_ text: String, isOrdinaryWord: (String) -> Bool) -> String {
         let word = text.prefix(while: \.isLetter)
         guard let first = word.first, first.isUppercase,
@@ -952,7 +969,7 @@ enum VoiceTextInsertion {
               text.dropFirst(word.count).first.map({ $0.isNumber || $0 == "_" || $0 == "'" || $0 == "’" }) != true
         else { return text }
         let lowered = word.lowercased()
-        guard isOrdinaryWord(lowered) else { return text }
+        guard !alwaysCapitalized.contains(lowered), isOrdinaryWord(lowered) else { return text }
         return lowered + text.dropFirst(word.count)
     }
 
