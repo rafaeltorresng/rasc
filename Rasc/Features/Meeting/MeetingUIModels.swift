@@ -2,20 +2,6 @@ import Foundation
 import Observation
 import RascCore
 
-/// Debug-only gate for the Meeting UI shell (W4).
-/// Debug and Release share the defaults domain `com.rafaeltorres.rasc`; Release always ignores this key.
-enum MeetingUIFeatureFlag {
-    static let defaultsKey = "debug.meetingNotesEnabled"
-
-    static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {
-        #if DEBUG
-        return defaults.bool(forKey: defaultsKey)
-        #else
-        return false
-        #endif
-    }
-}
-
 /// Persists only the boolean indicating the user accepted the first-start disclosure.
 /// Never stores note, transcript, or audio content.
 enum MeetingConsentStore {
@@ -47,10 +33,11 @@ enum MeetingCopy {
     static let speakerOthers = "Others"
 
     static let firstRunBody =
-        "Rasc transcribes your microphone and this Mac's audio on this Mac. Audio is never saved or sent. Let people in the call know you're transcribing."
+        "Rasc transcribes what your microphone hears and what this Mac plays, right here on this Mac. Audio is never saved or sent. Tell the others you're transcribing."
     static let firstRunNoBotNote = "No bot joins the call."
     static let firstRunContinue = "Start"
     static let firstRunCancel = "Cancel"
+    static let firstRunAskNote = "Rasc also asks when a call starts. Turn that off in Settings, under Voice."
 
     static let permissionMicrophone = "Microphone"
     static let permissionSystemAudio = "System Audio"
@@ -93,6 +80,48 @@ enum MeetingCopy {
 
     static let notSavingWarning = "Rasc can't save this transcript. Check your free disk space."
     static let notTranscribingWarning = "Rasc hears the call but can't transcribe it right now."
+    static let microphoneSilentWarning = "Your microphone has been silent for a while. Check your audio input."
+
+    static let paused = "Paused"
+    static let pauseButtonTitle = "Pause"
+    static let resumeButtonTitle = "Resume"
+    static let pauseCommand = "Pause Transcribing"
+    static let resumeCommand = "Resume Transcribing"
+    static let showTranscriptCommand = "Show Transcript"
+
+    static let marginTitle = "In the margin"
+    static let marginPlaceholder = "Notes for yourself"
+    static let marginTab = "Notes"
+    static let showMargin = "Show notes"
+    static let hideMargin = "Hide notes"
+
+    static let discardCommand = "Discard Meeting"
+    static let discardQuestion = "Discard this meeting?"
+    static let discardDetail = "The transcript and your notes are removed."
+    static let discardConfirm = "Discard"
+    static let discardKeep = "Cancel"
+    static let discarded = "Meeting discarded."
+    static let undo = "Undo"
+
+    static let copyCallNote = "Copy a Note for the Call"
+    static let callNote = "I'm transcribing this call on my Mac. No audio is saved or sent."
+
+    static let notSavedTitle = "This transcript isn't saved yet."
+    static let retrySave = "Try Again"
+    static let retrySaveFailed = "Still can't save. Free up disk space, or copy the transcript now."
+
+    static let openMicrophoneSettings = "Open System Settings"
+
+    static let modelTitle = "Meetings need the speech model"
+    static let modelBody = "It reads speech on this Mac, so audio is never sent anywhere. You download it once."
+    static let modelDownload = "Download"
+    static let modelCancel = "Cancel"
+    static let modelReady = "The speech model is ready."
+    static let modelFailed = "The download didn't finish. Check your connection and try again."
+    static let modelNoSpace = "Free up disk space, then try again."
+
+    static let endedBySleep = "Stopped when this Mac went to sleep"
+    static let endedByLimit = "Stopped at the 4 hour limit"
 
     /// The one warning worth showing. A lost source outranks a permission hint.
     static func activeWarning(
@@ -104,6 +133,7 @@ enum MeetingCopy {
         case .systemAudioLost: systemAudioLostWarning
         case .notSaving: notSavingWarning
         case .notTranscribing: notTranscribingWarning
+        case .microphoneSilent: microphoneSilentWarning
         case nil where isSystemAudioDenied: systemAudioDeniedBanner
         case nil: nil
         }
@@ -129,6 +159,15 @@ enum MeetingCopy {
         firstRunNoBotNote,
         firstRunContinue,
         firstRunCancel,
+        firstRunAskNote,
+        microphoneSilentWarning,
+        paused, pauseButtonTitle, resumeButtonTitle, pauseCommand, resumeCommand, showTranscriptCommand,
+        marginTitle, marginPlaceholder, marginTab, showMargin, hideMargin,
+        discardCommand, discardQuestion, discardDetail, discardConfirm, discardKeep, discarded, undo,
+        copyCallNote, callNote,
+        notSavedTitle, retrySave, retrySaveFailed, openMicrophoneSettings,
+        modelTitle, modelBody, modelDownload, modelCancel, modelReady, modelFailed, modelNoSpace,
+        endedBySleep, endedByLimit,
         permissionMicrophone,
         permissionSystemAudio,
         permissionAllowed,
@@ -310,6 +349,19 @@ enum MeetingUIConstants {
     )
 }
 
+/// The name a meeting has until someone gives it one. Shown, never written to the note.
+enum MeetingTitle {
+    static func derived(
+        callApp: String?, startedAt: Date,
+        locale: Locale = .autoupdatingCurrent, timeZone: TimeZone = .autoupdatingCurrent
+    ) -> String {
+        var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale)
+        style.timeZone = timeZone
+        let app = callApp?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return "\(app.isEmpty ? MeetingCopy.featureName : app), \(startedAt.formatted(style))"
+    }
+}
+
 /// Formatting helpers shared across the Scratchpad header, Transcript section, quotes, and Home metadata.
 enum MeetingHeaderFormatting {
     /// Formats elapsed seconds as `m:ss` (or `h:mm:ss` at 1 hour+), suitable for tabular display.
@@ -338,6 +390,15 @@ enum MeetingCaptureWarning: Equatable, Sendable {
     case notSaving
     /// Speech is heard but can't be read into words.
     case notTranscribing
+    /// The microphone is open and has heard nothing for a long while.
+    case microphoneSilent
+}
+
+/// Why the last meeting ended.
+enum MeetingEndReason: Equatable, Sendable {
+    case stopped
+    case systemSleep
+    case durationLimit
 }
 
 /// What the meeting window needs from a session. The gallery and UI tests use the in-memory stub below.
@@ -358,8 +419,15 @@ protocol MeetingSessionControlling: AnyObject {
     /// What the person typed about this meeting. Theirs alone, saved as they type.
     var ownNotes: String { get }
     var speakers: MeetingSpeakers { get }
+    /// Lines on screen that the database has refused.
+    var hasUnsavedLines: Bool { get }
+    var endReason: MeetingEndReason? { get }
 
     func requestStart()
+    /// Starts, remembering which app the call is in.
+    func requestStart(callApp: String?)
+    /// Offers the unsaved lines to the database again. True once none are left.
+    func retrySaving() async -> Bool
     func pause()
     func resume()
     func setOwnNotes(_ text: String)
@@ -376,14 +444,10 @@ protocol MeetingSessionControlling: AnyObject {
 
 extension MeetingSessionControlling {
     var captureWarning: MeetingCaptureWarning? { nil }
-}
-
-/// Documentation stub for the optional global shortcut in Settings → Voice.
-/// Kept unset by default with no Release Settings UI until Meeting ships.
-enum MeetingGlobalShortcutStub {
-    static let settingsSection = "Settings → Voice"
-    static let defaultsKey = "meetingNotes.globalShortcut"
-    static let defaultShortcutDisplay: String? = nil
+    var hasUnsavedLines: Bool { false }
+    var endReason: MeetingEndReason? { nil }
+    func requestStart(callApp: String?) { requestStart() }
+    func retrySaving() async -> Bool { !hasUnsavedLines }
 }
 
 /// In-memory stub for W4 previews, unit tests, and Debug UI validation.
@@ -403,6 +467,12 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     private(set) var isPaused: Bool
     private(set) var ownNotes: String
     private(set) var speakers: MeetingSpeakers
+    private(set) var captureWarning: MeetingCaptureWarning?
+    private(set) var hasUnsavedLines: Bool
+    private(set) var endReason: MeetingEndReason?
+    private(set) var callApp: String?
+    /// What `retrySaving()` finds: whether the database takes the lines now.
+    var retrySucceeds = false
 
     @ObservationIgnored
     private let consentDefaults: UserDefaults
@@ -425,8 +495,14 @@ final class StubMeetingSessionController: MeetingSessionControlling {
         isPaused: Bool = false,
         ownNotes: String = "",
         speakers: MeetingSpeakers = .init(),
+        captureWarning: MeetingCaptureWarning? = nil,
+        hasUnsavedLines: Bool = false,
+        endReason: MeetingEndReason? = nil,
         entersPreparingBeforeRecording: Bool = false
     ) {
+        self.captureWarning = captureWarning
+        self.hasUnsavedLines = hasUnsavedLines
+        self.endReason = endReason
         self.consentDefaults = defaults
         self.state = state
         self.elapsedSeconds = max(0, elapsedSeconds)
@@ -450,6 +526,16 @@ final class StubMeetingSessionController: MeetingSessionControlling {
             return
         }
         beginStubSession()
+    }
+
+    func requestStart(callApp: String?) {
+        self.callApp = callApp
+        requestStart()
+    }
+
+    func retrySaving() async -> Bool {
+        if retrySucceeds { hasUnsavedLines = false }
+        return !hasUnsavedLines
     }
 
     func dismissFailure() {
@@ -498,6 +584,9 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     }
 
     // MARK: - Deterministic Stub Controls (Tests & Previews)
+
+    func setCaptureWarning(_ warning: MeetingCaptureWarning?) { captureWarning = warning }
+    func setEndReason(_ reason: MeetingEndReason?) { endReason = reason }
 
     func finishPreparing() {
         guard state == .preparing else { return }

@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 import Testing
 @testable import Rasc
 @testable import RascCore
@@ -18,20 +19,6 @@ struct MeetingUITests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let repository = try NoteRepository(databaseURL: directory.appending(path: "rasc.sqlite"))
         return (repository, { try? FileManager.default.removeItem(at: directory) })
-    }
-
-    @Test
-    func featureFlagDefaultsToFalseAndUsesDebugKey() {
-        let (defaults, cleanup) = makeIsolatedDefaults()
-        defer { cleanup() }
-
-        #expect(!MeetingUIFeatureFlag.isEnabled(in: defaults))
-        defaults.set(true, forKey: MeetingUIFeatureFlag.defaultsKey)
-        #if DEBUG
-        #expect(MeetingUIFeatureFlag.isEnabled(in: defaults))
-        #else
-        #expect(!MeetingUIFeatureFlag.isEnabled(in: defaults))
-        #endif
     }
 
     @Test
@@ -439,7 +426,7 @@ struct MeetingUITests {
         let id = try await savedMeeting(repository, content: "Weekly")
         let scratchpad = ScratchpadSession(repository: repository, userDefaults: defaults)
         var opened: [UUID] = []
-        scratchpad.onOpenMeeting = { opened.append($0) }
+        scratchpad.onOpenMeeting = { id, _ in opened.append(id) }
 
         try await scratchpad.restore()
         #expect(scratchpad.currentNoteID == nil)
@@ -447,5 +434,295 @@ struct MeetingUITests {
         #expect(opened == [id])
         #expect(scratchpad.currentNoteID == nil)
         #expect(scratchpad.text.isEmpty)
+    }
+
+    // MARK: - Shipping behaviour
+
+    @Test
+    func aMeetingNobodyNamedIsCalledByItsAppAndTime() {
+        let start = Date(timeIntervalSince1970: 1_760_000_000)
+        let utc = TimeZone(identifier: "UTC")!
+        let locale = Locale(identifier: "en_GB")
+        #expect(MeetingTitle.derived(callApp: "Zoom", startedAt: start, locale: locale, timeZone: utc) == "Zoom, 8:53")
+        #expect(MeetingTitle.derived(callApp: nil, startedAt: start, locale: locale, timeZone: utc) == "Meeting, 8:53")
+    }
+
+    @Test
+    func quittingDuringAMeetingAsksUnlessTheSystemIsShuttingDown() {
+        #expect(MeetingQuit.decision(isMeetingActive: false, isSystemQuit: false) == .quit)
+        #expect(MeetingQuit.decision(isMeetingActive: true, isSystemQuit: false) == .ask)
+        #expect(MeetingQuit.decision(isMeetingActive: true, isSystemQuit: true) == .stopAndQuit)
+        #expect(MeetingQuit.isSystemQuit(reason: OSType(kAEShutDown)))
+        #expect(MeetingQuit.isSystemQuit(reason: OSType(kAELogOut)))
+        #expect(!MeetingQuit.isSystemQuit(reason: nil))
+    }
+
+    @Test
+    @MainActor
+    func anUpdateWaitsForTheMeetingToEnd() {
+        let gate = MeetingRelaunchGate()
+        var relaunches = 0
+        #expect(!gate.postpone(isMeetingActive: false) { relaunches += 1 })
+        #expect(gate.postpone(isMeetingActive: true) { relaunches += 1 })
+        gate.meetingChanged(isActive: true)
+        #expect(relaunches == 0)
+        gate.meetingChanged(isActive: false)
+        gate.meetingChanged(isActive: false)
+        #expect(relaunches == 1)
+    }
+
+    @Test
+    func voiceOverHearsEveryChangeOfTheMeeting() {
+        let recording = MeetingStatus(state: .recording)
+        let paused = MeetingStatus(state: .recording, isPaused: true)
+        func said(_ old: MeetingStatus, _ new: MeetingStatus) -> String? { MeetingStatus.announcement(from: old, to: new) }
+        #expect(said(.init(state: .preparing), recording) == "Meeting transcription started")
+        #expect(said(recording, paused) == "Meeting paused")
+        #expect(said(paused, recording) == "Meeting resumed")
+        #expect(said(recording, .init(state: .recording, warning: MeetingCopy.microphoneLostWarning)) == MeetingCopy.microphoneLostWarning)
+        #expect(said(recording, .init(state: .saved)) == "Meeting transcription stopped")
+        #expect(said(recording, .init(state: .saved, endReason: .systemSleep)) == MeetingCopy.endedBySleep)
+        #expect(said(recording, .init(state: .saved, endReason: .durationLimit)) == MeetingCopy.endedByLimit)
+        #expect(said(recording, recording) == nil)
+    }
+
+    @Test
+    func theMenuBarOffersWhatTheMeetingCanDo() {
+        #expect(MeetingMenuState.idle.commands == [.start])
+        #expect(MeetingMenuState.idle.title == nil)
+        let recording = MeetingMenuState(state: .recording, elapsedSeconds: 724)
+        #expect(recording.commands == [.showTranscript, .pause, .stop])
+        #expect(recording.title == "Transcribing · 12:04")
+        let paused = MeetingMenuState(state: .recording, isPaused: true, elapsedSeconds: 724)
+        #expect(paused.commands == [.showTranscript, .resume, .stop])
+        #expect(paused.title == "Paused · 12:04")
+        #expect(MeetingMenuState(state: .finishing).commands == [.showTranscript])
+    }
+
+    @Test
+    @MainActor
+    func thePaletteOffersPauseOrResumeWhileRecording() {
+        func commands(paused: Bool?) -> [PaletteCommand] {
+            PaletteCommand.availableCommands(
+                isKept: false, hasPersistableContent: false, canPerformCompletion: true,
+                includesStopMeeting: true, isMeetingPaused: paused
+            )
+        }
+        #expect(PaletteCommand.filtered(by: "pause", in: commands(paused: false)).contains(.pauseMeeting))
+        #expect(commands(paused: true).contains(.resumeMeeting))
+        #expect(!commands(paused: true).contains(.pauseMeeting))
+        #expect(!commands(paused: nil).contains(.pauseMeeting))
+        #expect(commands(paused: nil).contains(.showTranscript))
+    }
+
+    @MainActor
+    private func window(
+        _ repository: NoteRepository, _ defaults: UserDefaults,
+        session: (any MeetingSessionControlling)? = nil, voice: VoiceCapture? = nil
+    ) -> MeetingWindowModel {
+        MeetingWindowModel(
+            session: session ?? StubMeetingSessionController(defaults: defaults),
+            repository: repository, voice: voice, defaults: defaults
+        )
+    }
+
+    @MainActor
+    private func waitUntil(_ condition: () async throws -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(60)
+        while try await !condition(), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    @Test
+    @MainActor
+    func startingWithoutTheModelOffersTheDownloadWithVoiceOff() async throws {
+        let (repository, cleanupRepository) = try makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        MeetingConsentStore.markAccepted(in: defaults)
+        let installed = OSAllocatedUnfairLock(initialState: false)
+        let voice = VoiceCapture(
+            preferences: defaults, supported: true, presentWindows: false,
+            speech: .init(
+                assetsAvailable: { installed.withLock { $0 } },
+                download: { _ in installed.withLock { $0 = true } },
+                prepare: {}, transcribe: { _, _ in "" }, release: {}
+            )
+        )
+        let session = StubMeetingSessionController(defaults: defaults)
+        let model = window(repository, defaults, session: session, voice: voice)
+
+        model.start(callApp: "Zoom")
+        #expect(model.page == .needsModel)
+        #expect(session.state == .idle)
+
+        #expect(!voice.enabled)
+        voice.downloadModel(forMeeting: true)
+        try await waitUntil { voice.setup == .installed }
+        #expect(voice.setup == .installed)
+
+        model.startAfterDownload()
+        #expect(session.state == .recording)
+        #expect(session.callApp == "Zoom")
+        #expect(model.page == .session)
+    }
+
+    @Test
+    @MainActor
+    func notesInTheMarginAreSavedAfterAPauseAndWhenLeaving() async throws {
+        let (repository, cleanupRepository) = try makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let id = try await savedMeeting(repository)
+        let model = window(repository, defaults)
+
+        await model.open(noteID: id)
+        model.editNotes("Ask about budget")
+        try await waitUntil { try await repository.fetchMeeting(noteID: id)?.notes == "Ask about budget" }
+        #expect(try await repository.fetchMeeting(noteID: id)?.notes == "Ask about budget")
+
+        model.editNotes("Ask about budget today")
+        model.showSession()
+        try await waitUntil { try await repository.fetchMeeting(noteID: id)?.notes == "Ask about budget today" }
+        #expect(try await repository.fetchMeeting(noteID: id)?.notes == "Ask about budget today")
+        #expect(try await repository.fetchMeetingSegments(noteID: id).count == 2)
+    }
+
+    @Test
+    @MainActor
+    func theMarginIsRememberedAndANarrowWindowSwitchesInstead() throws {
+        let (repository, cleanupRepository) = try makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let model = window(repository, defaults)
+        model.toggleNotes(isWide: true)
+        #expect(window(repository, defaults).isMarginCollapsed)
+        model.toggleNotes(isWide: false)
+        #expect(model.showsNotesTab)
+        #expect(model.isMarginCollapsed)
+    }
+
+    @Test
+    @MainActor
+    func keepDiscardAndUndoWorkFromTheWindow() async throws {
+        let (repository, cleanupRepository) = try makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let id = try await savedMeeting(repository)
+        let model = window(repository, defaults)
+
+        await model.open(noteID: id)
+        await model.toggleKeep()
+        #expect(try await repository.fetch(id: id)?.isKept == true)
+        guard case let .saved(kept) = model.page else { Issue.record("Expected a saved transcript"); return }
+        #expect(kept.isKept)
+
+        await model.discardSaved()
+        guard case .discarded = model.page else { Issue.record("Expected the discarded page"); return }
+        #expect(try await repository.fetch(id: id) == nil)
+        await model.undoDiscard()
+        #expect(try await repository.fetch(id: id) != nil)
+        guard case .saved = model.page else { Issue.record("Expected the transcript back"); return }
+    }
+
+    @Test
+    @MainActor
+    func aVoiceIsNamedForEveryoneOrForOneParagraph() async throws {
+        let (repository, cleanupRepository) = try makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let id = try await savedMeeting(repository)
+        _ = try await repository.appendMeetingSegment(noteID: id, track: .others, startMs: 70_000, endMs: 71_000, text: "Friday then.")
+        let model = window(repository, defaults)
+        await model.open(noteID: id)
+
+        func names() throws -> [String] {
+            guard case let .saved(saved) = model.page else { throw CocoaError(.featureUnsupported) }
+            return saved.turns.map { saved.speakers.name(of: $0.track, speaker: $0.speaker) }
+        }
+        func turn(_ index: Int) throws -> MeetingTurn {
+            guard case let .saved(saved) = model.page else { throw CocoaError(.featureUnsupported) }
+            return saved.turns[index]
+        }
+
+        await model.rename(try turn(0), to: "Marina", scope: .sameVoice)
+        #expect(try names() == ["Marina", "You", "Marina"])
+        await model.rename(try turn(2), to: "João", scope: .onlyHere)
+        #expect(try names() == ["Marina", "You", "João"])
+        #expect(model.copyText()?.contains("João 01:10") == true)
+        await model.rename(try turn(2), to: "", scope: .onlyHere)
+        #expect(try names() == ["Marina", "You", "Marina"])
+        #expect(try await repository.fetchMeetingSpeakers(noteID: id).names == [0: "Marina"])
+        await model.rename(try turn(0), to: "", scope: .sameVoice)
+        #expect(try names() == ["Others", "You", "Others"])
+    }
+
+    @Test
+    @MainActor
+    func theNameEditorStartsWhereTheNextNameMostLikelyGoes() {
+        let turn = MeetingTurn.preview(speaker: nil)
+        #expect(MeetingSpeakerEditor.defaultScope(turn: turn, speakers: .init(), offersSingleLines: true) == .sameVoice)
+        let named = MeetingSpeakers(names: [0: "Marina", 1: "João"])
+        #expect(MeetingSpeakerEditor.defaultScope(turn: turn, speakers: named, offersSingleLines: true) == .onlyHere)
+        #expect(MeetingSpeakerEditor.defaultScope(turn: turn, speakers: named, offersSingleLines: false) == .sameVoice)
+        #expect(MeetingSpeakerEditor.choices(turn: turn, speakers: named) == ["João"])
+    }
+
+    @Test
+    func copyPutsTheNameDateAndNotesBeforeTheTranscript() {
+        #expect(
+            MeetingCopyText.make(title: "Weekly", details: "Thu · 42 min", notes: " Ask Marina\n", transcript: "You 00:00 — Hi")
+                == "Weekly\nThu · 42 min\n\nNotes\nAsk Marina\n\nTranscript\nYou 00:00 — Hi"
+        )
+        #expect(MeetingCopyText.make(title: "Weekly", details: "Thu", notes: "", transcript: "You 00:00 — Hi") == "Weekly\nThu\n\nYou 00:00 — Hi")
+    }
+
+    @Test
+    @MainActor
+    func linesTheDatabaseRefusedStayUntilSavedOrCopied() async throws {
+        let (repository, cleanupRepository) = try makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        MeetingConsentStore.markAccepted(in: defaults)
+        let id = try await savedMeeting(repository)
+        let session = StubMeetingSessionController(
+            defaults: defaults, state: .saved,
+            transcriptLines: [.init(speaker: .you, startMilliseconds: 0, endMilliseconds: 1_000, text: "Still here.")],
+            activeNoteID: id, hasUnsavedLines: true
+        )
+        let model = window(repository, defaults, session: session)
+
+        await model.openFinishedMeeting()
+        #expect(model.showsUnsaved)
+        model.start()
+        #expect(session.state == .saved)
+        await model.retrySaving()
+        #expect(model.retryFailed)
+        session.retrySucceeds = true
+        await model.retrySaving()
+        guard case .saved = model.page else { Issue.record("Expected the saved transcript"); return }
+    }
+
+    @Test
+    @MainActor
+    func aSearchHitOpensInFindOnlyWhenTheWordsWereSaid() async throws {
+        let (repository, cleanupRepository) = try makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let id = try await savedMeeting(repository, content: "Weekly")
+        let model = window(repository, defaults)
+        await model.open(noteID: id, find: "budg")
+        #expect(model.isFinding)
+        #expect(model.findQuery == "budg")
+        await model.open(noteID: id, find: "weekly")
+        #expect(!model.isFinding)
     }
 }

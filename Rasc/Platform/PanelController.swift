@@ -100,6 +100,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     var onVoiceDictate: (() -> Void)?
     var onStartMeeting: (() -> Void)?
     var onStopMeeting: (() -> Void)?
+    var onMeetingCommand: ((MeetingMenuState.Command) -> Void)?
     var onVoiceCaptureShortcut: ((NSEvent) -> Bool)?
     var onDidHide: (() -> Void)?
     var onNotesMutated: (() -> Void)?
@@ -1048,6 +1049,15 @@ final class PanelController: NSObject, NSWindowDelegate {
         case .stopMeeting:
             session.closeCommandPalette()
             onStopMeeting?()
+        case .showTranscript:
+            session.closeCommandPalette()
+            onMeetingCommand?(.showTranscript)
+        case .pauseMeeting:
+            session.closeCommandPalette()
+            onMeetingCommand?(.pause)
+        case .resumeMeeting:
+            session.closeCommandPalette()
+            onMeetingCommand?(.resume)
         case .openHome:
             session.closeCommandPalette()
             onOpenHome?()

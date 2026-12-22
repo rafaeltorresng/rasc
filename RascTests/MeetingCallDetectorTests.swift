@@ -117,7 +117,10 @@ struct MeetingCallDetectorTests {
         let scene = Scene(StubMeetingSessionController())
         await scene.pass(6, [Self.process(Self.zoom)])
         #expect(scene.watcher.prompt == .started(CallApp(name: "Zoom")))
-        await scene.pass(24, [Self.process(Self.zoom)])
+        // Still there for someone who needs a while to reach it.
+        await scene.pass(30, [Self.process(Self.zoom)])
+        #expect(scene.watcher.prompt != nil)
+        await scene.pass(20, [Self.process(Self.zoom)])
         #expect(scene.watcher.prompt == nil)
 
         await scene.pass(30, [])

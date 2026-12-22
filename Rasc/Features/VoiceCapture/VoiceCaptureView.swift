@@ -1140,8 +1140,6 @@ struct VoiceCaptureSettings: View {
 
                     VoiceRecorderSettingsSection(capture: capture)
 
-                    if MeetingUIFeatureFlag.isEnabled() { MeetingSettingsSection() }
-
                     VoiceCustomWordsSection(capture: capture)
 
                     if needsContextualAccessibilityPrompt {
@@ -1191,6 +1189,8 @@ struct VoiceCaptureSettings: View {
                         setupRows
                     }
                 }
+
+                MeetingSettingsSection()
             } else {
                 SettingsSectionCard(title: "Voice Capture") {
                     detail("Voice requires an Apple silicon Mac with macOS 15 or later.")

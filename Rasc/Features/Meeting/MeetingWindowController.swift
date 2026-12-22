@@ -7,8 +7,8 @@ import SwiftUI
 /// Closing it never stops a recording; the notch keeps showing that one.
 @MainActor
 final class MeetingWindowController: NSObject, NSWindowDelegate {
-    static let defaultSize = NSSize(width: 600, height: 640)
-    static let minimumSize = NSSize(width: 460, height: 380)
+    static let defaultSize = NSSize(width: 880, height: 640)
+    static let minimumSize = NSSize(width: 400, height: 380)
 
     let model: MeetingWindowModel
     private(set) var window: NSWindow?
@@ -28,11 +28,11 @@ final class MeetingWindowController: NSObject, NSWindowDelegate {
     }
 
     /// Starts a meeting, or brings the running one forward.
-    func startOrShowSession() {
+    func startOrShowSession(callApp: String? = nil) {
         if model.session.state.isActive {
             model.showSession()
         } else {
-            model.start()
+            model.start(callApp: callApp)
         }
         // A shortcut pressed during a call must not take the keyboard from it, unless Rasc has a question.
         let needsAnswer = !model.session.state.isActive
@@ -40,23 +40,25 @@ final class MeetingWindowController: NSObject, NSWindowDelegate {
     }
 
     /// Starts without a window: the capsule says it is running, and a click on it shows the words.
-    func startQuietly(_ session: MeetingSession) async {
-        guard MeetingConsentStore.hasAccepted() else {
-            startOrShowSession()
+    func startQuietly(_ session: MeetingSession, callApp: String) async {
+        // Something has to be answered first: the disclosure, a missing model or an unsaved transcript.
+        guard MeetingConsentStore.hasAccepted(), model.voice?.hasSpeechModel != false, !session.hasUnsavedLines else {
+            startOrShowSession(callApp: callApp)
             return
         }
         model.prepareForStart()
+        session.requestStart(callApp: callApp)
         if await !session.startAndWait(), case .failed = session.state { present(takingFocus: false) }
     }
 
     func showLive(takingFocus: Bool) {
-        if model.session.state.isActive { model.showSession() }
+        if model.session.state.isActive || model.session.hasUnsavedLines { model.showSession() }
         present(takingFocus: takingFocus)
         Task { await model.openFinishedMeeting() }
     }
 
-    func open(noteID: UUID) async {
-        await model.open(noteID: noteID)
+    func open(noteID: UUID, find: String = "") async {
+        await model.open(noteID: noteID, find: find)
         present(takingFocus: true)
     }
 
@@ -118,7 +120,7 @@ final class MeetingWindowController: NSObject, NSWindowDelegate {
         frameStore.save(sender)
         sender.orderOut(nil)
         Task {
-            await model.saveTitle()
+            await model.flush()
             if !sender.isVisible { sender.contentViewController = nil }
         }
         return false

@@ -17,6 +17,9 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     case voiceCapture
     case dictate
     case startMeeting
+    case showTranscript
+    case pauseMeeting
+    case resumeMeeting
     case stopMeeting
     case keyboardShortcuts
     case settings
@@ -57,6 +60,12 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             MeetingCopy.startCommand
         case .stopMeeting:
             MeetingCopy.stopCommand
+        case .showTranscript:
+            MeetingCopy.showTranscriptCommand
+        case .pauseMeeting:
+            MeetingCopy.pauseCommand
+        case .resumeMeeting:
+            MeetingCopy.resumeCommand
         case .keyboardShortcuts:
             "Keyboard Shortcuts"
         case .settings:
@@ -98,6 +107,12 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "waveform.and.mic"
         case .stopMeeting:
             "stop.fill"
+        case .showTranscript:
+            "text.quote"
+        case .pauseMeeting:
+            "pause.fill"
+        case .resumeMeeting:
+            "play.fill"
         case .keyboardShortcuts:
             "keyboard"
         case .settings:
@@ -113,7 +128,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             ""
         case .copyNote:
             ""
-        case .shareNote, .exportThought, .exportThoughts, .voiceCapture, .dictate, .startMeeting, .stopMeeting, .showOlderThanAWeek:
+        case .shareNote, .exportThought, .exportThoughts, .voiceCapture, .dictate, .startMeeting, .stopMeeting,
+             .showTranscript, .pauseMeeting, .resumeMeeting, .showOlderThanAWeek:
             ""
         case .discardNote:
             ""
@@ -191,6 +207,12 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Write down this meeting on this Mac"
         case .stopMeeting:
             "Stop and open the transcript"
+        case .showTranscript:
+            "Opens the running meeting"
+        case .pauseMeeting:
+            "Closes the microphone and call audio until you resume"
+        case .resumeMeeting:
+            "Listens to the meeting again"
         case .keyboardShortcuts:
             "Opens keyboard shortcut settings"
         case .settings:
@@ -205,7 +227,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         includesVoiceCapture: Bool = false,
         includesShowOlderThanAWeek: Bool = false,
         includesStartMeeting: Bool = false,
-        includesStopMeeting: Bool = false
+        includesStopMeeting: Bool = false,
+        isMeetingPaused: Bool? = nil
     ) -> [PaletteCommand] {
         var commands: [PaletteCommand] = []
 
@@ -241,7 +264,9 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             commands.insert(contentsOf: [.voiceCapture, .dictate], at: index + 1)
         }
         if includesStopMeeting, let index = commands.firstIndex(of: .newScratch) {
-            commands.insert(.stopMeeting, at: index + 1)
+            // `nil` while the meeting is only starting or saving: there is nothing to pause.
+            let pause: [PaletteCommand] = isMeetingPaused.map { [$0 ? .resumeMeeting : .pauseMeeting] } ?? []
+            commands.insert(contentsOf: [.showTranscript] + pause + [.stopMeeting], at: index + 1)
         } else if includesStartMeeting, let index = commands.firstIndex(of: .newScratch) {
             commands.insert(.startMeeting, at: index + 1)
         }

@@ -10,6 +10,14 @@ final class NotchSurfaceModel: ObservableObject {
     /// False while the surface is tucked behind the camera housing (or faded out as a capsule).
     @Published private(set) var isPresented = false
     private(set) var actions: NotchSurfaceActions = .none
+    /// Kept beside the display state: they change rarely and only say how to read the running meeting.
+    @Published private(set) var isMeetingPaused = false
+    @Published private(set) var meetingWarning: String?
+
+    func setMeetingStatus(isPaused: Bool, warning: String?) {
+        if isMeetingPaused != isPaused { isMeetingPaused = isPaused }
+        if meetingWarning != warning { meetingWarning = warning }
+    }
 
     func setPresented(_ value: Bool) {
         if isPresented != value { isPresented = value }
@@ -103,6 +111,10 @@ final class NotchSurfaceController {
         for observer in workspaceObservers {
             NSWorkspace.shared.notificationCenter.removeObserver(observer)
         }
+    }
+
+    func setMeetingStatus(isPaused: Bool, warning: String?) {
+        model.setMeetingStatus(isPaused: isPaused, warning: warning)
     }
 
     /// Provides the latest transcript line/warning so hovering a `meetingCompact` surface
