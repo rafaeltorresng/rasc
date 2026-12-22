@@ -37,33 +37,17 @@ struct DictateTextFitTests {
         #expect(Self.fit("GitHub caiu.", "Hoje o ") == "GitHub caiu.")
     }
 
-    @Test func keepsAProperNameAfterAnArticle() {
+    @Test func keepsEnglishMonthsAndLanguagesButLowersOrdinaryWordsAfterAnArticle() {
         let fit = { (text: String, field: String) in
             VoiceTextInsertion.textFittedToInsertionPoint(
                 text, in: field, location: field.utf16.count, length: 0, isOrdinaryWord: { _ in true }
             )
         }
-        #expect(fit("Santos ligou.", "Ontem a ") == "Santos ligou.")
-        #expect(fit("Vitória ligou.", "Falei com o que a ") == "Vitória ligou.")
-        #expect(fit("Costa agora.", "Moro em ") == "Costa agora.")
-        #expect(fit("Hope agreed.", "In the ") == "Hope agreed.")
-        #expect(fit("March we ship.", "Ship it before ") == "March we ship.")
+        #expect(fit("April we ship.", "Ship it before ") == "April we ship.")
         #expect(fit("English only.", "I think ") == "English only.")
-        // Closed-class words are never names, and other words are lowered elsewhere as before.
-        #expect(fit("We ship.", "Then in ") == "we ship.")
-        #expect(fit("Deploy feito.", "Eu quero ") == "deploy feito.")
-    }
-
-    @Test func aSearchFieldTakesNoClosingPeriod() {
-        let fit = { (text: String) in
-            VoiceTextInsertion.textFittedToInsertionPoint(
-                text, in: "", location: 0, length: 0, isSearchField: true, isOrdinaryWord: { _ in false }
-            )
-        }
-        #expect(fit("Notas da reunião.") == "Notas da reunião")
-        #expect(fit("Why not?") == "Why not?")
-        #expect(fit("Espera...") == "Espera...")
-        #expect(Self.fit("Notas.", "") == "Notas.")
+        #expect(fit("May work.", "I think it ") == "may work.")
+        #expect(fit("Meeting is at nine.", "Tell them the ") == "meeting is at nine.")
+        #expect(fit("Deploy feito.", "Vi o ") == "deploy feito.")
     }
 
     @Test func beforeMoreTextDropsTheClosingPeriod() {

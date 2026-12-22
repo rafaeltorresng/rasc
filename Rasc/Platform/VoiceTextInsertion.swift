@@ -935,14 +935,7 @@ enum VoiceTextInsertion {
         // A query takes no closing period.
         var output = isSearchField ? droppingClosingPeriod(text) : text
         if let lastOnLine, lastOnLine.isLetter || lastOnLine.isNumber || ",;:(".contains(lastOnLine) {
-            var head = string[..<start]
-            while head.last?.isWhitespace == true { head.removeLast() }
-            let previous = String(head.reversed().prefix(while: \.isLetter).reversed()).lowercased()
-            // After an article or "in", a word the tagger cannot place is as often a name ("a Santos").
-            let namesFollow = articlesBeforeNames.contains(previous)
-            output = loweringFirstWord(output) { word in
-                (!namesFollow || alwaysOrdinaryWords.contains(VoiceGlossary.letters(word))) && isOrdinaryWord(word)
-            }
+            output = loweringFirstWord(output, isOrdinaryWord: isOrdinaryWord)
         }
         if let nextOnLine {
             let beforeWord = nextOnLine.isLetter || nextOnLine.isNumber
@@ -956,11 +949,10 @@ enum VoiceTextInsertion {
         return textWithSmartLeadingSpace(output, precedingCharacter: preceding)
     }
 
-    private static let articlesBeforeNames: Set<String> = ["a", "o", "as", "os", "em", "no", "na", "nos", "nas", "the", "in"]
-
-    /// English writes these with a capital wherever they stand.
+    /// English writes these with a capital wherever they stand. "May" and "march" are left out: they are
+    /// ordinary words far more often than months.
     private static let alwaysCapitalized: Set<String> = [
-        "january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+        "january", "february", "april", "june", "july", "august", "september", "october",
         "november", "december", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
         "english", "portuguese", "spanish", "french", "german", "italian", "japanese", "chinese", "korean",
         "russian", "arabic", "dutch",
