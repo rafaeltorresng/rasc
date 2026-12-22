@@ -913,10 +913,13 @@ enum VoiceRecordingTranscription {
               let first = text.split(separator: " ").first, let initial = first.first
         else { return }
         let closed = before.hasSuffix(".") && !before.hasSuffix("..")
-        if closed, initial.isLowercase {
+        // "etc." and "p.m." keep their own period.
+        guard !closed || !last.dropLast().contains("."), last.lowercased() != "etc." else { return }
+        // "iOS" and "npm" can open a sentence, so a lowercase start alone only counts for a plain word.
+        if closed, initial.isLowercase, first.allSatisfy({ !$0.isUppercase }), first != "npm" {
             before.removeLast()
         } else {
-            guard initial.isUppercase, closed || before.last?.isLetter == true else { return }
+            guard initial.isUppercase || closed, closed || before.last?.isLetter == true else { return }
             try Task.checkCancellation()
             let around = max(0, cut - joinContext)..<min(samples.count, cut + joinContext)
             guard let reading = try? await decode(Array(samples[around])).text else { return }
@@ -1317,7 +1320,7 @@ enum VoiceTranscriptSanitizer {
     /// punctuation, and followed by a comma or an ellipsis.
     private static let interjections: Set<String> = ["um", "hm", "eh", "hã", "ahn", "hum", "ahm", "ãhn"]
     /// Drawn-out spellings of the same, removed only when set off like the ones above.
-    private static let drawnOutInterjectionPattern = #"^(?:mm+|e{3,})$"#
+    private static let drawnOutInterjectionPattern = #"^(?:m{3,}|e{3,})$"#
     private static let quotes = "\"'“”‘’«»`"
 
     /// Removes standalone hesitation fillers with the pause marks the recognizer
@@ -1361,6 +1364,8 @@ enum VoiceTranscriptSanitizer {
             let nextWord = index + 1 < words.count ? words[index + 1].lowercased() : ""
             let quoted = before.last.map { quotes.contains($0) } == true || after.first.map { quotes.contains($0) } == true
             let isHesitation = key.range(of: hesitationPattern, options: .regularExpression) != nil
+                // Elsewhere "mm" is a unit, and "MM" a month.
+                || (word == "Mm" && sentenceStart && followedByPause && !["cm", "m", "km", "px"].contains(nextWord))
                 || ((interjections.contains(key) || key.range(of: drawnOutInterjectionPattern, options: .regularExpression) != nil)
                     && setOff && !(key == "um" && ["dois", "duas"].contains(nextWord)))
             // "Uh uh" is a spoken no.

@@ -77,6 +77,9 @@ struct DictateTextFitTests {
         ("Uh uh, never.", "Uh uh, never."),
         ("Uh, uh, I think so.", "I think so."),
         ("Use 5 mm, depois corte.", "Use 5 mm, depois corte."),
+        ("Aceitamos px, mm, e polegadas.", "Aceitamos px, mm, e polegadas."),
+        ("Formato DD, MM, AAAA.", "Formato DD, MM, AAAA."),
+        ("Mm, cm e km.", "Mm, cm e km."),
         ("The EEE program.", "The EEE program."),
         ("Er sagt nein.", "Er sagt nein."),
     ])

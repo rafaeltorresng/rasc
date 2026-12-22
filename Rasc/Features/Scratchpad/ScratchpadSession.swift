@@ -763,6 +763,7 @@ final class ScratchpadSession {
             onOpenMeeting(id, find)
             return false
         }
+        meetingFindQuery = ""
         editorSelection = nil
         editorHasMultipleSelections = false
         adoptDisplayedNote(selected.note, document: selected.document)

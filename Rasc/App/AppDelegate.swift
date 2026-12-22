@@ -499,16 +499,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             alert.runModal()
             return .terminateCancel
         }
+        let isSystemQuit = MeetingQuit.isSystemQuit(reason: MeetingQuit.currentReason)
         let meetingDecision = MeetingQuit.decision(
             isMeetingActive: meetingSession?.state.isActive == true,
-            isSystemQuit: MeetingQuit.isSystemQuit(reason: MeetingQuit.currentReason)
+            isSystemQuit: isSystemQuit
         )
         if meetingDecision == .ask {
             NSApp.activate(ignoringOtherApps: true)
             if MeetingQuit.alert().runModal() == .alertFirstButtonReturn { return .terminateCancel }
         }
         Task { @MainActor [weak self] in
-            let meetingSaved = await self?.saveMeetingForTermination(bounded: meetingDecision == .stopAndQuit) ?? true
+            let meetingSaved = await self?.saveMeetingForTermination(bounded: isSystemQuit) ?? true
             let voiceFlushed = await VoiceCapture.shared.flushForTermination()
             let didFlush = await self?.bootstrap.panelIfReady()?.flushForTermination() ?? true
             if didFlush && voiceFlushed && meetingSaved {

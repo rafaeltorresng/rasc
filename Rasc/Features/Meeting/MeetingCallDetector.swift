@@ -103,6 +103,8 @@ struct CallTracker {
 
     var current: CallApp? { settled.first }
 
+    var hasOffer: Bool { settled.contains { calls[$0]?.wasOffered == false } }
+
     /// Each call is offered once, whatever the answer was.
     mutating func takeOffer() -> CallApp? {
         guard let app = settled.first(where: { calls[$0]?.wasOffered == false }) else { return nil }

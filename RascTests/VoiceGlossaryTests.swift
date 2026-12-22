@@ -173,6 +173,11 @@ struct VoiceGlossaryTests {
         #expect(glossary.correct(input) { Self.dictionary.union(["bears"]).contains($0) } == expected)
     }
 
+    @Test func ordinaryWordsAreNotJoinedIntoAPlural() {
+        let glossary = VoiceGlossary(words: [Self.word("Deno")])
+        #expect(glossary.correct("antes de nos reunirmos") { _ in true } == "antes de nos reunirmos")
+    }
+
     @Test func namesThatDifferByAFinalVowelStayApart() {
         for (heard, saved) in [
             ("Rafaela", "Rafael"), ("Daniela", "Daniel"), ("Fernanda", "Fernando"),

@@ -108,6 +108,9 @@ final class MeetingWindowModel {
     private(set) var titleError = false
     private(set) var notesDraft = ""
     private(set) var notesError = false
+    /// Edits the database refused, of a page that was left since. `flush()` tries them again.
+    @ObservationIgnored private var leftTitles: [UUID: String] = [:]
+    @ObservationIgnored private var leftNotes: [UUID: String] = [:]
     /// The margin beside the transcript, remembered between meetings.
     private(set) var isMarginCollapsed: Bool
     /// On a narrow window the margin takes the transcript's place instead.
@@ -174,6 +177,8 @@ final class MeetingWindowModel {
         guard case let .saved(saved) = page else { return }
         let title = titleDraft
         let notes = notesDraft
+        titleError = false
+        notesError = false
         Task {
             await persist(title, for: saved)
             await persistNotes(notes, for: saved)
@@ -234,6 +239,10 @@ final class MeetingWindowModel {
             return
         }
         await flush()
+        if case let .saved(left) = page {
+            if titleError { leftTitles[left.noteID] = titleDraft }
+            if notesError { leftNotes[left.noteID] = notesDraft }
+        }
         loadGeneration += 1
         let generation = loadGeneration
         do {
@@ -242,9 +251,9 @@ final class MeetingWindowModel {
                 return
             }
             guard generation == loadGeneration else { return }
-            titleDraft = saved.title
+            titleDraft = leftTitles.removeValue(forKey: noteID) ?? saved.title
             titleError = false
-            notesDraft = saved.notes
+            notesDraft = leftNotes.removeValue(forKey: noteID) ?? saved.notes
             notesError = false
             let found = !find.trimmingCharacters(in: .whitespaces).isEmpty && !saved.matching(find).isEmpty
             isFinding = found
@@ -279,7 +288,27 @@ final class MeetingWindowModel {
         notesTask?.cancel()
         await saveTitle()
         await saveNotes()
-        return !titleError && !notesError
+        await saveLeft()
+        return !titleError && !notesError && leftTitles.isEmpty && leftNotes.isEmpty
+    }
+
+    private func saveLeft() async {
+        for (id, title) in leftTitles {
+            do {
+                try await repository.update(id: id, content: SavedMeetingTranscript.normalizedTitle(title))
+                leftTitles[id] = nil
+            } catch NoteRepository.PersistenceError.staleContent {
+                // Discarded since: there is nothing left to name.
+                leftTitles[id] = nil
+            } catch {}
+        }
+        for (id, notes) in leftNotes where (try? await repository.setMeetingNotes(notes, noteID: id)) != nil {
+            leftNotes[id] = nil
+        }
+    }
+
+    private func isShowing(_ noteID: UUID) -> Bool {
+        if case let .saved(current) = page { current.noteID == noteID } else { false }
     }
 
     func saveTitle() async {
@@ -313,7 +342,10 @@ final class MeetingWindowModel {
     private func persist(_ draft: String, for saved: SavedMeetingTranscript) async {
         guard saved.olderNotes == nil else { return }
         let title = SavedMeetingTranscript.normalizedTitle(draft)
-        guard title != saved.title else { return }
+        guard title != saved.title else {
+            if isShowing(saved.noteID) { titleError = false }
+            return
+        }
         do {
             try await repository.update(id: saved.noteID, content: title)
             titleError = false
@@ -321,7 +353,7 @@ final class MeetingWindowModel {
             try await reload(saved.noteID)
             onChanged()
         } catch {
-            titleError = true
+            if isShowing(saved.noteID) { titleError = true } else { leftTitles[saved.noteID] = title }
         }
     }
 
@@ -329,14 +361,17 @@ final class MeetingWindowModel {
         // `saved` may be older than what the database has: compare with the page when it is the same meeting.
         var stored = saved.notes
         if case let .saved(current) = page, current.noteID == saved.noteID { stored = current.notes }
-        guard notes != stored else { return }
+        guard notes != stored else {
+            if isShowing(saved.noteID) { notesError = false }
+            return
+        }
         do {
             guard try await repository.setMeetingNotes(notes, noteID: saved.noteID) else { return }
             notesError = false
             try await reload(saved.noteID)
             onChanged()
         } catch {
-            notesError = true
+            if isShowing(saved.noteID) { notesError = true } else { leftNotes[saved.noteID] = notes }
         }
     }
 

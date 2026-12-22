@@ -2798,6 +2798,9 @@ struct VoiceCaptureTests {
         stored = try await fixture.repository.voiceCustomWords()
         #expect(stored.map(\.term) == ["GitHub", "Zelle"])
         #expect(capture.customWords.map(\.term) == ["GitHub", "Zelle"])
+        // Undo after the same word was added again leaves one entry.
+        #expect(await capture.restoreCustomWord(removed) != nil)
+        #expect(capture.customWords.map(\.term) == ["GitHub", "Zelle"])
     }
 
     @Test func teachingFromANoteSavesTheSoundAndRewritesTheSelectionUndoably() async throws {

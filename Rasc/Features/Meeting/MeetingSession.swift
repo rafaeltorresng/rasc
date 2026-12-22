@@ -206,6 +206,8 @@ final class MeetingSession: MeetingSessionControlling {
     /// Changes whenever the microphone is closed or reopened, so a late capture knows it is not wanted.
     @ObservationIgnored private var captureGeneration = 0
     @ObservationIgnored private var discardedToken: UUID?
+    /// Discard was confirmed: what was heard is still written first, so Undo brings all of it back.
+    @ObservationIgnored private var discardWhenStopped = false
     @ObservationIgnored private var isAwaitingSave = false
     @ObservationIgnored private var pendingEndedAt: Date?
     @ObservationIgnored private var callApp: String?
@@ -382,14 +384,12 @@ final class MeetingSession: MeetingSessionControlling {
             cancelFirstRunConsent()
             return
         }
-        if let stopTask {
-            Task { @MainActor [weak self] in
-                _ = await stopTask.value
-                self?.discard()
-            }
+        if state == .recording || state == .finishing {
+            discardWhenStopped = true
+            if stopTask == nil { stop() }
             return
         }
-        guard state.isActive || isAwaitingSave else { return }
+        guard stopTask == nil, state.isActive || isAwaitingSave else { return }
         discardedToken = activeSessionToken
         activeSessionToken = nil
         captureGeneration += 1
@@ -593,6 +593,7 @@ final class MeetingSession: MeetingSessionControlling {
         endReason = nil
         endedWithFailedTranscription = false
         lastDiscardReceipt = nil
+        discardWhenStopped = false
         restartMicrophoneCheck(atMs: 0)
         wasVoiceRecording = false
         trackClock = MeetingTrackClock()
@@ -932,25 +933,14 @@ final class MeetingSession: MeetingSessionControlling {
         await flushOwnNotes()
 
         // A note discarded mid-meeting, or one with nothing in it, has no post-call.
+        if let noteID, await discardIfAsked(noteID, endedAt: endedAt) {
+            leaveDiscarded(token: token)
+            return nil
+        }
         if let noteID, await discardIfEmpty(noteID: noteID) {
             // Undo can still bring it back, so it needs its end time.
             _ = try? await repository.finalizeMeeting(noteID: noteID, endedAt: endedAt)
-            if activeSessionToken == token {
-                transcriptLines = []
-                unsavedLineIDs = []
-                notesNotSaved = false
-                activeNoteID = nil
-                activeCapture = nil
-                activeTranscriber = nil
-                activeStartedAt = nil
-                activeStartClock = nil
-                activeSessionToken = nil
-                levels = .silent
-                remainingWarningMinutes = nil
-                state = .idle
-            }
-            hideNotchSurface()
-            onNotesMutated?()
+            leaveDiscarded(token: token)
             return nil
         }
 
@@ -971,6 +961,12 @@ final class MeetingSession: MeetingSessionControlling {
         if !hasUnsavedLines, let noteID,
            let persisted = try? await repository.fetchMeetingSegments(noteID: noteID), persisted.count >= finalLines.count {
             finalLines = Self.uiLines(from: persisted)
+        }
+
+        // Discard may have been confirmed while the end was being written.
+        if let noteID, await discardIfAsked(noteID, endedAt: endedAt) {
+            leaveDiscarded(token: token)
+            return nil
         }
 
         let postCall = MeetingPostCallInfo(
@@ -999,6 +995,33 @@ final class MeetingSession: MeetingSessionControlling {
             "meeting session saved durationSec=\(finalizedDuration, privacy: .public) segments=\(finalLines.count, privacy: .public) rateChanges=\(self.systemRateChangeCount, privacy: .public) deviceChanges=\(self.deviceChangeCount, privacy: .public) warnings=\(self.warningEventCount, privacy: .public)"
         )
         return postCall
+    }
+
+    /// False when nobody asked, or when the database refused: the meeting then stays.
+    private func discardIfAsked(_ noteID: UUID, endedAt: Date) async -> Bool {
+        guard discardWhenStopped else { return false }
+        await discardNote(noteID, endedAt: endedAt)
+        return lastDiscardReceipt != nil
+    }
+
+    private func leaveDiscarded(token: UUID?) {
+        if activeSessionToken == token {
+            transcriptLines = []
+            unsavedLineIDs = []
+            notesNotSaved = false
+            ownNotes = ""
+            activeNoteID = nil
+            activeCapture = nil
+            activeTranscriber = nil
+            activeStartedAt = nil
+            activeStartClock = nil
+            activeSessionToken = nil
+            levels = .silent
+            remainingWarningMinutes = nil
+            state = .idle
+        }
+        hideNotchSurface()
+        onNotesMutated?()
     }
 
     func dismissFailure() {

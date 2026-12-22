@@ -141,7 +141,10 @@ struct VoiceGlossary: Sendable {
                     let ending = key.strict ? 0 : Self.pluralLength(words, span, letters: letters, key: key)
                     if ending > 0 {
                         // The same guard as the term itself: a dictionary word is left as it is.
-                        if !(span.count == 1 && isDictionary(span.lowerBound)) {
+                        // Across words, "de nos" is not a plural of "Deno".
+                        let joinsOrdinaryWords = span.count > 1
+                            && (words[span.lowerBound].isStopword || words[span.upperBound - 1].isStopword)
+                        if !joinsOrdinaryWords, !(span.count == 1 && isDictionary(span.lowerBound)) {
                             candidates.append(Candidate(start: start, count: count, key: keyIndex, score: 0.99, plural: ending))
                         }
                     } else if let score = match(words, span, letters: letters, phonetic: &phonetic, key: key, isDictionary: isDictionary) {

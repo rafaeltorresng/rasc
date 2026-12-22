@@ -487,18 +487,20 @@ final class HomeSession {
         return document
     }
 
-    /// Copying a meeting copies what was said, under its name when it has one.
+    /// Copying a meeting copies its name, your notes and what was said.
     private func copyableDocument(id: UUID) async throws -> NoteDocument? {
         guard let document = try await repository.fetchDocument(id: id), !document.hasImages else {
             return try await repository.fetchDocument(id: id)
         }
         let segments = try await repository.fetchMeetingSegments(noteID: id)
-        guard !segments.isEmpty else { return document }
+        let notes = try await repository.fetchMeeting(noteID: id)?.notes.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !segments.isEmpty || !notes.isEmpty else { return document }
         let title = document.text.trimmingCharacters(in: .whitespacesAndNewlines)
         let transcript = MeetingTranscriptFormatter.plainText(
             for: segments, speakers: try await repository.fetchMeetingSpeakers(noteID: id)
         )
-        return NoteDocument(parts: [.text(title.isEmpty ? transcript : "\(title)\n\n\(transcript)")])
+        let body = notes.isEmpty ? [transcript] : ["Notes\n\(notes)", transcript.isEmpty ? "" : "Transcript\n\(transcript)"]
+        return NoteDocument(parts: [.text(([title] + body).filter { !$0.isEmpty }.joined(separator: "\n\n"))])
     }
 
     func duplicateNote(id: UUID) async throws -> Note {

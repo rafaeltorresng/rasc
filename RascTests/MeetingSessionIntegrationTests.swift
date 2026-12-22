@@ -1186,7 +1186,7 @@ struct MeetingSessionIntegrationTests {
         session.setOwnNotes("Mine")
 
         session.discard()
-        #expect(session.state == .idle)
+        #expect(await waitUntil { session.state == .idle })
         #expect(capture.stopCount == 1)
         #expect(await waitUntil { session.lastDiscardReceipt != nil && session.activeNoteID == nil })
         #expect(try await repository.fetch(id: noteID) == nil)
@@ -1194,6 +1194,27 @@ struct MeetingSessionIntegrationTests {
         _ = try await repository.restoreDiscard(try #require(session.lastDiscardReceipt))
         #expect(try await repository.fetchMeetingSegments(noteID: noteID).map(\.text) == ["Kept."])
         #expect(try await repository.fetchMeeting(noteID: noteID)?.notes == "Mine")
+    }
+
+    @Test
+    @MainActor
+    func discardWhileSavingStillDiscardsAndKeepsTheLastWordsForUndo() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeControlled(repository, defaults, capture: capture, decoder: FakeMeetingDecoder(others: ["Last words."]))
+        #expect(await session.startAndWait())
+        let noteID = try #require(session.activeNoteID)
+        capture.enqueue(speech(.others))
+        // Stop and Discard one after the other, with the words still unread.
+        session.stop()
+        session.discard()
+        #expect(await waitUntil { session.lastDiscardReceipt != nil && session.state == .idle })
+        #expect(try await repository.fetch(id: noteID) == nil)
+        _ = try await repository.restoreDiscard(try #require(session.lastDiscardReceipt))
+        #expect(try await repository.fetchMeetingSegments(noteID: noteID).map(\.text) == ["Last words."])
     }
 
     @Test

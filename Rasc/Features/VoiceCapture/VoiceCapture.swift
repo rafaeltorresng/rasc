@@ -795,6 +795,9 @@ final class VoiceCapture: ObservableObject {
     /// Puts a removed entry back where it was.
     func restoreCustomWord(_ word: VoiceCustomWord) async -> String? {
         guard let repository else { return "Custom Words are available once your notes finish loading." }
+        // It may have been added again since, for example from a note.
+        guard customWord(spelled: word.term) == nil else { return VoiceCustomWord.Problem.duplicate(word.term).message }
+        guard customWords.count < VoiceCustomWord.maximumCount else { return VoiceCustomWord.Problem.limitReached.message }
         do {
             try await repository.addVoiceCustomWord(word)
             applyCustomWords((customWords + [word]).sorted { $0.createdAt < $1.createdAt })

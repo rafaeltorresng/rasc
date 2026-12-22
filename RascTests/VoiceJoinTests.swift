@@ -42,6 +42,9 @@ struct VoiceJoinTests {
     }
 
     @Test(arguments: [
+        // Names written with a small first letter can open a sentence, so the audio is asked.
+        (["Já enviei o build.", "iOS ainda falta.", "o build. iOS ainda"], "Já enviei o build. iOS ainda falta."),
+        (["We sell pens, etc.", "and we ship."], "We sell pens, etc. and we ship."),
         // The reading across the cut ends the sentence there too.
         (["They did not survive.", "He left.", "not survive. He left"], "They did not survive. He left."),
         // It hears other words, or the same pair twice: nothing to go on.

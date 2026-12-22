@@ -162,7 +162,8 @@ final class MeetingCallWatcher {
             if time - promptedAt >= Self.offerDuration || tracker.hasEnded(app, silentFor: .infinity) { prompt = nil }
             return
         }
-        guard canOffer(), let app = tracker.takeOffer() else { return }
+        // `canOffer` looks at the disk, so it is asked only when there is a call to offer.
+        guard tracker.hasOffer, canOffer(), let app = tracker.takeOffer() else { return }
         promptedAt = time
         prompt = .started(app)
     }
