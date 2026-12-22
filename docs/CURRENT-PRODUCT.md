@@ -119,6 +119,15 @@ default**); a saved device that is disconnected falls back to the system default
   "sounds like" spellings. A term saved in Custom Words keeps that spelling when it is the
   same word.
 
+## Meeting (in development)
+
+Not in any release: Debug builds only, behind a flag. A meeting is a transcript of a call, not a
+note. When a call app or browser uses the microphone, Rasc asks whether to transcribe it, and asks
+whether to stop when the call ends. A small capsule shows that it is running and opens the live
+transcript, with **You** and **Others** apart. Saved transcripts are in Home → **Meetings**, where
+they can be named, copied, exported and searched. Everything runs on this Mac, audio is never saved
+or sent, and Refine does not touch a meeting. See [Meeting](meetings/MEETING.md).
+
 ## Integrations
 
 Other apps can hand Rasc text or open it; nothing leaves the Mac and no integration can

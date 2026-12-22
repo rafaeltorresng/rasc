@@ -1,6 +1,12 @@
 # Meeting
 
-Status: in development. Debug builds only, behind `debug.meetingNotesEnabled`.
+Status: in development. Debug builds only, behind `debug.meetingNotesEnabled`:
+
+```bash
+defaults write com.rafaeltorres.rasc debug.meetingNotesEnabled -bool true
+```
+
+It needs the speech model from Settings → Voice, Microphone access, and System Audio Recording, which macOS asks for on the first start.
 
 A meeting is a transcript, not a note. Rasc writes down what **You** (microphone) and **Others** (this Mac's audio) say, on this Mac, so it can be read, searched, copied or exported later. No bot joins the call, audio is never saved or sent, and Refine does not touch it.
 
