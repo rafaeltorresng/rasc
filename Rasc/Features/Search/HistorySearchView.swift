@@ -1,4 +1,5 @@
 import RascCore
+import AppKit
 import Observation
 import SwiftUI
 
@@ -49,6 +50,8 @@ struct HistorySearchInputField: View {
             session.moveSearchSelection(by: 1)
         case .execute:
             Task { await openSelectedResultSafely(in: session) }
+        case .alternate:
+            Task { await copySelectedResultSafely(in: session) }
         case .close:
             session.closeSearch()
         }
@@ -110,9 +113,13 @@ struct HistorySearchView: View {
             session.moveSearchSelection(by: 1)
             return .handled
         }
-        .onKeyPress(.return, phases: .down) { _ in
+        .onKeyPress(.return, phases: .down) { press in
             guard !session.searchResults.isEmpty else { return .ignored }
-            openSelectedResult()
+            if press.modifiers.contains(.command) {
+                Task { await copySelectedResultSafely(in: session) }
+            } else {
+                openSelectedResult()
+            }
             return .handled
         }
         .accessibilityElement(children: .contain)
@@ -171,7 +178,7 @@ struct HistorySearchView: View {
                         .buttonStyle(.plain)
                         .id(note.id)
                         .accessibilityLabel(resultAccessibilityLabel(for: note))
-                        .accessibilityHint(index == session.selectedSearchIndex ? "Press Return to open" : "")
+                        .accessibilityHint(index == session.selectedSearchIndex ? "Press Return to open, or Command Return to copy" : "")
                         .accessibilityAddTraits(index == session.selectedSearchIndex ? .isSelected : [])
                     }
                 }
@@ -258,7 +265,10 @@ struct HistorySearchView: View {
                 .lineLimit(1)
 
                 if isSelected {
-                    RascKeyboardActionHint(shortcut: "↵", title: "Open")
+                    HStack(spacing: 10) {
+                        RascKeyboardActionHint(shortcut: "⌘↵", title: "Copy")
+                        RascKeyboardActionHint(shortcut: "↵", title: "Open")
+                    }
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 2)))
                 }
             }
@@ -298,6 +308,16 @@ struct HistorySearchView: View {
 
     private func openSelectedResult() {
         Task { await openSelectedResultSafely(in: session) }
+    }
+}
+
+@MainActor
+private func copySelectedResultSafely(in session: ScratchpadSession) async {
+    do {
+        try await session.copySelectedSearchResult()
+        RascAccessibility.announce("Copied")
+    } catch {
+        NSSound.beep()
     }
 }
 

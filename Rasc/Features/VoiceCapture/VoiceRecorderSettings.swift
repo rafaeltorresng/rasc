@@ -184,24 +184,25 @@ struct VoiceRecorderPreview: View {
                 .frame(width: 42, height: 22)
             if style == .full {
                 Text(showsWords ? Self.words : "Dictating")
-                    .font(.system(size: 13, weight: showsWords ? .regular : .semibold))
+                    .font(.system(size: showsWords ? RecorderCapsuleMetrics.wordsSize : RecorderCapsuleMetrics.titleSize, weight: showsWords ? .regular : .semibold))
                     .foregroundStyle(palette.noteText(for: scheme))
                     .lineLimit(1)
                 Spacer(minLength: 4)
             }
             Text("0:12")
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: RecorderCapsuleMetrics.timeSize, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(palette.metadataText(for: scheme))
             if style == .full {
-                RascInkGlyph(kind: .stop, ink: palette.noteText(for: scheme), size: 12)
+                RascInkGlyph(kind: .stop, ink: palette.noteText(for: scheme), size: 13)
                     .frame(width: 28, height: 28)
                     .background(palette.subtleFill(for: scheme), in: Circle())
-                RascInkGlyph(kind: .cross, ink: palette.secondaryText(for: scheme), size: 11)
+                RascInkGlyph(kind: .cross, ink: palette.secondaryText(for: scheme), size: 12)
                     .frame(width: 20, height: 28)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, RecorderCapsuleMetrics.leading)
+        .padding(.trailing, style == .full ? RecorderCapsuleMetrics.trailing : RecorderCapsuleMetrics.leading)
         .frame(width: style == .full ? 380 : nil, height: style == .full ? 48 : 40)
         .fixedSize()
         .recorderCapsuleChrome()
@@ -228,6 +229,15 @@ struct VoiceRecorderPreview: View {
         )
         model.setPresented(true)
     }
+}
+
+/// Sizes the bottom recorder and its preview in Settings must share.
+enum RecorderCapsuleMetrics {
+    static let titleSize: CGFloat = 13
+    static let wordsSize: CGFloat = 12.5
+    static let timeSize: CGFloat = 11.5
+    static let leading: CGFloat = 14
+    static let trailing: CGFloat = 10
 }
 
 /// Paper capsule shared by the bottom recorder and its preview.

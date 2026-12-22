@@ -8,9 +8,10 @@ extension VoiceCustomWord {
         let term = normalized(rawTerm)
         let alias = normalized(rawAlias)
         let termKey = VoiceGlossary.letters(term)
+        let spellingKey = duplicateKey(term)
         guard !termKey.isEmpty else { throw .empty }
         guard term.count <= maximumLength, alias.count <= maximumLength else { throw .tooLong }
-        if let match = existing.first(where: { VoiceGlossary.letters($0.term) == termKey }) {
+        if let match = existing.first(where: { duplicateKey($0.term) == spellingKey }) {
             throw .duplicate(match.term)
         }
         guard existing.count < maximumCount else { throw .limitReached }
@@ -21,6 +22,13 @@ extension VoiceCustomWord {
             alias: aliasKey.isEmpty || aliasKey == termKey ? nil : alias,
             createdAt: now
         )
+    }
+
+    /// Case, accents, spacing and hyphens aside; symbols count, so C, C++ and C# can all be listed.
+    static func duplicateKey(_ term: String) -> String {
+        term.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .lowercased()
+            .filter { !$0.isWhitespace && !"-_'’".contains($0) }
     }
 
     private static func normalized(_ text: String) -> String {
