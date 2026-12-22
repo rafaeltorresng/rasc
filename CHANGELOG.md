@@ -4,6 +4,11 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## [Unreleased]
 
+## [0.3.0] (build 43) — 2026-12-22
+
+- Developer ID signed and Apple-notarized (`Rasc-0.3.0.dmg`, `6.58 MiB`, `19.81 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
+- Release notes: [docs/RELEASE-NOTES-v0.3.0.md](docs/RELEASE-NOTES-v0.3.0.md)
+
 - **Teach a word where you see the mistake.** Select it in Scratchpad and choose Add to Custom Words… (right-click or Command Palette), type the right spelling and press Return; the note is corrected, and Undo restores it. In Settings → Voice, Custom Words takes a pasted list, edits entries in place, filters long lists, undoes a removal, and keeps C, C++ and C# apart.
 - **Voice gets out of the way and loses nothing.** Errors with nothing to retry leave by themselves and Esc goes back to other apps a few seconds after a capture settles. A transcript that only the capsule holds is no longer dropped by the next shortcut or Esc. A missing or downloading speech model is reported in the capsule instead of opening Settings, and Settings → Voice shows what is missing first. ⌘↩ in Quick Search copies the result; the menu bar has Copy Last Dictation and, when a single-key shortcut cannot work yet, Allow Accessibility. Allow Accessibility now shows only the macOS prompt; asking again opens System Settings.
 - **Choose how the recorder looks.** Settings → Voice → Recorder has a live preview and three choices for Voice to Scratchpad and Dictate: Position (Bottom, as before, or Notch, where it grows out of the camera housing; Top on a Mac without one), Style (Full, or Minimal with only the ink line and the time until you point at it), and whether words appear as you speak. The recorder now draws your voice as an ink line, with drawn stop, cancel and check marks.
@@ -116,6 +121,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 - [v0.1.15](docs/RELEASE-NOTES-v0.1.15.md) (build 21, 2026-11-24)
 - [v0.1.14](docs/RELEASE-NOTES-v0.1.14.md) · [v0.1.13](docs/RELEASE-NOTES-v0.1.13.md) · [v0.1.12](docs/RELEASE-NOTES-v0.1.12.md) · [v0.1.11](docs/RELEASE-NOTES-v0.1.11.md) · [v0.1.10](docs/RELEASE-NOTES-v0.1.10.md) · [v0.1.9](docs/RELEASE-NOTES-v0.1.9.md) · [v0.1.8](docs/RELEASE-NOTES-v0.1.8.md) · [v0.1.7](docs/RELEASE-NOTES-v0.1.7.md) · [v0.1.6](docs/RELEASE-NOTES-v0.1.6.md) · [v0.1.5](docs/RELEASE-NOTES-v0.1.5.md) · [v0.1.4](docs/RELEASE-NOTES-v0.1.4.md) · [v0.1.3](docs/RELEASE-NOTES-v0.1.3.md) · [v0.1.2](docs/RELEASE-NOTES-v0.1.2.md) · [v0.1.1](docs/RELEASE-NOTES-v0.1.1.md) · [v0.1](docs/RELEASE-NOTES-v0.1.md)
 
+[0.3.0]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.0
 [0.2.10]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.10
 [0.2.9]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.9
 [0.2.8]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.8
