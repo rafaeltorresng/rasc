@@ -351,11 +351,25 @@ actor MeetingTranscriber {
         let words = readings.map { $0.lowercased().split { !$0.isLetter && !$0.isNumber } }
         let disagreement = words.map { one in words.reduce(0) { $0 + one.difference(from: $1).count } }
         guard let least = disagreement.min() else { return nil }
-        return disagreement.lastIndex(of: least).map { readings[$0] }
+        // Two readings always tie: the one that heard more words wins, then the later one.
+        return readings.indices.filter { disagreement[$0] == least }
+            .max { (words[$0].count, $0) < (words[$1].count, $1) }.map { readings[$0] }
     }
 
-    /// A second reading corrects words; one that loses many of them is a worse reading.
-    private static func keepsTheWords(of old: String, in new: String) -> Bool {
+    private static let negations: Set<String> = [
+        "não", "nem", "nunca", "nenhum", "nenhuma", "jamais", "not", "no", "never", "cannot",
+    ]
+
+    private static func negationCount(_ text: String) -> Int {
+        text.lowercased().split(whereSeparator: \.isWhitespace).count { word in
+            let word = word.trimmingCharacters(in: .punctuationCharacters)
+            return negations.contains(word) || word.hasSuffix("n't") || word.hasSuffix("n’t")
+        }
+    }
+
+    /// A second reading corrects words; one that loses many of them, or any negation, is a worse reading.
+    static func keepsTheWords(of old: String, in new: String) -> Bool {
+        guard negationCount(new) >= negationCount(old) else { return false }
         let before = old.split(whereSeparator: \.isWhitespace).count
         let after = new.split(whereSeparator: \.isWhitespace).count
         return after > 0 && before - after <= max(1, before * 2 / 5)
@@ -369,7 +383,9 @@ actor MeetingTranscriber {
             let latest = await cleanTranscript(reading)
             guard Self.keepsTheWords(of: heard[index].text, in: latest) else { continue }
             heard[index].readings.append(latest)
-            guard let revised = Self.consensus(of: heard[index].readings), revised != heard[index].text else { continue }
+            guard let revised = Self.consensus(of: heard[index].readings), revised != heard[index].text,
+                  Self.negationCount(revised) >= Self.negationCount(heard[index].text)
+            else { continue }
             heard[index].text = revised
             let earlier = heard[index].segment
             if earlier.track == .others { echoGuard.reviseOthersTranscript(text: revised, startMs: earlier.startMs) }
