@@ -1068,8 +1068,12 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    func downloadModel() {
-        guard enabled, setupTask == nil, phase == .idle else { return }
+    /// Meetings need the model with Voice off.
+    var hasSpeechModel: Bool { setup == .installed || speech.assetsAvailable() }
+    var speechModelBytes: Int64 { speech.downloadSizeBytes() }
+
+    func downloadModel(forMeeting: Bool = false) {
+        guard enabled || forMeeting, setupTask == nil, phase == .idle else { return }
         let total = speech.downloadSizeBytes()
         setup = .downloading(downloaded: 0, total: total)
         setupTask = Task {

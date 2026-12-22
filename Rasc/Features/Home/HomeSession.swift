@@ -23,11 +23,6 @@ final class HomeSession {
         }
 
         var title: String { scope.title }
-
-        /// Meetings stay out of the way until the feature is on.
-        static func available(meetings: Bool = MeetingUIFeatureFlag.isEnabled()) -> [Self] {
-            meetings ? allCases : [.thoughts, .dictationHistory]
-        }
     }
 
     static let searchResultLimit = 500
@@ -425,6 +420,7 @@ final class HomeSession {
     }
 
     func discardNote(id: UUID, undoManager: UndoManager? = nil) async throws {
+        let isMeeting = meetingInfo[id] != nil
         let receipt = try await repository.delete(id: id)
         if let receipt {
             lastDiscard = receipt
@@ -433,7 +429,9 @@ final class HomeSession {
             selectedNoteIDs.remove(id)
             if selectionAnchorID == id { selectionAnchorID = nil }
             if let undoManager {
-                let registration = DiscardUndoRegistration(manager: undoManager) { [weak self] in
+                let registration = DiscardUndoRegistration(
+                    manager: undoManager, actionName: isMeeting ? MeetingCopy.discardCommand : "Discard Thought"
+                ) { [weak self] in
                     Task { await self?.undoDiscard(receipt) }
                 }
                 discardUndoRegistrations.removeValue(forKey: receipt.id)?.invalidate()

@@ -8,13 +8,12 @@ enum HomeMeetingPresentation {
 
     static func title(
         for note: Note,
+        info: MeetingRowInfo? = nil,
         locale: Locale = .autoupdatingCurrent,
         timeZone: TimeZone = .autoupdatingCurrent
     ) -> String {
         guard note.origin == .meeting, !note.hasMeaningfulContent else { return note.displayTitle }
-        var style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale)
-        style.timeZone = timeZone
-        return "Meeting, \(note.createdAt.formatted(style))"
+        return MeetingTitle.derived(callApp: info?.callApp, startedAt: note.createdAt, locale: locale, timeZone: timeZone)
     }
 
     static func metadata(for info: MeetingRowInfo?) -> String? {
@@ -31,7 +30,7 @@ enum HomeMeetingPresentation {
         guard let track = info?.firstTrack, let text = info?.firstText else { return note.displayHomeExcerpt }
         let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !line.isEmpty else { return nil }
-        let excerpt = "\(track.displayName): \(line)"
+        let excerpt = "\(info?.firstName ?? track.displayName): \(line)"
         guard excerpt.count > excerptLimit else { return excerpt }
         return String(excerpt.prefix(excerptLimit - 1)) + "…"
     }

@@ -15,11 +15,10 @@ protocol MenuBarControllerDelegate: AnyObject {
     func menuBarQuit()
     var menuBarNeedsStorageRecovery: Bool { get }
     func menuBarRetryStorageRecovery()
+    var menuBarMeeting: MeetingMenuState { get }
+    func menuBarMeeting(_ command: MeetingMenuState.Command)
     #if DEBUG
     func menuBarResetOnboarding()
-    var menuBarIsMeetingActive: Bool { get }
-    func menuBarStartMeeting()
-    func menuBarStopMeeting()
     #endif
 }
 
@@ -36,11 +35,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     private var voiceItems: [NSMenuItem] = []
+    private var meetingStatusItem: NSMenuItem?
+    private var meetingShowItem: NSMenuItem?
+    private var meetingPauseItem: NSMenuItem?
     private var accessibilityItem: NSMenuItem?
     private var lastDictationItem: NSMenuItem?
-    #if DEBUG
     private var meetingItem: NSMenuItem?
-    #endif
     private var noteRequiringItems: [NSMenuItem] = []
     private var storageRecoveryItem: NSMenuItem?
     private var updatesItem: NSMenuItem?
@@ -119,16 +119,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             lastDictationItem = lastDictation
             menu.addItem(lastDictation)
         }
-        #if DEBUG
-        let debugMeetingItem = makeItem(
-            title: MeetingCopy.startCommand,
-            action: #selector(toggleMeeting),
-            keyEquivalent: ""
+        let statusLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        statusLine.isEnabled = false
+        meetingStatusItem = statusLine
+        meetingShowItem = makeItem(
+            title: MeetingCopy.showTranscriptCommand, action: #selector(showTranscript), keyEquivalent: ""
         )
-        debugMeetingItem.isHidden = !MeetingUIFeatureFlag.isEnabled()
-        meetingItem = debugMeetingItem
-        menu.addItem(debugMeetingItem)
-        #endif
+        meetingPauseItem = makeItem(title: MeetingCopy.pauseCommand, action: #selector(pauseMeeting), keyEquivalent: "")
+        meetingItem = makeItem(title: MeetingCopy.startCommand, action: #selector(toggleMeeting), keyEquivalent: "")
+        [meetingStatusItem, meetingShowItem, meetingPauseItem, meetingItem].compactMap { $0 }.forEach(menu.addItem)
+        refreshMeetingItems()
         menu.addItem(.separator())
         let exportItem = makeItem(
             title: "Export Thoughts…",
@@ -237,6 +237,15 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             button.toolTip = nil
         }
 
+        let meeting = delegate?.menuBarMeeting ?? .idle
+        if meeting.isActive, !needsRecovery {
+            let label = meeting.isPaused ? "Rasc — Meeting paused" : "Rasc — Transcribing a meeting"
+            button.setAccessibilityLabel(label)
+            button.toolTip = label
+            button.image = Self.meetingIcon(baseImage, isPaused: meeting.isPaused)
+            return
+        }
+
         guard hasUpdate || needsRecovery else {
             button.image = baseImage
             return
@@ -265,23 +274,49 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         button.image = badged
     }
 
+    /// A dot while listening, two bars while paused, cut out of the icon's corner. Stays a template.
+    static func meetingIcon(_ base: NSImage, isPaused: Bool) -> NSImage {
+        let size = base.size
+        let image = NSImage(size: size, flipped: false) { rect in
+            base.draw(in: rect)
+            let mark = NSRect(x: size.width - 7, y: 0, width: 7, height: 7)
+            NSGraphicsContext.current?.compositingOperation = .clear
+            NSBezierPath(ovalIn: mark.insetBy(dx: -1.5, dy: -1.5)).fill()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+            NSColor.black.setFill()
+            if isPaused {
+                for x in [mark.minX + 1, mark.minX + 4.2] {
+                    NSBezierPath(roundedRect: NSRect(x: x, y: 0.3, width: 2, height: 6.4), xRadius: 1, yRadius: 1).fill()
+                }
+            } else {
+                NSBezierPath(ovalIn: mark).fill()
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
+    private func refreshMeetingItems() {
+        let meeting = delegate?.menuBarMeeting ?? .idle
+        let commands = meeting.commands
+        meetingStatusItem?.title = meeting.title ?? ""
+        meetingStatusItem?.isHidden = meeting.title == nil
+        meetingShowItem?.isHidden = !commands.contains(.showTranscript)
+        meetingPauseItem?.isHidden = !commands.contains(.pause) && !commands.contains(.resume)
+        meetingPauseItem?.title = commands.contains(.resume) ? MeetingCopy.resumeCommand : MeetingCopy.pauseCommand
+        meetingItem?.isHidden = !commands.contains(.start) && !commands.contains(.stop)
+        meetingItem?.title = commands.contains(.stop) ? MeetingCopy.stopCommand : MeetingCopy.startCommand
+        meetingItem?.isEnabled = commands.contains(.stop) || delegate?.menuBarNeedsStorageRecovery != true
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
         KeyboardShortcuts.disable(.toggleScratchpad, .toggleHome)
         GlobalModifierDispatcher.shared.isSuspended = true
         let needsRecovery = delegate?.menuBarNeedsStorageRecovery ?? false
         storageRecoveryItem?.isHidden = !needsRecovery
         noteRequiringItems.forEach { $0.isEnabled = !needsRecovery }
-        #if DEBUG
-        if let meetingItem {
-            let enabled = MeetingUIFeatureFlag.isEnabled()
-            meetingItem.isHidden = !enabled
-            if enabled {
-                let isActive = delegate?.menuBarIsMeetingActive ?? false
-                meetingItem.title = isActive ? MeetingCopy.stopCommand : MeetingCopy.startCommand
-                meetingItem.isEnabled = !needsRecovery || isActive
-            }
-        }
-        #endif
+        refreshMeetingItems()
         refreshStatusButtonAppearance()
         if let available = AppUpdaterState.shared.availableUpdate {
             updatesItem?.title = "Update to \(available.displayVersion)…"
@@ -453,18 +488,21 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         delegate?.menuBarRetryStorageRecovery()
     }
 
-    #if DEBUG
-    @objc private func resetOnboarding() {
-        delegate?.menuBarResetOnboarding()
+    @objc private func showTranscript() {
+        delegate?.menuBarMeeting(.showTranscript)
+    }
+
+    @objc private func pauseMeeting() {
+        delegate?.menuBarMeeting(delegate?.menuBarMeeting.isPaused == true ? .resume : .pause)
     }
 
     @objc private func toggleMeeting() {
-        guard MeetingUIFeatureFlag.isEnabled() else { return }
-        if delegate?.menuBarIsMeetingActive == true {
-            delegate?.menuBarStopMeeting()
-        } else {
-            delegate?.menuBarStartMeeting()
-        }
+        delegate?.menuBarMeeting(delegate?.menuBarMeeting.isActive == true ? .stop : .start)
+    }
+
+    #if DEBUG
+    @objc private func resetOnboarding() {
+        delegate?.menuBarResetOnboarding()
     }
     #endif
 }

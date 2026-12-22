@@ -188,7 +188,7 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         else {
             return self
         }
-        let resolvedWarning = warningText ?? (isMutedOrSilentWarning ? "Others aren't being recorded" : nil)
+        let resolvedWarning = warningText ?? (isMutedOrSilentWarning ? "Check the meeting" : nil)
         return .meetingExpanded(
             elapsedSeconds: elapsedSeconds,
             youLevel: youLevel,
@@ -243,6 +243,21 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         }
     }
 
+    /// What VoiceOver reads for the surface: a paused or troubled meeting says which.
+    func accessibilityValue(isMeetingPaused: Bool, meetingWarning: String?) -> String {
+        switch self {
+        case let .meetingCompact(elapsedSeconds, _, _, hasWarning):
+            var parts = [Self.spokenDuration(elapsedSeconds)]
+            if isMeetingPaused { parts.insert(MeetingCopy.paused, at: 0) }
+            if hasWarning, let meetingWarning { parts.append(meetingWarning) }
+            return parts.joined(separator: ", ")
+        case .meetingExpanded:
+            return isMeetingPaused ? "\(MeetingCopy.paused), \(accessibilityValue)" : accessibilityValue
+        default:
+            return accessibilityValue
+        }
+    }
+
     var accessibilityValue: String {
         switch self {
         case .idle, .preparing:
@@ -266,9 +281,8 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return titles.isEmpty ? "" : "Action available: \(titles.joined(separator: ", "))"
         case let .callPrompt(_, detail, _, _):
             return detail
-        case let .meetingCompact(elapsedSeconds, _, _, isMutedOrSilentWarning):
-            let duration = Self.spokenDuration(elapsedSeconds)
-            return isMutedOrSilentWarning ? "\(duration), others aren't being recorded" : duration
+        case let .meetingCompact(elapsedSeconds, _, _, _):
+            return Self.spokenDuration(elapsedSeconds)
         case let .meetingExpanded(elapsedSeconds, _, _, lastSpeakerLabel, lastLine, warningText):
             var parts = [Self.spokenDuration(elapsedSeconds)]
             if let warningText, !warningText.isEmpty {

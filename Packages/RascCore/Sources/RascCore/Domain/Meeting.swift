@@ -70,8 +70,8 @@ public struct MeetingSpeakers: Equatable, Sendable {
     public func name(of track: MeetingTrack, speaker: Int?) -> String {
         guard track == .others else { return track.displayName }
         let speaker = speaker ?? Self.everyoneElse
-        if let name = names[speaker] { return name }
-        return speaker == Self.everyoneElse ? track.displayName : "Speaker \(speaker)"
+        // A voice told apart from the others always carries a name; without one it is one of the others.
+        return names[speaker] ?? track.displayName
     }
 
     public static func normalizedName(_ raw: String) -> String? {
@@ -150,14 +150,18 @@ public struct MeetingRowInfo: Equatable, Sendable {
     public let firstTrack: MeetingTrack?
     public let firstText: String?
     public let callApp: String?
+    /// The name given to whoever spoke first, when there is one.
+    public let firstName: String?
 
     public init(
-        duration: TimeInterval?, firstTrack: MeetingTrack? = nil, firstText: String? = nil, callApp: String? = nil
+        duration: TimeInterval?, firstTrack: MeetingTrack? = nil, firstText: String? = nil, callApp: String? = nil,
+        firstName: String? = nil
     ) {
         self.duration = duration
         self.firstTrack = firstTrack
         self.firstText = firstText
         self.callApp = callApp
+        self.firstName = firstName
     }
 }
 
@@ -179,6 +183,8 @@ public struct MeetingTurn: Equatable, Identifiable, Sendable {
     public var text: String
     /// Words of a sentence that has not ended. Only on screen while the meeting runs.
     public var saying = ""
+    /// The saved lines this paragraph is made of.
+    public var segmentIDs: [Int64] = []
 }
 
 public enum MeetingTranscriptFormatter {
@@ -193,11 +199,15 @@ public enum MeetingTranscriptFormatter {
             if var last = turns.last, last.track == segment.track, last.speaker == segment.speaker, segment.startMs - last.startMs < longestTurnMs {
                 last.text += " " + text
                 last.endMs = max(last.endMs, segment.endMs)
+                if let id = segment.id { last.segmentIDs.append(id) }
                 turns[turns.count - 1] = last
             } else {
                 let repeated = turns.reversed().prefix { $0.startMs == segment.startMs }.count { $0.track == segment.track }
                 let id = MeetingTurn.ID(track: segment.track, startMs: segment.startMs, repeated: repeated)
-                turns.append(MeetingTurn(id: id, track: segment.track, speaker: segment.speaker, startMs: segment.startMs, endMs: segment.endMs, text: text))
+                turns.append(MeetingTurn(
+                    id: id, track: segment.track, speaker: segment.speaker, startMs: segment.startMs,
+                    endMs: segment.endMs, text: text, segmentIDs: segment.id.map { [$0] } ?? []
+                ))
             }
         }
         return turns

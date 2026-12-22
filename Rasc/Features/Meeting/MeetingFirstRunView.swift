@@ -41,6 +41,11 @@ struct MeetingFirstRunView: View {
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(palette.secondaryText(for: colorScheme))
                     .fixedSize(horizontal: false, vertical: true)
+
+                Text(MeetingCopy.firstRunAskNote)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.metadataText(for: colorScheme))
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             VStack(spacing: 0) {
@@ -85,7 +90,7 @@ struct MeetingFirstRunView: View {
             .padding(.top, 2)
         }
         .padding(20)
-        .frame(width: 416)
+        .frame(maxWidth: 416)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(MeetingCopy.featureName)
     }

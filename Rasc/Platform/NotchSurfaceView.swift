@@ -103,7 +103,9 @@ struct NotchSurfaceView: View {
                 .animation(motion, value: model.isPresented)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(state.accessibilityLabel)
-                .accessibilityValue(state.accessibilityValue)
+                .accessibilityValue(state.accessibilityValue(
+                    isMeetingPaused: model.isMeetingPaused, meetingWarning: model.meetingWarning
+                ))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -273,7 +275,9 @@ struct NotchSurfaceView: View {
             }
         case let .meetingCompact(_, you, others, warning):
             openTarget {
-                if warning {
+                if model.isMeetingPaused {
+                    RascInkGlyph(kind: .pause, ink: inks.primary, size: 13)
+                } else if warning {
                     RascInkGlyph(kind: .alert, ink: inks.primary, size: 13)
                 } else {
                     RascInkLine(level: max(you, others), ink: inks.primary, ghost: inks.ghost, weight: 1.6)
@@ -281,7 +285,12 @@ struct NotchSurfaceView: View {
                 }
             }
         case let .meetingExpanded(elapsed, _, _, _, _, _):
-            openTarget { clock(NotchSurfaceDisplayState.formattedElapsed(elapsed), ink: inks.metadata) }
+            openTarget {
+                clock(
+                    model.isMeetingPaused ? MeetingCopy.paused : NotchSurfaceDisplayState.formattedElapsed(elapsed),
+                    ink: model.isMeetingPaused ? inks.primary : inks.metadata
+                )
+            }
         case .error, .callPrompt, .idle, .preparing:
             EmptyView()
         }
@@ -313,16 +322,18 @@ struct NotchSurfaceView: View {
     /// You above, Others below: two hands on the same page.
     private func meetingLines(you: Double, others: Double, showsWarning: Bool) -> some View {
         HStack(spacing: 5) {
-            if showsWarning {
+            if model.isMeetingPaused {
+                RascInkGlyph(kind: .pause, ink: inks.primary, size: 12)
+            } else if showsWarning {
                 RascInkGlyph(kind: .alert, ink: inks.primary, size: 12)
             }
             VStack(spacing: 0) {
-                RascInkLine(level: you, ink: inks.primary, ghost: inks.ghost, weight: 1.5)
+                RascInkLine(level: model.isMeetingPaused ? 0 : you, ink: inks.primary, ghost: inks.ghost, weight: 1.5)
                     .frame(height: 11)
-                RascInkLine(level: others, ink: inks.primary, ghost: inks.ghost, seed: 1.9, weight: 1.5)
+                RascInkLine(level: model.isMeetingPaused ? 0 : others, ink: inks.primary, ghost: inks.ghost, seed: 1.9, weight: 1.5)
                     .frame(height: 11)
             }
-            .frame(width: showsWarning ? 32 : 40)
+            .frame(width: showsWarning || model.isMeetingPaused ? 32 : 40)
         }
     }
 
@@ -408,7 +419,7 @@ struct NotchSurfaceView: View {
             }
         case let .meetingExpanded(_, _, _, speaker, line, warning):
             HStack(spacing: 8) {
-                meetingSummary(speaker: speaker, line: line, warning: warning)
+                meetingSummary(speaker: speaker, line: line, warning: warning.map { model.meetingWarning ?? $0 })
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let onOpen = model.actions.onTapBody {
                     actionButton("Open", label: "Open transcript", action: onOpen)
@@ -451,6 +462,10 @@ struct NotchSurfaceView: View {
             } else {
                 text
             }
+        } else if model.isMeetingPaused {
+            Text("\(MeetingCopy.paused). Nothing is being heard.")
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(inks.primary)
         } else if let line, !line.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
                 if let speaker, !speaker.isEmpty {

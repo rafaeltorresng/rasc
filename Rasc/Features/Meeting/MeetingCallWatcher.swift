@@ -24,7 +24,7 @@ final class MeetingCallWatcher {
 
     static let pollInterval: Duration = .seconds(2)
     /// An unanswered offer leaves on its own. The end-of-call question stays: a recording is still running.
-    static let offerDuration: TimeInterval = 20
+    static let offerDuration: TimeInterval = 45
     /// A meeting nobody answers about is saved after this long without the call's microphone or a word.
     static let forgottenAfter: TimeInterval = 600
 

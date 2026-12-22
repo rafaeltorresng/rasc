@@ -1165,8 +1165,6 @@ struct VoiceCaptureSettings: View {
 
                     VoiceRecorderSettingsSection(capture: capture)
 
-                    if MeetingUIFeatureFlag.isEnabled() { MeetingSettingsSection() }
-
                     VoiceCustomWordsSection(capture: capture)
                         .id(SettingsNavigation.customWordsID)
 
@@ -1180,6 +1178,8 @@ struct VoiceCaptureSettings: View {
 
                     if !needsModel { modelSection }
                 }
+
+                MeetingSettingsSection()
             } else {
                 SettingsSectionCard(title: "Voice") {
                     detail("Voice requires an Apple silicon Mac with macOS 15 or later.")
@@ -1262,7 +1262,7 @@ struct VoiceCaptureSettings: View {
         if savedInputDeviceIsMissing {
             return "\(capture.inputDeviceName ?? "The chosen microphone") isn’t connected. Rasc uses the system default until it is."
         }
-        return "Used by Voice to Scratchpad and Dictate."
+        return "Used by Voice to Scratchpad, Dictate and Meetings."
     }
 
     private var microphoneRow: some View {

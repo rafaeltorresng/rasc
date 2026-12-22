@@ -162,7 +162,8 @@ final class AppBootstrap {
         }
         home.show(
             repository: panel.repository,
-            onOpenNote: { noteID in
+            onOpenNote: { [weak home] noteID in
+                panel.scratchpadSession.meetingFindQuery = home?.searchQuery ?? ""
                 Task { @MainActor in
                     await panel.openNote(id: noteID)
                 }

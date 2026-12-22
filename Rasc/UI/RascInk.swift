@@ -223,7 +223,7 @@ private struct InkLineCanvas: View {
 /// Small static marks drawn with the same pen as `RascInkLine`.
 struct RascInkGlyph: View {
     enum Kind: Equatable {
-        case check, alert, cross, stop
+        case check, alert, cross, stop, pause, margin
     }
 
     let kind: Kind
@@ -286,6 +286,20 @@ private struct InkStrokes: Shape {
             path.addQuadCurve(to: p(3.2, 11.0), control: p(7.2, 11.4))
             path.addQuadCurve(to: p(3.4, 3.1), control: p(2.7, 7.0))
             path.closeSubpath()
+        case .pause:
+            path.move(to: p(4.6, 2.8))
+            path.addQuadCurve(to: p(4.5, 11.2), control: p(4.2, 7.0))
+            path.move(to: p(9.5, 2.9))
+            path.addQuadCurve(to: p(9.4, 11.1), control: p(9.9, 7.0))
+        case .margin:
+            // A sheet with its margin ruled off.
+            path.move(to: p(1.8, 2.4))
+            path.addQuadCurve(to: p(12.2, 2.2), control: p(7.0, 1.6))
+            path.addQuadCurve(to: p(12.1, 11.8), control: p(12.7, 7.0))
+            path.addQuadCurve(to: p(1.9, 11.7), control: p(7.0, 12.3))
+            path.addQuadCurve(to: p(1.8, 2.4), control: p(1.3, 7.0))
+            path.move(to: p(8.7, 2.2))
+            path.addQuadCurve(to: p(8.8, 11.9), control: p(8.3, 7.0))
         }
         return path
     }

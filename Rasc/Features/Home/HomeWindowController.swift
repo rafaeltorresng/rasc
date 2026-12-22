@@ -72,6 +72,8 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
         observeMemoryPressure()
     }
 
+    var searchQuery: String { session?.searchQuery ?? "" }
+
     func show(
         repository: NoteRepository,
         onOpenNote: @escaping (UUID) -> Void,

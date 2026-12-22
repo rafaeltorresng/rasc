@@ -124,7 +124,9 @@ final class ScratchpadSession {
     /// Tells the Command Palette whether a meeting is running. `nil` when meetings are unavailable.
     var meetingController: (any MeetingSessionControlling)?
     /// Opens a meeting transcript in its own window. It never becomes the Scratchpad's note.
-    var onOpenMeeting: (@MainActor (UUID) -> Void)?
+    var onOpenMeeting: (@MainActor (_ id: UUID, _ find: String) -> Void)?
+    /// The search that led to the meeting being opened from another window.
+    var meetingFindQuery = ""
     var currentNoteID: UUID? { noteID }
     var onTextDidChange: ((String) -> Void)?
     var onSurfaceDidChange: ((Surface) -> Void)?
@@ -755,8 +757,10 @@ final class ScratchpadSession {
 
         guard sessionEpoch == openingEpoch, contentRevision == openingRevision, canOpen() else { return false }
         if selected.note.origin == .meeting, let onOpenMeeting {
+            let find = surface == .search ? searchQuery : meetingFindQuery
+            meetingFindQuery = ""
             resetSearchState()
-            onOpenMeeting(id)
+            onOpenMeeting(id, find)
             return false
         }
         editorSelection = nil
@@ -1634,16 +1638,17 @@ final class ScratchpadSession {
     }
 
     private func paletteCommandsForCurrentState() -> [PaletteCommand] {
-        let meetingEnabled = MeetingUIFeatureFlag.isEnabled()
-        let meetingActive = meetingEnabled && (meetingController?.state.isActive == true)
+        let meetingActive = meetingController?.state.isActive == true
+        let isRecording = meetingController?.state == .recording
         return PaletteCommand.availableCommands(
             isKept: isActiveNoteKept,
             hasPersistableContent: hasPersistableContent,
             canPerformCompletion: canPerformThoughtCompletion,
             includesVoiceCapture: includesVoiceCapture(),
             includesShowOlderThanAWeek: returnSectionHidden(),
-            includesStartMeeting: meetingEnabled && !meetingActive,
+            includesStartMeeting: meetingController != nil && !meetingActive,
             includesStopMeeting: meetingActive,
+            isMeetingPaused: isRecording ? meetingController?.isPaused : nil,
             includesAddToCustomWords: includesVoiceCapture()
                 && editorSelection.map { CustomWordSelection.accepts(String(text[$0])) } == true
         )

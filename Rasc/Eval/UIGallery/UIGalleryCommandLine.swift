@@ -70,12 +70,14 @@ enum UIGallery {
             ("call-started", MeetingCallWatcher.Prompt.started(CallApp(name: "Zoom")).displayState),
             ("call-ended", MeetingCallWatcher.Prompt.ended(CallApp(name: "Zoom")).displayState),
             ("meeting-hover", .meetingExpanded(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0.7, lastSpeakerLabel: "Others", lastLine: "Perfeito. E o orçamento de janeiro, ficou em quanto?", warningText: nil)),
+            ("meeting-paused", .meetingCompact(elapsedSeconds: 724, isMutedOrSilentWarning: false)),
+            ("meeting-paused-hover", .meetingExpanded(elapsedSeconds: 724, lastSpeakerLabel: "Others", lastLine: "Perfeito.", warningText: nil)),
             ("meeting-warning", .meetingExpanded(elapsedSeconds: 724, youLevel: 0.5, othersLevel: 0, lastSpeakerLabel: nil, lastLine: nil, warningText: MeetingCopy.systemAudioDeniedBanner)),
         ]
         for (name, state) in notchStates {
             for hasNotch in [true, false] {
                 try save("\(hasNotch ? "notch" : "capsule")-\(name)", CGSize(width: 640, height: 150), .light) {
-                    surface(state, hasNotch: hasNotch)
+                    surface(state, hasNotch: hasNotch, paused: name.contains("paused"))
                 }
                 if name == "listening" || name == "live" {
                     try save("\(hasNotch ? "notch" : "capsule")-\(name)-hover", CGSize(width: 640, height: 150), .light) {
@@ -122,13 +124,23 @@ enum UIGallery {
                 )
             }
         }
-        func meeting(_ name: String, size: CGSize = MeetingWindowController.defaultSize, state: MeetingUIState, lines: [MeetingUITranscriptLine] = lines, saying: [MeetingUITranscriptLine] = [], others: Double = 0.7, denied: Bool = false, minutesLeft: Int? = nil) throws {
+        let notes = "Perguntar sobre o orçamento de janeiro.\nMarina revisa as notas até quinta.\n\nMandar o instalador para o time antes do anúncio."
+        func meeting(
+            _ name: String, size: CGSize = MeetingWindowController.defaultSize, state: MeetingUIState,
+            lines: [MeetingUITranscriptLine] = lines, saying: [MeetingUITranscriptLine] = [], others: Double = 0.7,
+            denied: Bool = false, minutesLeft: Int? = nil, paused: Bool = false, ownNotes: String = "",
+            speakers: MeetingSpeakers = .init(), warning: MeetingCaptureWarning? = nil, unsaved: Bool = false,
+            microphone: MeetingPermissionState = .granted, prepare: (MeetingWindowModel) -> Void = { _ in }
+        ) throws {
             let stub = StubMeetingSessionController(
                 defaults: defaults, state: state, elapsedSeconds: 724, levels: .init(you: 0.2, others: others),
-                transcriptLines: lines, liveLines: saying, permissionStatus: .init(microphone: .granted, systemAudio: .needsPrompt),
-                isSystemAudioDenied: denied, remainingWarningMinutes: minutesLeft
+                transcriptLines: lines, liveLines: saying, permissionStatus: .init(microphone: microphone, systemAudio: .needsPrompt),
+                isSystemAudioDenied: denied, remainingWarningMinutes: minutesLeft, isPaused: paused, ownNotes: ownNotes,
+                speakers: speakers, captureWarning: warning, hasUnsavedLines: unsaved
             )
-            try draw(MeetingWindowModel(session: stub, repository: repository), name, size)
+            let model = MeetingWindowModel(session: stub, repository: repository, defaults: defaults)
+            prepare(model)
+            try draw(model, name, size)
         }
         func draw(_ model: MeetingWindowModel, _ name: String, _ size: CGSize) throws {
             for scheme in [ColorScheme.light, .dark] {
@@ -136,21 +148,97 @@ enum UIGallery {
                 count += 1
             }
         }
+        let narrow = CGSize(width: 500, height: 600)
         try meeting("first-run", state: .firstRunConsent)
+        try meeting("first-run-small", size: MeetingWindowController.minimumSize, state: .firstRunConsent)
         try meeting("ready", state: .idle, lines: [])
         try meeting("preparing", state: .preparing, lines: [], others: 0)
         try meeting("live-empty", state: .recording, lines: [], others: 0)
-        try meeting("live", state: .recording)
+        try meeting("live", state: .recording, ownNotes: notes)
+        try meeting("live-margin-empty", state: .recording)
+        try meeting("live-margin-hidden", state: .recording, prepare: { $0.toggleNotes(isWide: true) })
+        defaults.removeObject(forKey: MeetingWindowModel.marginCollapsedKey)
         try meeting("live-saying", state: .recording, saying: [
             MeetingUITranscriptLine(speaker: .others, startMilliseconds: 41_000, endMilliseconds: 44_000, text: "Acho que dá para fechar"),
             MeetingUITranscriptLine(speaker: .you, startMilliseconds: 43_000, endMilliseconds: 45_000, text: "Isso, eu mando"),
         ])
         try meeting("live-long", state: .recording, lines: long)
+        try meeting("live-narrow", size: narrow, state: .recording)
+        try meeting("live-narrow-notes", size: narrow, state: .recording, ownNotes: notes, prepare: { $0.showsNotesTab = true })
         try meeting("live-small", size: MeetingWindowController.minimumSize, state: .recording, minutesLeft: 5)
-        try meeting("live-wide", size: CGSize(width: 1_100, height: 640), state: .recording, lines: long)
+        try meeting("live-320", size: CGSize(width: 320, height: 420), state: .recording)
+        try meeting("live-700", size: CGSize(width: 700, height: 500), state: .recording, ownNotes: notes)
+        try meeting("live-wide", size: CGSize(width: 1_100, height: 640), state: .recording, lines: long, ownNotes: notes)
+        try meeting("paused", state: .recording, paused: true, ownNotes: notes)
+        try meeting("paused-small", size: MeetingWindowController.minimumSize, state: .recording, paused: true)
+        try meeting("live-named", state: .recording, speakers: .init(names: [0: "Marina Costa"]))
+        try meeting("discard-confirm", state: .recording, prepare: { $0.isConfirmingDiscard = true })
+        try meeting("discard-confirm-small", size: MeetingWindowController.minimumSize, state: .recording, prepare: { $0.isConfirmingDiscard = true })
         try meeting("live-denied", state: .recording, lines: [], others: 0, denied: true)
+        try meeting("warning-silent", state: .recording, warning: .microphoneSilent)
+        try meeting("warning-not-saving", size: narrow, state: .recording, warning: .notSaving)
         try meeting("saving", state: .finishing)
-        try meeting("failed", state: .failed("Download the local speech model in Settings → Voice first."))
+        for (name, size) in [("unsaved", MeetingWindowController.defaultSize), ("unsaved-small", MeetingWindowController.minimumSize)] {
+            try meeting(name, size: size, state: .failed(MeetingCopy.transcriptNotSaved), unsaved: true)
+        }
+        try meeting("unsaved-discard", size: narrow, state: .failed(MeetingCopy.transcriptNotSaved), unsaved: true, prepare: { $0.isConfirmingDiscard = true })
+        let thrownAway = StubMeetingSessionController(defaults: defaults, state: .recording)
+        let afterDiscard = MeetingWindowModel(session: thrownAway, repository: repository, defaults: defaults)
+        afterDiscard.discardLive()
+        let (gone, _) = try await repository.createMeetingNote()
+        thrownAway.lastDiscardReceipt = try await repository.delete(id: gone.id)
+        try draw(afterDiscard, "discarded-live", MeetingWindowController.defaultSize)
+        try meeting("failed", state: .failed("Couldn't load the local speech model."))
+        try meeting("failed-microphone", state: .failed("Rasc needs Microphone access to transcribe a meeting."), microphone: .denied)
+
+        for (name, outcome) in [("model-missing", ModelOutcome.idle), ("model-downloading", .downloading), ("model-failed", .failed)] {
+            let voice = VoiceCapture(
+                preferences: defaults, supported: true, presentWindows: false,
+                speech: .init(assetsAvailable: { false }, download: { progress in
+                    if outcome == .failed { throw URLError(.notConnectedToInternet) }
+                    progress(274_000_000, 652_304_885)
+                    try await Task.sleep(for: .seconds(60))
+                }, prepare: {}, transcribe: { _, _ in "" }, release: {})
+            )
+            let model = MeetingWindowModel(session: StubMeetingSessionController(defaults: defaults), repository: repository, voice: voice, defaults: defaults)
+            model.start()
+            if outcome != .idle { voice.downloadModel(forMeeting: true) }
+            try await Task.sleep(for: .milliseconds(100))
+            try draw(model, name, MeetingWindowController.defaultSize)
+            voice.cancelModelDownload()
+        }
+
+        for scheme in [ColorScheme.light, .dark] {
+            let suffix = scheme == .dark ? "dark" : "light"
+            let turn = MeetingTurn.preview(speaker: nil)
+            try render(
+                HStack(alignment: .top, spacing: 16) {
+                    MeetingSpeakerEditor(turn: turn, speakers: .init(), offersSingleLines: true, onSave: { _, _ in }, onCancel: {})
+                    MeetingSpeakerEditor(turn: turn, speakers: .init(names: [0: "Marina", 1: "João Pedro", 2: "Ana"]), offersSingleLines: true, onSave: { _, _ in }, onCancel: {})
+                    MeetingSpeakerEditor(turn: MeetingTurn.preview(speaker: 1), speakers: .init(names: [1: "João Pedro"]), offersSingleLines: true, onSave: { _, _ in }, onCancel: {})
+                    MeetingSpeakerEditor(turn: turn, speakers: .init(), offersSingleLines: false, onSave: { _, _ in }, onCancel: {})
+                }.padding(16),
+                size: CGSize(width: 1_060, height: 190), scheme: scheme, to: directory.appending(path: "meeting-renaming-\(suffix).png")
+            )
+            try render(
+                HStack(spacing: 24) {
+                    ForEach(Array([false, true].enumerated()), id: \.offset) { _, paused in
+                        Image(nsImage: MenuBarController.meetingIcon(NSImage(named: "MenuBarIcon") ?? NSImage(), isPaused: paused))
+                            .renderingMode(.template).resizable().frame(width: 72, height: 72)
+                    }
+                }.padding(16),
+                size: CGSize(width: 200, height: 104), scheme: scheme, to: directory.appending(path: "meeting-menubar-icons-\(suffix).png")
+            )
+            count += 2
+            let alert = MeetingQuit.alert()
+            alert.window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            alert.layout()
+            if let view = alert.window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])?.write(to: directory.appending(path: "meeting-quit-alert-\(suffix).png"))
+                count += 1
+            }
+        }
 
         let day = Date(timeIntervalSince1970: 1_766_000_000)
         var savedIDs: [UUID] = []
@@ -169,21 +257,41 @@ enum UIGallery {
             _ = try await repository.finalizeMeeting(noteID: saved.note.id, endedAt: start.addingTimeInterval(2_520))
             savedIDs.append(saved.note.id)
         }
+        _ = try await repository.setMeetingNotes(notes, noteID: savedIDs[1])
+        func saved(_ name: String, _ id: UUID, size: CGSize = MeetingWindowController.defaultSize, find: String = "", prepare: (MeetingWindowModel) async throws -> Void = { _ in }) async throws {
+            let model = MeetingWindowModel(session: StubMeetingSessionController(defaults: defaults), repository: repository, defaults: defaults)
+            await model.open(noteID: id, find: find)
+            try await prepare(model)
+            try draw(model, name, size)
+        }
         for (name, id) in zip(["saved-unnamed", "saved", "saved-older"], savedIDs) {
-            let model = MeetingWindowModel(session: StubMeetingSessionController(defaults: defaults), repository: repository)
-            await model.open(noteID: id)
+            try await saved(name, id)
+        }
+        try await saved("saved-narrow", savedIDs[1], size: narrow)
+        try await saved("saved-small", savedIDs[1], size: MeetingWindowController.minimumSize)
+        try await saved("saved-narrow-notes", savedIDs[1], size: narrow) { $0.showsNotesTab = true }
+        try await saved("find", savedIDs[1], find: "orçamento")
+
+        // Named by hand: everyone else, and one paragraph given to someone else.
+        _ = try await repository.nameMeetingSpeaker(0, as: "Marina", noteID: savedIDs[0])
+        let segments = try await repository.fetchMeetingSegments(noteID: savedIDs[0])
+        _ = try await repository.nameMeetingSpeaker(1, as: "João Pedro", noteID: savedIDs[0])
+        _ = try await repository.assignMeetingSpeakers([segments[2].id!: 1, segments[3].id!: 1], noteID: savedIDs[0])
+        _ = try await repository.keep(id: savedIDs[0])
+        try await saved("saved-named-kept", savedIDs[0])
+        for (name, reason, unread) in [("saved-ended-by-call", MeetingEndReason.callEnded, false), ("saved-speech-not-read", .sleep, true)] {
+            let ended = StubMeetingSessionController(defaults: defaults, state: .saved, activeNoteID: savedIDs[2], endReason: reason)
+            ended.endedWithFailedTranscription = unread
+            let model = MeetingWindowModel(session: ended, repository: repository, defaults: defaults)
+            await model.open(noteID: savedIDs[2])
             try draw(model, name, MeetingWindowController.defaultSize)
         }
-        let during = MeetingWindowModel(session: StubMeetingSessionController(defaults: defaults, state: .recording, elapsedSeconds: 724, levels: .init(you: 0.2, others: 0.7)), repository: repository)
+        let (silent, _) = try await repository.createMeetingNote()
+        try await saved("saved-no-words", silent.id)
+        try await saved("discarded", savedIDs[2]) { await $0.discardSaved() }
+        let during = MeetingWindowModel(session: StubMeetingSessionController(defaults: defaults, state: .recording, elapsedSeconds: 724, levels: .init(you: 0.2, others: 0.7)), repository: repository, defaults: defaults)
         await during.open(noteID: savedIDs[1])
         try draw(during, "saved-during-live", MeetingWindowController.defaultSize)
-        if case let .saved(saved) = during.page {
-            for scheme in [ColorScheme.light, .dark] {
-                try render(MeetingSavedTranscriptView(model: during, saved: saved, query: "orçamento", isSearching: true), size: MeetingWindowController.defaultSize, scheme: scheme, to: directory.appending(path: "meeting-find-\(scheme == .dark ? "dark" : "light").png"))
-                count += 1
-            }
-        }
-        UserDefaults.standard.register(defaults: [MeetingUIFeatureFlag.defaultsKey: true])
         _ = try await repository.createScratch(content: "Lista de viagem\npassaporte\ncarregador")
         let empty = try NoteRepository(databaseURL: root.appending(path: "empty.sqlite"))
         for (name, query, view) in [("list", "", HomeSession.BrowseView.thoughts), ("meetings", "", .meetings), ("meetings-search", "orçamento", .meetings), ("meetings-empty", "", .meetings)] {
@@ -345,13 +453,14 @@ enum UIGallery {
     }
 
     /// The surface over a mock wallpaper and menu bar, with the camera housing drawn in.
-    private static func surface(_ state: NotchSurfaceDisplayState, hasNotch: Bool, kind: NotchSurfaceLayoutKind? = nil) -> some View {
+    private static func surface(_ state: NotchSurfaceDisplayState, hasNotch: Bool, kind: NotchSurfaceLayoutKind? = nil, paused: Bool = false) -> some View {
         let descriptor = hasNotch ? screen : NotchScreenDescriptor(frame: screen.frame, visibleFrame: screen.visibleFrame)
         let model = NotchSurfaceModel()
         let layout = NotchSurfaceGeometry.layout(for: kind ?? state.layoutKind, screen: descriptor, labelWidth: NotchSurfaceController.labelWidth(for: state))
         var actions = NotchSurfaceActions(onPrimaryAction: {}, onSecondaryAction: {}, onDismiss: {})
         if state.isMeetingState { actions.onTapBody = {} }
         model.apply(displayState: state, layout: layout, actions: actions)
+        model.setMeetingStatus(isPaused: paused, warning: nil)
         model.setPresented(true)
         return ZStack(alignment: .top) {
             LinearGradient(colors: [Color(red: 0.55, green: 0.62, blue: 0.70), Color(red: 0.80, green: 0.76, blue: 0.70)], startPoint: .top, endPoint: .bottom)
@@ -364,6 +473,8 @@ enum UIGallery {
                 .offset(y: hasNotch ? 0 : 30)
         }
     }
+
+    private enum ModelOutcome { case idle, downloading, failed }
 
     static func render<V: View>(_ view: V, size: CGSize, scheme: ColorScheme, titled: Bool = false, to url: URL) throws {
         let palette = RascSurfacePalette.standard
