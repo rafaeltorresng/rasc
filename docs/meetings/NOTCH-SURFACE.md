@@ -2,7 +2,7 @@
 
 The surface at the top of the screen for **Dictate**, **Voice to Scratchpad** and **Meeting**. On a MacBook with a notch it grows out of the camera housing. Everywhere else it is a small capsule under the menu bar.
 
-Dictate and Voice to Scratchpad use it only when the user picks **Settings → Voice → Recorder → Position → Notch** (**Top** on a Mac without one). The default stays **Bottom**, the capsule above the Dock. Meeting (Debug builds only) always uses it.
+Dictate and Voice to Scratchpad use it only when the user picks **Settings → Voice → Recorder → Position → Notch** (**Top** on a Mac without one). The default stays **Bottom**, the capsule above the Dock. Meetings always use it.
 
 ## Design invariants
 

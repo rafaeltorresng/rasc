@@ -11,11 +11,11 @@ A meeting is a transcript, not a note. Rasc writes down what **You** (microphone
 1. **Start.** When a call app or browser uses the microphone and plays sound for a few seconds, Rasc asks "Transcribe this call?". Each call is asked about once. Home → Meetings, the Command Palette and the menu bar start one at any time.
 2. **During.** From the question, it starts without a window. A small mark and an ink line sit beside the notch, or in a small capsule under the menu bar; a click opens the live transcript. Closing the window never stops the recording. **Pause** closes the microphone and this Mac's audio until you resume. **Notes for yourself**, in the margin, are saved with the meeting and never mixed into the transcript.
 3. **End.** Stop, or answer "Did the call end?" when the call app lets go of the microphone and nobody has been heard for a while. That question is asked once. Unanswered, the meeting stops by itself only after the call app has let go of the microphone and ten minutes have passed in silence.
-4. **After.** The window shows the saved transcript: name it, Copy (⌘⇧C), Export, Find (⌘F). It stays in Home → Meetings. A meeting without a word is not saved.
+4. **After.** The window shows the saved transcript: name it, Copy (⌘⇧C), Export, Find (⌘F). Keep moves it to Kept. It stays in Home → Meetings. A meeting without a word is not saved. Discard finishes writing what was heard first, so Undo brings all of it back.
 
 ## Who said what
 
-**You** is the microphone and **Others** is this Mac's audio. Click a name to say who it was, for everyone else in the call or for one line only. Rasc does not tell the others apart by voice: tried on recorded conversations, it gave 83–90% of the time to the right person, but merged two people into one in 22–33% of the conversations with two, and in half of those with three. A wrong name is worse than "Others".
+**You** is the microphone and **Others** is this Mac's audio. Click a name to say who it was: for everyone else in the call at any time, or for one paragraph only once it is saved. Rasc does not tell the others apart by voice: tried on recorded conversations, it gave 83–90% of the time to the right person, but merged two people into one in 22–33% of the conversations with two, and in half of those with three. A wrong name is worse than "Others".
 
 ## Call detection
 

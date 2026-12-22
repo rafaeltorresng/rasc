@@ -1,6 +1,6 @@
 # Meeting Notes in Rasc — orchestrator handoff
 
-> **Superseded in part (2026-12-21).** The maintainer decided that a meeting is a transcript, not a note: no notes surface, quotes, Refine or Shape Meeting. Call detection is on by default. Current behavior is in [MEETING.md](MEETING.md); this file remains as the original plan.
+> **Superseded.** The maintainer decided that a meeting is a transcript, not a note: no notes surface, quotes, Refine or Shape Meeting. Call detection is on by default. Current behavior is in [MEETING.md](MEETING.md); this file remains as the original plan.
 
 **Date:** 2026-12-21 · **Authorized by the maintainer:** a new product front for meetings (explicit request; this satisfies AGENTS.md "do not add … product scope unless explicitly requested"). The maintainer authorized everything needed to build it and wants to **test in a real meeting today**.
 

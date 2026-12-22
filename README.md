@@ -26,6 +26,7 @@ Most notes apps ask you to organize before you even know what you think. Most vo
 
 - **Instant scratchpad (`⌥\`):** Opens above any app (including fullscreen Spaces) and saves locally as you type. `Esc` hides it without discarding; `⇧⌘K` moves it into **Thoughts** and clears the slate.
 - **100% local speech (`25 languages`):** Optional on-device voice capture (`Fluid Speech Pro` via Core ML) powers both **Voice to Scratchpad** and **Dictate** (inserts directly into the focused text field of any app, with non-destructive clipboard fallback). Tap to toggle or hold for push-to-talk, see live preview text in the HUD, pick your microphone, and add **Custom Words** in Settings. Up to 5 minutes per recording; the model is released on sleep and under memory pressure.
+- **Meetings (next release):** Rasc asks when a call starts, then writes down what you and the others say, on your Mac, with your own notes in the margin. No bot joins, no audio is saved, and there is no summary: a meeting is a transcript you can search, copy and export. See [Meetings](docs/meetings/MEETING.md).
 - **Conservative on-device Refine (`⌘J`):** Optional editing powered by Apple's on-device Foundation Models, including one-off instructions in the Command Palette (`refine shorter`, `refine in English`). Proposals open in a word-level diff (**Suggested**, **Changes**, **Original**) and never overwrite your words without explicit approval.
 - **Built to stay invisible:** `18 MB` in memory at rest, `17.83 MiB` app bundle (`6 MB` / `5.93 MiB` DMG), local SQLite storage. No account, no cloud sync, no telemetry.
 - **Works with the rest of macOS:** Shortcuts and Spotlight actions (**New Thought**, **Open Scratchpad**, **Search Thoughts**, **Start Voice to Scratchpad**), `rasc://` links, and a **New Rasc Thought from Selection** Services item. Inbound and local only.
@@ -70,6 +71,7 @@ macOS 15+ on Apple silicon · Refine needs macOS 26+ with Apple Intelligence.
 | --- | --- |
 | **Core app** (Scratchpad, Keep, Home, Search, Export) | macOS 15 or later · Apple silicon |
 | **Voice to Scratchpad & Dictate** (optional) | Same as the app · opt-in `~650 MB` (`622.09 MiB`) offline speech model · 5-minute cap per recording |
+| **Meetings** (next release) | Same as Voice, plus macOS System Audio Recording permission · up to 4 hours |
 | **Refine** (optional) | macOS 26 or later · compatible Mac with Apple Intelligence enabled |
 | **Build from source** | Xcode 26.2 or later · Swift 6 · macOS 26 SDK |
 
