@@ -79,6 +79,10 @@ struct DictateTextFitTests {
         ("Faz o o o deploy.", "Faz o deploy."),
         ("Abre um um PR.", "Abre um PR."),
         ("Usa el el servidor.", "Usa el servidor."),
+        ("We we should go.", "We should go."),
+        ("Com com certeza.", "Com certeza."),
+        ("Mas mas e o prazo?", "Mas e o prazo?"),
+        ("It's it's broken.", "It's broken."),
     ])
     func dropsStutters(input: String, expected: String) {
         #expect(VoiceTranscriptSanitizer.clean(input) == expected)
@@ -94,6 +98,8 @@ struct DictateTextFitTests {
         "O, o problema.",
         "Vamos vamos lá.",
         "o_o",
+        "Go to rasc.com com certeza.",
+        "Más mas no.",
         "Bora bora.",
     ])
     func keepsDeliberateRepeats(input: String) {

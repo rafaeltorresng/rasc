@@ -1298,7 +1298,7 @@ enum VoiceTranscriptSanitizer {
     /// keeps one copy. Only words that are never doubled on purpose; punctuation between the
     /// two ("o, o") keeps both. "que que", "no no", "la la", "is is" and "that that" stay.
     private static let stutterPattern = try! NSRegularExpression(
-        pattern: #"(?<![\p{L}\p{N}'’_-])(o|a|os|as|um|uma|de|do|da|dos|das|em|e|eu|the|an|to|of|and|i|el|los|las|un|una|del|en|y|yo)(?:[ \t]+\1)+(?![\p{L}\p{N}'’_-])"#,
+        pattern: #"(?<![\p{L}\p{N}'’_.-])(o|a|os|as|um|uma|de|do|da|dos|das|em|e|eu|the|an|to|of|and|i|el|los|las|un|una|del|en|y|yo|we|com|mas|it['’]s)(?:[ \t]+\1)+(?![\p{L}\p{N}'’_-])"#,
         options: [.caseInsensitive]
     )
 
