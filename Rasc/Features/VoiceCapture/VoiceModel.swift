@@ -1315,7 +1315,9 @@ enum VoiceTranscriptSanitizer {
     /// Also real words or questions ("um carro", "um zu", "I hum", "eh?", "hã?").
     /// Removed only when set off as an interjection: after a sentence start or
     /// punctuation, and followed by a comma or an ellipsis.
-    private static let interjections: Set<String> = ["um", "hm", "eh", "hã", "ahn", "hum"]
+    private static let interjections: Set<String> = ["um", "hm", "eh", "hã", "ahn", "hum", "ahm", "ãhn"]
+    /// Drawn-out spellings of the same, removed only when set off like the ones above.
+    private static let drawnOutInterjectionPattern = #"^(?:mm+|e{3,})$"#
     private static let quotes = "\"'“”‘’«»`"
 
     /// Removes standalone hesitation fillers with the pause marks the recognizer
@@ -1359,8 +1361,13 @@ enum VoiceTranscriptSanitizer {
             let nextWord = index + 1 < words.count ? words[index + 1].lowercased() : ""
             let quoted = before.last.map { quotes.contains($0) } == true || after.first.map { quotes.contains($0) } == true
             let isHesitation = key.range(of: hesitationPattern, options: .regularExpression) != nil
-                || (interjections.contains(key) && setOff && !(key == "um" && ["dois", "duas"].contains(nextWord)))
-            guard isHesitation, !quoted else {
+                || ((interjections.contains(key) || key.range(of: drawnOutInterjectionPattern, options: .regularExpression) != nil)
+                    && setOff && !(key == "um" && ["dois", "duas"].contains(nextWord)))
+            // "Uh uh" is a spoken no.
+            let previousWord = index > 0 ? words[index - 1].lowercased() : ""
+            let saysNo = key == "uh" && ((nextWord == "uh" && after.allSatisfy(\.isWhitespace))
+                || (previousWord == "uh" && before.allSatisfy(\.isWhitespace)))
+            guard isHesitation, !quoted, !saysNo else {
                 index += 1
                 continue
             }

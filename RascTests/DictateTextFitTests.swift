@@ -73,6 +73,22 @@ struct DictateTextFitTests {
     }
 
     @Test(arguments: [
+        ("Mm, I think so.", "I think so."),
+        ("Mmm, não sei.", "Não sei."),
+        ("Ahm, vamos lá.", "Vamos lá."),
+        ("Ãhn, qual era a pergunta?", "Qual era a pergunta?"),
+        ("Eee, deixa pra lá.", "Deixa pra lá."),
+        ("Uh uh, never.", "Uh uh, never."),
+        ("Uh, uh, I think so.", "I think so."),
+        ("Use 5 mm, depois corte.", "Use 5 mm, depois corte."),
+        ("The EEE program.", "The EEE program."),
+        ("Er sagt nein.", "Er sagt nein."),
+    ])
+    func dropsHesitationsButNotWords(input: String, expected: String) {
+        #expect(VoiceTranscriptSanitizer.clean(input) == expected)
+    }
+
+    @Test(arguments: [
         ("O o problema é aqui.", "O problema é aqui."),
         ("The the bug is here.", "The bug is here."),
         ("Eu eu acho que sim.", "Eu acho que sim."),
