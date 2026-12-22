@@ -1219,6 +1219,30 @@ struct MeetingSessionIntegrationTests {
 
     @Test
     @MainActor
+    func discardRightAfterStopWhileStartingDiscardsTheNotesToo() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let session = makeControlled(repository, defaults, capture: FakeMeetingAudioCapture())
+        session.requestStart()
+        #expect(session.state == .preparing)
+        session.setOwnNotes("Mine")
+        session.stop()
+        await Task.yield()
+        session.discard()
+        _ = await session.stopAndWait()
+        #expect(session.state == .idle)
+        #expect(try await repository.fetchAllNonDeleted(scope: .meetings).isEmpty)
+        // The answer must not reach the next meeting.
+        #expect(await session.startAndWait())
+        session.setOwnNotes("Next")
+        _ = await session.stopAndWait()
+        #expect(session.state == .saved)
+    }
+
+    @Test
+    @MainActor
     func theCallsAppIsSavedWithTheMeetingThroughFirstRunConsent() async throws {
         let (repository, cleanupRepo) = try makeIsolatedRepository()
         defer { cleanupRepo() }

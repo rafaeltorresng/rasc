@@ -384,7 +384,7 @@ final class MeetingSession: MeetingSessionControlling {
             cancelFirstRunConsent()
             return
         }
-        if state == .recording || state == .finishing {
+        if state == .recording || state == .finishing || (state == .preparing && stopTask != nil) {
             discardWhenStopped = true
             if stopTask == nil { stop() }
             return
@@ -840,7 +840,7 @@ final class MeetingSession: MeetingSessionControlling {
             capture.stop()
             await transcriber.stop(nowMs: 0)
             if !ownNotes.isEmpty { _ = try? await repository.setMeetingNotes(ownNotes, noteID: note.id) }
-            if discardedToken == token {
+            if discardedToken == token || discardWhenStopped {
                 await discardNote(note.id, endedAt: nowProvider())
             } else if await !discardIfEmpty(noteID: note.id) {
                 _ = try? await repository.finalizeMeeting(noteID: note.id, endedAt: nowProvider())
