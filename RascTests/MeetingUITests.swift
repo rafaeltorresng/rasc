@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import Rasc
@@ -151,15 +152,31 @@ struct MeetingUITests {
     @Test
     func transcriptScrollTrackerFollowsBottomUntilUserScrollsUp() {
         var tracker = MeetingTranscriptScrollTracker()
-        #expect(tracker.isFollowingBottom)
+        typealias Position = MeetingTranscriptScrollTracker.Position
+        let bottom = Position(offset: 600, contentHeight: 1_000, viewHeight: 400)
+
+        // A new line, a warning above the text and a smaller window all ask to go back to the bottom.
+        let move1 = tracker.moved(from: bottom, to: Position(offset: 600, contentHeight: 1_051, viewHeight: 400))
+        #expect(move1)
+        let move2 = tracker.moved(from: bottom, to: Position(offset: 600, contentHeight: 1_000, viewHeight: 340))
+        #expect(move2)
         #expect(tracker.isFollowingBottom)
 
-        // Scrolling near the bottom keeps auto-follow active.
-        tracker.didScroll(distanceFromBottom: 16)
+        // Staying near the bottom keeps following; going up pauses it, and new text then leaves the page alone.
+        let move3 = tracker.moved(from: bottom, to: Position(offset: 590, contentHeight: 1_000, viewHeight: 400))
+        #expect(!move3)
         #expect(tracker.isFollowingBottom)
+        let above = Position(offset: 480, contentHeight: 1_000, viewHeight: 400)
+        let move4 = tracker.moved(from: bottom, to: above)
+        #expect(!move4)
+        #expect(!tracker.isFollowingBottom)
+        let move5 = tracker.moved(from: above, to: Position(offset: 480, contentHeight: 1_200, viewHeight: 400))
+        #expect(!move5)
 
-        // Scrolling upward pauses auto-follow.
-        tracker.didScroll(distanceFromBottom: 120)
+        // Going up in the same moment as text arrives is still the reader.
+        tracker.jumpToLatest()
+        let move6 = tracker.moved(from: bottom, to: Position(offset: 500, contentHeight: 1_051, viewHeight: 400))
+        #expect(!move6)
         #expect(!tracker.isFollowingBottom)
 
         // Explicit jump-to-latest re-engages auto-follow.
@@ -384,6 +401,32 @@ struct MeetingUITests {
 
         await model.sessionChanged(from: .finishing, to: .idle)
         #expect(model.endedWithoutSpeech)
+    }
+
+    @Test
+    func wordsStillBeingSaidJoinTheirSpeakerAndStayApartFromWhatWasSaid() {
+        func line(_ speaker: MeetingUISpeaker, _ startMs: Int, _ text: String) -> MeetingUITranscriptLine {
+            MeetingUITranscriptLine(speaker: speaker, startMilliseconds: startMs, endMilliseconds: startMs + 1_000, text: text)
+        }
+        let said = [line(.you, 0, "Oi."), line(.others, 2_000, "Bom dia.")]
+        let turns = MeetingTranscriptFormatter.turns(for: said, saying: [line(.others, 5_000, "Vamos"), line(.you, 6_000, "Sim")])
+        #expect(turns.map(\.text) == ["Oi.", "Bom dia.", ""])
+        #expect(turns.map(\.saying) == ["", "Vamos", "Sim"])
+        #expect(MeetingTranscriptFormatter.turns(for: said, saying: []) == MeetingTranscriptFormatter.turns(for: said))
+    }
+
+    @Test
+    @MainActor
+    func theInkRestsWhenNobodyCanSeeIt() {
+        let ink = InkLineView(frame: NSRect(x: 0, y: 0, width: 54, height: 22))
+        ink.show(level: 0.8, ink: .black, ghost: .gray, seed: 0, weight: 1.7)
+        #expect(!ink.isMoving)
+        let window = NSWindow(contentRect: ink.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = ink
+        // In a window that is not on screen, however loud the voice.
+        ink.show(level: 1, ink: .black, ghost: .gray, seed: 0, weight: 1.7)
+        #expect(!ink.isMoving)
     }
 
     @Test

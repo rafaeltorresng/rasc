@@ -57,6 +57,30 @@ struct HomeWindowControllerTests {
     }
 
     @Test
+    func homeAndMeetingKeepTheirSizeAndTheirMinimum() async throws {
+        let defaults = UserDefaults(suiteName: "RascTests.WindowMinimum.\(UUID().uuidString)")!
+        let panel = try makePanelController(windowFrameStore: .scratchpad(userDefaults: defaults))
+        let home = HomeWindowController(windowFrameStore: .home(userDefaults: defaults))
+        defer { home.close() }
+        home.show(repository: panel.repository, onOpenNote: { _ in }, onNewScratch: {})
+        let homeWindow = try #require(home.window)
+        #expect(homeWindow.minSize == RascWindowMetrics.homeMinimum)
+        #expect(homeWindow.frame.width >= RascWindowMetrics.homeMinimum.width)
+        #expect(homeWindow.frame.height >= RascWindowMetrics.homeMinimum.height)
+
+        let meeting = MeetingWindowController(
+            model: MeetingWindowModel(session: StubMeetingSessionController(defaults: defaults), repository: panel.repository),
+            frameStore: WindowFrameStore(frameKey: "meetingWindowFrame", userDefaults: defaults)
+        )
+        meeting.showLive(takingFocus: false)
+        let meetingWindow = try #require(meeting.window)
+        defer { meetingWindow.close() }
+        #expect(meetingWindow.minSize == MeetingWindowController.minimumSize)
+        #expect(meetingWindow.frame.width >= MeetingWindowController.minimumSize.width)
+        #expect(meetingWindow.frame.height >= MeetingWindowController.minimumSize.height)
+    }
+
+    @Test
     func reopeningHomeFocusesTheSearchField() async throws {
         let defaults = UserDefaults(suiteName: "RascTests.HomeFocus.\(UUID().uuidString)")!
         let panel = try makePanelController(windowFrameStore: .scratchpad(userDefaults: defaults))

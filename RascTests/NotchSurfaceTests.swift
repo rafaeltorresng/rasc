@@ -592,7 +592,7 @@ struct NotchSurfaceStateTests {
 
     @Test
     @MainActor
-    func hideRetainsVisibleStateWhileAnimatingOrResetsImmediatelyAtIdle() {
+    func hideRetainsVisibleStateWhileAnimating() {
         let controller = NotchSurfaceController()
         controller.hide()
         #expect(controller.model.displayState.isIdle)
@@ -614,11 +614,7 @@ struct NotchSurfaceStateTests {
         controller.hide()
         // Mouse events are always ignored during and after hide.
         #expect(controller.panel?.ignoresMouseEvents == true)
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            #expect(controller.model.displayState.isIdle)
-        } else {
-            // During active fade-out, last visible state stays rendered until completion.
-            #expect(controller.model.displayState == initial)
-        }
+        // The last visible state stays drawn until it is gone, with Reduce Motion too.
+        #expect(controller.model.displayState == initial)
     }
 }

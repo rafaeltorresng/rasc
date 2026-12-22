@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Pure geometry for the drawn ink line: a calligraphic ribbon, thin at both ends, that lies almost
@@ -61,7 +62,6 @@ struct RascInkLine: View {
     @Environment(\.rascDrawnFrozenTime) private var frozenTime
 
     var body: some View {
-        let isQuiet = level < 0.03
         Group {
             if let frozenTime {
                 InkLineCanvas(level: level, time: frozenTime, ink: ink, ghost: ghost, seed: seed, weight: weight)
@@ -70,30 +70,130 @@ struct RascInkLine: View {
                 InkLineCanvas(level: 0.35, time: 0.4, ink: ink, ghost: ghost, seed: seed, weight: weight)
                     .opacity(0.5 + 0.5 * min(1, max(0, level)))
             } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: isQuiet)) { timeline in
-                    InkLineCanvas(
-                        level: level,
-                        time: timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3_600),
-                        ink: ink, ghost: ghost, seed: seed, weight: weight
-                    )
-                    .animation(.easeOut(duration: 0.12), value: level)
-                }
+                MovingInkLine(level: level, ink: ink, ghost: ghost, seed: seed, weight: weight)
             }
         }
         .accessibilityHidden(true)
     }
 }
 
-private struct InkRibbon: Shape {
-    var level: Double
-    let phase: Double
+/// The moving line. It is on screen for whole meetings, so it draws two layers itself: the same line as
+/// a SwiftUI timeline costs many times more than transcribing does.
+private struct MovingInkLine: NSViewRepresentable {
+    let level: Double
+    let ink: Color
+    let ghost: Color
     let seed: Double
     let weight: Double
 
-    var animatableData: Double {
-        get { level }
-        set { level = newValue }
+    func makeNSView(context: Context) -> InkLineView { InkLineView() }
+
+    func updateNSView(_ view: InkLineView, context: Context) {
+        view.show(level: level, ink: NSColor(ink), ghost: NSColor(ghost.opacity(0.42)), seed: seed, weight: weight)
     }
+}
+
+/// Moves only while there is a voice and someone can see it.
+final class InkLineView: NSView {
+    private let inkLayer = CAShapeLayer()
+    private let ghostLayer = CAShapeLayer()
+    private var link: CADisplayLink?
+    private var level = 0.0
+    private var drawnLevel = 0.0
+    private var phase = 0.0
+    private var seed = 0.0
+    private var weight = 1.7
+
+    var isMoving: Bool { link.map { !$0.isPaused } ?? false }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        for shape in [ghostLayer, inkLayer] { layer?.addSublayer(shape) }
+        setAccessibilityElement(false)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func show(level: Double, ink: NSColor, ghost: NSColor, seed: Double, weight: Double) {
+        self.level = min(1, max(0, level))
+        (self.seed, self.weight) = (seed, weight)
+        withoutImplicitAnimation {
+            inkLayer.fillColor = ink.cgColor
+            ghostLayer.fillColor = ghost.cgColor
+        }
+        updateMotion()
+    }
+
+    override func layout() {
+        super.layout()
+        draw()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        let scale = window?.backingScaleFactor ?? 2
+        for shape in [ghostLayer, inkLayer] { shape.contentsScale = scale }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        link?.invalidate()
+        link = nil
+        NotificationCenter.default.removeObserver(self)
+        guard let window else { return }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(updateMotion), name: NSWindow.didChangeOcclusionStateNotification, object: window
+        )
+        let link = displayLink(target: self, selector: #selector(step))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: 30, preferred: 30)
+        link.isPaused = true
+        link.add(to: .main, forMode: .common)
+        self.link = link
+        draw()
+        updateMotion()
+    }
+
+    @objc private func updateMotion() {
+        let isVisible = window?.occlusionState.contains(.visible) == true
+        link?.isPaused = !isVisible || (level < 0.03 && drawnLevel < 0.01)
+    }
+
+    @objc private func step(_ link: CADisplayLink) {
+        phase = link.timestamp.truncatingRemainder(dividingBy: 3_600) * 5.2
+        drawnLevel += ((level < 0.03 ? 0 : level) - drawnLevel) * 0.35
+        draw()
+        updateMotion()
+    }
+
+    private func draw() {
+        withoutImplicitAnimation {
+            for shape in [ghostLayer, inkLayer] { shape.frame = bounds }
+            ghostLayer.frame.origin.y += 0.9
+            ghostLayer.path = RascInkGeometry.ribbon(
+                in: bounds.size, level: drawnLevel * 0.62, phase: phase - 0.7, seed: seed + 0.5, weight: weight * 0.6
+            ).cgPath
+            inkLayer.path = RascInkGeometry.ribbon(in: bounds.size, level: drawnLevel, phase: phase, seed: seed, weight: weight).cgPath
+        }
+    }
+
+    private func withoutImplicitAnimation(_ change: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        change()
+        CATransaction.commit()
+    }
+}
+
+private struct InkRibbon: Shape {
+    let level: Double
+    let phase: Double
+    let seed: Double
+    let weight: Double
 
     func path(in rect: CGRect) -> Path {
         RascInkGeometry.ribbon(in: rect.size, level: level, phase: phase, seed: seed, weight: weight)

@@ -827,8 +827,8 @@ actor VoiceModel {
         else { performRelease() }
     }
 
+    /// A meeting in progress keeps its hold: the next utterance loads the model again, and it stays.
     private func performRelease() {
-        isHeldByMeeting = false
         if let manager = meetingManager {
             meetingManager = nil
             Task { await manager.cleanup() }

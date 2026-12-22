@@ -122,17 +122,17 @@ enum UIGallery {
                 )
             }
         }
-        func meeting(_ name: String, size: CGSize = MeetingWindowController.defaultSize, state: MeetingUIState, lines: [MeetingUITranscriptLine] = lines, others: Double = 0.7, denied: Bool = false, minutesLeft: Int? = nil) throws {
+        func meeting(_ name: String, size: CGSize = MeetingWindowController.defaultSize, state: MeetingUIState, lines: [MeetingUITranscriptLine] = lines, saying: [MeetingUITranscriptLine] = [], others: Double = 0.7, denied: Bool = false, minutesLeft: Int? = nil) throws {
             let stub = StubMeetingSessionController(
                 defaults: defaults, state: state, elapsedSeconds: 724, levels: .init(you: 0.2, others: others),
-                transcriptLines: lines, permissionStatus: .init(microphone: .granted, systemAudio: .needsPrompt),
+                transcriptLines: lines, liveLines: saying, permissionStatus: .init(microphone: .granted, systemAudio: .needsPrompt),
                 isSystemAudioDenied: denied, remainingWarningMinutes: minutesLeft
             )
             try draw(MeetingWindowModel(session: stub, repository: repository), name, size)
         }
         func draw(_ model: MeetingWindowModel, _ name: String, _ size: CGSize) throws {
             for scheme in [ColorScheme.light, .dark] {
-                try render(MeetingView(model: model), size: size, scheme: scheme, to: directory.appending(path: "meeting-\(name)-\(scheme == .dark ? "dark" : "light").png"))
+                try render(MeetingView(model: model), size: size, scheme: scheme, titled: true, to: directory.appending(path: "meeting-\(name)-\(scheme == .dark ? "dark" : "light").png"))
                 count += 1
             }
         }
@@ -141,6 +141,10 @@ enum UIGallery {
         try meeting("preparing", state: .preparing, lines: [], others: 0)
         try meeting("live-empty", state: .recording, lines: [], others: 0)
         try meeting("live", state: .recording)
+        try meeting("live-saying", state: .recording, saying: [
+            MeetingUITranscriptLine(speaker: .others, startMilliseconds: 41_000, endMilliseconds: 44_000, text: "Acho que dá para fechar"),
+            MeetingUITranscriptLine(speaker: .you, startMilliseconds: 43_000, endMilliseconds: 45_000, text: "Isso, eu mando"),
+        ])
         try meeting("live-long", state: .recording, lines: long)
         try meeting("live-small", size: MeetingWindowController.minimumSize, state: .recording, minutesLeft: 5)
         try meeting("live-wide", size: CGSize(width: 1_100, height: 640), state: .recording, lines: long)
@@ -298,19 +302,22 @@ enum UIGallery {
         }
     }
 
-    static func render<V: View>(_ view: V, size: CGSize, scheme: ColorScheme, to url: URL) throws {
+    static func render<V: View>(_ view: V, size: CGSize, scheme: ColorScheme, titled: Bool = false, to url: URL) throws {
         let palette = RascSurfacePalette.standard
         let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: size.width, height: size.height), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
-        let host = NSHostingView(rootView: ZStack(alignment: .topLeading) {
-            palette.canvas(for: scheme)
+        let page = ZStack(alignment: .topLeading) {
+            palette.canvas(for: scheme).ignoresSafeArea()
             view
         }
         .environment(\.colorScheme, scheme)
         .environment(\.rascPalette, palette)
         .rascDrawnFrozenTime(0.78)
-        .frame(width: size.width, height: size.height))
+        // A real title bar's scroll edge can't be captured offscreen, so its space is reserved the same way.
+        let host: NSView = titled
+            ? NSHostingView(rootView: page.safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 32) })
+            : NSHostingView(rootView: page.frame(width: size.width, height: size.height))
         host.frame = NSRect(origin: .zero, size: size)
         window.contentView = host
         host.layoutSubtreeIfNeeded()

@@ -231,6 +231,8 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var activeIntent: VoiceCaptureIntent = .scratchpad
     @Published private(set) var setup: Setup = .unchecked
+    /// A meeting needs the model until it ends.
+    var isMeetingActive: @MainActor () -> Bool = { false }
     @Published private(set) var shortcutIsActive = false
     @Published private(set) var dictateShortcutIsActive = false
     @Published private(set) var modifierShortcut: ModifierShortcut?
@@ -1002,7 +1004,7 @@ final class VoiceCapture: ObservableObject {
     }
 
     func removeInstalledModel() {
-        guard enabled, phase == .idle, setupTask == nil, speech.hasInstalledAssets() else { return }
+        guard !isMeetingActive(), enabled, phase == .idle, setupTask == nil, speech.hasInstalledAssets() else { return }
         let speech = self.speech
         setupTask = Task {
             await speech.release()

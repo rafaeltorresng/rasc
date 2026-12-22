@@ -51,18 +51,28 @@ struct MeetingTrackClock {
     private var origin: Double?
     /// Below this it is jitter; above the other limit the clock itself cannot be right.
     private static let smallestGap = 0.05, largestGap = 600.0
+    private static let smallestLead = 0.08
+    private static let pauseRMS: Float = 0.003
 
     mutating func start(with chunks: [MeetingAudioChunk]) {
         guard origin == nil else { return }
         origin = chunks.map { Double($0.startHostTimeNs) / 1e9 }.min()
     }
 
-    /// Silence, in samples, that belongs before `chunk`.
-    mutating func missingSamples(before chunk: MeetingAudioChunk) -> Int {
+    /// How many samples of silence belong before `chunk`, or, when negative, how many of its own to skip.
+    mutating func correction(for chunk: MeetingAudioChunk) -> Int {
         let start = Double(chunk.startHostTimeNs) / 1e9
         let duration = Double(chunk.samples.count) / chunk.sampleRate
         let due = expected[chunk.track] ?? origin ?? start
         let gap = start - due
+        // More sound than time has passed: a device was read at the wrong rate for a moment, or its clock
+        // runs fast. Only a pause gives the time back, never words.
+        if gap <= -Self.smallestLead, gap >= -Self.largestGap,
+           MeetingSegmenter.rms(of: chunk.samples[...]) < Self.pauseRMS {
+            let skipped = min(chunk.samples.count, Int(-gap * chunk.sampleRate))
+            expected[chunk.track] = due + duration - Double(skipped) / chunk.sampleRate
+            return -skipped
+        }
         guard gap >= Self.smallestGap else {
             expected[chunk.track] = due + duration
             return 0
@@ -93,7 +103,10 @@ final class MeetingSession: MeetingSessionControlling {
     private(set) var elapsedSeconds: Int = 0
     private(set) var levels: MeetingAudioLevels = .silent
     private(set) var transcriptLines: [MeetingUITranscriptLine] = []
+    /// Words of utterances that have not ended. They are shown, never saved.
+    private(set) var liveLines: [MeetingUITranscriptLine] = []
     @ObservationIgnored private var segmentIDs: [UUID: Int64] = [:]
+    @ObservationIgnored private var unsavedLineIDs: [UUID] = []
     private(set) var permissionStatus: MeetingPermissionStatus = .unknown
     private(set) var isSystemAudioDenied: Bool = false
     private(set) var remainingWarningMinutes: Int?
@@ -128,6 +141,8 @@ final class MeetingSession: MeetingSessionControlling {
     @ObservationIgnored var onSyncNotch: (@MainActor (MeetingSession) -> Void)?
     /// While Voice records, its speech must not become "You" lines.
     @ObservationIgnored var isVoiceRecording: @MainActor () -> Bool = { false }
+    /// Words are read ahead of the end of a sentence only while someone can see them.
+    @ObservationIgnored var isTranscriptVisible: @MainActor () -> Bool = { false }
     // MARK: - Active Session Internals
 
     @ObservationIgnored private var activeSessionToken: UUID?
@@ -141,6 +156,7 @@ final class MeetingSession: MeetingSessionControlling {
     /// Serializes drain cycles: the loop, `drainAndProcessNow` and Stop must not interleave at their
     /// suspension points, or audio reaches the transcriber out of order or after its flush.
     @ObservationIgnored private var drainChain: Task<Void, Never>?
+    @ObservationIgnored private var processingTask: Task<Void, Never>?
     @ObservationIgnored private var elapsedTask: Task<Void, Never>?
     @ObservationIgnored private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
     @ObservationIgnored private var pendingSleepStop = false
@@ -289,18 +305,26 @@ final class MeetingSession: MeetingSessionControlling {
     /// Triggers one drain + transcription pass immediately (useful for deterministic tests).
     func drainAndProcessNow() async {
         guard let capture = activeCapture, let transcriber = activeTranscriber else { return }
-        await serializedDrainCycle(capture: capture, transcriber: transcriber, processReady: true)
+        await serializedDrainCycle(capture: capture, transcriber: transcriber)
+        await waitForProcessing()
+        processInBackground()
+        await waitForProcessing()
+    }
+
+    private func drainAndProcess() async {
+        guard let capture = activeCapture, let transcriber = activeTranscriber else { return }
+        await serializedDrainCycle(capture: capture, transcriber: transcriber)
+        processInBackground()
     }
 
     private func serializedDrainCycle(
         capture: any MeetingAudioCapturing,
-        transcriber: MeetingTranscriber,
-        processReady: Bool
+        transcriber: MeetingTranscriber
     ) async {
         let previous = drainChain
         let next = Task { @MainActor [weak self] in
             await previous?.value
-            await self?.drainCycle(capture: capture, transcriber: transcriber, processReady: processReady)
+            await self?.drainCycle(capture: capture, transcriber: transcriber)
         }
         drainChain = next
         await next.value
@@ -314,7 +338,9 @@ final class MeetingSession: MeetingSessionControlling {
         elapsedSeconds = 0
         levels = .silent
         transcriptLines = []
+        liveLines = []
         segmentIDs = [:]
+        unsavedLineIDs = []
         isSystemAudioDenied = false
         remainingWarningMinutes = nil
         activeNoteID = nil
@@ -344,11 +370,13 @@ final class MeetingSession: MeetingSessionControlling {
         guard activeSessionToken == token,
               let line = transcriptLines.first(where: {
                   $0.speaker == speaker && $0.startMilliseconds == emission.startMs
-              }),
-              let segmentID = segmentIDs[line.id]
+              })
         else { return }
         do {
-            guard try await repository.reviseMeetingSegment(id: segmentID, noteID: noteID, text: text) else { return }
+            // A line still waiting to be saved is saved with its new words.
+            if let segmentID = segmentIDs[line.id] {
+                guard try await repository.reviseMeetingSegment(id: segmentID, noteID: noteID, text: text) else { return }
+            }
         } catch {
             Self.logger.error("meeting segment revision failed")
             noteSegmentPersistFailure(token)
@@ -362,6 +390,24 @@ final class MeetingSession: MeetingSessionControlling {
             startMilliseconds: line.startMilliseconds, endMilliseconds: line.endMilliseconds, text: text
         )
         syncNotchSurface()
+    }
+
+    /// A line the database refused stays on screen and is offered to it again.
+    private func saveUnsavedLines(noteID: UUID) async {
+        for id in unsavedLineIDs {
+            guard let line = transcriptLines.first(where: { $0.id == id }),
+                  let saved = try? await repository.appendMeetingSegment(
+                      noteID: noteID,
+                      track: line.speaker == .you ? .you : .others,
+                      startMs: Int64(max(0, line.startMilliseconds)),
+                      endMs: Int64(max(line.startMilliseconds, line.endMilliseconds)),
+                      text: line.text
+                  )
+            else { return }
+            segmentIDs[id] = saved.id
+            unsavedLineIDs.removeAll { $0 == id }
+        }
+        didFailToPersistSegment = false
     }
 
     private func performStart(token: UUID) async {
@@ -383,7 +429,8 @@ final class MeetingSession: MeetingSessionControlling {
                 return
             }
 
-            let segment: MeetingSegment
+            await self.saveUnsavedLines(noteID: noteID)
+            var segment: MeetingSegment?
             do {
                 segment = try await repo.appendMeetingSegment(
                     noteID: noteID,
@@ -399,7 +446,6 @@ final class MeetingSession: MeetingSessionControlling {
             } catch {
                 Self.logger.error("meeting segment persist failed")
                 await self.noteSegmentPersistFailure(token)
-                return
             }
 
             let line = MeetingUITranscriptLine(
@@ -412,7 +458,8 @@ final class MeetingSession: MeetingSessionControlling {
             await MainActor.run { [weak self] in
                 guard let self, self.activeSessionToken == token else { return }
                 self.transcriptLines.append(line)
-                self.segmentIDs[line.id] = segment.id
+                self.liveLines.removeAll { $0.speaker == line.speaker && $0.startMilliseconds <= line.startMilliseconds }
+                if let segment { self.segmentIDs[line.id] = segment.id } else { self.unsavedLineIDs.append(line.id) }
                 self.transcriptLines.sort {
                     if $0.startMilliseconds != $1.startMilliseconds {
                         return $0.startMilliseconds < $1.startMilliseconds
@@ -566,6 +613,7 @@ final class MeetingSession: MeetingSessionControlling {
         }
 
         state = .finishing
+        levels = .silent
         syncNotchSurface()
 
         // 1. Stop capture first so no new audio arrives (drainToOutputRing(finish: true) runs inside).
@@ -573,14 +621,19 @@ final class MeetingSession: MeetingSessionControlling {
 
         // 2. Push any trailing resampled audio into the transcriber before flushing.
         if let capture, let transcriber {
-            await serializedDrainCycle(capture: capture, transcriber: transcriber, processReady: false)
+            await serializedDrainCycle(capture: capture, transcriber: transcriber)
         }
+        await waitForProcessing()
 
         // 3. Flush trailing speech, persist every remaining segment, and release the ASR model.
         let nowMs = currentElapsedMs()
         if let transcriber {
             _ = await transcriber.stop(nowMs: nowMs)
         }
+
+        if activeSessionToken == token { liveLines = [] }
+
+        if let noteID, !unsavedLineIDs.isEmpty { await saveUnsavedLines(noteID: noteID) }
 
         // A note discarded mid-meeting, or one with nothing in it, has no post-call.
         if let noteID, await discardIfEmpty(noteID: noteID) {
@@ -711,7 +764,7 @@ final class MeetingSession: MeetingSessionControlling {
         drainTask?.cancel()
         drainTask = Task { @MainActor [weak self] in
             while let self, !Task.isCancelled, self.activeSessionToken == token, self.state == .recording {
-                await self.drainAndProcessNow()
+                await self.drainAndProcess()
                 do {
                     try await Task.sleep(for: self.drainInterval)
                 } catch {
@@ -739,8 +792,7 @@ final class MeetingSession: MeetingSessionControlling {
 
     private func drainCycle(
         capture: any MeetingAudioCapturing,
-        transcriber: MeetingTranscriber,
-        processReady: Bool
+        transcriber: MeetingTranscriber
     ) async {
         let chunks = capture.drainChunks()
         let metrics = capture.metricsSnapshot()
@@ -770,10 +822,11 @@ final class MeetingSession: MeetingSessionControlling {
                 || (chunk.track == .others && captureWarning == .systemAudioLost) {
                 captureWarning = nil
             }
-            let samples = speaker == .you && mutesYou
+            var samples = speaker == .you && mutesYou
                 ? [Float](repeating: 0, count: chunk.samples.count)
                 : chunk.samples
-            var missing = trackClock.missingSamples(before: chunk)
+            var missing = trackClock.correction(for: chunk)
+            if missing < 0 { samples.removeFirst(-missing) }
             while missing > 0 {
                 let block = min(missing, 16_000)
                 await transcriber.pushAudio([Float](repeating: 0, count: block), track: speaker, enqueuedAtMs: nowMs)
@@ -781,9 +834,41 @@ final class MeetingSession: MeetingSessionControlling {
             }
             await transcriber.pushAudio(samples, track: speaker, enqueuedAtMs: nowMs)
         }
-        if processReady {
-            _ = await transcriber.processReady(nowMs: nowMs)
+    }
+
+    /// Decoding can wait behind Dictate or a model being loaded; listening never waits for it, or the
+    /// sound of those seconds would be lost.
+    private func processInBackground() {
+        guard processingTask == nil, let transcriber = activeTranscriber else { return }
+        processingTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            _ = await transcriber.processReady(nowMs: self.currentElapsedMs())
+            if self.readsAhead { await transcriber.previewSpeech() }
+            self.show(await transcriber.speechInProgress)
+            self.processingTask = nil
         }
+    }
+
+    private var readsAhead: Bool {
+        let system = ProcessInfo.processInfo
+        return state == .recording && isTranscriptVisible() && !isVoiceRecording()
+            && !system.isLowPowerModeEnabled && system.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
+    }
+
+    private func show(_ speech: [MeetingTranscriptEmission]) {
+        let lines = speech.map { emission in
+            let speaker: MeetingUISpeaker = emission.track == .you ? .you : .others
+            return MeetingUITranscriptLine(
+                id: liveLines.first { $0.speaker == speaker && $0.startMilliseconds == emission.startMs }?.id ?? UUID(),
+                speaker: speaker,
+                startMilliseconds: emission.startMs, endMilliseconds: emission.endMs, text: emission.text
+            )
+        }
+        if lines != liveLines { liveLines = lines }
+    }
+
+    private func waitForProcessing() async {
+        while let processingTask { await processingTask.value }
     }
 
     private func advanceElapsedSecond() {
@@ -823,8 +908,9 @@ final class MeetingSession: MeetingSessionControlling {
             }
         case .systemRateChanged:
             systemRateChangeCount += 1
-        case .deviceChanged:
+        case let .deviceChanged(track):
             deviceChangeCount += 1
+            if track == .you, let activeTranscriber { Task { await activeTranscriber.microphoneChanged() } }
         case let .warning(code):
             warningEventCount += 1
             if code == "mic_restart_failed" {

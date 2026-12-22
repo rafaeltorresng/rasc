@@ -1079,6 +1079,34 @@ public actor NoteRepository {
         }
     }
 
+    /// Closes meetings the app never got to finish, because it crashed or the Mac lost power: they end with
+    /// their last words, and one without any is removed.
+    public func finishInterruptedMeetings(startedBefore date: Date) throws {
+        try database.write { database in
+            try database.execute(
+                sql: """
+                    UPDATE notes SET deleted_at = ?
+                    WHERE origin = ? AND content = '' AND has_images = 0 AND kept_at IS NULL AND deleted_at IS NULL
+                      AND id IN (SELECT note_id FROM meetings WHERE ended_at IS NULL AND started_at < ?)
+                      AND id NOT IN (SELECT note_id FROM meeting_segments)
+                    """,
+                arguments: [Date(), Note.Origin.meeting.rawValue, date]
+            )
+            let open = try MeetingRecord.fetchAll(
+                database, sql: "SELECT * FROM meetings WHERE ended_at IS NULL AND started_at < ?", arguments: [date]
+            )
+            for meeting in open {
+                let lastMs = try Int64.fetchOne(
+                    database, sql: "SELECT MAX(end_ms) FROM meeting_segments WHERE note_id = ?", arguments: [meeting.noteID]
+                ) ?? 0
+                try database.execute(
+                    sql: "UPDATE meetings SET ended_at = ? WHERE note_id = ?",
+                    arguments: [meeting.startedAt.addingTimeInterval(Double(lastMs) / 1_000), meeting.noteID]
+                )
+            }
+        }
+    }
+
     public func fetchMeetingDurations(noteIDs: [UUID]) throws -> [UUID: TimeInterval] {
         guard !noteIDs.isEmpty else { return [:] }
         return try database.read { database in

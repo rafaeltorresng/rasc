@@ -56,12 +56,7 @@ struct MeetingView: View {
 
     private var returnToLiveBar: some View {
         HStack(spacing: 10) {
-            RascInkLine(
-                level: max(model.session.levels.you, model.session.levels.others),
-                ink: palette.noteText(for: colorScheme),
-                ghost: palette.secondaryText(for: colorScheme),
-                weight: 1.5
-            )
+            MeetingVoiceLine(session: model.session, level: \.loudest, weight: 1.5)
             .frame(width: 34, height: 16)
             .accessibilityHidden(true)
             Text(MeetingCopy.returnToLive).font(.system(size: 12, weight: .medium))
@@ -73,10 +68,10 @@ struct MeetingView: View {
             Button("Show") { model.showSession() }.buttonStyle(MeetingButtonStyle(isOn: true))
         }
         .foregroundStyle(palette.noteText(for: colorScheme))
-        .padding(.leading, MeetingLayout.trafficLightClearance)
+        .padding(.leading, MeetingLayout.horizontal)
         .padding(.trailing, 14)
-        .frame(height: 40)
-        .background(palette.subtleFill(for: colorScheme))
+        .frame(height: 36)
+        .background { palette.subtleFill(for: colorScheme).ignoresSafeArea(.container, edges: .top) }
     }
 }
 
@@ -84,10 +79,8 @@ enum MeetingLayout {
     static let horizontal: CGFloat = 28
     static let readingWidth: CGFloat = 640
     static let speakerColumn: CGFloat = 58
-    /// The window has no visible title bar, so content starts below the traffic lights.
-    static let top: CGFloat = 44
-    static let trafficLightClearance: CGFloat = 84
-    static let titleBar: CGFloat = 32
+    /// The window keeps the page below its traffic lights; this is the air under them.
+    static let top: CGFloat = 12
 }
 
 // MARK: - Live
@@ -112,16 +105,24 @@ struct MeetingLiveTranscriptView: View {
                     .foregroundStyle(palette.metadataText(for: colorScheme))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                MeetingTurnList(turns: turns, followsLatest: true)
-                    .padding(.top, session.captureWarning == nil && !session.isSystemAudioDenied ? MeetingLayout.titleBar : 0)
+                // A page that touches the title bar would scroll its text under the traffic lights.
+                MeetingTurnList(turns: turns, followsLatest: true).padding(.top, 1)
             }
-            dock
+            MeetingDock(session: session)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(MeetingCopy.transcriptTitle)
     }
+}
 
-    private var dock: some View {
+/// Apart from the transcript, which would otherwise be laid out again with every change in loudness.
+private struct MeetingDock: View {
+    let session: any MeetingSessionControlling
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
         HStack(spacing: 18) {
             ViewThatFits(in: .horizontal) {
                 voices(lineWidth: 54)
@@ -173,27 +174,41 @@ struct MeetingLiveTranscriptView: View {
 
     private func voices(lineWidth: CGFloat) -> some View {
         HStack(spacing: 16) {
-            voice(MeetingCopy.speakerYou, level: session.levels.you, seed: 0, width: lineWidth)
-            voice(MeetingCopy.speakerOthers, level: session.levels.others, seed: 1.9, width: lineWidth)
+            voice(MeetingCopy.speakerYou, level: \.you, seed: 0, width: lineWidth)
+            voice(MeetingCopy.speakerOthers, level: \.others, seed: 1.9, width: lineWidth)
         }
     }
 
-    private func voice(_ label: String, level: Double, seed: Double, width: CGFloat) -> some View {
+    private func voice(_ label: String, level: KeyPath<MeetingAudioLevels, Double>, seed: Double, width: CGFloat) -> some View {
         HStack(spacing: 8) {
             Text(label)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(palette.secondaryText(for: colorScheme))
                 .fixedSize()
-            RascInkLine(
-                level: level,
-                ink: palette.noteText(for: colorScheme),
-                ghost: palette.secondaryText(for: colorScheme),
-                seed: seed,
-                weight: 1.7
-            )
-            .frame(width: width, height: 22)
+            MeetingVoiceLine(session: session, level: level, seed: seed, weight: 1.7).frame(width: width, height: 22)
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Reads the loudness, which changes ten times a second, so that nothing around it has to.
+private struct MeetingVoiceLine: View {
+    let session: any MeetingSessionControlling
+    let level: KeyPath<MeetingAudioLevels, Double>
+    var seed = 0.0
+    let weight: Double
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        RascInkLine(
+            level: session.levels[keyPath: level],
+            ink: palette.noteText(for: colorScheme),
+            ghost: palette.secondaryText(for: colorScheme),
+            seed: seed,
+            weight: weight
+        )
     }
 }
 
@@ -275,12 +290,15 @@ struct MeetingSavedTranscriptView: View {
             VStack(alignment: .leading, spacing: 5) {
                 Group {
                     if saved.olderNotes == nil {
-                        TextField(
-                            "",
-                            text: $model.titleDraft,
-                            prompt: Text(MeetingCopy.titlePlaceholder).foregroundStyle(palette.metadataText(for: colorScheme).opacity(0.7))
-                        )
+                        TextField("", text: $model.titleDraft)
                         .textFieldStyle(.plain)
+                        .background(alignment: .leading) {
+                            if model.titleDraft.isEmpty {
+                                Text(MeetingCopy.titlePlaceholder)
+                                    .foregroundStyle(palette.metadataText(for: colorScheme))
+                                    .accessibilityHidden(true)
+                            }
+                        }
                         .focused($titleIsFocused)
                         .onSubmit { titleIsFocused = false }
                         .onExitCommand {
@@ -312,7 +330,6 @@ struct MeetingSavedTranscriptView: View {
                 } else {
                     Button(didCopy ? MeetingCopy.transcriptCopied : MeetingCopy.transcriptCopy) { copy() }
                         .buttonStyle(MeetingButtonStyle(isProminent: true))
-                        .keyboardShortcut("c", modifiers: [.command, .shift])
                         .help("Copy the whole transcript (⌘⇧C)")
                         .accessibilityLabel("Copy transcript")
                     Button(MeetingCopy.transcriptExport) { Task { await model.export() } }
@@ -320,17 +337,26 @@ struct MeetingSavedTranscriptView: View {
                         .help("Save the transcript as a Markdown file")
                     Button("Find") { beginSearch() }
                         .buttonStyle(MeetingButtonStyle(isOn: true))
-                        .keyboardShortcut("f", modifiers: .command)
                         .help("Find in transcript (⌘F)")
                     Spacer(minLength: 0)
                 }
             }
             .frame(height: 32)
+            // The shortcuts outlive the buttons, which make room for the search field.
+            .background {
+                Group {
+                    Button("") { copy() }.keyboardShortcut("c", modifiers: [.command, .shift])
+                    Button("") { beginSearch() }.keyboardShortcut("f", modifiers: .command)
+                }
+                .buttonStyle(.plain)
+                .opacity(0)
+                .accessibilityHidden(true)
+            }
             .disabled(saved.segments.isEmpty)
         }
         .frame(maxWidth: MeetingLayout.readingWidth, alignment: .leading)
         .padding(.horizontal, MeetingLayout.horizontal)
-        .padding(.top, model.showsReturnToLive ? 20 : MeetingLayout.top)
+        .padding(.top, model.showsReturnToLive ? 18 : MeetingLayout.top)
         .padding(.bottom, 14)
         .frame(maxWidth: .infinity)
     }
@@ -343,7 +369,8 @@ struct MeetingSavedTranscriptView: View {
 
     private func beginSearch() {
         isSearching = true
-        searchIsFocused = true
+        // The field has to exist before it can take the keyboard.
+        DispatchQueue.main.async { searchIsFocused = true }
     }
 
     private func endSearch() {
@@ -368,11 +395,34 @@ struct MeetingSavedTranscriptView: View {
 
 /// Keeps a live transcript at its newest line until the reader scrolls away.
 struct MeetingTranscriptScrollTracker: Equatable, Sendable {
+    struct Position: Equatable, Sendable {
+        var offset: CGFloat
+        var contentHeight: CGFloat
+        var viewHeight: CGFloat
+
+        var distanceFromBottom: CGFloat { max(0, contentHeight - offset - viewHeight) }
+    }
+
     var isFollowingBottom = true
     var bottomThreshold: CGFloat = 24
 
-    mutating func didScroll(distanceFromBottom: CGFloat) {
-        isFollowingBottom = distanceFromBottom <= bottomThreshold
+    /// Text that grows, a warning that appears and a window that is resized all move the bottom away;
+    /// only the reader moves the page while its size stays the same. Returns whether to go back to the bottom.
+    mutating func moved(from old: Position, to new: Position) -> Bool {
+        // Text only ever pushes the page down, so going up while text arrives is the reader too.
+        if new.offset < old.offset - 1, new.contentHeight >= old.contentHeight, new.viewHeight == old.viewHeight {
+            isFollowingBottom = new.distanceFromBottom <= bottomThreshold
+            return false
+        }
+        guard abs(old.contentHeight - new.contentHeight) < 0.5, abs(old.viewHeight - new.viewHeight) < 0.5 else {
+            return isFollowingBottom && new.distanceFromBottom > 1
+        }
+        if new.distanceFromBottom <= bottomThreshold {
+            isFollowingBottom = true
+        } else if new.offset < old.offset {
+            isFollowingBottom = false
+        }
+        return false
     }
 
     mutating func jumpToLatest() { isFollowingBottom = true }
@@ -411,26 +461,25 @@ struct MeetingTurnList: View {
                         .background(palette.subtleFill(for: colorScheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     ForEach(turns) { MeetingTurnRow(turn: $0, query: query) }
-                    Color.clear.frame(height: 1).id(Self.bottomID)
+                    // The air under the last line is part of the bottom, so following it shows all of it.
+                    Color.clear.frame(height: 17).id(Self.bottomID)
                 }
                 .foregroundStyle(palette.noteText(for: colorScheme))
                 .frame(maxWidth: MeetingLayout.readingWidth, alignment: .leading)
                 .padding(.horizontal, MeetingLayout.horizontal)
                 .padding(.top, followsLatest ? 14 : 22)
-                .padding(.bottom, 16)
                 .frame(maxWidth: .infinity)
             }
             .defaultScrollAnchor(followsLatest ? .bottom : .top, for: .initialOffset)
-            .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                let bottom = geometry.contentSize.height + geometry.contentInsets.bottom
-                return max(0, bottom - geometry.contentOffset.y - geometry.containerSize.height)
-            } action: { old, distance in
-                // Growing text also moves the bottom away; only a real scroll stops following.
-                guard distance < old || distance - old < 400 else { return }
-                tracker.didScroll(distanceFromBottom: distance)
-            }
-            .onChange(of: turns.last?.text) {
-                if followsLatest, tracker.isFollowingBottom { scrollToLatest(proxy) }
+            .onScrollGeometryChange(for: MeetingTranscriptScrollTracker.Position.self) { geometry in
+                MeetingTranscriptScrollTracker.Position(
+                    offset: geometry.contentOffset.y,
+                    contentHeight: geometry.contentSize.height + geometry.contentInsets.bottom,
+                    // The container leaves out what lies under the title bar.
+                    viewHeight: geometry.containerSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom
+                )
+            } action: { old, new in
+                if tracker.moved(from: old, to: new), followsLatest { scrollToLatest(proxy) }
             }
             .overlay(alignment: .bottom) {
                 if followsLatest, !tracker.isFollowingBottom {
@@ -463,6 +512,19 @@ private struct MeetingTurnRow: View {
 
     private var time: String { MeetingHeaderFormatting.transcriptTimestamp(milliseconds: Int(turn.startMs)) }
 
+    /// Words still being said can change, so they are lighter until the sentence ends.
+    private var words: Text {
+        let said = Text(RascSearchMatch.highlighted(
+            turn.text,
+            query: query,
+            mark: palette.searchMark(for: colorScheme, increasedContrast: contrast == .increased),
+            tokenStartOnly: true
+        ))
+        guard !turn.saying.isEmpty else { return said }
+        let saying = Text(turn.saying).foregroundStyle(palette.secondaryText(for: colorScheme))
+        return turn.text.isEmpty ? saying : Text("\(said) \(saying)")
+    }
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
@@ -475,12 +537,7 @@ private struct MeetingTurnRow: View {
                     .foregroundStyle(palette.metadataText(for: colorScheme))
             }
             .frame(width: MeetingLayout.speakerColumn, alignment: .leading)
-            Text(RascSearchMatch.highlighted(
-                turn.text,
-                query: query,
-                mark: palette.searchMark(for: colorScheme, increasedContrast: contrast == .increased),
-                tokenStartOnly: true
-            ))
+            words
             .font(.system(size: 14.5))
             .lineSpacing(4.5)
             .textSelection(.enabled)
@@ -488,7 +545,7 @@ private struct MeetingTurnRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(turn.track.displayName), \(time). \(turn.text)")
+        .accessibilityLabel("\(turn.track.displayName), \(time). \(turn.text) \(turn.saying)")
     }
 }
 

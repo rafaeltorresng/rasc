@@ -253,6 +253,7 @@ struct MeetingAudioLevels: Equatable, Sendable {
 
     let you: Double
     let others: Double
+    var loudest: Double { max(you, others) }
 
     init(you: Double, others: Double) {
         self.you = NotchSurfaceDisplayState.quantizeLevel(you)
@@ -334,6 +335,7 @@ protocol MeetingSessionControlling: AnyObject {
     var elapsedSeconds: Int { get }
     var levels: MeetingAudioLevels { get }
     var transcriptLines: [MeetingUITranscriptLine] { get }
+    var liveLines: [MeetingUITranscriptLine] { get }
     var permissionStatus: MeetingPermissionStatus { get }
     var isSystemAudioDenied: Bool { get }
     var remainingWarningMinutes: Int? { get }
@@ -369,6 +371,7 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     private(set) var elapsedSeconds: Int
     private(set) var levels: MeetingAudioLevels
     private(set) var transcriptLines: [MeetingUITranscriptLine]
+    let liveLines: [MeetingUITranscriptLine]
     private(set) var permissionStatus: MeetingPermissionStatus
     private(set) var isSystemAudioDenied: Bool
     private(set) var remainingWarningMinutes: Int?
@@ -387,6 +390,7 @@ final class StubMeetingSessionController: MeetingSessionControlling {
         elapsedSeconds: Int = 0,
         levels: MeetingAudioLevels = .silent,
         transcriptLines: [MeetingUITranscriptLine] = [],
+        liveLines: [MeetingUITranscriptLine] = [],
         permissionStatus: MeetingPermissionStatus = .unknown,
         isSystemAudioDenied: Bool = false,
         remainingWarningMinutes: Int? = nil,
@@ -398,6 +402,7 @@ final class StubMeetingSessionController: MeetingSessionControlling {
         self.elapsedSeconds = max(0, elapsedSeconds)
         self.levels = levels
         self.transcriptLines = transcriptLines
+        self.liveLines = liveLines
         self.permissionStatus = permissionStatus
         self.isSystemAudioDenied = isSystemAudioDenied || permissionStatus.isSystemAudioDenied
         self.remainingWarningMinutes = remainingWarningMinutes

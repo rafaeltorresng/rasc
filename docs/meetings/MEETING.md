@@ -50,14 +50,52 @@ A word that lasts a quarter of a second ("sim") is kept; the click of a key is n
 Dictate hears a whole recording at once. A meeting is cut into utterances, and a few words heard alone are misread, sometimes as another language. So:
 
 - An utterance under 6 s is decoded in one model window (15 s) with the ones before it on the same track, and words are given to utterances by their time. The model always runs a full window, so this costs nothing extra.
-- That second hearing also corrects the lines before it, on screen and in the database, unless it would lose words.
+- That gives every line several readings, each next to different words. The one the others agree with most is kept, on screen and in the database, unless it would lose words: a mistake rarely repeats, the right word does.
 - The microphone is the one chosen in Settings → Voice. Echo cancellation, which reshapes the voice, only runs when sound comes out of speakers; with headphones the microphone is heard as Dictate hears it.
-- When you talk over a loud echo, your words are kept once your usual level is known.
+- When you talk over a loud echo, your words are kept once your usual level is known. When you answer right after the others, in the same breath as their echo, only the echo is cut. Answering with their own words ("Tudo bem?", "Tudo bem") is not an echo when the voice is plainly yours.
 - Both tracks share one timeline (`MeetingTrackClock`), so a source that starts late or is switched does not put lines out of order.
 
-Word error on ten simulated conversations (FLEURS clips cut into phrases with pauses, 3,156 words, four of them from clips not used for tuning):
+While the transcript is on screen, a sentence still being said is read again after every 1.5 s of new speech and shown in a lighter ink. Those words are never saved: the line comes from the whole utterance. With the window closed, covered or on another Space, in Low Power Mode or on a hot Mac, nothing is read ahead.
 
-| | Dictate | Meeting before | Meeting now |
+### What the engine has to meet
+
+Measured on 22 December 2026 on an M3 Pro with recorded speech played as the others' side of a call. Energy is what macOS attributes to the app; the Neural Engine is counted for the whole Mac.
+
+| | Target | Measured |
+|---|---|---|
+| Word error | No worse than Dictate | 7.0% / 6.9%, Dictate 7.0% (recordings not used for tuning) |
+| First words of a sentence, transcript visible | Under 2 s | 1.7 s (12–13 s before, in speech without a pause) |
+| New words after that | Every 3 s | 2.5 s at most |
+| App energy, no transcript on screen | Under 50 mW | 23 mW, 31 mW with the notch |
+| App energy, transcript on screen | Under 100 mW | 58 mW (271 mW before, without the live words) |
+| Neural Engine, transcript on screen | Under 250 mW | 94–130 mW |
+| App memory | Under 100 MB | 74–89 MB |
+| One hour of speech | Memory does not grow | Flat |
+
+Not measured: both sides talking at once through a real microphone, battery over a real hour, and Macs older than the M3.
+
+`Rasc --meeting-audio-check <dir> --play <file> --others-only --window` (Debug) repeats the live part; `--notch` shows the notch instead.
+
+Nothing said may be lost on the way:
+
+- Listening never waits for decoding, so a slow model load or a long Dictate does not drop sound.
+- A decode that fails is tried again; a line the database refuses stays on screen and is saved with the next one.
+- A microphone or output that does not reopen after a switch is tried again, quickly and then every 8 s. A microphone that stops delivering is reopened after 3 s. The usual voice level is learned again after a switch.
+- A device read at the wrong rate is noticed after about 2 s, and the time it added is given back in a pause, never by cutting words.
+- After a crash, a meeting ends with its last saved words, and an empty one is discarded.
+
+Word error on sixteen simulated conversations (FLEURS clips cut into phrases with pauses, 5,080 words). Six of them imitate a call: every clip is another person, up to 22 dB apart, through Opus at 24 kbit/s with room noise. Others and You are the two tracks, which treat quiet sounds differently:
+
+| | Dictate | Before (Others / You) | Now (Others / You) |
+|---|---|---|---|
+| All sixteen | 6.7% | 7.2% / 7.2% | 6.5% / 6.7% |
+| Seven not used to choose the method | 7.0% | 7.4% / 7.1% | 7.0% / 6.9% |
+
+Levelling the volume of each voice and adding silence between utterances were tried and did not help.
+
+The first version of this, on ten of those conversations (3,156 words, four of them from clips not used for tuning):
+
+| | Dictate | Each phrase alone | Phrases in context |
 |---|---|---|---|
 | All ten | 6.0% | 9.2% | 6.5% |
 | Short phrases, Portuguese | 5.6% | 11.6% | 7.9% |

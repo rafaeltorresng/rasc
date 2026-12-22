@@ -18,7 +18,7 @@ private final class HomeActionCallbacks {
 
 @MainActor
 final class HomeWindowController: NSObject, NSWindowDelegate {
-    private var window: NSWindow?
+    private(set) var window: NSWindow?
     private var session: HomeSession?
     private var paletteObservation: AnyCancellable?
     private let windowFrameStore: WindowFrameStore
@@ -121,7 +121,12 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
                     onExportSelected: { callbacks?.onExportSelected($0) }
                 )
             }
-            window.contentViewController = NSHostingController(rootView: contentView)
+            let frame = window.frame
+            let content = NSHostingController(rootView: contentView)
+            // Otherwise the content decides how small the window can get.
+            content.sizingOptions = []
+            window.contentViewController = content
+            window.setFrame(frame, display: false)
         }
 
         positionWindowIfNeeded(window)

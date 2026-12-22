@@ -126,6 +126,27 @@ struct MeetingPersistenceTests {
     }
 
     @Test
+    func anInterruptedMeetingEndsWithItsLastWordsAndAnEmptyOneIsDiscarded() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let repository = try NoteRepository(databaseURL: fixture.databaseURL)
+        defer { try? repository.closeForTesting() }
+
+        let launch = Date(timeIntervalSince1970: 1_760_000_000)
+        let (spoken, _) = try await repository.createMeetingNote(startedAt: launch.addingTimeInterval(-900))
+        try await repository.appendMeetingSegment(noteID: spoken.id, track: .others, startMs: 1_000, endMs: 61_000, text: "Oi")
+        let (empty, _) = try await repository.createMeetingNote(startedAt: launch.addingTimeInterval(-600))
+        let (named, _) = try await repository.createMeetingNote(startedAt: launch.addingTimeInterval(-300), initialText: "Plan")
+        let (current, _) = try await repository.createMeetingNote(startedAt: launch.addingTimeInterval(1))
+        try await repository.finishInterruptedMeetings(startedBefore: launch)
+
+        #expect(try await repository.fetchMeeting(noteID: spoken.id)?.duration == 61)
+        #expect(try await repository.fetch(id: empty.id) == nil)
+        #expect(try await repository.fetch(id: named.id) != nil)
+        #expect(try await repository.fetchMeeting(noteID: current.id)?.endedAt == nil)
+    }
+
+    @Test
     func createAppendOrderFinalizeAndTrackConstraint() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }

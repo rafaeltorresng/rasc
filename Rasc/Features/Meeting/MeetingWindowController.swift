@@ -21,6 +21,12 @@ final class MeetingWindowController: NSObject, NSWindowDelegate {
         super.init()
     }
 
+    /// Whether someone can see the running meeting's words: not closed, minimized, covered or on another Space.
+    var showsLiveTranscript: Bool {
+        guard let window, window.isVisible, model.page == .session else { return false }
+        return window.occlusionState.contains(.visible)
+    }
+
     /// Starts a meeting, or brings the running one forward.
     func startOrShowSession() {
         if model.session.state.isActive {
@@ -60,8 +66,13 @@ final class MeetingWindowController: NSObject, NSWindowDelegate {
         if window.contentViewController == nil {
             let size = window.frame.size
             let model = model
-            window.contentViewController = NSHostingController(rootView: RascAppearanceView { MeetingView(model: model) })
+            let content = NSHostingController(rootView: RascAppearanceView { MeetingView(model: model) })
+            // Otherwise the content decides how small the window can get.
+            content.sizingOptions = []
+            window.contentViewController = content
             window.setContentSize(size)
+            // Opening a transcript is for reading: a stray key must not rename it.
+            DispatchQueue.main.async { [weak window] in window?.makeFirstResponder(nil) }
         }
         if !window.isVisible {
             let screen = WindowFramePlacement.targetPresentationScreen(

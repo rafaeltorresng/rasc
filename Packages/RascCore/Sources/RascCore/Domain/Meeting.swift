@@ -117,16 +117,26 @@ public struct MeetingRowInfo: Equatable, Sendable {
 
 /// One person speaking without interruption: consecutive segments read as a single paragraph.
 public struct MeetingTurn: Equatable, Identifiable, Sendable {
-    public let id: Int
+    /// Who started speaking and when, so a line that arrives late does not rename the turns after it.
+    public struct ID: Hashable, Sendable {
+        let track: MeetingTrack
+        let startMs: Int64
+        /// Tells apart two turns of one track that start at the same moment.
+        let repeated: Int
+    }
+
+    public let id: ID
     public let track: MeetingTrack
     public let startMs: Int64
     public var endMs: Int64
     public var text: String
+    /// Words of a sentence that has not ended. Only on screen while the meeting runs.
+    public var saying = ""
 }
 
 public enum MeetingTranscriptFormatter {
     /// A long monologue still starts a new paragraph now and then, so its times stay useful.
-    static let longestTurnMs: Int64 = 60_000
+    public static let longestTurnMs: Int64 = 60_000
 
     public static func turns(for segments: [MeetingSegment]) -> [MeetingTurn] {
         var turns: [MeetingTurn] = []
@@ -138,7 +148,9 @@ public enum MeetingTranscriptFormatter {
                 last.endMs = max(last.endMs, segment.endMs)
                 turns[turns.count - 1] = last
             } else {
-                turns.append(MeetingTurn(id: turns.count, track: segment.track, startMs: segment.startMs, endMs: segment.endMs, text: text))
+                let repeated = turns.reversed().prefix { $0.startMs == segment.startMs }.count { $0.track == segment.track }
+                let id = MeetingTurn.ID(track: segment.track, startMs: segment.startMs, repeated: repeated)
+                turns.append(MeetingTurn(id: id, track: segment.track, startMs: segment.startMs, endMs: segment.endMs, text: text))
             }
         }
         return turns

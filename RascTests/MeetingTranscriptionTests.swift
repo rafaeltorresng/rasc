@@ -306,6 +306,151 @@ struct MeetingTranscriptionTests {
         #expect(guardState.metrics.droppedByText == 1)
     }
 
+    /// The others' last words reach the microphone and, before 0.7 s of quiet, this person answers.
+    private static func echoThenReply(others: [Float]) -> MeetingSpeechSegment {
+        let echo = delayedAttenuatedEcho(from: others, delayMs: 80, gain: 0.4, noiseAmplitude: 0.002, seed: 8)
+        let reply = noiseWave(durationMs: 1_000, amplitude: 0.3, seed: 9)
+        let samples = echo + silence(durationMs: 500) + reply
+        return MeetingSpeechSegment(track: .you, startMs: 10_000, endMs: 10_000 + samples.count / 16, samples: samples)
+    }
+
+    @Test(arguments: [true, false])
+    func anAnswerRightAfterAnEchoIsKeptWithoutTheEcho(knowsUsualLevel: Bool) throws {
+        var guardState = MeetingEchoGuard()
+        if knowsUsualLevel {
+            _ = guardState.evaluateAcoustic(segment: MeetingSpeechSegment(
+                track: .you, startMs: 0, endMs: 2_000, samples: Self.noiseWave(durationMs: 2_000, amplitude: 0.3, seed: 3)
+            ))
+        }
+        let others = Self.speechLikeWave(durationMs: 3_000, amplitude: 0.4, seed: 7, baseFrequency: 240)
+        guardState.recordOthersAudio(others + Self.silence(durationMs: 3_000), startMs: 10_000)
+        let segment = Self.echoThenReply(others: others)
+        let result = guardState.evaluateAcoustic(segment: segment)
+        #expect(!result.shouldDrop)
+        let own = try #require(result.ownSamples)
+        #expect((3_200...3_600).contains(own.lowerBound / 16))
+        #expect(own.upperBound == segment.samples.count)
+
+        // The echo alone still goes.
+        let echo = MeetingSpeechSegment(track: .you, startMs: 10_000, endMs: 13_080, samples: Array(segment.samples[..<(3_080 * 16)]))
+        #expect(guardState.evaluateAcoustic(segment: echo).shouldDrop)
+    }
+
+    @Test
+    func anAnswerCanStartBeforeTheOthersOrOutlastThem() {
+        // Nothing of the others is known before their first sound nor after their last.
+        let others = Self.speechLikeWave(durationMs: 2_000, amplitude: 0.4, seed: 7, baseFrequency: 240)
+        for offset in [0, 1_500] {
+            var guardState = MeetingEchoGuard()
+            guardState.recordOthersAudio(others, startMs: offset)
+            let echo = Self.delayedAttenuatedEcho(from: others, delayMs: 80, gain: 0.4, noiseAmplitude: 0.002, seed: 8)
+            let samples = Self.silence(durationMs: offset) + echo + Self.silence(durationMs: 2_500)
+            let segment = MeetingSpeechSegment(track: .you, startMs: 0, endMs: samples.count / 16, samples: samples)
+            #expect(guardState.evaluateAcoustic(segment: segment).ownSamples == nil)
+        }
+    }
+
+    @Test
+    func answeringWithTheSameWordsIsNotAnEcho() {
+        var guardState = MeetingEchoGuard()
+        let voice = Self.noiseWave(durationMs: 1_200, amplitude: 0.3, seed: 21)
+        _ = guardState.evaluateAcoustic(segment: MeetingSpeechSegment(track: .you, startMs: 0, endMs: 1_200, samples: voice))
+        guardState.recordOthersAudio(
+            Self.speechLikeWave(durationMs: 900, amplitude: 0.4, seed: 22, baseFrequency: 260) + Self.silence(durationMs: 3_000),
+            startMs: 5_000
+        )
+        guardState.recordOthersTranscript(text: "Tudo bem?", startMs: 5_000, endMs: 6_600)
+        let answer = MeetingSpeechSegment(track: .you, startMs: 6_100, endMs: 7_300, samples: voice)
+        #expect(!guardState.evaluateAndRecord(segment: answer, text: "Tudo bem.").shouldDrop)
+    }
+
+    @Test
+    func anotherMicrophoneStartsWithoutAUsualLevel() {
+        var guardState = MeetingEchoGuard()
+        _ = guardState.evaluateAcoustic(segment: MeetingSpeechSegment(
+            track: .you, startMs: 0, endMs: 2_000, samples: Self.noiseWave(durationMs: 2_000, amplitude: 0.35, seed: 31)
+        ))
+        guardState.recordOthersAudio(Self.speechLikeWave(durationMs: 2_000, amplitude: 0.5, seed: 32, baseFrequency: 250), startMs: 5_000)
+        let quiet = MeetingSpeechSegment(track: .you, startMs: 5_000, endMs: 7_000, samples: Self.noiseWave(durationMs: 2_000, amplitude: 0.05, seed: 33))
+        #expect(guardState.evaluateAcoustic(segment: quiet).shouldDrop)
+        guardState.forgetUsualLevel()
+        #expect(!guardState.evaluateAcoustic(segment: quiet).shouldDrop)
+    }
+
+    // MARK: - Readings
+
+    @Test
+    func theReadingTheOthersAgreeWithWins() {
+        // One misheard, however late, loses to two that agree; punctuation and case do not count.
+        #expect(MeetingTranscriber.consensus(of: ["Fechamos na quinta.", "fechamos na quinta", "Fechamos a pinta."]) == "fechamos na quinta")
+        #expect(MeetingTranscriber.consensus(of: ["Fechamos a pinta.", "Fechamos na quinta."]) == "Fechamos na quinta.")
+        #expect(MeetingTranscriber.consensus(of: ["Sim."]) == "Sim.")
+        #expect(MeetingTranscriber.consensus(of: []) == nil)
+    }
+
+    @Test
+    func wordsAreReadBeforeTheSentenceEndsAndThenBecomeTheLine() async throws {
+        let decoder = FakeDecoder { _, samples, _ in samples.count < 16_000 * 4 ? "Fechamos na." : "Fechamos na quinta." }
+        let transcriber = MeetingTranscriber(decoder: decoder, dictionaryLookupProvider: Self.fixedDictionary([]))
+        try await transcriber.start()
+        let speech = Self.speechLikeWave(durationMs: 4_096, amplitude: 0.3, seed: 1)
+        await transcriber.pushAudio(Array(speech.prefix(16_000 * 3)), track: .others, enqueuedAtMs: 3_000)
+        #expect(await transcriber.processReady(nowMs: 3_000).isEmpty)
+        #expect(await transcriber.speechInProgress.isEmpty)
+
+        await transcriber.previewSpeech()
+        #expect(await transcriber.speechInProgress.map(\.text) == ["Fechamos na"])
+        // Nothing new was said, so nothing is read again.
+        await transcriber.previewSpeech()
+        #expect(await decoder.snapshot().calls.count == 1)
+
+        await transcriber.pushAudio(Array(speech.dropFirst(16_000 * 3)) + Self.silence(durationMs: 1_500), track: .others, enqueuedAtMs: 5_600)
+        // Until the line is ready the words stay, so they never blink.
+        #expect(await transcriber.speechInProgress.map(\.text) == ["Fechamos na"])
+        let lines = await transcriber.processReady(nowMs: 5_600)
+        #expect(lines.map(\.text) == ["Fechamos na quinta."])
+        #expect(await transcriber.speechInProgress.isEmpty)
+        #expect(await transcriber.metrics.totalSegments == 1)
+    }
+
+    @Test
+    func theOthersOnTheSpeakersAreNotShownAsYou() async throws {
+        let decoder = FakeDecoder { track, _, _ in track == .you ? "garbled" : "Bom dia" }
+        let transcriber = MeetingTranscriber(decoder: decoder, dictionaryLookupProvider: Self.fixedDictionary([]))
+        try await transcriber.start()
+        let others = Self.speechLikeWave(durationMs: 3_072, amplitude: 0.45, seed: 42, baseFrequency: 175)
+        await transcriber.pushAudio(others, track: .others, enqueuedAtMs: 3_000)
+        await transcriber.pushAudio(
+            Self.delayedAttenuatedEcho(from: others, delayMs: 60, gain: 0.25, noiseAmplitude: 0.004, seed: 9), track: .you, enqueuedAtMs: 3_000
+        )
+        await transcriber.previewSpeech()
+        #expect(await transcriber.speechInProgress.map(\.track) == [.others])
+    }
+
+    private actor FailingOnceDecoder: MeetingTranscriptDecoding {
+        private var failures = 1
+        func acquire() async throws {}
+        func release() async {}
+        func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String {
+            if failures > 0 {
+                failures -= 1
+                throw CocoaError(.fileReadUnknown)
+            }
+            return "Still here."
+        }
+    }
+
+    @Test
+    func aDecodeThatFailsOnceLosesNothing() async throws {
+        let transcriber = MeetingTranscriber(decoder: FailingOnceDecoder(), dictionaryLookupProvider: Self.fixedDictionary([]))
+        try await transcriber.start()
+        await transcriber.enqueue(MeetingSpeechSegment(
+            track: .others, startMs: 0, endMs: 2_000, samples: Self.speechLikeWave(durationMs: 2_000, amplitude: 0.3, seed: 1)
+        ))
+        #expect(await transcriber.processReady(nowMs: 2_000).map(\.text) == ["Still here."])
+        #expect(await transcriber.metrics.failedSegments == 0)
+    }
+
     // MARK: - Segmenter
 
     @Test

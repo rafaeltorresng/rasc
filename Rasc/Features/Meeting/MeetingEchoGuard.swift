@@ -41,6 +41,8 @@ struct MeetingEchoGuard: Sendable {
         /// The same, for what is left of a segment that does correlate with `Others`. Higher, because a
         /// room's reverberation is echo the correlation cannot explain.
         let talkOverRMSFactor: Float = 0.7
+        /// Below this two voices have nothing in common; an echo is well above it.
+        let unrelatedCorrelation: Float = 0.25
         /// Minimum RMS considered active speech (matches `MeetingEnergyActivityEstimator.absoluteFloorRMS`).
         let speechFloorRMS: Float
         /// Minimum overlap duration required before running correlation or treating `Others` as active.
@@ -328,10 +330,11 @@ struct MeetingEchoGuard: Sendable {
         let refStartReq = max(0, youStartSample - Int64(config.maxLagSamples))
         let youRMS = segment.rms
 
+        let isUsualLevel = userCleanRMS.map { youRMS >= $0 * config.bargeInRMSFactor } ?? false
         guard let ref = referenceRing.readSlice(from: refStartReq, to: youEndSample) else {
             // No overlapping `Others` audio -> treat as clean `You` speech.
             recordCleanYouRMSIfSpeech(youRMS)
-            return .keep
+            return isUsualLevel ? .ownVoice : .keep
         }
 
         let (othersActiveRMS, activeSamples) = Self.activeRMS(
@@ -344,7 +347,7 @@ struct MeetingEchoGuard: Sendable {
 
         guard othersIsActive else {
             recordCleanYouRMSIfSpeech(youRMS)
-            return .keep
+            return isUsualLevel ? .ownVoice : .keep
         }
 
         let energyRatio = youRMS / max(othersActiveRMS, 1e-6)
@@ -363,7 +366,18 @@ struct MeetingEchoGuard: Sendable {
         let ownRMS = youRMS * max(0, 1 - pow(peakCorrelation ?? 0, 2)).squareRoot()
         let talksOver = userCleanRMS.map { ownRMS >= $0 * config.talkOverRMSFactor } ?? false
 
+        // Someone who answers right after the others finish shares one segment with the echo of their last words.
+        func reply() -> MeetingEchoEvaluation? {
+            ownSpan(in: segment, startSample: youStartSample, reference: ref.samples, referenceStart: ref.startSample).map {
+                MeetingEchoEvaluation(
+                    shouldDrop: false, reason: nil, correlation: peakCorrelation, energyRatio: energyRatio,
+                    textSimilarity: nil, ownSamples: $0
+                )
+            }
+        }
+
         if let peakCorrelation, peakCorrelation >= config.correlationThreshold, !talksOver {
+            if let reply = reply() { return reply }
             return MeetingEchoEvaluation(
                 shouldDrop: true,
                 reason: .acousticCorrelation,
@@ -381,10 +395,12 @@ struct MeetingEchoGuard: Sendable {
                     reason: nil,
                     correlation: peakCorrelation,
                     energyRatio: energyRatio,
-                    textSimilarity: nil
+                    textSimilarity: nil,
+                    isOwnVoice: (peakCorrelation ?? 0) < config.unrelatedCorrelation
                 )
             }
             if youRMS < cleanRMS * config.weakUserRMSFactor && energyRatio < config.energyRatioThreshold {
+                if let reply = reply() { return reply }
                 return MeetingEchoEvaluation(
                     shouldDrop: true,
                     reason: .energyRatio,
@@ -402,6 +418,37 @@ struct MeetingEchoGuard: Sendable {
             energyRatio: energyRatio,
             textSimilarity: nil
         )
+    }
+
+    /// Where this person speaks while the others are quiet and their echo has died away: at least 0.3 s of
+    /// it, as loud as this person usually is or, before that is known, louder than the echo.
+    private func ownSpan(
+        in segment: MeetingSpeechSegment, startSample: Int64, reference: [Float], referenceStart: Int64
+    ) -> Range<Int>? {
+        let block = config.sampleRate / 10
+        func level(_ samples: [Float], _ start: Int) -> Float {
+            let from = max(0, start), to = min(samples.count, start + block)
+            return from < to ? MeetingSegmenter.rms(of: samples[from..<to]) : 0
+        }
+        // An echo arrives late and rings on, so the reference has to have been quiet for a while.
+        let lead = config.maxLagSamples / block + 2
+        let starts = Array(stride(from: 0, to: segment.samples.count - block + 1, by: block))
+        let levels = starts.map { level(segment.samples, $0) }
+        let isAlone = starts.map { start in
+            let at = Int(startSample - referenceStart) + start
+            return (0...lead).allSatisfy { level(reference, at - $0 * block) < config.speechFloorRMS * 0.5 }
+        }
+        let echo = zip(levels, isAlone).filter { !$1 && $0 > 0 }.map(\.0).sorted()
+        let echoLevel = echo.isEmpty ? 0 : echo[echo.count * 3 / 4]
+        let enough = max(config.speechFloorRMS, userCleanRMS.map { $0 * config.bargeInRMSFactor } ?? echoLevel)
+        let own = starts.indices.filter { isAlone[$0] && levels[$0] >= enough }
+        guard own.count >= 3, let first = own.first, let last = own.last else { return nil }
+        return max(0, starts[first] - block)..<min(segment.samples.count, starts[last] + 4 * block)
+    }
+
+    /// The usual level belongs to one microphone.
+    mutating func forgetUsualLevel() {
+        cleanYouRMSHistory.removeAll()
     }
 
     /// Evaluates Layer 1 acoustic rules and increments drop metrics when dropped.
@@ -468,7 +515,7 @@ struct MeetingEchoGuard: Sendable {
             return acoustic
         }
 
-        let textEval = evaluateText(text: text, startMs: segment.startMs, endMs: segment.endMs)
+        let textEval = acoustic.isOwnVoice ? .keep : evaluateText(text: text, startMs: segment.startMs, endMs: segment.endMs)
         if textEval.shouldDrop {
             metrics.droppedByText += 1
             return MeetingEchoEvaluation(
