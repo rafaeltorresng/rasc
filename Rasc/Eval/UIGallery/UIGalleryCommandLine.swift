@@ -226,6 +226,69 @@ enum UIGallery {
             }
             capture.cancel()
         }
+        count += try await renderVoiceWords(to: directory, defaults: defaults, repository: repository)
+        return count
+    }
+
+    /// Custom Words, its popover, Settings → Voice before and after setup, and the capsules that ask for it.
+    static func renderVoiceWords(to directory: URL, defaults: UserDefaults, repository: NoteRepository) async throws -> Int {
+        var count = 0
+        func save<V: View>(_ name: String, _ size: CGSize, @ViewBuilder _ view: () -> V) throws {
+            for scheme in [ColorScheme.light, .dark] {
+                try render(view(), size: size, scheme: scheme, to: directory.appending(path: "\(name)-\(scheme == .dark ? "dark" : "light").png"))
+                count += 1
+            }
+        }
+        func makeCapture(installed: Bool) async throws -> VoiceCapture {
+            let capture = VoiceCapture(
+                preferences: defaults,
+                supported: true,
+                input: .init(authorization: { .authorized }, requestAccess: { true }, start: { _, _ in MicBuffer(rate: 16_000) }, stop: { _ in }),
+                presentWindows: false,
+                speech: .init(assetsAvailable: { installed }, prepare: {}, transcribe: { _, _ in "" }, release: {}),
+                issueDismissDelay: .seconds(60)
+            )
+            capture.setEnabled(true)
+            capture.connect(repository: repository)
+            let expected: VoiceCapture.Setup = installed ? .installed : .missing
+            for _ in 0..<300 where capture.setup != expected { try await Task.sleep(for: .milliseconds(10)) }
+            return capture
+        }
+
+        let capture = try await makeCapture(installed: true)
+        try save("words-empty", CGSize(width: 550, height: 220)) { VoiceCustomWordsSection(capture: capture).padding(16) }
+        for (term, alias) in [("Kubeflow", ""), ("Okafor", "o caffer"), ("Claude", "cloud"), ("C++", "see plus plus")] {
+            _ = await capture.addCustomWord(term: term, alias: alias)
+        }
+        try save("words-few", CGSize(width: 550, height: 400)) { VoiceCustomWordsSection(capture: capture).padding(16) }
+        if capture.customWords.count > 1 {
+            try save("words-editing", CGSize(width: 550, height: 460)) {
+                VoiceCustomWordsSection(
+                    capture: capture, editing: capture.customWords[1],
+                    removed: VoiceCustomWord(id: UUID(), term: "Zelle", alias: nil, createdAt: Date()), message: "Added 18. 2 were already there."
+                ).padding(16)
+            }
+        }
+        _ = await capture.addCustomWords(
+            "Pydantic, FastAPI, Datadog, Zelle, Django, Alembic, Tailwind, Nginx, Terraform, Supabase, Figma, Postgres", alias: ""
+        )
+        try save("words-many", CGSize(width: 550, height: 860)) { VoiceCustomWordsSection(capture: capture).padding(16) }
+        try save("words-popover", CGSize(width: 260, height: 160)) {
+            AddCustomWordView(heard: "cloud", replacedAlias: { _ in "clod" }, onSave: { _ in nil }, onCancel: {})
+        }
+        try save("settings-voice-installed", CGSize(width: 550, height: 1_900)) { VoiceCaptureSettings(capture: capture).padding(16) }
+
+        let missing = try await makeCapture(installed: false)
+        // Only the first screenful: what a new user sees without scrolling.
+        try save("settings-voice-missing", CGSize(width: 550, height: 900)) {
+            VoiceCaptureSettings(capture: missing).padding(16)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(height: 900, alignment: .top)
+        }
+        missing.activate(intent: .dictate)
+        for _ in 0..<300 where missing.phase != .issue(.speechModelNeeded) { try await Task.sleep(for: .milliseconds(10)) }
+        try save("voice-model-needed", CGSize(width: 472, height: 78)) { VoiceStatusView(capture: missing) }
+        missing.cancel()
         return count
     }
 
