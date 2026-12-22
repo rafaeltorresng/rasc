@@ -173,6 +173,18 @@ struct VoiceGlossaryTests {
         #expect(glossary.correct(input) { Self.dictionary.union(["bears"]).contains($0) } == expected)
     }
 
+    @Test func namesThatDifferByAFinalVowelStayApart() {
+        for (heard, saved) in [
+            ("Rafaela", "Rafael"), ("Daniela", "Daniel"), ("Fernanda", "Fernando"),
+            ("Gabriela", "Gabriel"), ("Adriana", "Adriano"), ("Andre", "Andrea"), ("Luciano", "Luciana"),
+        ] {
+            let text = "Hoje a \(heard) falou."
+            #expect(corrected(text, words: [Self.word(saved)]) == text)
+        }
+        #expect(corrected("Hoje o Cleiton falou.", words: [Self.word("Kleiton")]) == "Hoje o Kleiton falou.")
+        #expect(corrected("Hoje a Rafaela falou.", words: [Self.word("Rafael", alias: "Rafaela")]) == "Hoje a Rafael falou.")
+    }
+
     // MARK: - Entries
 
     @Test func entriesAreTrimmedValidatedAndLimited() throws {

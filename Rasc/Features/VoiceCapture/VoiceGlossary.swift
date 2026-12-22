@@ -212,6 +212,9 @@ struct VoiceGlossary: Sendable {
             return 1
         }
         guard !edgeStopword, !span.allSatisfy({ words[$0].isStopword }) else { return nil }
+        // "Rafaela" is not a misheard "Rafael", nor "Fernanda" "Fernando": a final a or o tells two
+        // names apart. A "Sounds like" still corrects one into the other.
+        if !key.strict, !key.explicit, span.count == 1, Self.differByFinalVowel(letters, key.letters) { return nil }
         // A built-in term of three letters or fewer (Git, API, PR) only fixes case and spacing:
         // with so few letters, one changed letter is another word ("jit" is not Git).
         if key.strict, key.letters.count <= 3 { return nil }
@@ -222,6 +225,13 @@ struct VoiceGlossary: Sendable {
         // only for a word about to be replaced.
         if key.strict, span.count == 1, SystemWordList.contains(words[span.lowerBound].lowered) { return nil }
         return similarity
+    }
+
+    private static func differByFinalVowel(_ a: [UInt32], _ b: [UInt32]) -> Bool {
+        let (short, long) = a.count < b.count ? (a, b) : (b, a)
+        if long.count == short.count + 1 { return long.last == scalars("a")[0] && long.dropLast().elementsEqual(short) }
+        return a.count == b.count && a.dropLast().elementsEqual(b.dropLast())
+            && Set([a.last, b.last]) == Set([scalars("a")[0], scalars("o")[0]])
     }
 
     private func fuzzySimilarity(
