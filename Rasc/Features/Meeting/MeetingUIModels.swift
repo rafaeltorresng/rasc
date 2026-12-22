@@ -94,6 +94,9 @@ enum MeetingCopy {
     static let notSavingWarning = "Rasc can't save this transcript. Check your free disk space."
     static let notTranscribingWarning = "Rasc hears the call but can't transcribe it right now."
 
+    static let microphoneSilentWarning = "Nothing is coming from your microphone. Check that it isn't muted."
+    static let transcriptNotSaved = "Rasc couldn't save all of this transcript. Check your free disk space."
+
     /// The one warning worth showing. A lost source outranks a permission hint.
     static func activeWarning(
         capture: MeetingCaptureWarning?,
@@ -104,6 +107,7 @@ enum MeetingCopy {
         case .systemAudioLost: systemAudioLostWarning
         case .notSaving: notSavingWarning
         case .notTranscribing: notTranscribingWarning
+        case .microphoneSilent: microphoneSilentWarning
         case nil where isSystemAudioDenied: systemAudioDeniedBanner
         case nil: nil
         }
@@ -151,6 +155,8 @@ enum MeetingCopy {
         systemAudioLostWarning,
         notSavingWarning,
         notTranscribingWarning,
+        microphoneSilentWarning,
+        transcriptNotSaved,
         transcriptCopy,
         transcriptCopied,
         transcriptJumpToLatest,
@@ -338,6 +344,8 @@ enum MeetingCaptureWarning: Equatable, Sendable {
     case notSaving
     /// Speech is heard but can't be read into words.
     case notTranscribing
+    /// The microphone delivers no signal at all while the others are heard.
+    case microphoneSilent
 }
 
 /// What the meeting window needs from a session. The gallery and UI tests use the in-memory stub below.
