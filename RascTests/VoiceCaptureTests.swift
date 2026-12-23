@@ -1974,6 +1974,7 @@ struct VoiceCaptureTests {
             modifierPollDelay: .milliseconds(1)
         )
 
+        await VoiceTextInsertion.clipboardRestored()
         #expect(result == .inserted)
         #expect(pastedPayload == " Linha 1\nLinha 2")
         #expect(sawTransientMarker)
@@ -2002,6 +2003,7 @@ struct VoiceCaptureTests {
             pasteSettleDelay: .milliseconds(5),
             modifierPollDelay: .milliseconds(1)
         )
+        await VoiceTextInsertion.clipboardRestored()
         #expect(keepCopyResult == .insertedAndCopied)
         #expect(pasteboard.string(forType: .string) == "mundo")
 
@@ -2017,10 +2019,11 @@ struct VoiceCaptureTests {
             isSecureInputEnabled: { false },
             frontmostApplication: { target },
             modifierFlagsProvider: { [] },
-            postCommandV: { _ in true },
+            postCommandV: { _ in pasteboard.string(forType: .string) == "ditado" },
             pasteSettleDelay: .milliseconds(5),
             modifierPollDelay: .milliseconds(1)
         )
+        await VoiceTextInsertion.clipboardRestored()
         #expect(modifiedResult == .inserted)
         #expect(pasteboard.string(forType: .string) == "copiado pelo usuário")
     }
@@ -3093,6 +3096,122 @@ struct VoiceCaptureTests {
         try await wait { capture.microphoneNotice == .switching }
         try await wait { capture.phase == .insertedAndCopied }
         #expect(capture.interruptionReason == .hardwareInterrupted)
+    }
+
+    /// Pastes into a target that reads the clipboard `delay` after ⌘V, or never when nil.
+    private func paste(
+        _ text: String, on pasteboard: NSPasteboard, readAfter delay: Duration?, alsoCopy: Bool = false,
+        initialChangeCount: Int? = nil, settle: Duration = .milliseconds(300), readLimit: Duration = .seconds(30)
+    ) async -> (result: VoiceTextInsertion.Result?, read: () -> String?) {
+        nonisolated(unsafe) var read: String?
+        let name = pasteboard.name
+        let result = await VoiceTextInsertion.atomicPaste(
+            cleanText: text, preparedText: text, app: .current, pasteboard: pasteboard, alsoCopyToClipboard: alsoCopy,
+            initialChangeCount: initialChangeCount ?? pasteboard.changeCount, isSecureInputEnabled: { false },
+            frontmostApplication: { .current }, modifierFlagsProvider: { [] },
+            postCommandV: { _ in
+                guard let delay else { return true }
+                Task { @MainActor in
+                    try? await Task.sleep(for: delay)
+                    read = NSPasteboard(name: name).string(forType: .string)
+                }
+                return true
+            },
+            pasteSettleDelay: settle,
+            pasteReadLimit: readLimit
+        )
+        return (result, { read })
+    }
+
+    @Test(arguments: [0, 250, 350, 600, 2_000], [false, true])
+    func aSlowAppAlwaysPastesTheDictationNotTheOldClipboard(milliseconds: Int, alsoCopy: Bool) async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        VoiceTextInsertion.copy("Old clipboard", to: pasteboard)
+        let (result, read) = await paste("Dictated.", on: pasteboard, readAfter: .milliseconds(milliseconds), alsoCopy: alsoCopy)
+        #expect(result == (alsoCopy ? .insertedAndCopied : .inserted))
+        #expect(read() == "Dictated.")
+        await VoiceTextInsertion.clipboardRestored()
+        #expect(pasteboard.string(forType: .string) == (alsoCopy ? "Dictated." : "Old clipboard"))
+    }
+
+    /// The result does not wait for the clipboard to be put back.
+    @Test func insertedIsKnownAsSoonAsTheAppReadsTheText() async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        VoiceTextInsertion.copy("Old clipboard", to: pasteboard)
+        let start = ContinuousClock.now
+        let (result, _) = await paste("Dictated.", on: pasteboard, readAfter: .zero, settle: .seconds(3))
+        #expect(result == .inserted)
+        #expect(start.duration(to: .now) < .seconds(3))
+        // Still the dictation: the app may read it again.
+        #expect(pasteboard.string(forType: .string) == "Dictated.")
+        await VoiceTextInsertion.clipboardRestored()
+        #expect(pasteboard.string(forType: .string) == "Old clipboard")
+    }
+
+    @Test func aPasteNobodyReadIsNotCalledInserted() async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        VoiceTextInsertion.copy("Old clipboard", to: pasteboard)
+        let unread = await paste("Dictated.", on: pasteboard, readAfter: nil, readLimit: .milliseconds(60))
+        #expect(unread.result == .copiedToClipboard(.deliveryUnconfirmed))
+        // Kept, and as ordinary text: a paste that comes later still finds it.
+        #expect(pasteboard.string(forType: .string) == "Dictated.")
+        #expect(pasteboard.pasteboardItems?.first?.types.contains(.init("org.nspasteboard.TransientType")) == false)
+
+        // Something copied during the recording comes back instead; the capture holds the text.
+        let began = pasteboard.changeCount
+        VoiceTextInsertion.copy("Mine", to: pasteboard)
+        let changed = await paste("Dictated.", on: pasteboard, readAfter: nil, initialChangeCount: began, readLimit: .milliseconds(60))
+        #expect(changed.result == .copiedToClipboard(.deliveryUnconfirmed))
+        #expect(pasteboard.string(forType: .string) == "Mine")
+    }
+
+    @Test func somethingCopiedWhileAPasteIsPendingIsNeverReplaced() async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let name = pasteboard.name
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        // The whole path: the capture must hold its text, since the clipboard now belongs to the person.
+        let capture = fixture.capture(pasteboard: pasteboard, deliverExternalText: { text, _, pasteboard, alsoCopy, count in
+            await VoiceTextInsertion.atomicPaste(
+                cleanText: text, preparedText: text, app: .current, pasteboard: pasteboard, alsoCopyToClipboard: alsoCopy,
+                initialChangeCount: count, isSecureInputEnabled: { false }, frontmostApplication: { .current },
+                modifierFlagsProvider: { [] },
+                postCommandV: { _ in VoiceTextInsertion.copy("Mine", to: NSPasteboard(name: name)) }
+            )
+        })
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .copiedFallback }
+        #expect(capture.fallbackNeedsCopy)
+        #expect(pasteboard.string(forType: .string) == "Mine")
+        capture.copyPendingClipboardTranscript()
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+    }
+
+    @Test func dictationsCloseTogetherBothPasteAndTheClipboardComesBack() async throws {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        VoiceTextInsertion.copy("Old clipboard", to: pasteboard)
+        let first = await paste("One.", on: pasteboard, readAfter: .zero)
+        // The next recording begins before the clipboard is back, and must not read that as a copy.
+        let began = pasteboard.changeCount
+        let second = await paste("Two.", on: pasteboard, readAfter: .milliseconds(100), initialChangeCount: began)
+        #expect(first.read() == "One.")
+        #expect(second.read() == "Two.")
+        await VoiceTextInsertion.clipboardRestored()
+        #expect(pasteboard.string(forType: .string) == "Old clipboard")
+
+        _ = await paste("Three.", on: pasteboard, readAfter: .zero)
+        let duringThree = pasteboard.changeCount
+        await VoiceTextInsertion.clipboardRestored()
+        #expect(VoiceTextInsertion.isUntouched(pasteboard, since: duringThree))
+        VoiceTextInsertion.copy("Mine", to: pasteboard)
+        #expect(!VoiceTextInsertion.isUntouched(pasteboard, since: duringThree))
     }
 
     /// Polls until `predicate` holds. It returns as soon as it does, so the long ceiling only

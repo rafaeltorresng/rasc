@@ -1875,6 +1875,11 @@ final class VoiceCapture: ObservableObject {
         return owner is NSSecureTextField || NSStringFromClass(type(of: responder)) == "NSSecureTextView"
     }
 
+    /// Nothing was copied since the recording began.
+    private var isClipboardUntouched: Bool {
+        VoiceTextInsertion.isUntouched(pasteboard, since: initialPasteboardChangeCount)
+    }
+
     /// Deliver a finished transcript according to `activeIntent` and `dictationDelivery`.
     /// Delivers to whichever editable field is focused now; never steals focus or
     /// opens a Scratchpad window in `.dictate` mode.
@@ -1884,6 +1889,9 @@ final class VoiceCapture: ObservableObject {
         case .scratchpad:
             await saveAndOpenScratch(owner: token)
         case .dictate:
+            // The previous dictation may still be putting the clipboard back.
+            await VoiceTextInsertion.clipboardRestored()
+            guard owns(token) else { return }
             refreshAccessibilityStatus()
             pendingTranscript = nil
             lastFallbackReason = nil
@@ -1893,7 +1901,7 @@ final class VoiceCapture: ObservableObject {
             }
             switch dictationDelivery {
             case .clipboard:
-                if pasteboard.changeCount != initialPasteboardChangeCount {
+                if !isClipboardUntouched {
                     holdClipboardTranscript(text, reason: .deliveryUnconfirmed)
                 } else {
                     VoiceTextInsertion.copy(text, to: pasteboard)
@@ -1912,7 +1920,7 @@ final class VoiceCapture: ObservableObject {
                     // Rasc is frontmost with no editable field in focus; never leak into a background app.
                     copyFallback(text, reason: .noFocusedTextField)
                 } else if let deliverExternalText {
-                    let clipboardUntouched = pasteboard.changeCount == initialPasteboardChangeCount
+                    let clipboardUntouched = isClipboardUntouched
                     guard let result = await deliverExternalText(
                         text,
                         app,
@@ -1927,7 +1935,7 @@ final class VoiceCapture: ObservableObject {
                     let result = insertText(text, app, stagingPasteboard)
                     guard applyLegacyExternalDeliveryResult(result, text: text, owner: token) else { return }
                 } else {
-                    let clipboardUntouched = pasteboard.changeCount == initialPasteboardChangeCount
+                    let clipboardUntouched = isClipboardUntouched
                     guard let result = await VoiceTextInsertion.deliver(
                         text,
                         target: app,
@@ -1958,10 +1966,9 @@ final class VoiceCapture: ObservableObject {
             showDelivered(.insertedAndCopied)
             return true
         case .copiedToClipboard(let reason):
-            if clipboardUntouched {
-                if pasteboard.changeCount == initialPasteboardChangeCount {
-                    VoiceTextInsertion.copy(text, to: pasteboard)
-                }
+            if clipboardUntouched, isClipboardUntouched { VoiceTextInsertion.copy(text, to: pasteboard) }
+            // Something may have been copied while the delivery was under way.
+            if clipboardUntouched, pasteboard.string(forType: .string) == text {
                 lastFallbackReason = reason
                 transition(.copiedFallback)
                 if reason == .noAccessibilityPermission && presentWindows {
@@ -2002,7 +2009,7 @@ final class VoiceCapture: ObservableObject {
 
     private func commitInsertion(_ text: String, owner token: UUID) {
         guard owns(token) else { return }
-        if dictationAlsoCopiesToClipboard && pasteboard.changeCount == initialPasteboardChangeCount {
+        if dictationAlsoCopiesToClipboard && isClipboardUntouched {
             VoiceTextInsertion.copy(text, to: pasteboard)
             showDelivered(.insertedAndCopied)
         } else {
@@ -2012,7 +2019,7 @@ final class VoiceCapture: ObservableObject {
 
     /// Keep the transcript on the clipboard while briefly explaining the fallback.
     private func copyFallback(_ text: String, reason: VoiceTextInsertion.Reason) {
-        guard pasteboard.changeCount == initialPasteboardChangeCount else {
+        guard isClipboardUntouched else {
             holdClipboardTranscript(text, reason: reason)
             return
         }
@@ -2114,6 +2121,7 @@ final class VoiceCapture: ObservableObject {
 
     func flushForTermination() async -> Bool {
         await standaloneHistoryTask?.value
+        await VoiceTextInsertion.clipboardRestored()
         if phase == .copied || phase == .inserted || phase == .insertedAndCopied || phase == .copiedFallback {
             return true
         }

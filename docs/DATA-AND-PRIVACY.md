@@ -69,8 +69,10 @@ field via a verified `AXSelectedText` replacement (falling back to a verified
 `AXValue` range replacement), or pastes with a synthesized `⌘V` in Electron,
 Chromium and Gecko editors, web apps, and fields without AX text writes. For a
 paste, the transcript is staged on the clipboard as a transient item and the
-previous clipboard contents are restored about 300 ms later unless something else
-was copied in between (or you chose to keep a copy on the clipboard). Return and
+previous clipboard contents are restored once the app has read it, at least 300 ms later,
+unless something else was copied in between (or you chose to keep a copy on the clipboard).
+If no app reads it within 3 s, the transcript stays on the clipboard as an ordinary copy,
+or waits behind **Copy** when something else was copied during the recording. Return and
 Tab are never synthesized. Secure Input and `AXSecureTextField` targets are
 refused, and unverified delivery copies to the clipboard. When Secure Input is active as
 the text gets ready, or the screen locks or another user takes over during a dictation,
