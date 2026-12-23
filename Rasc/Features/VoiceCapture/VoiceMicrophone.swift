@@ -457,6 +457,8 @@ final class MicBuffer: @unchecked Sendable {
         let full: Bool
         let elapsedSeconds: Double
         let remainingSeconds: Double
+        /// How long the microphone has sent digital silence, before its first real sample; then 0.
+        let deadSeconds: Double
     }
 
     private(set) var rate: Double
@@ -470,6 +472,8 @@ final class MicBuffer: @unchecked Sendable {
     private var frameCount = 0
     private var level: Float = 0
     private var peak: Float = 0
+    private var hasHeardSound = false
+    private var microphone: String?
     private var activeFrames = 0
     private var windowFrames = 0
     private var windowEnergy: Float = 0
@@ -568,6 +572,7 @@ final class MicBuffer: @unchecked Sendable {
             let blockPeak = vDSP.maximumMagnitude(values)
             level = rms.isFinite ? rms : 0
             if blockPeak.isFinite { peak = max(peak, blockPeak) }
+            if peak > Self.noSignal { hasHeardSound = true }
             // Keep fixed 10 ms windows across callback boundaries. Small tap
             // blocks must not change how many windows a transient can count.
             let step = max(1, Int(rate / 100))
@@ -600,9 +605,16 @@ final class MicBuffer: @unchecked Sendable {
                 last: last,
                 full: frameCount == limit,
                 elapsedSeconds: elapsed,
-                remainingSeconds: remaining
+                remainingSeconds: remaining,
+                deadSeconds: hasHeardSound ? 0 : elapsed
             )
         }
+    }
+
+    /// The name of the microphone being recorded, when macOS gives one.
+    var microphoneName: String? {
+        get { lock.withLock { microphone } }
+        set { lock.withLock { microphone = newValue } }
     }
 
     /// Where speech ended so far, in 16 kHz samples; still readable once sealed.
@@ -806,6 +818,16 @@ enum VoiceInputDevices {
         return buffers.contains { $0.mNumberChannels > 0 }
     }
 
+    /// The name of the device an input unit records from.
+    static func name(of unit: AudioUnit) -> String? {
+        var device = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        guard AudioUnitGetProperty(
+            unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &device, &size
+        ) == noErr else { return nil }
+        return string(kAudioObjectPropertyName, of: device)
+    }
+
     private static func string(_ selector: AudioObjectPropertySelector, of id: AudioObjectID) -> String? {
         var address = AudioObjectPropertyAddress(
             mSelector: selector,
@@ -974,6 +996,7 @@ actor VoiceMicrophone: VoiceRecordingDevice {
         do {
             engine.prepare()
             try engine.start()
+            buffer.microphoneName = input.audioUnit.flatMap(VoiceInputDevices.name(of:))
             return true
         } catch {
             tearDownEngine()

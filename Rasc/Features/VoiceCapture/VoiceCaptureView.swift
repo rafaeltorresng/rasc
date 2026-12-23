@@ -85,7 +85,8 @@ enum VoiceHUDPresentation {
         fallbackNeedsCopy: Bool,
         accessibilitySetupGuidance: Bool,
         awaitingMicrophonePermission: Bool,
-        modelDownloadPercent: Int? = nil
+        modelDownloadPercent: Int? = nil,
+        microphoneNotice: VoiceCapture.MicrophoneNotice? = nil
     ) -> String {
         if showsConfirmation {
             return "Discard \(formattedDuration(confirmCancelDurationSeconds))?"
@@ -97,7 +98,7 @@ enum VoiceHUDPresentation {
         case .idle, .checking, .starting:
             return "Getting ready…"
         case .listening:
-            return intent == .dictate ? "Dictating" : "Listening"
+            return microphoneNotice?.title ?? (intent == .dictate ? "Dictating" : "Listening")
         case .finishing:
             return "Transcribing…"
         case .waitingForModel:
@@ -517,7 +518,8 @@ final class VoiceCaptureWindows {
             intent: capture.activeIntent,
             elapsedSeconds: capture.recordingElapsedSeconds,
             inputLevelRMS: capture.inputLevel.rms,
-            livePartial: capture.recorderShowsWords ? capture.livePartial : "",
+            // On the notch a notice takes the place of the words, the only line it shows.
+            livePartial: capture.microphoneNotice?.title ?? (capture.recorderShowsWords ? capture.livePartial : ""),
             isSecureInput: VoiceTextInsertion.secureInputActive,
             timeLimitWarningSeconds: capture.timeLimitWarningSeconds,
             isConfirmingCancel: capture.isConfirmingCancel,
@@ -632,6 +634,15 @@ final class VoiceCaptureWindows {
         )
     }
 
+    func announce(_ notice: VoiceCapture.MicrophoneNotice) {
+        guard isStatusSurfaceVisible, let app = NSApp else { return }
+        NSAccessibility.post(
+            element: app,
+            notification: .announcementRequested,
+            userInfo: [.announcement: notice.title, .priority: NSAccessibilityPriorityLevel.high.rawValue]
+        )
+    }
+
     func announceCancelConfirmation(seconds: Int) {
         guard isStatusSurfaceVisible, let app = NSApp else { return }
         NSAccessibility.post(
@@ -696,6 +707,7 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
     /// Minimal shows only ink and time from start to transcript, until the pointer rests on it.
     private var isCollapsed: Bool {
         capture.recorderStyle == .minimal && isDrawnActive && !capture.awaitingMicrophonePermission && !isHovered
+            && capture.microphoneNotice == nil
     }
 
     private var showsConfirmation: Bool {
@@ -733,7 +745,7 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
     }
 
     private var surfaceAnimationKey: String {
-        "\(showsConfirmation)-\(capture.phase)-\(capture.fallbackNeedsCopy)-\(isCompact)-\(isHovered)-\(livePartial == nil)"
+        "\(showsConfirmation)-\(capture.phase)-\(capture.fallbackNeedsCopy)-\(isCompact)-\(isHovered)-\(livePartial == nil)-\(capture.microphoneNotice == nil)"
     }
 
     private var actionSlotTransition: AnyTransition { NotchSurfaceMotion.swap }
@@ -800,7 +812,8 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
     /// Partial text replaces the title only while listening and outside the discard prompt.
     private var livePartial: String? {
         guard capture.recorderShowsWords, capture.recorderStyle == .full,
-              capture.phase == .listening, !showsConfirmation, !capture.livePartial.isEmpty
+              capture.phase == .listening, !showsConfirmation, !capture.livePartial.isEmpty,
+              capture.microphoneNotice == nil
         else { return nil }
         return capture.livePartial
     }
@@ -1000,7 +1013,8 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
             fallbackNeedsCopy: capture.fallbackNeedsCopy,
             accessibilitySetupGuidance: capture.accessibilitySetupGuidance,
             awaitingMicrophonePermission: capture.awaitingMicrophonePermission,
-            modelDownloadPercent: capture.modelDownloadPercent
+            modelDownloadPercent: capture.modelDownloadPercent,
+            microphoneNotice: capture.microphoneNotice
         )
     }
 

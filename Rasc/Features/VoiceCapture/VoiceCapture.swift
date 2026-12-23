@@ -157,6 +157,19 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
+    enum MicrophoneNotice: Equatable {
+        /// Only digital silence so far. A quiet room is never that quiet.
+        case noSound(microphone: String?)
+
+        static let deadAfterSeconds = 2.0
+
+        var title: String {
+            switch self {
+            case .noSound(let microphone): "No sound from \(microphone ?? "the microphone")"
+            }
+        }
+    }
+
     enum Setup: Equatable {
         case unchecked
         case missing
@@ -277,6 +290,8 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var isEscapeCancelArmed = false
     @Published private(set) var interruptionReason: VoiceCaptureInterruptionReason = .none
     @Published private(set) var timeLimitWarningSeconds: Int?
+    /// Something about the microphone the person should know while still talking.
+    @Published private(set) var microphoneNotice: MicrophoneNotice?
     @Published private(set) var lastFallbackReason: VoiceTextInsertion.Reason?
     @Published private(set) var fallbackNeedsCopy = false
     /// Custom Words, loaded from the notes database. Empty means transcripts are not changed.
@@ -1539,6 +1554,12 @@ final class VoiceCapture: ObservableObject {
                     } else if timeLimitWarningSeconds != nil {
                         timeLimitWarningSeconds = nil
                     }
+                    let notice: MicrophoneNotice? = state.deadSeconds >= MicrophoneNotice.deadAfterSeconds
+                        ? .noSound(microphone: audio.microphoneName) : nil
+                    if notice != microphoneNotice {
+                        microphoneNotice = notice
+                        if let notice, presentWindows { windows.announce(notice) }
+                    }
                     if state.full {
                         finish(interruption: .timeLimit)
                         return
@@ -1661,6 +1682,7 @@ final class VoiceCapture: ObservableObject {
             clearCancelConfirmation()
         }
         timeLimitWarningSeconds = nil
+        microphoneNotice = nil
         if let recordingStartedAt {
             recordedAudioDuration = max(recordedAudioDuration, recordingStartedAt.duration(to: .now))
         }
@@ -2273,6 +2295,7 @@ final class VoiceCapture: ObservableObject {
     }
 
     private func resetInput() {
+        if microphoneNotice != nil { microphoneNotice = nil }
         holdsNextDelivery = false
         meter?.cancel()
         meter = nil

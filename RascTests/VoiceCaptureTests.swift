@@ -3033,6 +3033,38 @@ struct VoiceCaptureTests {
         #expect(factory.devices.count == 3)
     }
 
+    @Test func aDeadMicrophoneIsNamedUntilItsFirstRealSample() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let microphone = SpeakingMicrophone([(-.infinity, 3_000), (-60, 300), (-.infinity, nil)])
+        let capture = fixture.capture(input: microphone.input(named: "Studio Mic"))
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        #expect(capture.microphoneNotice == nil)
+        try await wait { capture.microphoneNotice != nil }
+        #expect(capture.microphoneNotice?.title == "No sound from Studio Mic")
+        #expect(microphone.fedMilliseconds >= 2_000)
+        #expect(capture.phase == .listening)
+        try await wait { capture.microphoneNotice == nil }
+        #expect(microphone.fedMilliseconds >= 3_000)
+        // It worked once, so silence from it is a pause.
+        try await wait { microphone.fedMilliseconds >= 5_800 }
+        #expect(capture.microphoneNotice == nil)
+        capture.cancel()
+    }
+
+    @Test func aQuietRoomIsNotADeadMicrophone() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let microphone = SpeakingMicrophone([(-90, nil)])
+        let capture = fixture.capture(input: microphone.input())
+        capture.activate(intent: .dictate)
+        try await wait { microphone.fedMilliseconds >= 2_600 }
+        #expect(capture.phase == .listening)
+        #expect(capture.microphoneNotice == nil)
+        capture.cancel()
+    }
+
     /// Polls until `predicate` holds. It returns as soon as it does, so the long ceiling only
     /// matters on a slow CI runner; on failure the caller's line is reported.
     private func wait(
@@ -3716,11 +3748,15 @@ private final class SpeakingMicrophone: @unchecked Sendable {
 
     func interrupt() { lock.withLock { route }?() }
 
-    func input() -> VoiceCapture.Input {
+    func input(named name: String? = nil) -> VoiceCapture.Input {
         .init(
             authorization: { .authorized },
             requestAccess: { true },
-            start: { [self] _, route in start(route) },
+            start: { [self] _, route in
+                let buffer = start(route)
+                buffer.microphoneName = name
+                return buffer
+            },
             stop: { [self] _ in lock.withLock { running = false; self.route = nil } }
         )
     }

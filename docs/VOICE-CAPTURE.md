@@ -348,6 +348,10 @@ runs on its own queue, is replaced by a fresh one and closes as soon as macOS le
 Stop, what was captured is transcribed all the same. With two still hung, new recordings fail at
 once with **Microphone unavailable**.
 
+A microphone that has sent only digital silence for 2 s (hardware mute, a virtual device with no
+source) is named in the recorder: **No sound from <microphone>**. The first real sample clears it
+for the rest of the recording, so pauses and quiet rooms never show it. Recording goes on.
+
 A recording the microphone ended says so beside its result (**Inserted — microphone changed**,
 **… microphone stopped**) and stays for 4 s.
 
