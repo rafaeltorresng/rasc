@@ -11,6 +11,7 @@ enum NotchSurfaceLayoutKind: Equatable, Sendable {
     case listening
     case listeningWithLiveText
     case listeningControls
+    case liveTextControls
     case transcribing
     case confirmation
     case error
@@ -87,29 +88,37 @@ struct NotchSurfaceMetrics: Equatable, Sendable {
     // Both wings always share one width, so the surface stays centered on the camera.
     var compactWingWidth: CGFloat = 66
     /// The smallest surface: a mark on one side, a line of ink on the other.
-    var meetingWingWidth: CGFloat = 40
+    var meetingWingWidth: CGFloat = 48
     var maximumWingWidth: CGFloat = 148
     var wingLabelPadding: CGFloat = 26
 
-    // Body dimensions below the physical notch band.
-    var liveTextBodyWidth: CGFloat = 380
-    var liveTextDropHeight: CGFloat = 50
-    var controlsBodyWidth: CGFloat = 380
-    var controlsDropHeight: CGFloat = 52
-    var errorBodyWidth: CGFloat = 392
-    var errorDropHeight: CGFloat = 48
-    var promptBodyWidth: CGFloat = 400
-    var promptDropHeight: CGFloat = 54
-    var meetingExpandedBodyWidth: CGFloat = 430
-    var meetingExpandedDropHeight: CGFloat = 62
+    // Distance from content to the side edge, the same on both sides.
+    var compactInset: CGFloat = 14
+    var bodyInset: CGFloat = 18
+    var bodyBottomInset: CGFloat = 12
+
+    // Body below the band. Words keep one column, so resting the pointer only adds room beside them.
+    var liveTextColumnWidth: CGFloat = 282
+    var narrowBodyWidth: CGFloat = 318
+    var wideBodyWidth: CGFloat = 436
+    var questionBodyWidth: CGFloat = 400
+    var bodyRowHeight: CGFloat = 36
+    var meetingRowHeight: CGFloat = 48
 
     // Capsule under the menu bar for displays without a visible notch.
     var floatingCapsuleTopInset: CGFloat = 8
     var floatingCapsuleCompactHeight: CGFloat = 40
-    var floatingCapsuleExpandedHeight: CGFloat = 88
-    var floatingCapsuleCompactWidth: CGFloat = 168
-    var meetingCapsuleSize = CGSize(width: 84, height: 30)
-    var floatingCapsuleMaximumCompactWidth: CGFloat = 260
+    var floatingCapsuleInset: CGFloat = 16
+    var meetingCapsuleSize = CGSize(width: 76, height: 30)
+    var meetingCapsuleInset: CGFloat = 12
+    var questionCapsuleHeight: CGFloat = 56
+    var floatingCapsuleMaximumCompactWidth: CGFloat = 300
+    /// Between what the capsule says and its controls, and from a control to the capsule's round end.
+    var controlsGap: CGFloat = 16
+    var controlsInset: CGFloat = 7
+    var inkWidth: CGFloat = 42
+    var checkWidth: CGFloat = 15
+    var clockWidth: CGFloat = 28
 }
 
 struct NotchSurfaceLayout: Equatable, Sendable {
@@ -127,6 +136,16 @@ struct NotchSurfaceLayout: Equatable, Sendable {
 
     var isExpandedBelowNotch: Bool {
         mode == .notch && dropDownHeight > 0
+    }
+
+    /// Whether anything is written below the band, or instead of it. The capsule has no camera to write
+    /// around, so its controls join the same row.
+    var hasBody: Bool {
+        switch kind {
+        case .idle, .listening, .transcribing, .confirmation, .meetingCompact: false
+        case .listeningControls: mode == .notch
+        default: true
+        }
     }
 
     static let idle = Self(
@@ -225,6 +244,7 @@ enum NotchSurfaceGeometry {
         for kind: NotchSurfaceLayoutKind,
         screen: NotchScreenDescriptor,
         labelWidth: CGFloat = 0,
+        rowWidth: CGFloat = 0,
         metrics: NotchSurfaceMetrics = .standard
     ) -> NotchSurfaceLayout {
         let notch = notchRect(for: screen, metrics: metrics)
@@ -257,6 +277,7 @@ enum NotchSurfaceGeometry {
                 hasUsableNotch: usableNotch,
                 notch: usableNotch ? notch : .zero,
                 labelWidth: labelWidth,
+                rowWidth: rowWidth,
                 metrics: metrics
             )
         }
@@ -296,30 +317,24 @@ enum NotchSurfaceGeometry {
         switch kind {
         case .idle:
             return .idle
-        case .listening:
-            desiredWing = metrics.compactWingWidth
-            dropDownHeight = 0
-        case .transcribing, .confirmation:
+        case .listening, .transcribing, .confirmation:
             desiredWing = min(metrics.maximumWingWidth, max(metrics.compactWingWidth, ceil(labelWidth) + metrics.wingLabelPadding))
             dropDownHeight = 0
         case .meetingCompact:
             desiredWing = metrics.meetingWingWidth
             dropDownHeight = 0
-        case .listeningWithLiveText:
-            desiredWing = wing(forBody: metrics.liveTextBodyWidth)
-            dropDownHeight = metrics.liveTextDropHeight
-        case .listeningControls:
-            desiredWing = wing(forBody: metrics.controlsBodyWidth)
-            dropDownHeight = metrics.controlsDropHeight
-        case .error:
-            desiredWing = wing(forBody: metrics.errorBodyWidth)
-            dropDownHeight = metrics.errorDropHeight
-        case .callPrompt:
-            desiredWing = wing(forBody: metrics.promptBodyWidth)
-            dropDownHeight = metrics.promptDropHeight
+        case .listeningWithLiveText, .listeningControls:
+            desiredWing = wing(forBody: metrics.narrowBodyWidth)
+            dropDownHeight = metrics.bodyRowHeight + metrics.bodyBottomInset
+        case .liveTextControls:
+            desiredWing = wing(forBody: metrics.wideBodyWidth)
+            dropDownHeight = metrics.bodyRowHeight + metrics.bodyBottomInset
+        case .error, .callPrompt:
+            desiredWing = wing(forBody: metrics.questionBodyWidth)
+            dropDownHeight = metrics.bodyRowHeight + metrics.bodyBottomInset
         case .meetingExpanded:
-            desiredWing = wing(forBody: metrics.meetingExpandedBodyWidth)
-            dropDownHeight = metrics.meetingExpandedDropHeight
+            desiredWing = wing(forBody: metrics.wideBodyWidth)
+            dropDownHeight = metrics.meetingRowHeight + metrics.bodyBottomInset
         }
 
         let sharedWing = floor(min(desiredWing, maxLeftWing, maxRightWing))
@@ -363,34 +378,39 @@ enum NotchSurfaceGeometry {
         hasUsableNotch: Bool,
         notch: CGRect,
         labelWidth: CGFloat,
+        rowWidth: CGFloat,
         metrics: NotchSurfaceMetrics
     ) -> NotchSurfaceLayout {
         let baseFrame = screen.visibleFrame.width > 0 && screen.visibleFrame.height > 0
             ? screen.visibleFrame
             : screen.frame
 
-        let compactWidth = min(
-            metrics.floatingCapsuleMaximumCompactWidth,
-            max(metrics.floatingCapsuleCompactWidth, ceil(labelWidth) + 92)
-        )
+        // The compact capsule hugs what it says; an even width keeps it on whole pixels when centered.
+        let mark = kind == .confirmation ? metrics.checkWidth + 8 : metrics.inkWidth + 12
+        let hug = 2 * metrics.floatingCapsuleInset + mark + max(metrics.clockWidth, ceil(labelWidth))
+        let compactWidth = min(metrics.floatingCapsuleMaximumCompactWidth, 2 * ceil(hug / 2))
+        let bodyHeight = metrics.floatingCapsuleCompactHeight + metrics.bodyRowHeight + metrics.bodyBottomInset
         let desiredSize: CGSize
         switch kind {
         case .idle:
             return .idle
         case .meetingCompact:
             desiredSize = metrics.meetingCapsuleSize
-        case .callPrompt:
-            desiredSize = CGSize(width: metrics.promptBodyWidth, height: metrics.promptDropHeight + 4)
+        case .callPrompt, .error:
+            desiredSize = CGSize(width: metrics.questionBodyWidth, height: metrics.questionCapsuleHeight)
         case .listening, .transcribing, .confirmation:
             desiredSize = CGSize(width: compactWidth, height: metrics.floatingCapsuleCompactHeight)
-        case .listeningWithLiveText:
-            desiredSize = CGSize(width: metrics.liveTextBodyWidth, height: metrics.floatingCapsuleExpandedHeight)
         case .listeningControls:
-            desiredSize = CGSize(width: metrics.controlsBodyWidth, height: metrics.floatingCapsuleExpandedHeight)
-        case .error:
-            desiredSize = CGSize(width: metrics.errorBodyWidth, height: metrics.errorDropHeight)
+            let width = metrics.floatingCapsuleInset + rowWidth + metrics.controlsInset
+            desiredSize = CGSize(width: 2 * ceil(width / 2), height: metrics.floatingCapsuleCompactHeight)
+        case .listeningWithLiveText:
+            desiredSize = CGSize(width: metrics.narrowBodyWidth, height: bodyHeight)
+        case .liveTextControls:
+            desiredSize = CGSize(width: metrics.wideBodyWidth, height: bodyHeight)
         case .meetingExpanded:
-            desiredSize = CGSize(width: metrics.meetingExpandedBodyWidth, height: 100)
+            desiredSize = CGSize(
+                width: metrics.wideBodyWidth, height: bodyHeight - metrics.bodyRowHeight + metrics.meetingRowHeight
+            )
         }
 
         let maxWidth = max(1, baseFrame.width - 2 * metrics.screenEdgeMargin)

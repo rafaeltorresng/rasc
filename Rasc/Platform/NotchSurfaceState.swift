@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 /// Shared motion timings for the notch surface.
-/// Every transition stays strictly within the 250 ms budget; Reduce Motion uses opacity cross-fade.
+/// Every transition stays strictly within the 250 ms budget; Reduce Motion fades in place.
 enum NotchSurfaceMotion {
     static let morphDuration: Double = 0.25
     /// Reduce Motion: the surface fades in place instead of growing.
@@ -17,8 +17,15 @@ enum NotchSurfaceMotion {
     static func animation(reduceMotion: Bool) -> Animation {
         reduceMotion
             ? .easeOut(duration: reduceMotionFadeDuration)
-            : .spring(duration: morphDuration, bounce: 0.14)
+            // No bounce: the window ends where the shape ends, so an overshoot would be cut flat.
+            : .spring(duration: morphDuration, bounce: 0)
     }
+
+    /// What leaves is gone before what arrives shows, so two labels are never read on top of each other.
+    @MainActor static let swap = AnyTransition.asymmetric(
+        insertion: .opacity.animation(.easeOut(duration: 0.14).delay(0.045)),
+        removal: .opacity.animation(.easeOut(duration: 0.06))
+    )
 }
 
 /// Interactive callbacks kept separate from the Equatable display model so SwiftUI diffs cleanly.
@@ -123,6 +130,21 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         }
     }
 
+    /// Which piece of content is on screen, without the ticking numbers inside it.
+    var contentKey: String {
+        switch self {
+        case .idle: "idle"
+        case .preparing: "preparing"
+        case .listening: visibleLiveText == nil ? "listening" : "words"
+        case let .transcribing(_, label): "transcribing \(label)"
+        case let .confirmation(label): "confirmation \(label)"
+        case let .error(message, _, _): "error \(message)"
+        case let .callPrompt(title, _, _, _): "prompt \(title)"
+        case let .meetingCompact(_, _, _, warning): "meeting \(warning)"
+        case let .meetingExpanded(_, _, _, _, line, warning): "meeting \(line ?? "") \(warning ?? "")"
+        }
+    }
+
     /// Keeps whole recent words that fit in `limit` characters, so live text never breaks mid-word.
     static func recentWords(of text: String, limit: Int) -> [String] {
         let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
@@ -157,6 +179,22 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         case .confirmation: return actions.onTapBody != nil
         default: return false
         }
+    }
+
+    /// The filled button that hover brings out.
+    var controlTitle: String? {
+        switch self {
+        case .listening: "Finish"
+        case .confirmation: "Open"
+        default: nil
+        }
+    }
+
+    /// Where the capsule's words start, counted from its mark.
+    var capsuleLabelOffset: CGFloat {
+        let metrics = NotchSurfaceMetrics.standard
+        if case .confirmation = self { return metrics.checkWidth + 8 }
+        return metrics.inkWidth + 12
     }
 
     /// Whether anything drawn, now or on hover, can be clicked.
@@ -298,6 +336,8 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return parts.joined(separator: ", ")
         }
     }
+
+    static func remainingLabel(_ seconds: Int) -> String { "\(max(0, seconds))s left" }
 
     static func formattedElapsed(_ seconds: Int) -> String {
         let clamped = max(0, seconds)

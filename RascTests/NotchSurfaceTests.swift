@@ -396,6 +396,57 @@ struct NotchSurfaceStateTests {
     }
 
     @Test
+    @MainActor
+    func capsuleWidensForItsControlsWithoutMovingWhatItSays() {
+        let screen = NotchScreenDescriptor(
+            frame: CGRect(x: 0, y: 0, width: 2560, height: 1440), visibleFrame: CGRect(x: 0, y: 0, width: 2560, height: 1415)
+        )
+        let actions = NotchSurfaceActions(onTapBody: {}, onPrimaryAction: {}, onDismiss: {})
+        func layout(_ state: NotchSurfaceDisplayState, _ kind: NotchSurfaceLayoutKind) -> NotchSurfaceLayout {
+            NotchSurfaceGeometry.layout(
+                for: kind, screen: screen, labelWidth: NotchSurfaceController.labelWidth(for: state),
+                rowWidth: NotchSurfaceController.controlsRowWidth(for: state, actions: actions)
+            )
+        }
+        for state: NotchSurfaceDisplayState in [
+            .preparing(statusLabel: "Getting ready…"),
+            .listening(modeLabel: "Dictating", elapsedSeconds: 3, level: 0, liveText: nil, isSecureInput: false),
+            .transcribing(elapsedSeconds: 3, statusLabel: "Transcribing…"),
+            .confirmation(label: "Thought saved"),
+        ] {
+            let resting = layout(state, state.layoutKind), open = layout(state, .listeningControls)
+            #expect(open.panelRect.height == resting.panelRect.height)
+            #expect(open.panelRect.width > resting.panelRect.width)
+            #expect(open.panelRect.midX == resting.panelRect.midX)
+            #expect(!open.hasBody)
+        }
+    }
+
+    @Test
+    @MainActor
+    func aTickingClockNeverResizesTheSurface() {
+        func width(_ seconds: Int, remaining: Int? = nil) -> CGFloat {
+            NotchSurfaceController.labelWidth(for: .listening(
+                modeLabel: "Dictating", elapsedSeconds: seconds, level: 0, liveText: nil, isSecureInput: false, timeLimitWarningSeconds: remaining
+            ))
+        }
+        #expect(width(1) == width(58))
+        #expect(width(600) == width(3_599))
+        #expect(width(0, remaining: 30) == width(0, remaining: 11))
+    }
+
+    @Test
+    func onlyNewContentSwapsNotTicks() {
+        func listening(_ seconds: Int, _ text: String?) -> NotchSurfaceDisplayState {
+            .listening(modeLabel: "Dictating", elapsedSeconds: seconds, level: Double(seconds) / 10, liveText: text, isSecureInput: false)
+        }
+        #expect(listening(1, nil).contentKey == listening(2, nil).contentKey)
+        #expect(listening(1, "send").contentKey == listening(2, "send the").contentKey)
+        #expect(listening(1, nil).contentKey != listening(1, "send").contentKey)
+        #expect(NotchSurfaceDisplayState.confirmation(label: "Inserted").contentKey != NotchSurfaceDisplayState.confirmation(label: "Thought saved").contentKey)
+    }
+
+    @Test
     func recentWordsNeverBreakMidWord() {
         let text = "send the revised proposal today and book the call"
         #expect(NotchSurfaceDisplayState.recentWords(of: text, limit: 200).joined(separator: " ") == text)

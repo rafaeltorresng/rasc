@@ -159,6 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         if RefineEvalCommandLine.runIfRequested() { return }
         if VoiceEvalCommandLine.runIfRequested() { return }
         if UIGalleryCommandLine.runIfRequested() { return }
+        if UIFilmCommandLine.runIfRequested() { return }
         if MeetingAudioCheckCommandLine.runIfRequested() { return }
         #endif
 

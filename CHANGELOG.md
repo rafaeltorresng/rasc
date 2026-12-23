@@ -4,6 +4,8 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## [Unreleased]
 
+- **Calmer capsules for Dictate, Voice to Scratchpad and Meeting.** They grow from their center instead of jumping to one side, one label leaves before the next arrives, and the words you are reading stay where they are when the pointer brings out the controls. Under the menu bar, Finish, Cancel and Open now join the same row. "Inserted" closes around its label, a paused meeting shows a pause mark and a still clock, every button answers the pointer, and Reduce Motion and Increase Contrast are followed in every state.
+
 ## [0.3.0] (build 43) — 2026-12-22
 
 - Developer ID signed and Apple-notarized (`Rasc-0.3.0.dmg`, `6.58 MiB`, `19.81 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
