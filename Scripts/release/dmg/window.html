@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- The picture behind the install window. Finder draws the icons and their names on top. -->
+<meta charset="utf-8" />
+<style>
+  @font-face {
+    font-family: Newsreader;
+    src: url(art/newsreader-roman-400.woff2);
+  }
+  @font-face {
+    font-family: Newsreader;
+    font-style: italic;
+    src: url(art/newsreader-italic-400.woff2);
+  }
+  body {
+    position: relative;
+    width: 660px;
+    height: 500px;
+    margin: 0;
+    overflow: hidden;
+    background: url(art/banks-of-the-oise.jpg) 0 0 / 660px 500px;
+    color: #242320;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1 {
+    margin: 32px 0 0;
+    text-align: center;
+    font: 400 40px/1.05 Newsreader;
+    letter-spacing: -0.025em;
+  }
+  svg {
+    position: absolute;
+    inset: 0;
+  }
+  path {
+    fill: none;
+    stroke: #242320;
+    stroke-width: 2.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .back {
+    stroke-width: 1.6;
+    opacity: 0.32;
+  }
+</style>
+<h1>Drag Rasc to <i>Applications</i></h1>
+<svg width="660" height="500"></svg>
+<script>
+  // Rasc's own line of ink, the one it draws while you talk, carries the app to the folder.
+  const FROM = 254, TO = 404, Y = 198;
+  const ink = (phase, amplitude, y0) =>
+    Array.from({ length: 121 }, (_, i) => {
+      const u = i / 120;
+      const swell = u < 0.92 ? Math.sin((Math.PI * u) / 0.92) ** 1.5 : 0;
+      const y = y0 - swell * amplitude * (Math.sin(u * Math.PI * 5.2 - phase) + 0.42 * Math.cos(u * Math.PI * 8.6 + phase * 0.7));
+      return `${i ? 'L' : 'M'}${(FROM + u * (TO - FROM)).toFixed(2)} ${y.toFixed(2)}`;
+    }).join('');
+  document.querySelector('svg').innerHTML =
+    `<path class="back" d="${ink(0.4, 10, Y + 1.5)}" /><path d="${ink(1.1, 16, Y)}" />` +
+    `<path d="M${TO - 12} ${Y - 10}Q${TO - 5} ${Y - 3} ${TO} ${Y}Q${TO - 6} ${Y + 3} ${TO - 12.5} ${Y + 9.5}" />`;
+</script>
