@@ -4,6 +4,11 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## [Unreleased]
 
+## [0.3.1] (build 44) — 2026-12-22
+
+- Developer ID signed and Apple-notarized (`Rasc-0.3.1.dmg`, `6.59 MiB`, `19.83 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
+- Release notes: [docs/RELEASE-NOTES-v0.3.1.md](docs/RELEASE-NOTES-v0.3.1.md)
+
 - **Calmer capsules for Dictate, Voice to Scratchpad and Meeting.** They grow from their center instead of jumping to one side, one label leaves before the next arrives, and the words you are reading stay where they are when the pointer brings out the controls. Under the menu bar, Finish, Cancel and Open now join the same row. "Inserted" closes around its label, a paused meeting shows a pause mark and a still clock, every button answers the pointer, and Reduce Motion and Increase Contrast are followed in every state.
 
 ## [0.3.0] (build 43) — 2026-12-22
@@ -123,6 +128,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 - [v0.1.15](docs/RELEASE-NOTES-v0.1.15.md) (build 21, 2026-11-24)
 - [v0.1.14](docs/RELEASE-NOTES-v0.1.14.md) · [v0.1.13](docs/RELEASE-NOTES-v0.1.13.md) · [v0.1.12](docs/RELEASE-NOTES-v0.1.12.md) · [v0.1.11](docs/RELEASE-NOTES-v0.1.11.md) · [v0.1.10](docs/RELEASE-NOTES-v0.1.10.md) · [v0.1.9](docs/RELEASE-NOTES-v0.1.9.md) · [v0.1.8](docs/RELEASE-NOTES-v0.1.8.md) · [v0.1.7](docs/RELEASE-NOTES-v0.1.7.md) · [v0.1.6](docs/RELEASE-NOTES-v0.1.6.md) · [v0.1.5](docs/RELEASE-NOTES-v0.1.5.md) · [v0.1.4](docs/RELEASE-NOTES-v0.1.4.md) · [v0.1.3](docs/RELEASE-NOTES-v0.1.3.md) · [v0.1.2](docs/RELEASE-NOTES-v0.1.2.md) · [v0.1.1](docs/RELEASE-NOTES-v0.1.1.md) · [v0.1](docs/RELEASE-NOTES-v0.1.md)
 
+[0.3.1]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.1
 [0.3.0]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.0
 [0.2.10]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.10
 [0.2.9]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.9
