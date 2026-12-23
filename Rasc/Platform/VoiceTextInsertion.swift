@@ -722,6 +722,40 @@ enum VoiceTextInsertion {
         return .copiedToClipboard(reason)
     }
 
+    /// The key that means V with ⌘ held on the current keyboard. Apps read ⌘V by its letter, and on
+    /// Dvorak or Turkish F the V key of a US keyboard is ⌘K or ⌘C.
+    @MainActor
+    static func pasteKeyCode() -> CGKeyCode {
+        guard let layout = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else { return CGKeyCode(kVK_ANSI_V) }
+        return pasteKeyCode(in: layout)
+    }
+
+    @MainActor
+    static func pasteKeyCode(in layout: TISInputSource) -> CGKeyCode {
+        let usual = CGKeyCode(kVK_ANSI_V)
+        // Every key of the main block; the keypad and function keys start at 65.
+        return ([usual] + (0..<CGKeyCode(kVK_ANSI_KeypadDecimal)))
+            .first { commandCharacter(of: $0, in: layout)?.lowercased() == "v" } ?? usual
+    }
+
+    /// What a key types with ⌘ held, as menus see it.
+    @MainActor
+    static func commandCharacter(of key: CGKeyCode, in layout: TISInputSource) -> String? {
+        guard let property = TISGetInputSourceProperty(layout, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+        let data = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data
+        return data.withUnsafeBytes { bytes in
+            guard let table = bytes.baseAddress?.assumingMemoryBound(to: UCKeyboardLayout.self) else { return nil }
+            var deadKeys: UInt32 = 0
+            var length = 0
+            var characters = [UniChar](repeating: 0, count: 4)
+            let status = UCKeyTranslate(
+                table, key, UInt16(kUCKeyActionDisplay), UInt32(cmdKey >> 8) & 0xFF, UInt32(LMGetKbdType()),
+                OptionBits(kUCKeyTranslateNoDeadKeysMask), &deadKeys, characters.count, &length, &characters
+            )
+            return status == noErr && length > 0 ? String(utf16CodeUnits: characters, count: length) : nil
+        }
+    }
+
     @MainActor
     private static func defaultPostCommandV(
         to app: NSRunningApplication,
@@ -729,9 +763,10 @@ enum VoiceTextInsertion {
     ) -> Bool {
         // Use privateState so residual physical HID flags (e.g. from shortcut release)
         // never leak into the synthesized Command-V chord.
+        let key = pasteKeyCode()
         guard let source = CGEventSource(stateID: .privateState),
-              let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
-              let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else {
+              let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false) else {
             return false
         }
         down.flags = .maskCommand
