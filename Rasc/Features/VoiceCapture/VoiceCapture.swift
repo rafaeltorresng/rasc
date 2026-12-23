@@ -1584,7 +1584,20 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    /// Previews run at most every 500 ms; a slow decode only delays the next one.
+    /// Whether the recorder shows live words at all: its settings offer them everywhere but in the
+    /// minimal capsule. VoiceOver reads the same words, so it misses nothing when they are hidden.
+    private var showsLiveWords: Bool {
+        recorderShowsWords && (recorderPosition == .top || recorderStyle == .full)
+    }
+
+    /// The time between live reads. Hidden words need none, but a read also finishes the 15 s windows
+    /// of a long recording, which Stop would otherwise have to do; pauses usually see to that sooner.
+    nonisolated static func liveReadInterval(showsWords: Bool, isLowPower: Bool) -> Duration {
+        guard showsWords else { return .seconds(10) }
+        return isLowPower ? .milliseconds(1_500) : .milliseconds(500)
+    }
+
+    /// Previews run at most every `liveReadInterval`; a slow decode only delays the next one.
     /// 200 ms into a pause, the final decode runs in place of the next preview so Stop
     /// can commit it without waiting; previews then rest until speech resumes.
     /// If a preview fails or falls far behind, previews stop silently and Stop still
@@ -1600,11 +1613,16 @@ final class VoiceCapture: ObservableObject {
                 return
             }
             var spokenAt: ContinuousClock.Instant?
-            var nextPreview = ContinuousClock.now
+            // The first words are read at once when they are shown.
+            var lastRead = ContinuousClock.now
+            if self.showsLiveWords { lastRead = lastRead.advanced(by: .seconds(-2)) }
             while self.owns(token), self.phase == .listening {
                 let tick = ContinuousClock.now
                 let state = audio.pauseState()
                 let decoded = self.pauseDecodedSpeechEnd.flatMap { $0.token == token ? $0.speechEnd : nil }
+                let interval = Self.liveReadInterval(
+                    showsWords: self.showsLiveWords, isLowPower: ProcessInfo.processInfo.isLowPowerModeEnabled
+                )
                 let raw: String
                 if VoicePauseReuse.shouldDecode(state, decodedSpeechEnd: decoded), let end = state.speechEnd {
                     self.pauseDecodedSpeechEnd = (token, end)
@@ -1612,7 +1630,7 @@ final class VoiceCapture: ObservableObject {
                           tick.duration(to: .now) < .seconds(2)
                     else { break }
                     raw = result.text
-                } else if tick >= nextPreview, decoded == nil || decoded != state.speechEnd {
+                } else if lastRead.duration(to: tick) >= interval, decoded == nil || decoded != state.speechEnd {
                     guard let text = await speech.previewLive(token, audio),
                           tick.duration(to: .now) < .seconds(2)
                     else { break }
@@ -1621,7 +1639,7 @@ final class VoiceCapture: ObservableObject {
                     do { try await Task.sleep(for: .milliseconds(40)) } catch { return }
                     continue
                 }
-                nextPreview = tick.advanced(by: .milliseconds(500))
+                lastRead = tick
                 guard self.owns(token), self.phase == .listening else { return }
                 // Nothing is shown while a secure text field is active.
                 let text = self.isSecureFieldOrInputActive() ? "" : Self.partialTail(raw)

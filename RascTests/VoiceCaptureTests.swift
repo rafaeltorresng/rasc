@@ -3296,6 +3296,36 @@ struct VoiceCaptureTests {
         await gate.release()
     }
 
+    /// Hidden words cost no live reads, while the pause decode that makes Stop quick still runs.
+    @Test(arguments: [VoiceRecorderStyle.full, .minimal])
+    func hiddenWordsAreNotReadButPausesStillAre(style: VoiceRecorderStyle) async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let probe = PauseReuseProbe()
+        let microphone = SpeakingMicrophone([(-70, 300), (-20, 1_500), (-70, nil)])
+        let capture = fixture.capture(presentWindows: false, speech: probe.speech(), input: microphone.input(), pasteboard: pasteboard)
+        capture.setRecorderPosition(.bottom)
+        capture.setRecorderStyle(style)
+        capture.setRecorderShowsWords(style == .minimal)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+        capture.activate()
+        try await wait { probe.decodes.count == 1 }
+        #expect(probe.previews == 0)
+        capture.finish()
+        try await wait { capture.phase == .copied }
+        #expect(probe.transcribes == 0)
+        #expect(pasteboard.string(forType: .string) == "The kept pause decode.")
+    }
+
+    @Test func liveReadsAreRarerInLowPowerModeAndWhenHidden() {
+        #expect(VoiceCapture.liveReadInterval(showsWords: true, isLowPower: false) == .milliseconds(500))
+        #expect(VoiceCapture.liveReadInterval(showsWords: true, isLowPower: true) == .milliseconds(1_500))
+        #expect(VoiceCapture.liveReadInterval(showsWords: false, isLowPower: false) == .seconds(10))
+    }
+
     /// Polls until `predicate` holds. It returns as soon as it does, so the long ceiling only
     /// matters on a slow CI runner; on failure the caller's line is reported.
     private func wait(

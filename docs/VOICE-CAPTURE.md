@@ -83,7 +83,8 @@ can import that same directory through **Choose Model Folder…**.
 - **Live text (Round 6 go, `Experiments/VoiceCapture/Round6/REPORT.md` §B).** When
   Listening starts, `VoiceModel.startLive` opens a session with two `AsrManager`s on the
   loaded model: `windows` makes exactly the calls the batch path would make, in order;
-  `previews` decodes only display text. Every ≤500 ms `VoiceCapture` calls `previewLive`,
+  `previews` decodes only display text. Every ≤500 ms (1.5 s in Low Power Mode, 10 s when the
+  words are not shown, which only keeps long recordings quick to Stop) `VoiceCapture` calls `previewLive`,
   which reads the new 16 kHz samples from `MicBuffer.liveSamples(from:)` (a partly filled
   capture chunk is handed to the streaming resampler early; `AVAudioConverter` output is
   bit-identical for any block size, so the recording is unchanged) and feeds
