@@ -1643,7 +1643,8 @@ struct VoiceCaptureTests {
         try await wait { confirmCapture.phase == .idle }
     }
 
-    @Test func secureInputBlocksInsertionAndDoesNotCopyOrSaveHistory() async throws {
+    /// Nothing is inserted, copied or saved, but what was said waits for an explicit Copy.
+    @Test func secureInputHoldsTheTextWithoutInsertingCopyingOrSavingIt() async throws {
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
 
@@ -1670,14 +1671,67 @@ struct VoiceCaptureTests {
         capture.activate(intent: .dictate)
         try await wait { capture.phase == .listening }
         capture.finish()
-        try await wait { capture.phase == .issue(.secureInputBlocked) }
+        try await wait { capture.phase == .copiedFallback }
 
+        #expect(capture.fallbackNeedsCopy)
+        #expect(capture.lastFallbackReason == .secureInput)
         #expect(pasteboard.string(forType: .string) == nil)
-        #expect(await capture.flushForTermination())
         #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
 
-        capture.recover()
+        // Neither Escape, the next shortcut nor turning Voice off drops the only copy.
+        #expect(!capture.isEscapeCancelArmed)
+        #expect(!capture.canChangeEnabled)
+        capture.requestCancel(fromEscape: true)
+        capture.activate(intent: .dictate)
+        #expect(capture.phase == .copiedFallback)
+        #expect(pasteboard.string(forType: .string) == nil)
+
+        capture.copyPendingClipboardTranscript()
+        #expect(capture.phase == .copied)
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+        #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
+    }
+
+    @Test func aLockedScreenFinishesTheRecordingAndHoldsItsText() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        nonisolated(unsafe) var deliveries = 0
+        let capture = fixture.capture(pasteboard: pasteboard, deliverExternalText: { _, _, _, _, _ in
+            deliveries += 1
+            return .inserted
+        })
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.handleSessionLocked()
+        try await wait { capture.phase == .copiedFallback }
+        #expect(await fixture.input.active == nil)
+        #expect(capture.fallbackNeedsCopy)
+        #expect(deliveries == 0)
+        #expect(pasteboard.string(forType: .string) == nil)
+        #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
+        capture.copyPendingClipboardTranscript()
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+
+        // The next dictation is delivered as usual.
+        capture.cancel()
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .inserted }
+        #expect(deliveries == 1)
+    }
+
+    @Test func aLockedScreenWithNothingSaidLeavesNothingBehind() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(audible: false)
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.handleSessionLocked()
         try await wait { capture.phase == .idle }
+        #expect(await fixture.input.active == nil)
     }
 
     @Test func fallbackCapsuleOnlyOffersAccessibilityWhenPermissionIsMissing() {

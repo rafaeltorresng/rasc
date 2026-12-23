@@ -28,7 +28,7 @@ enum VoiceFallbackPresentation {
         case .insertionFailed: "Can't insert here — copied"
         case .deliveryUnconfirmed: "Check field — copied"
         case .noTargetApplication: "No target app — copied"
-        case .noAccessibilityPermission, .emptyText, .none: nil
+        case .noAccessibilityPermission, .emptyText, .secureInput, .none: nil
         }
         if let detail {
             return detail

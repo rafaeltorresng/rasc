@@ -337,6 +337,22 @@ writes every dictation as a sentence, with a capital and a closing period.
 
 The clipboard copy and Dictation History keep the transcript unchanged.
 
+## When the text cannot be delivered
+
+Finished text waits as **Text ready — Copy** (`holdClipboardTranscript`) whenever copying it
+would replace something copied during the recording. Two cases always wait there, with
+nothing inserted, copied or saved to Dictation History, and without showing the words
+(`holdPrivately`):
+
+- Secure Input, or a secure text field, is active when the text is ready. Starting in a
+  secure field is still refused with **Secure field active**.
+- The screen locked or another user's session took over during the recording. The microphone
+  closes at once, what was said is transcribed, and a dictation waits. Voice to Scratchpad
+  saves its thought as usual.
+
+Text that exists nowhere else ignores Esc and the next shortcut and has no timer. Only
+**Copy** or the dismiss button ends it, and Voice cannot be turned off meanwhile.
+
 ## Release gates
 
 - **macOS 15 on real hardware** *(passed, 2026-12-09)*. The maintainer installed the

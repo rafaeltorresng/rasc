@@ -305,6 +305,7 @@ final class VoiceCapture: ObservableObject {
     private var pressure: DispatchSourceMemoryPressure?
     private var sleepObserver: (any NSObjectProtocol)?
     private var wakeObserver: (any NSObjectProtocol)?
+    private var lockObservers: [(center: NotificationCenter, token: any NSObjectProtocol)] = []
     private var releasedForResourceConstraint = false
     private var operation: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
@@ -323,6 +324,10 @@ final class VoiceCapture: ObservableObject {
     private var retryAudio: VoiceAudio?
     private var pendingTranscript: String?
     private var pendingClipboardTranscript: String?
+    /// The held transcript was not saved in Rasc either.
+    private var heldTranscriptIsOnlyCopy = false
+    /// The screen locked during this recording: its text waits for the person instead of being inserted.
+    private var holdsNextDelivery = false
     private var initialPasteboardChangeCount = 0
     private var pendingConfirmedDelivery: (text: String, token: UUID)?
     private var capturedScratchID: UUID?
@@ -349,7 +354,7 @@ final class VoiceCapture: ObservableObject {
     }
 
     var canChangeEnabled: Bool {
-        setup != .importing && phase != .saving && phase != .opening && pendingTranscript == nil
+        setup != .importing && phase != .saving && phase != .opening && pendingTranscript == nil && !holdsUnsavedText
     }
 
     var hasUnsavedAudio: Bool {
@@ -574,6 +579,8 @@ final class VoiceCapture: ObservableObject {
             sleepObserver = nil
             if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
             wakeObserver = nil
+            for observer in lockObservers { observer.center.removeObserver(observer.token) }
+            lockObservers = []
             pressure?.cancel()
             pressure = nil
             modifierMonitor.stop()
@@ -859,7 +866,7 @@ final class VoiceCapture: ObservableObject {
     private var holdsUnsavedText: Bool {
         switch phase {
         case .issue(.persistence): pendingTranscript != nil
-        case .copiedFallback: fallbackNeedsCopy && !standaloneKeepsHistory
+        case .copiedFallback: fallbackNeedsCopy && heldTranscriptIsOnlyCopy
         default: false
         }
     }
@@ -1222,6 +1229,32 @@ final class VoiceCapture: ObservableObject {
             Task { @MainActor in
                 self?.scheduleReprepareAfterConstraint(delay: .milliseconds(1500))
             }
+        }
+        // The microphone never stays open behind a locked screen or another person's session.
+        let locks: [(NotificationCenter, Notification.Name)] = [
+            (DistributedNotificationCenter.default(), .init("com.apple.screenIsLocked")),
+            (NSWorkspace.shared.notificationCenter, NSWorkspace.sessionDidResignActiveNotification),
+        ]
+        lockObservers = locks.map { center, name in
+            (center, center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.handleSessionLocked() }
+            })
+        }
+    }
+
+    /// Closes the microphone and transcribes what was said. A dictation then waits as
+    /// "Text ready" instead of going to whatever has focus by then.
+    func handleSessionLocked() {
+        switch phase {
+        case .checking, .starting:
+            cancel()
+        case .listening:
+            holdsNextDelivery = true
+            finish(interruption: .none, quietIfSilent: true)
+        case .finishing, .waitingForModel, .transcribing:
+            holdsNextDelivery = true
+        default:
+            break
         }
     }
 
@@ -1807,6 +1840,10 @@ final class VoiceCapture: ObservableObject {
             refreshAccessibilityStatus()
             pendingTranscript = nil
             lastFallbackReason = nil
+            if holdsNextDelivery {
+                holdPrivately(text, reason: .noTargetApplication)
+                return
+            }
             switch dictationDelivery {
             case .clipboard:
                 if pasteboard.changeCount != initialPasteboardChangeCount {
@@ -1820,8 +1857,7 @@ final class VoiceCapture: ObservableObject {
                 let frontmostIsRasc = isCurrentAppFrontmost()
                 let app = frontmostIsRasc ? nil : currentTargetApplication()
                 if isSecureFieldOrInputActive() {
-                    canRetryAudio = false
-                    transition(.issue(.secureInputBlocked))
+                    holdPrivately(text, reason: .secureInput)
                     return
                 }
                 if insertInCurrentApp(text, NSApp.keyWindow, NSApp.keyWindow?.firstResponder) {
@@ -1893,8 +1929,7 @@ final class VoiceCapture: ObservableObject {
             }
             return true
         case .blockedBySecureInput:
-            canRetryAudio = false
-            transition(.issue(.secureInputBlocked))
+            holdPrivately(text, reason: .secureInput)
             return false
         }
     }
@@ -1917,8 +1952,7 @@ final class VoiceCapture: ObservableObject {
             copyFallback(text, reason: reason)
             return true
         case .blockedBySecureInput:
-            canRetryAudio = false
-            transition(.issue(.secureInputBlocked))
+            holdPrivately(text, reason: .secureInput)
             return false
         }
     }
@@ -1950,16 +1984,23 @@ final class VoiceCapture: ObservableObject {
         scheduleDeliveryDismiss(.copiedFallback, after: .seconds(4))
     }
 
-    private func holdClipboardTranscript(_ text: String, reason: VoiceTextInsertion.Reason) {
+    private func holdClipboardTranscript(_ text: String, reason: VoiceTextInsertion.Reason, isOnlyCopy: Bool? = nil) {
         pendingClipboardTranscript = text
+        heldTranscriptIsOnlyCopy = isOnlyCopy ?? !standaloneKeepsHistory
         fallbackNeedsCopy = true
         lastFallbackReason = reason
         transition(.copiedFallback)
     }
 
+    /// Secure Input or a locked screen: nothing is inserted, copied or saved, and the words are
+    /// not shown. They wait in memory until the person copies or dismisses them.
+    private func holdPrivately(_ text: String, reason: VoiceTextInsertion.Reason) {
+        holdClipboardTranscript(text, reason: reason, isOnlyCopy: true)
+    }
+
     func copyPendingClipboardTranscript() {
         guard let text = pendingClipboardTranscript else { return }
-        VoiceTextInsertion.copy(text, to: pasteboard)
+        guard VoiceTextInsertion.copy(text, to: pasteboard) else { return }
         pendingClipboardTranscript = nil
         fallbackNeedsCopy = false
         transition(.copied)
@@ -2217,6 +2258,7 @@ final class VoiceCapture: ObservableObject {
     }
 
     private func resetInput() {
+        holdsNextDelivery = false
         meter?.cancel()
         meter = nil
         stopLivePreview(endingSession: true)

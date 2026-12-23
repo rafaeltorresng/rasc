@@ -72,7 +72,10 @@ paste, the transcript is staged on the clipboard as a transient item and the
 previous clipboard contents are restored about 300 ms later unless something else
 was copied in between (or you chose to keep a copy on the clipboard). Return and
 Tab are never synthesized. Secure Input and `AXSecureTextField` targets are
-refused, and unverified delivery copies to the clipboard. If optional
+refused, and unverified delivery copies to the clipboard. When Secure Input is active as
+the text gets ready, or the screen locks or another user takes over during a dictation,
+Rasc inserts, copies and saves nothing by itself: the text waits in memory behind
+**Copy**, without its words being shown, until you copy or dismiss it. If optional
 local history saving is enabled, Dictate persists the note with `origin = .dictation`,
 shown in Home's **Dictation History** view unless intentionally Kept (which preserves
 `origin = .dictation` and moves it to **Thoughts**).

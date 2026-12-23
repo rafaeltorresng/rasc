@@ -98,6 +98,8 @@ enum VoiceTextInsertion {
         case insertionFailed
         case deliveryUnconfirmed
         case emptyText
+        /// A password prompt or secure field is active; the text waits in Rasc.
+        case secureInput
     }
 
     // AX attribute keys as strings; the AppKit constants are shared mutable state
