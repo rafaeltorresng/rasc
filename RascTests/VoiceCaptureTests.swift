@@ -3214,6 +3214,88 @@ struct VoiceCaptureTests {
         #expect(!VoiceTextInsertion.isUntouched(pasteboard, since: duringThree))
     }
 
+    /// A dictation held because something else was copied meanwhile, with history off.
+    private func heldDictation(_ fixture: Fixture, on pasteboard: NSPasteboard) async throws -> VoiceCapture {
+        let capture = fixture.capture(pasteboard: pasteboard, insertResult: .copiedToClipboard(.insertionFailed))
+        capture.setStandaloneKeepsHistory(false)
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        VoiceTextInsertion.copy("Mine", to: pasteboard)
+        capture.finish()
+        try await wait { capture.phase == .copiedFallback }
+        return capture
+    }
+
+    @Test func quittingAsksAboutHeldText() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let discarded = try await heldDictation(fixture, on: pasteboard)
+        #expect(await discarded.flushForTermination(askAboutHeldText: { isSystemQuit in
+            #expect(!isSystemQuit)
+            return .discard
+        }))
+        #expect(pasteboard.string(forType: .string) == "Mine")
+
+        let kept = try await heldDictation(fixture, on: pasteboard)
+        #expect(await kept.flushForTermination(askAboutHeldText: { _ in .keep }))
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+        #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
+    }
+
+    @Test func aRestartSavesHeldTextOnlyWhenAskedTo() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let discarded = try await heldDictation(fixture, on: pasteboard)
+        #expect(await discarded.flushForTermination(isSystemQuit: true, askAboutHeldText: { _ in .discard }))
+        #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
+
+        let kept = try await heldDictation(fixture, on: pasteboard)
+        #expect(await kept.flushForTermination(isSystemQuit: true, askAboutHeldText: { _ in .keep }))
+        #expect(try await fixture.repository.fetchAllNonDeleted().map(\.content) == ["Talvez não fazer o deploy ainda."])
+    }
+
+    /// A restart during a dictation finishes it without inserting anywhere; history, when on, keeps it.
+    @Test func aRestartFinishesTheRecordingInsteadOfBeingRefused() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        nonisolated(unsafe) var deliveries = 0
+        nonisolated(unsafe) var questions = 0
+        let capture = fixture.capture(pasteboard: pasteboard, deliverExternalText: { _, _, _, _, _ in
+            deliveries += 1
+            return .inserted
+        })
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        #expect(await capture.flushForTermination(
+            isSystemQuit: true, finishLimit: .seconds(60), askAboutHeldText: { _ in questions += 1; return .discard }
+        ))
+        #expect(await fixture.input.active == nil)
+        #expect(deliveries == 0)
+        #expect(questions == 0)
+        let notes = try await fixture.repository.fetchAllNonDeleted()
+        #expect(notes.map(\.content) == ["Talvez não fazer o deploy ainda."])
+        #expect(notes.first?.origin == .dictation)
+    }
+
+    @Test func aRestartNeverWaitsForeverForTheModel() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let gate = DecodeGate()
+        let capture = fixture.capture(decode: { _ in await gate.wait() })
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        #expect(await capture.flushForTermination(
+            isSystemQuit: true, finishLimit: .milliseconds(300), askAboutHeldText: { _ in .discard }
+        ))
+        await gate.release()
+    }
+
     /// Polls until `predicate` holds. It returns as soon as it does, so the long ceiling only
     /// matters on a slow CI runner; on failure the caller's line is reported.
     private func wait(

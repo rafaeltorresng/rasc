@@ -493,14 +493,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if VoiceCapture.shared.hasUnsavedAudio {
+        let isSystemQuit = MeetingQuit.isSystemQuit(reason: MeetingQuit.currentReason)
+        if VoiceCapture.shared.hasUnsavedAudio, !isSystemQuit {
             let alert = NSAlert()
             alert.messageText = "Voice Capture is still in progress"
             alert.informativeText = "Finish or cancel the capture before quitting Rasc."
             alert.runModal()
             return .terminateCancel
         }
-        let isSystemQuit = MeetingQuit.isSystemQuit(reason: MeetingQuit.currentReason)
         let meetingDecision = MeetingQuit.decision(
             isMeetingActive: meetingSession?.state.isActive == true,
             isSystemQuit: isSystemQuit
@@ -511,7 +511,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         }
         Task { @MainActor [weak self] in
             let meetingSaved = await self?.saveMeetingForTermination(bounded: isSystemQuit) ?? true
-            let voiceFlushed = await VoiceCapture.shared.flushForTermination()
+            let voiceFlushed = await VoiceCapture.shared.flushForTermination(isSystemQuit: isSystemQuit)
             let didFlush = await self?.bootstrap.panelIfReady()?.flushForTermination() ?? true
             if didFlush && voiceFlushed && meetingSaved {
                 await self?.bootstrap.checkpointForTermination()

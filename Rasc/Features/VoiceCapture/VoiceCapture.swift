@@ -2119,7 +2119,28 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    func flushForTermination() async -> Bool {
+    /// Leaves nothing that was said behind. A log out, restart or shutdown (`isSystemQuit`) is never
+    /// refused: a capture in progress is finished within `finishLimit` first.
+    func flushForTermination(
+        isSystemQuit: Bool = false,
+        finishLimit: Duration = .seconds(10),
+        askAboutHeldText: @MainActor (_ isSystemQuit: Bool) -> VoiceQuit.Choice = VoiceQuit.ask
+    ) async -> Bool {
+        if isSystemQuit {
+            // The app it was meant for is quitting too, so the text is held rather than inserted.
+            handleSessionLocked()
+            if isConfirmingCancel { keepRecording() }
+            let deadline = ContinuousClock.now.advanced(by: finishLimit)
+            while isCaptureInFlight, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+        } else if phase == .transcribing || phase == .waitingForModel, !hasUnsavedAudio {
+            // Already transcribed and on its way to the other app.
+            await operation?.value
+        }
+        if phase == .copiedFallback, holdsUnsavedText {
+            return await settleHeldText(isSystemQuit: isSystemQuit, ask: askAboutHeldText)
+        }
         await standaloneHistoryTask?.value
         await VoiceTextInsertion.clipboardRestored()
         if phase == .copied || phase == .inserted || phase == .insertedAndCopied || phase == .copiedFallback {
@@ -2137,6 +2158,29 @@ final class VoiceCapture: ObservableObject {
         } catch {
             return false
         }
+    }
+
+    private var isCaptureInFlight: Bool {
+        switch phase {
+        case .checking, .starting, .listening, .finishing, .waitingForModel, .transcribing, .stopping: true
+        default: false
+        }
+    }
+
+    private func settleHeldText(isSystemQuit: Bool, ask: @MainActor (Bool) -> VoiceQuit.Choice) async -> Bool {
+        guard let text = pendingClipboardTranscript else { return true }
+        // Held only because the screen locked or the Mac is restarting: history is where it belongs.
+        let belongsInHistory = standaloneKeepsHistory && lastFallbackReason != .secureInput
+        guard (isSystemQuit && belongsInHistory) || ask(isSystemQuit) == .keep else { return true }
+        guard isSystemQuit else {
+            copyPendingClipboardTranscript()
+            return pendingClipboardTranscript == nil
+        }
+        guard let repository, (try? await repository.createScratch(
+            content: text, origin: belongsInHistory ? .dictation : .scratch
+        )) != nil else { return false }
+        pendingClipboardTranscript = nil
+        return true
     }
 
     /// Unified entrypoint for Escape or `✕` button clicks during active capture.

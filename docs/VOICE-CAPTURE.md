@@ -380,7 +380,11 @@ nothing inserted, copied or saved to Dictation History, and without showing the 
   saves its thought as usual.
 
 Text that exists nowhere else ignores Esc and the next shortcut and has no timer. Only
-**Copy** or the dismiss button ends it, and Voice cannot be turned off meanwhile.
+**Copy** or the dismiss button ends it, and Voice cannot be turned off meanwhile. Quitting
+Rasc asks first: **Copy and quit** or **Quit**. A log out, restart or shutdown is never refused:
+a capture in progress is finished within 10 s and its text held instead of inserted; it is then
+saved to Dictation History when that is on and Secure Input did not cause the wait, and otherwise
+Rasc asks **Save and quit** or **Quit**, going on without saving after 30 s with no answer.
 
 ## Release gates
 
