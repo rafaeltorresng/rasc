@@ -178,6 +178,9 @@ can import that same directory through **Choose Model Folder…**.
   is ready, not a target captured when recording began. The HUD distinguishes missing
   Accessibility, no focused field, no target app, unconfirmed delivery, and failed
   insertion.
+  Accessibility calls wait at most 0.5 s each, and after one that runs out of time nothing more
+  is asked of that app (`AccessibilityPatience`), so a hung app holds Rasc once rather than for
+  every question. A write that got no answer is never repeated by another route.
   Accessibility trust is re-read when Rasc becomes active, before capture, and before delivery,
   so the **Allow…** action appears only while this running app lacks permission. **Allow…**
   shows the macOS Accessibility prompt; choosing it again opens Accessibility Settings with

@@ -100,6 +100,8 @@ enum VoiceTextInsertion {
         case emptyText
         /// A password prompt or secure field is active; the text waits in Rasc.
         case secureInput
+        /// The target app stopped answering Accessibility requests.
+        case targetNotResponding
     }
 
     // AX attribute keys as strings; the AppKit constants are shared mutable state
@@ -220,6 +222,53 @@ enum VoiceTextInsertion {
 
     static var secureInputActive: Bool { IsSecureEventInputEnabled() }
 
+    /// Accessibility calls block the main thread until the other app answers, by default for over a
+    /// second each. One call that runs out of time means the app is hung, so nothing more is asked of
+    /// it: a delivery waits for a hung app once, not once per question.
+    struct AccessibilityPatience {
+        static let limit: Duration = .milliseconds(500)
+        private(set) var isExhausted = false
+
+        mutating func call(_ body: () -> AXError) -> AXError {
+            guard !isExhausted else { return .cannotComplete }
+            let start = ContinuousClock.now
+            let status = body()
+            // An app without Accessibility fails with the same error, but at once.
+            if status == .cannotComplete, start.duration(to: .now) >= Self.limit * 0.8 { isExhausted = true }
+            return status
+        }
+    }
+
+    @MainActor private static var patience = AccessibilityPatience()
+    @MainActor private static let limitAccessibilityWait: Void = {
+        // On the system-wide element the limit holds for every call this process makes.
+        AXUIElementSetMessagingTimeout(
+            AXUIElementCreateSystemWide(), Float(AccessibilityPatience.limit / .seconds(1))
+        )
+    }()
+
+    @MainActor
+    private static func resetPatience() {
+        _ = limitAccessibilityWait
+        patience = AccessibilityPatience()
+    }
+
+    @MainActor
+    private static func copyAttribute(_ element: AXUIElement, _ name: CFString, _ value: UnsafeMutablePointer<CFTypeRef?>) -> AXError {
+        patience.call { AXUIElementCopyAttributeValue(element, name, value) }
+    }
+
+    @MainActor
+    private static func setAttribute(_ element: AXUIElement, _ name: CFString, _ value: CFTypeRef) -> AXError {
+        patience.call { AXUIElementSetAttributeValue(element, name, value) }
+    }
+
+    @MainActor
+    private static func isSettable(_ element: AXUIElement, _ name: CFString, _ value: UnsafeMutablePointer<DarwinBoolean>) -> AXError {
+        patience.call { AXUIElementIsAttributeSettable(element, name, value) }
+    }
+
+    @MainActor
     private static func resolvedFocusedElement(
         for root: AXUIElement,
         pid: pid_t,
@@ -228,8 +277,8 @@ enum VoiceTextInsertion {
     ) -> AXUIElement? {
         if let element = focusedElement(of: root) { return element }
         if wakeIfNeeded {
-            AXUIElementSetAttributeValue(root, manualAccessibilityAttribute as CFString, kCFBooleanTrue)
-            AXUIElementSetAttributeValue(root, enhancedUserInterfaceAttribute as CFString, kCFBooleanTrue)
+            _ = setAttribute(root, manualAccessibilityAttribute as CFString, kCFBooleanTrue)
+            _ = setAttribute(root, enhancedUserInterfaceAttribute as CFString, kCFBooleanTrue)
             if let element = focusedElement(of: root) { return element }
         }
         if let systemFocused = focusedElement(of: AXUIElementCreateSystemWide()) {
@@ -271,6 +320,7 @@ enum VoiceTextInsertion {
 
     @MainActor
     static func systemFocusedApplication(frontmost: NSRunningApplication?) -> NSRunningApplication? {
+        resetPatience()
         guard AXIsProcessTrusted(),
               let systemFocused = focusedElement(of: AXUIElementCreateSystemWide()) else {
             return nil
@@ -309,6 +359,7 @@ enum VoiceTextInsertion {
         return overlayBundleIdentifiers.contains(bundleID)
     }
 
+    @MainActor
     private static func resolvedWindow(for element: AXUIElement, root: AXUIElement) -> AXUIElement? {
         uiElementAttribute(element, windowAttribute)
             ?? uiElementAttribute(root, "AXFocusedWindow")
@@ -382,6 +433,7 @@ enum VoiceTextInsertion {
             )
         }
 
+        resetPatience()
         let element = await waitForFocusedElement(app: app)
         if Task.isCancelled { return nil }
 
@@ -391,6 +443,15 @@ enum VoiceTextInsertion {
 
         let snapshot = element.map(textSnapshot(of:)) ?? AXTextSnapshot(value: nil, rangeLocation: nil, rangeLength: nil)
         let preparedText = fittedText(text, in: snapshot, of: element)
+        // Write nothing to a hung app: it could still apply it much later. A paste needs no answer.
+        guard !patience.isExhausted || prefersAtomicPasteOnly(for: app) else {
+            return fallbackCopyResult(
+                text,
+                reason: .targetNotResponding,
+                pasteboard: pasteboard,
+                allowCopy: pasteboard.changeCount == initialPasteboardChangeCount
+            )
+        }
 
         if !prefersAtomicPasteOnly(for: app), let element {
             switch setSelectedText(preparedText, on: element, beforeSnapshot: snapshot) {
@@ -641,12 +702,12 @@ enum VoiceTextInsertion {
             return true
         }
         var selectedSettable: DarwinBoolean = false
-        if AXUIElementIsAttributeSettable(element, selectedTextAttribute as CFString, &selectedSettable) == .success,
+        if isSettable(element, selectedTextAttribute as CFString, &selectedSettable) == .success,
            selectedSettable.boolValue {
             return true
         }
         var valueSettable: DarwinBoolean = false
-        if AXUIElementIsAttributeSettable(element, valueAttribute as CFString, &valueSettable) == .success,
+        if isSettable(element, valueAttribute as CFString, &valueSettable) == .success,
            valueSettable.boolValue {
             return true
         }
@@ -658,20 +719,23 @@ enum VoiceTextInsertion {
             && (role.map(webComposerContainerRoles.contains) ?? true)
     }
 
+    @MainActor
     private static func hasAttribute(_ element: AXUIElement, _ attribute: String) -> Bool {
         var value: CFTypeRef?
-        return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success && value != nil
+        return copyAttribute(element, attribute as CFString, &value) == .success && value != nil
     }
 
+    @MainActor
     private static func stringAttribute(_ element: AXUIElement, _ attribute: String) -> String? {
         var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+        guard copyAttribute(element, attribute as CFString, &value) == .success else { return nil }
         return value as? String
     }
 
+    @MainActor
     private static func boolAttribute(_ element: AXUIElement, _ attribute: String) -> Bool? {
         var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+        guard copyAttribute(element, attribute as CFString, &value) == .success else { return nil }
         return (value as? NSNumber)?.boolValue
     }
 
@@ -697,12 +761,13 @@ enum VoiceTextInsertion {
             copy(text, to: pasteboard)
             return .copiedToClipboard(.noTargetApplication)
         }
+        resetPatience()
         let appElement = AXUIElementCreateApplication(app.processIdentifier)
         var element = focusedElement(of: appElement)
         if element == nil {
             // Electron and Chromium apps often defer exposing their AX tree until requested.
-            AXUIElementSetAttributeValue(appElement, manualAccessibilityAttribute as CFString, kCFBooleanTrue)
-            AXUIElementSetAttributeValue(appElement, enhancedUserInterfaceAttribute as CFString, kCFBooleanTrue)
+            _ = setAttribute(appElement, manualAccessibilityAttribute as CFString, kCFBooleanTrue)
+            _ = setAttribute(appElement, enhancedUserInterfaceAttribute as CFString, kCFBooleanTrue)
             element = focusedElement(of: appElement)
         }
         if element == nil {
@@ -999,22 +1064,25 @@ enum VoiceTextInsertion {
         }
     }
 
+    @MainActor
     private static func focusedElement(of appElement: AXUIElement) -> AXUIElement? {
         uiElementAttribute(appElement, focusedElementAttribute)
     }
 
+    @MainActor
     private static func uiElementAttribute(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
         var value: CFTypeRef?
-        let status = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+        let status = copyAttribute(element, attribute as CFString, &value)
         guard status == .success, let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         // `value` is an AXUIElementRef delivered as a CFTypeRef.
         return unsafeDowncast(value, to: AXUIElement.self)
     }
 
+    @MainActor
     private static func isFocusedElementSecure(_ element: AXUIElement) -> Bool {
         for attribute in [roleAttribute, subroleAttribute] {
             var value: CFTypeRef?
-            let status = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+            let status = copyAttribute(element, attribute as CFString, &value)
             if status == .success, let stringValue = value as? String, stringValue == secureTextFieldIdentifier {
                 return true
             }
@@ -1022,10 +1090,11 @@ enum VoiceTextInsertion {
         return false
     }
 
+    @MainActor
     private static func textSnapshot(of element: AXUIElement) -> AXTextSnapshot {
         var rawValue: CFTypeRef?
         let textValue: String? =
-            if AXUIElementCopyAttributeValue(element, valueAttribute as CFString, &rawValue) == .success {
+            if copyAttribute(element, valueAttribute as CFString, &rawValue) == .success {
                 rawValue as? String
             } else {
                 nil
@@ -1034,7 +1103,7 @@ enum VoiceTextInsertion {
         var rawRange: CFTypeRef?
         var location: Int?
         var length: Int?
-        if AXUIElementCopyAttributeValue(element, selectedTextRangeAttribute as CFString, &rawRange) == .success,
+        if copyAttribute(element, selectedTextRangeAttribute as CFString, &rawRange) == .success,
            let rawRange,
            CFGetTypeID(rawRange) == AXValueGetTypeID() {
             let axValue = unsafeDowncast(rawRange, to: AXValue.self)
@@ -1132,14 +1201,18 @@ enum VoiceTextInsertion {
         )
     }
 
+    @MainActor
     private static func setSelectedText(_ text: String, on element: AXUIElement, beforeSnapshot: AXTextSnapshot) -> SelectedTextWrite {
         if let expected = expectedValue(afterInserting: text, in: beforeSnapshot) {
             var settable: DarwinBoolean = false
-            let settableStatus = AXUIElementIsAttributeSettable(element, selectedTextAttribute as CFString, &settable)
+            let settableStatus = isSettable(element, selectedTextAttribute as CFString, &settable)
             if settableStatus == .success, settable.boolValue {
-                let status = AXUIElementSetAttributeValue(element, selectedTextAttribute as CFString, text as CFTypeRef)
+                let status = setAttribute(element, selectedTextAttribute as CFString, text as CFTypeRef)
+                // The app may still apply a write it did not answer in time: never write it twice.
+                if patience.isExhausted { return .unconfirmed }
                 if status == .success {
                     let afterValue = textSnapshot(of: element).value
+                    if patience.isExhausted { return .unconfirmed }
                     if afterValue == nil ||
                        matchesExpectedValue(
                            afterValue ?? "",
@@ -1165,17 +1238,18 @@ enum VoiceTextInsertion {
         return setValueReplacingRange(text, on: element, beforeSnapshot: beforeSnapshot)
     }
 
+    @MainActor
     private static func setValueReplacingRange(_ text: String, on element: AXUIElement, beforeSnapshot: AXTextSnapshot) -> SelectedTextWrite {
         var settable: DarwinBoolean = false
-        guard AXUIElementIsAttributeSettable(element, valueAttribute as CFString, &settable) == .success,
+        guard isSettable(element, valueAttribute as CFString, &settable) == .success,
               settable.boolValue,
               let expected = expectedValue(afterInserting: text, in: beforeSnapshot),
               expected != beforeSnapshot.value else { return .unavailable }
-        guard AXUIElementSetAttributeValue(element, valueAttribute as CFString, expected as CFTypeRef) == .success else {
-            return .unavailable
+        guard setAttribute(element, valueAttribute as CFString, expected as CFTypeRef) == .success else {
+            return patience.isExhausted ? .unconfirmed : .unavailable
         }
         guard let afterValue = textSnapshot(of: element).value else {
-            return .unavailable
+            return patience.isExhausted ? .unconfirmed : .unavailable
         }
         if matchesExpectedValue(
             afterValue,
@@ -1187,7 +1261,7 @@ enum VoiceTextInsertion {
         ) {
             var caret = CFRange(location: (beforeSnapshot.rangeLocation ?? 0) + (text as NSString).length, length: 0)
             if let caretValue = AXValueCreate(.cfRange, &caret) {
-                AXUIElementSetAttributeValue(element, selectedTextRangeAttribute as CFString, caretValue)
+                _ = setAttribute(element, selectedTextRangeAttribute as CFString, caretValue)
             }
             return .confirmed
         }

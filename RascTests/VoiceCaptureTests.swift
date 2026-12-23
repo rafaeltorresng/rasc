@@ -2945,6 +2945,33 @@ struct VoiceCaptureTests {
         #expect(decodes == 0)
     }
 
+    @Test func escapeReturnsToTheOtherAppAsSoonAsTheTextIsIn() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(pasteboard: pasteboard, insertResult: .insertedAndCopied)
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        #expect(capture.isEscapeCancelArmed)
+        capture.finish()
+        try await wait { capture.phase == .insertedAndCopied }
+        #expect(!capture.isEscapeCancelArmed)
+    }
+
+    @Test func aHungAppIsAskedOnlyOnce() {
+        var patience = VoiceTextInsertion.AccessibilityPatience()
+        // No Accessibility support fails at once, and says nothing about the next question.
+        #expect(patience.call { .cannotComplete } == .cannotComplete)
+        #expect(patience.call { .success } == .success)
+        #expect(!patience.isExhausted)
+        #expect(patience.call { usleep(500_000); return .cannotComplete } == .cannotComplete)
+        #expect(patience.isExhausted)
+        var asked = false
+        #expect(patience.call { asked = true; return .success } == .cannotComplete)
+        #expect(!asked)
+    }
+
     /// Polls until `predicate` holds. It returns as soon as it does, so the long ceiling only
     /// matters on a slow CI runner; on failure the caller's line is reported.
     private func wait(
