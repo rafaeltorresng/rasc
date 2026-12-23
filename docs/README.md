@@ -2,7 +2,7 @@
 
 Start with the [repository README](../README.md) and [current product](CURRENT-PRODUCT.md).
 The current guides below describe the source on `main` or an explicitly named release; installation and release notes describe
-the published **v0.3.1, build 44** artifact; earlier releases remain in the archive.
+the published **v0.3.2, build 45** artifact; earlier releases remain in the archive.
 Historical snapshots below are reference only; they are not proof of current
 behavior.
 
@@ -17,8 +17,8 @@ behavior.
 | [Design system](DESIGN-SYSTEM.md) and [Brand](BRAND.md) | Current visual roles, symbol and asset exports |
 | [Native validation](NATIVE-UI-VALIDATION.md) | Manual platform and accessibility checks |
 | [Install release](INSTALL-UNSIGNED.md) | Notarized DMG install, optional checksum, updates, storage transition, and historical unnotarized builds |
-| [Changelog](../CHANGELOG.md) | Release index from v0.1 through v0.3.1 |
-| [Release notes (v0.3.1)](RELEASE-NOTES-v0.3.1.md) | Latest release notes and GitHub Release body |
+| [Changelog](../CHANGELOG.md) | Release index from v0.1 through v0.3.2 |
+| [Release notes (v0.3.2)](RELEASE-NOTES-v0.3.2.md) | Latest release notes and GitHub Release body |
 | [Release](RELEASE.md) | Versioning, packaging, Developer ID signing, notarization and publishing |
 | [Data and privacy](DATA-AND-PRIVACY.md) | Storage, export, retention and safe manual backups |
 | [Evidence handoff](evidence/HANDOFF.md) | Factual product and evidence handoff for `rasc-web` |
