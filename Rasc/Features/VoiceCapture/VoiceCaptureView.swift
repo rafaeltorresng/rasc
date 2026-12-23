@@ -107,10 +107,13 @@ enum VoiceHUDPresentation {
         case .stopping:
             return "Cancelling…"
         case .ready:
+            if let note = interruptionReason.note { return "Saved — \(note)" }
             return reachedLimit ? "Saved (5 min limit)" : "Thought saved"
         case .copied:
+            if let note = interruptionReason.note { return "Copied — \(note)" }
             return reachedLimit ? "Copied (5 min limit)" : "Copied"
         case .inserted, .insertedAndCopied:
+            if let note = interruptionReason.note { return "Inserted — \(note)" }
             if reachedLimit {
                 return "Inserted (5 min limit)"
             }
@@ -578,7 +581,7 @@ final class VoiceCaptureWindows {
 
     func announce(_ phase: VoiceCapture.Phase) {
         guard isStatusSurfaceVisible, let app = NSApp else { return }
-        let message: String
+        var message: String
         switch phase {
         case .checking where capture.awaitingMicrophonePermission:
             message = "Allow microphone access"
@@ -615,6 +618,12 @@ final class VoiceCaptureWindows {
             message = issue.message
         default:
             return
+        }
+        switch phase {
+        case .ready, .copied, .inserted, .insertedAndCopied, .copiedFallback:
+            if let note = capture.interruptionReason.note { message += " The \(note), so the end may be missing." }
+        default:
+            break
         }
         NSAccessibility.post(
             element: app,

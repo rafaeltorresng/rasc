@@ -15,6 +15,16 @@ enum VoiceCaptureInterruptionReason: Equatable, Sendable {
     case timeLimit
     case inputSilence
     case hardwareInterrupted
+    case sleep
+
+    /// Said beside the result when the recording ended before the person ended it.
+    var note: String? {
+        switch self {
+        case .hardwareInterrupted: "microphone changed"
+        case .inputSilence: "microphone stopped"
+        case .none, .timeLimit, .sleep: nil
+        }
+    }
 }
 
 /// Tap-versus-hold rules for a Voice shortcut, kept free of events and
@@ -1219,7 +1229,7 @@ final class VoiceCapture: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 if self.phase == .checking { self.cancel() }
-                else { self.interruptInput() }
+                else { self.interruptInput(.sleep) }
                 self.handleResourceConstraint()
             }
         }
@@ -1619,9 +1629,9 @@ final class VoiceCapture: ObservableObject {
         return cleaned.isEmpty ? "" : "…" + cleaned
     }
 
-    private func interruptInput() {
+    private func interruptInput(_ reason: VoiceCaptureInterruptionReason = .hardwareInterrupted) {
         if phase == .listening || phase == .finishing {
-            finish(interruption: .hardwareInterrupted)
+            finish(interruption: reason)
         } else if phase == .starting, let token = id {
             operation?.cancel()
             meter?.cancel()
@@ -1692,7 +1702,7 @@ final class VoiceCapture: ObservableObject {
         clearCancelConfirmation()
         switch interruptionReason {
         case .none where quietly: dismiss()
-        case .none, .timeLimit: transition(.issue(.noSpeech))
+        case .none, .timeLimit, .sleep: transition(.issue(.noSpeech))
         case .inputSilence, .hardwareInterrupted: transition(.issue(.microphone))
         }
     }
@@ -1850,8 +1860,7 @@ final class VoiceCapture: ObservableObject {
                     holdClipboardTranscript(text, reason: .deliveryUnconfirmed)
                 } else {
                     VoiceTextInsertion.copy(text, to: pasteboard)
-                    transition(.copied)
-                    scheduleDeliveryDismiss(.copied, after: .milliseconds(1400))
+                    showDelivered(.copied)
                 }
             case .insertAtCursor:
                 let frontmostIsRasc = isCurrentAppFrontmost()
@@ -1906,12 +1915,10 @@ final class VoiceCapture: ObservableObject {
         guard owns(token) else { return false }
         switch result {
         case .inserted:
-            transition(.inserted)
-            scheduleDeliveryDismiss(.inserted, after: .milliseconds(1400))
+            showDelivered(.inserted)
             return true
         case .insertedAndCopied:
-            transition(.insertedAndCopied)
-            scheduleDeliveryDismiss(.insertedAndCopied, after: .milliseconds(1400))
+            showDelivered(.insertedAndCopied)
             return true
         case .copiedToClipboard(let reason):
             if clipboardUntouched {
@@ -1945,8 +1952,7 @@ final class VoiceCapture: ObservableObject {
             commitInsertion(text, owner: token)
             return true
         case .insertedAndCopied:
-            transition(.insertedAndCopied)
-            scheduleDeliveryDismiss(.insertedAndCopied, after: .milliseconds(1400))
+            showDelivered(.insertedAndCopied)
             return true
         case .copiedToClipboard(let reason):
             copyFallback(text, reason: reason)
@@ -1961,11 +1967,9 @@ final class VoiceCapture: ObservableObject {
         guard owns(token) else { return }
         if dictationAlsoCopiesToClipboard && pasteboard.changeCount == initialPasteboardChangeCount {
             VoiceTextInsertion.copy(text, to: pasteboard)
-            transition(.insertedAndCopied)
-            scheduleDeliveryDismiss(.insertedAndCopied, after: .milliseconds(1400))
+            showDelivered(.insertedAndCopied)
         } else {
-            transition(.inserted)
-            scheduleDeliveryDismiss(.inserted, after: .milliseconds(1400))
+            showDelivered(.inserted)
         }
     }
 
@@ -2029,6 +2033,12 @@ final class VoiceCapture: ObservableObject {
             return systemFocused
         }
         return frontmost
+    }
+
+    /// A result that needs nothing more from the person, unless part of what was said may be missing.
+    private func showDelivered(_ phase: Phase) {
+        transition(phase)
+        scheduleDeliveryDismiss(phase, after: interruptionReason.note == nil ? .milliseconds(1400) : .seconds(4))
     }
 
     private func scheduleDeliveryDismiss(_ phase: Phase, after delay: Duration) {

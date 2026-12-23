@@ -2972,6 +2972,40 @@ struct VoiceCaptureTests {
         #expect(!asked)
     }
 
+    @Test func aRecordingCutShortByTheMicrophoneSaysSo() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = fixture.capture(pasteboard: pasteboard, insertResult: .inserted)
+        capture.setDictationAlsoCopiesToClipboard(false)
+        func title() -> String {
+            VoiceHUDPresentation.title(
+                phase: capture.phase, intent: .dictate, showsConfirmation: false, confirmCancelDurationSeconds: 0,
+                interruptionReason: capture.interruptionReason, lastFallbackReason: nil, hasAccessibilityAccess: true,
+                fallbackNeedsCopy: false, accessibilitySetupGuidance: false, awaitingMicrophonePermission: false
+            )
+        }
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        await fixture.input.interrupt()
+        try await wait { capture.phase == .inserted }
+        #expect(title() == "Inserted — microphone changed")
+        capture.cancel()
+
+        // The fake microphone sends one block and then nothing.
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .inserted }
+        #expect(title() == "Inserted — microphone stopped")
+        capture.cancel()
+
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .inserted }
+        #expect(title() == "Inserted")
+    }
+
     /// Polls until `predicate` holds. It returns as soon as it does, so the long ceiling only
     /// matters on a slow CI runner; on failure the caller's line is reported.
     private func wait(
