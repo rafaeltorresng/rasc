@@ -2313,9 +2313,10 @@ final class VoiceCapture: ObservableObject {
         switch phase {
         case .checking, .starting, .listening, .finishing, .waitingForModel, .transcribing:
             shouldArm = true
-        case .copiedFallback, .ready, .copied, .inserted, .insertedAndCopied, .issue:
+        case .copiedFallback, .ready, .issue:
             settled = true
             shouldArm = !holdsUnsavedText
+        // A delivered text closes by itself: Escape belongs to the app it went to.
         default:
             shouldArm = false
         }
