@@ -22,7 +22,9 @@
     -webkit-font-smoothing: antialiased;
   }
   h1 {
-    margin: 32px 0 0;
+    position: absolute;
+    inset: 32px 0 auto;
+    margin: 0;
     text-align: center;
     font: 400 40px/1.05 Newsreader;
     letter-spacing: -0.025em;
@@ -47,7 +49,7 @@
 <svg width="660" height="500"></svg>
 <script>
   // Rasc's own line of ink, the one it draws while you talk, carries the app to the folder.
-  const FROM = 254, TO = 404, Y = 198;
+  const FROM = 252, TO = 401, Y = 198;
   const ink = (phase, amplitude, y0) =>
     Array.from({ length: 121 }, (_, i) => {
       const u = i / 120;
