@@ -443,7 +443,10 @@ enum VoiceTextInsertion {
         }
 
         let snapshot = element.map(textSnapshot(of:)) ?? AXTextSnapshot(value: nil, rangeLocation: nil, rangeLength: nil)
-        let preparedText = fittedText(text, in: snapshot, of: element)
+        var preparedText = fittedText(text, in: snapshot, of: element)
+        if snapshot.value == nil || snapshot.rangeLocation == nil, let lastPaste {
+            preparedText = lastPaste.spacing(preparedText, pid: app.processIdentifier, activity: inputActivity())
+        }
         // Write nothing to a hung app: it could still apply it much later. A paste needs no answer.
         guard !patience.isExhausted || prefersAtomicPasteOnly(for: app) else {
             return fallbackCopyResult(
@@ -483,7 +486,8 @@ enum VoiceTextInsertion {
             )
         }
 
-        return await atomicPaste(
+        let typed = inputActivity(.hidSystemState)
+        let result = await atomicPaste(
             cleanText: text,
             preparedText: preparedText,
             app: app,
@@ -500,6 +504,37 @@ enum VoiceTextInsertion {
             pasteReadLimit: pasteReadLimit,
             modifierPollDelay: modifierPollDelay
         )
+        lastPaste = switch result {
+        // Typed before the app took the paste: what now stands before the cursor is unknown.
+        case .inserted where typed == inputActivity(.hidSystemState),
+             .insertedAndCopied where typed == inputActivity(.hidSystemState):
+            LastPaste(pid: app.processIdentifier, lastCharacter: preparedText.last, activity: inputActivity())
+        default: nil
+        }
+        return result
+    }
+
+    /// The last paste, for fields that do not show their text. When nothing was typed or clicked since,
+    /// the cursor still stands right after it, and the next dictation needs a space.
+    struct LastPaste {
+        let pid: pid_t
+        let lastCharacter: Character?
+        let activity: UInt32
+
+        func spacing(_ text: String, pid: pid_t, activity: UInt32) -> String {
+            guard pid == self.pid, activity == self.activity else { return text }
+            return VoiceTextInsertion.textWithSmartLeadingSpace(text, precedingCharacter: lastCharacter)
+        }
+    }
+
+    @MainActor private static var lastPaste: LastPaste?
+
+    /// Counts key presses and clicks in this session, never which ones. A Voice shortcut that is a
+    /// single modifier key is not among them; one with a letter is, and then no space is added.
+    private static func inputActivity(_ state: CGEventSourceStateID = .combinedSessionState) -> UInt32 {
+        [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown].reduce(0) {
+            $0 &+ CGEventSource.counterForEventType(state, eventType: $1)
+        }
     }
 
     @MainActor
@@ -971,12 +1006,13 @@ enum VoiceTextInsertion {
     @MainActor
     private static func fittedText(_ text: String, in snapshot: AXTextSnapshot, of element: AXUIElement?) -> String {
         let isSearchField = element.flatMap { stringAttribute($0, subroleAttribute) } == "AXSearchField"
+        let isOneLine = element.flatMap { stringAttribute($0, roleAttribute) }.map(["AXTextField", "AXComboBox"].contains) ?? false
         guard let value = snapshot.value, let location = snapshot.rangeLocation else {
             return isSearchField ? droppingClosingPeriod(text) : text
         }
         return textFittedToInsertionPoint(
             text, in: value, location: location, length: snapshot.rangeLength ?? 0,
-            isSearchField: isSearchField, isOrdinaryWord: { isOrdinaryFirstWord($0, of: text) }
+            isSearchField: isSearchField, isOneLine: isOneLine, isOrdinaryWord: { isOrdinaryFirstWord($0, of: text) }
         )
     }
 
@@ -1097,6 +1133,7 @@ enum VoiceTextInsertion {
         location: Int,
         length: Int,
         isSearchField: Bool = false,
+        isOneLine: Bool = false,
         isOrdinaryWord: (String) -> Bool
     ) -> String {
         let utf16 = string.utf16
@@ -1117,8 +1154,9 @@ enum VoiceTextInsertion {
         let following = end < string.endIndex ? string[end] : nil
         let nextOnLine = string[end...].first { $0 != " " && $0 != "\t" }.flatMap { $0.isNewline ? nil : $0 }
 
-        // A query takes no closing period.
-        var output = isSearchField ? droppingClosingPeriod(text) : text
+        // A query takes no closing period, nor does a name, title, address or file name.
+        let isEntry = isOneLine && isShortPhrase(text) && !string.contains { ".!?".contains($0) }
+        var output = isSearchField || isEntry ? droppingClosingPeriod(text) : text
         if let lastOnLine, lastOnLine.isLetter || lastOnLine.isNumber || ",;:(".contains(lastOnLine) {
             output = loweringFirstWord(output, isOrdinaryWord: isOrdinaryWord)
         }
@@ -1142,6 +1180,12 @@ enum VoiceTextInsertion {
         "english", "portuguese", "spanish", "french", "german", "italian", "japanese", "chinese", "korean",
         "russian", "arabic", "dutch",
     ]
+
+    /// One sentence of at most six words. Some chat boxes are one-line fields too, and a longer
+    /// sentence there is prose that keeps its period.
+    private static func isShortPhrase(_ text: String) -> Bool {
+        !text.dropLast().contains { ".!?\n".contains($0) } && text.split(whereSeparator: \.isWhitespace).count <= 6
+    }
 
     private static func droppingClosingPeriod(_ text: String) -> String {
         text.hasSuffix(".") && !text.hasSuffix("..") ? String(text.dropLast()) : text

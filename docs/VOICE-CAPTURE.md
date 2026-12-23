@@ -340,8 +340,14 @@ writes every dictation as a sentence, with a capital and a closing period.
 - Before a word or a digit later on the same line, the closing period is dropped
   and a space added when none is there. Before `. , ; : ! ?` the closing period
   is dropped.
-- At the start of a field or line, or after `. ! ?`, nothing changes. Fields that
-  do not expose their text get the transcript as before.
+- In a one-line field (`AXTextField`, `AXComboBox`) that holds no sentence yet, a single
+  phrase of up to six words loses its closing period, as in a search field: names, titles,
+  addresses and file names take none. Longer sentences keep it.
+- At the start of a field or line, or after `. ! ?`, nothing else changes. Fields that
+  do not expose their text get the transcript as before, with a space in front when it follows
+  the last paste into the same app and nothing was typed or clicked since (`LastPaste`, which
+  counts input events and never reads them). A shortcut with a letter counts as typing, so
+  there the space is not added.
 
 The clipboard copy and Dictation History keep the transcript unchanged.
 
