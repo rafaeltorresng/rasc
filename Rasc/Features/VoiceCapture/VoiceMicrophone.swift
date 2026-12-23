@@ -46,7 +46,7 @@ struct VoiceAudio: Sendable {
             return isFiniteVerified ? samples : Self.finite(samples)
         }
 
-        let resampler = try PCMResampler16k(inputRate: rate, maxBlockFrames: min(samples.count, max(1600, Int(rate * 15.0))))
+        let resampler = try PCMResampler(inputRate: rate, maxBlockFrames: min(samples.count, max(1600, Int(rate * 15.0))))
         var converted: [Float] = []
         converted.reserveCapacity(Int(ceil(seconds * 16000)) + 256)
 
@@ -71,7 +71,7 @@ struct VoiceAudio: Sendable {
     }
 }
 
-private final class PCMResampler16k: @unchecked Sendable {
+private final class PCMResampler: @unchecked Sendable {
     private final class FeedBox: @unchecked Sendable {
         var baseAddress: UnsafePointer<Float>?
         var count = 0
@@ -93,15 +93,15 @@ private final class PCMResampler16k: @unchecked Sendable {
     private let feedBox: FeedBox
     private let outputBuffer: AVAudioPCMBuffer
 
-    init(inputRate: Double, maxBlockFrames: Int) throws {
+    init(inputRate: Double, outputRate: Double = 16_000, maxBlockFrames: Int) throws {
         guard inputRate.isFinite, (8000...192000).contains(inputRate),
               let inputFormat = AVAudioFormat(standardFormatWithSampleRate: inputRate, channels: 1),
-              let outputFormat = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1),
+              let outputFormat = AVAudioFormat(standardFormatWithSampleRate: outputRate, channels: 1),
               let converter = AVAudioConverter(from: inputFormat, to: outputFormat) else {
             throw VoiceAudioIssue.conversion
         }
         let clampedIn = max(1600, maxBlockFrames)
-        let outCap = AVAudioFrameCount(ceil(Double(clampedIn) * (16000.0 / inputRate)) + 1024)
+        let outCap = AVAudioFrameCount(ceil(Double(clampedIn) * (outputRate / inputRate)) + 1024)
         guard let inputBuffer = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: AVAudioFrameCount(clampedIn)),
               let outputBuffer = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: outCap) else {
             throw VoiceAudioIssue.conversion
@@ -177,6 +177,23 @@ private final class PCMResampler16k: @unchecked Sendable {
     }
 }
 
+/// Brings a microphone that joined a recording midway to the rate the recording started with.
+final class VoiceRateConverter: @unchecked Sendable {
+    // Used only from the input tap, one block at a time.
+    private let resampler: PCMResampler
+    private var converted: [Float] = []
+
+    init(from inputRate: Double, to outputRate: Double) throws {
+        resampler = try PCMResampler(inputRate: inputRate, outputRate: outputRate, maxBlockFrames: Int(inputRate / 4))
+    }
+
+    func convert(_ frames: UnsafeBufferPointer<Float>, _ body: (UnsafeBufferPointer<Float>) -> Void) {
+        converted.removeAll(keepingCapacity: true)
+        guard (try? resampler.append(frames, into: &converted)) != nil else { return }
+        converted.withUnsafeBufferPointer(body)
+    }
+}
+
 private final class StreamingResampler16k: @unchecked Sendable {
     private final class ReusableChunk: @unchecked Sendable {
         var samples: [Float] = []
@@ -185,14 +202,14 @@ private final class StreamingResampler16k: @unchecked Sendable {
     private let queue = DispatchQueue(label: "app.rasc.voice.resample", qos: .userInitiated)
     private let poolLock = NSLock()
     private var spareChunks: [ReusableChunk] = []
-    private let resampler: PCMResampler16k
+    private let resampler: PCMResampler
     private let outputPerInputRatio: Double
     private let maxOutputFrames: Int
     private var output: [Float] = []
     private var failed = false
 
     init(inputRate: Double, maxBlockFrames: Int, maxOutputFrames: Int) throws {
-        resampler = try PCMResampler16k(inputRate: inputRate, maxBlockFrames: maxBlockFrames)
+        resampler = try PCMResampler(inputRate: inputRate, maxBlockFrames: maxBlockFrames)
         outputPerInputRatio = 16_000.0 / inputRate
         self.maxOutputFrames = max(1_600, maxOutputFrames)
     }
@@ -459,6 +476,8 @@ final class MicBuffer: @unchecked Sendable {
         let remainingSeconds: Double
         /// How long the microphone has sent digital silence, before its first real sample; then 0.
         let deadSeconds: Double
+        /// The microphone changed and the new one has not sent anything yet.
+        let isSwitching: Bool
     }
 
     private(set) var rate: Double
@@ -473,6 +492,9 @@ final class MicBuffer: @unchecked Sendable {
     private var level: Float = 0
     private var peak: Float = 0
     private var hasHeardSound = false
+    private var isSwitching = false
+    /// Where the current microphone's audio begins.
+    private var microphoneStart = 0
     private var microphone: String?
     private var activeFrames = 0
     private var windowFrames = 0
@@ -498,20 +520,15 @@ final class MicBuffer: @unchecked Sendable {
         compactTo16kDuringCapture && rate.isFinite && (8000...192000).contains(rate) && rate != 16_000
     }
 
-    func append(_ block: AVAudioPCMBuffer) {
+    func append(_ block: AVAudioPCMBuffer, through converter: VoiceRateConverter? = nil) {
         let frameLength = Int(block.frameLength)
         guard frameLength > 0, let channelData = block.floatChannelData else { return }
         let channelCount = Int(block.format.channelCount)
         guard channelCount > 0 else { return }
 
-        if channelCount == 1 {
-            append(UnsafeBufferPointer(start: channelData[0], count: frameLength))
-            return
-        }
-
         var selectedChannel = 0
         var bestMagnitude: Float = 0
-        for channelIndex in 0..<channelCount {
+        for channelIndex in 0..<channelCount where channelCount > 1 {
             let channelBuffer = UnsafeBufferPointer(start: channelData[channelIndex], count: frameLength)
             let channelPeak = vDSP.maximumMagnitude(channelBuffer)
             if channelPeak.isFinite, channelPeak > bestMagnitude {
@@ -519,7 +536,12 @@ final class MicBuffer: @unchecked Sendable {
                 selectedChannel = channelIndex
             }
         }
-        append(UnsafeBufferPointer(start: channelData[selectedChannel], count: frameLength))
+        let frames = UnsafeBufferPointer(start: channelData[selectedChannel], count: frameLength)
+        if let converter {
+            converter.convert(frames) { append($0) }
+        } else {
+            append(frames)
+        }
     }
 
     func append(_ frames: UnsafeBufferPointer<Float>) {
@@ -529,6 +551,7 @@ final class MicBuffer: @unchecked Sendable {
             let count = min(frames.count, limit - frameCount)
             guard count > 0, let base = frames.baseAddress else { return }
             if first == nil { first = timestamp }
+            isSwitching = false
             last = timestamp
             frameCount += count
             var appended = 0
@@ -572,7 +595,7 @@ final class MicBuffer: @unchecked Sendable {
             let blockPeak = vDSP.maximumMagnitude(values)
             level = rms.isFinite ? rms : 0
             if blockPeak.isFinite { peak = max(peak, blockPeak) }
-            if peak > Self.noSignal { hasHeardSound = true }
+            if blockPeak > Self.noSignal { hasHeardSound = true }
             // Keep fixed 10 ms windows across callback boundaries. Small tap
             // blocks must not change how many windows a transient can count.
             let step = max(1, Int(rate / 100))
@@ -606,8 +629,21 @@ final class MicBuffer: @unchecked Sendable {
                 full: frameCount == limit,
                 elapsedSeconds: elapsed,
                 remainingSeconds: remaining,
-                deadSeconds: hasHeardSound ? 0 : elapsed
+                deadSeconds: hasHeardSound ? 0 : Double(frameCount - microphoneStart) / rate,
+                isSwitching: isSwitching
             )
+        }
+    }
+
+    /// The microphone changed under a running recording. A short silence stands for what was
+    /// missed, so the words on either side are not run together.
+    func beginSwitch() {
+        let pause = [Float](repeating: 0, count: Int(rate / 5))
+        pause.withUnsafeBufferPointer { append($0) }
+        lock.withLock {
+            isSwitching = true
+            hasHeardSound = false
+            microphoneStart = frameCount
         }
     }
 
@@ -884,29 +920,101 @@ final class VoiceInputDeviceList: ObservableObject {
     }
 }
 
+/// One opened input. `VoiceMicrophone` makes a new one for every attempt.
+protocol VoiceInputEngine: AnyObject {
+    var format: AVAudioFormat { get }
+    /// False when macOS refused the chosen device and the system default is used instead.
+    var usesChosenDevice: Bool { get }
+    var microphoneName: String? { get }
+    func start(_ receive: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws
+    func stop()
+}
+
+private final class SystemVoiceInputEngine: VoiceInputEngine {
+    private let engine = AVAudioEngine()
+    private let input: AVAudioInputNode
+    private let onChange: @Sendable () -> Void
+    private var changes: (any NSObjectProtocol)?
+    let format: AVAudioFormat
+    let usesChosenDevice: Bool
+
+    init(device: AudioDeviceID?, onChange: @escaping @Sendable () -> Void) {
+        input = engine.inputNode
+        self.onChange = onChange
+        usesChosenDevice = device.map { [input] in Self.select($0, on: input) } ?? true
+        format = input.outputFormat(forBus: 0)
+    }
+
+    var microphoneName: String? { input.audioUnit.flatMap(VoiceInputDevices.name(of:)) }
+
+    func start(_ receive: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws {
+        let onChange = self.onChange
+        changes = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+        ) { _ in onChange() }
+        input.installTap(onBus: 0, bufferSize: 512, format: format) { block, _ in receive(block) }
+        engine.prepare()
+        try engine.start()
+    }
+
+    func stop() {
+        if let changes { NotificationCenter.default.removeObserver(changes) }
+        changes = nil
+        input.removeTap(onBus: 0)
+        engine.stop()
+    }
+
+    /// Points the input node at a specific device before the graph is prepared. Returns false
+    /// when Core Audio refuses, leaving the default.
+    private static func select(_ device: AudioDeviceID, on input: AVAudioInputNode) -> Bool {
+        guard let unit = input.audioUnit else { return false }
+        var device = device
+        return AudioUnitSetProperty(
+            unit,
+            kAudioOutputUnitProperty_CurrentDevice,
+            kAudioUnitScope_Global,
+            0,
+            &device,
+            UInt32(MemoryLayout<AudioDeviceID>.size)
+        ) == noErr
+    }
+}
+
 actor VoiceMicrophone: VoiceRecordingDevice {
+    typealias MakeEngine = @Sendable (AudioDeviceID?, @escaping @Sendable () -> Void) -> any VoiceInputEngine
+
     /// Core Audio can block its caller for good. Its own queue keeps that off Swift's shared threads.
     private let queue = DispatchSerialQueue(label: "app.rasc.voice.microphone", qos: .userInitiated)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
     private static let startupBackoffMs: [Int] = [0, 140, 220, 300, 380]
     private static let maxHandshakeReconfigures = 4
+    /// A recording goes on through this many microphone changes, then ends with what it has.
+    private static let maxSwitches = 3
 
-    private var engine: AVAudioEngine?
-    private var input: AVAudioInputNode?
-    private var changes: (any NSObjectProtocol)?
+    private var engine: (any VoiceInputEngine)?
+    /// Tells a late notification from an engine already replaced.
+    private var engineNumber = 0
     private var owner: UUID?
     private var activeBuffer: MicBuffer?
     private var activeRouteChange: (@Sendable () -> Void)?
+    /// Frames recorded when the current engine opened: more than this means it is delivering.
+    private var framesAtOpen = 0
+    private var switches = 0
     private var handshakeReconfigureCount = 0
     private var reconfigureGeneration = 0
     private let preferredInputUID: @Sendable () -> String?
+    private let makeEngine: MakeEngine
     private var preferredDevice: AudioDeviceID?
 
     /// `preferredInputUID` names the microphone chosen in Settings; nil, or a
     /// device that is not connected, records from the system default input.
-    init(preferredInputUID: @escaping @Sendable () -> String? = { nil }) {
+    init(
+        preferredInputUID: @escaping @Sendable () -> String? = { nil },
+        makeEngine: @escaping MakeEngine = { SystemVoiceInputEngine(device: $0, onChange: $1) }
+    ) {
         self.preferredInputUID = preferredInputUID
+        self.makeEngine = makeEngine
     }
 
     func start(id: UUID, onRouteChange: @escaping @Sendable () -> Void) async throws -> MicBuffer {
@@ -916,10 +1024,12 @@ actor VoiceMicrophone: VoiceRecordingDevice {
         owner = id
         activeRouteChange = onRouteChange
         handshakeReconfigureCount = 0
+        switches = 0
+        framesAtOpen = 0
 
         let buffer = MicBuffer(rate: 16_000, compactTo16kDuringCapture: true)
         activeBuffer = buffer
-        // Resolved once per recording; a missing device quietly means the
+        // Resolved once per microphone; a missing device quietly means the
         // system default.
         preferredDevice = VoiceInputDevices.deviceID(forUID: preferredInputUID())
 
@@ -935,7 +1045,7 @@ actor VoiceMicrophone: VoiceRecordingDevice {
             if attempt == Self.startupBackoffMs.count - 1 {
                 preferredDevice = nil
             }
-            if tryStartEngine(id: id, buffer: buffer, onRouteChange: onRouteChange) {
+            if tryStartEngine(id: id, buffer: buffer) {
                 return buffer
             }
         }
@@ -955,48 +1065,35 @@ actor VoiceMicrophone: VoiceRecordingDevice {
         owner = nil
     }
 
-    private func tryStartEngine(
-        id: UUID,
-        buffer: MicBuffer,
-        onRouteChange: @escaping @Sendable () -> Void
-    ) -> Bool {
+    private func tryStartEngine(id: UUID, buffer: MicBuffer) -> Bool {
         tearDownEngine()
 
-        let engine = AVAudioEngine()
-        let input = engine.inputNode
-        if let preferredDevice, !select(preferredDevice, on: input) {
-            self.preferredDevice = nil
+        engineNumber += 1
+        let number = engineNumber
+        let engine = makeEngine(preferredDevice) { [weak self] in
+            Task { await self?.handleConfigurationChange(for: id, engine: number) }
         }
-        let format = input.outputFormat(forBus: 0)
+        if !engine.usesChosenDevice { preferredDevice = nil }
+        let format = engine.format
         guard isSupportedInputFormat(format) else {
             return false
         }
 
-        // If frames arrived right before a retry/reconfigure, keep the established rate.
-        if buffer.hasReceivedFrames {
-            guard abs(buffer.rate - format.sampleRate) < 1 else { return false }
+        // Once frames arrived the recording keeps its rate, and a microphone with another is converted.
+        let converter: VoiceRateConverter?
+        if buffer.hasReceivedFrames, abs(buffer.rate - format.sampleRate) >= 1 {
+            guard let made = try? VoiceRateConverter(from: format.sampleRate, to: buffer.rate) else { return false }
+            converter = made
         } else {
             _ = buffer.resetRateIfEmpty(format.sampleRate)
+            converter = nil
         }
 
         self.engine = engine
-        self.input = input
-        changes = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange,
-            object: engine,
-            queue: nil
-        ) { [weak self] _ in
-            Task { await self?.handleConfigurationChange(for: id) }
-        }
-
-        input.installTap(onBus: 0, bufferSize: 512, format: format) { block, _ in
-            buffer.append(block)
-        }
-
+        framesAtOpen = buffer.status().count
         do {
-            engine.prepare()
-            try engine.start()
-            buffer.microphoneName = input.audioUnit.flatMap(VoiceInputDevices.name(of:))
+            try engine.start { buffer.append($0, through: converter) }
+            buffer.microphoneName = engine.microphoneName
             return true
         } catch {
             tearDownEngine()
@@ -1004,30 +1101,43 @@ actor VoiceMicrophone: VoiceRecordingDevice {
         }
     }
 
-    private func handleConfigurationChange(for id: UUID) async {
-        guard owner == id, let onRouteChange = activeRouteChange else { return }
+    private func handleConfigurationChange(for id: UUID, engine number: Int) async {
+        guard owner == id, number == engineNumber,
+              let onRouteChange = activeRouteChange, let buffer = activeBuffer else { return }
 
-        // Bluetooth headsets (e.g. AirPods switching A2DP -> HFP/SCO) commonly fire
-        // configuration-change notifications before delivering any valid input frames.
-        // Rebuild the audio graph cleanly during handshake instead of failing immediately.
-        guard let buffer = activeBuffer,
-              !buffer.hasReceivedFrames,
-              handshakeReconfigureCount < Self.maxHandshakeReconfigures
-        else {
-            onRouteChange()
-            return
+        if buffer.status().count > framesAtOpen {
+            // The microphone changed while recording: go on with the current one. Whatever was
+            // chosen in Settings is looked up again, since it may be the one that came or went.
+            guard switches < Self.maxSwitches else {
+                onRouteChange()
+                return
+            }
+            switches += 1
+            handshakeReconfigureCount = 0
+            tearDownEngine()
+            buffer.beginSwitch()
+            framesAtOpen = buffer.status().count
+            preferredDevice = VoiceInputDevices.deviceID(forUID: preferredInputUID())
+        } else {
+            // Bluetooth headsets (e.g. AirPods switching A2DP -> HFP/SCO) commonly fire
+            // configuration-change notifications before delivering any valid input frames.
+            // Rebuild the audio graph cleanly during handshake instead of failing immediately.
+            guard handshakeReconfigureCount < Self.maxHandshakeReconfigures else {
+                onRouteChange()
+                return
+            }
+            handshakeReconfigureCount += 1
         }
 
-        handshakeReconfigureCount += 1
         reconfigureGeneration &+= 1
         let generation = reconfigureGeneration
         for delayMs in [120, 220, 320] {
             try? await Task.sleep(for: .milliseconds(delayMs))
             guard owner == id, reconfigureGeneration == generation else { return }
-            if buffer.hasReceivedFrames {
+            if buffer.status().count > framesAtOpen {
                 return
             }
-            if tryStartEngine(id: id, buffer: buffer, onRouteChange: onRouteChange) {
+            if tryStartEngine(id: id, buffer: buffer) {
                 return
             }
         }
@@ -1037,28 +1147,9 @@ actor VoiceMicrophone: VoiceRecordingDevice {
         }
     }
 
-    /// Points the input node at a specific device before the graph is
-    /// prepared. Returns false when Core Audio refuses, leaving the default.
-    private func select(_ device: AudioDeviceID, on input: AVAudioInputNode) -> Bool {
-        guard let unit = input.audioUnit else { return false }
-        var device = device
-        return AudioUnitSetProperty(
-            unit,
-            kAudioOutputUnitProperty_CurrentDevice,
-            kAudioUnitScope_Global,
-            0,
-            &device,
-            UInt32(MemoryLayout<AudioDeviceID>.size)
-        ) == noErr
-    }
-
     private func tearDownEngine() {
-        if let changes { NotificationCenter.default.removeObserver(changes) }
-        input?.removeTap(onBus: 0)
         engine?.stop()
-        changes = nil
         engine = nil
-        input = nil
     }
 
     private func isSupportedInputFormat(_ format: AVAudioFormat) -> Bool {

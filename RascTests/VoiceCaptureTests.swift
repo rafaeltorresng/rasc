@@ -3065,6 +3065,36 @@ struct VoiceCaptureTests {
         capture.cancel()
     }
 
+    @Test func aChangedMicrophoneIsShownAndGivenTimeToOpen() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let microphone = SpeakingMicrophone([(-20, 400), (-20, nil)], gapAfterFirst: .milliseconds(1_600))
+        let capture = fixture.capture(input: microphone.input(), pasteboard: pasteboard, insertResult: .inserted)
+        capture.activate(intent: .dictate)
+        try await wait { capture.microphoneNotice == .switching }
+        #expect(capture.phase == .listening)
+        try await wait { capture.microphoneNotice == nil && capture.phase == .listening }
+        #expect(microphone.fedMilliseconds > 400)
+        capture.finish()
+        try await wait { capture.phase == .insertedAndCopied }
+        #expect(capture.interruptionReason == .none)
+    }
+
+    @Test func aMicrophoneThatNeverComesBackEndsTheRecordingHonestly() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let microphone = SpeakingMicrophone([(-20, 400), (-20, nil)], gapAfterFirst: .seconds(600))
+        let capture = fixture.capture(input: microphone.input(), pasteboard: pasteboard, insertResult: .inserted)
+        capture.activate(intent: .dictate)
+        try await wait { capture.microphoneNotice == .switching }
+        try await wait { capture.phase == .insertedAndCopied }
+        #expect(capture.interruptionReason == .hardwareInterrupted)
+    }
+
     /// Polls until `predicate` holds. It returns as soon as it does, so the long ceiling only
     /// matters on a slow CI runner; on failure the caller's line is reported.
     private func wait(
@@ -3739,12 +3769,17 @@ private final class LivePreviewProbe: @unchecked Sendable {
 private final class SpeakingMicrophone: @unchecked Sendable {
     private let lock = NSLock()
     private let script: [(dB: Double, ms: Int?)]
+    private let gap: Duration?
     private var fed = 0
     private var running = false
     private var route: (@Sendable () -> Void)?
     var fedMilliseconds: Int { lock.withLock { fed / 16 } }
 
-    init(_ script: [(dB: Double, ms: Int?)]) { self.script = script }
+    /// With `gapAfterFirst` the microphone changes after the first part and needs that long to send the next.
+    init(_ script: [(dB: Double, ms: Int?)], gapAfterFirst: Duration? = nil) {
+        self.script = script
+        gap = gapAfterFirst
+    }
 
     func interrupt() { lock.withLock { route }?() }
 
@@ -3766,9 +3801,14 @@ private final class SpeakingMicrophone: @unchecked Sendable {
         lock.withLock { fed = 0; running = true; self.route = route }
         let script = self.script
         Task.detached { [self] in
-            let start = ContinuousClock.now
+            var start = ContinuousClock.now
             var frame = 0
-            for (dB, ms) in script {
+            for (part, (dB, ms)) in script.enumerated() {
+                if part == 1, let gap {
+                    buffer.beginSwitch()
+                    try? await Task.sleep(for: gap)
+                    start = start.advanced(by: gap)
+                }
                 let amplitude = Float(pow(10, dB / 20) * 2.squareRoot())
                 let end = ms.map { frame + $0 * 16 } ?? .max
                 while frame < end {

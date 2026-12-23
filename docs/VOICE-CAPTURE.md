@@ -352,6 +352,12 @@ A microphone that has sent only digital silence for 2 s (hardware mute, a virtua
 source) is named in the recorder: **No sound from <microphone>**. The first real sample clears it
 for the rest of the recording, so pauses and quiet rooms never show it. Recording goes on.
 
+When the microphone changes during a recording (a headset connects or runs out), the recording goes
+on with the current one: `VoiceMicrophone` opens it, converts it to the rate the recording started
+with, and appends to the same `MicBuffer` after 200 ms of silence. The recorder says **Switching
+microphone…** until it delivers; what is said in that moment is lost. After three changes, or 4 s
+without a new microphone, the recording ends and is transcribed.
+
 A recording the microphone ended says so beside its result (**Inserted — microphone changed**,
 **… microphone stopped**) and stays for 4 s.
 

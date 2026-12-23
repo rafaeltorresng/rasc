@@ -160,12 +160,15 @@ final class VoiceCapture: ObservableObject {
     enum MicrophoneNotice: Equatable {
         /// Only digital silence so far. A quiet room is never that quiet.
         case noSound(microphone: String?)
+        /// The microphone changed and the recording is moving to the current one.
+        case switching
 
         static let deadAfterSeconds = 2.0
 
         var title: String {
             switch self {
             case .noSound(let microphone): "No sound from \(microphone ?? "the microphone")"
+            case .switching: "Switching microphone…"
             }
         }
     }
@@ -1554,8 +1557,13 @@ final class VoiceCapture: ObservableObject {
                     } else if timeLimitWarningSeconds != nil {
                         timeLimitWarningSeconds = nil
                     }
-                    let notice: MicrophoneNotice? = state.deadSeconds >= MicrophoneNotice.deadAfterSeconds
-                        ? .noSound(microphone: audio.microphoneName) : nil
+                    let notice: MicrophoneNotice? = if state.isSwitching {
+                        .switching
+                    } else if state.deadSeconds >= MicrophoneNotice.deadAfterSeconds {
+                        .noSound(microphone: audio.microphoneName)
+                    } else {
+                        nil
+                    }
                     if notice != microphoneNotice {
                         microphoneNotice = notice
                         if let notice, presentWindows { windows.announce(notice) }
@@ -1564,8 +1572,10 @@ final class VoiceCapture: ObservableObject {
                         finish(interruption: .timeLimit)
                         return
                     }
-                    if let last = state.last, last.duration(to: .now) > .milliseconds(850) {
-                        finish(interruption: .inputSilence)
+                    // A new microphone gets longer to open, a Bluetooth headset most of all.
+                    let patience: Duration = state.isSwitching ? .seconds(4) : .milliseconds(850)
+                    if let last = state.last, last.duration(to: .now) > patience {
+                        finish(interruption: state.isSwitching ? .hardwareInterrupted : .inputSilence)
                         return
                     }
                 }
