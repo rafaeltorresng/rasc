@@ -484,11 +484,13 @@ final class GlobalModifierDispatcher {
         actions[action]
     }
 
-    /// Voice actions also receive push-to-talk hold events through `onHold`.
+    /// Voice actions also receive push-to-talk hold events through `onHold`,
+    /// sooner on a quiet keyboard while `allowsQuietHold` is true.
     func sync(
         bindings: [GlobalShortcutAction: ModifierShortcut],
         onTrigger: @escaping (GlobalShortcutAction) -> Void,
-        onHold: ((GlobalShortcutAction, ModifierHoldEvent) -> Void)? = nil
+        onHold: ((GlobalShortcutAction, ModifierHoldEvent) -> Void)? = nil,
+        allowsQuietHold: @escaping () -> Bool = { true }
     ) {
         actions = bindings
         var perModifier: [ModifierShortcut: () -> Void] = [:]
@@ -499,7 +501,7 @@ final class GlobalModifierDispatcher {
                 holdPerModifier[modifier] = { onHold(action, $0) }
             }
         }
-        monitor.start(bindings: perModifier, holdBindings: holdPerModifier)
+        monitor.start(bindings: perModifier, holdBindings: holdPerModifier, allowsQuietHold: allowsQuietHold)
     }
 
     func stop() {

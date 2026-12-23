@@ -333,6 +333,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             }
         }, onHold: { action, event in
             VoiceCapture.shared.handleModifierHold(event, intent: action == .voiceDictate ? .dictate : .scratchpad)
+        }, allowsQuietHold: {
+            // Starting sooner saves the first word; finishing sooner could only cut a recording short.
+            VoiceCapture.shared.phase != .listening
         })
     }
 
