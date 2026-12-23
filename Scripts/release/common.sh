@@ -125,14 +125,29 @@ package_dmg() {
   ditto "${app_path}" "${staging_dir}/Rasc.app"
   ln -s /Applications "${staging_dir}/Applications"
 
+  # The install window, drawn by dmg/make-window.sh. Finder reads it from these
+  # two files; the paths inside them expect the volume to be called "Rasc".
+  mkdir "${staging_dir}/.background"
+  cp "${ROOT_DIR}/Scripts/release/dmg/background.tiff" "${staging_dir}/.background/background.tiff"
+  cp "${ROOT_DIR}/Scripts/release/dmg/DS_Store" "${staging_dir}/.DS_Store"
+
+  # The disk wears the app's icon. The flag that says so lives on the volume
+  # itself and -srcfolder drops it, so it is set on a writable image first.
+  cp "${app_path}/Contents/Resources/AppIcon.icns" "${staging_dir}/.VolumeIcon.icns"
+  local work_dir
+  work_dir="$(mktemp -d)"
+  hdiutil create -quiet -volname "Rasc" -srcfolder "${staging_dir}" -format UDRW "${work_dir}/rw.dmg"
+  hdiutil attach -quiet -nobrowse -noautoopen -mountpoint "${work_dir}/volume" "${work_dir}/rw.dmg"
+  xattr -wx com.apple.FinderInfo \
+    "0000000000000000040000000000000000000000000000000000000000000000" "${work_dir}/volume"
+  hdiutil detach -quiet "${work_dir}/volume" ||
+    { sleep 5; hdiutil detach -quiet -force "${work_dir}/volume"; }
+
   # ULMO (LZMA) needs macOS 10.15+, below the macOS 15 deployment target, and
   # is about a third smaller than UDZO for the same bundle.
   echo "Creating DMG at ${dmg_path}..."
-  hdiutil create \
-    -volname "Rasc" \
-    -srcfolder "${staging_dir}" \
-    -format ULMO \
-    "${dmg_path}"
+  hdiutil convert "${work_dir}/rw.dmg" -format ULMO -o "${dmg_path}"
+  rm -rf "${work_dir}"
 
   echo "DMG created at ${dmg_path}"
 }

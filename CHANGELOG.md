@@ -4,6 +4,8 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## [Unreleased]
 
+- **A proper install window.** Opening the DMG shows where to drag Rasc: one line of ink, the one Rasc draws while you talk, from the app to Applications, over a painting by Sisley. The disk has Rasc's icon.
+
 ## [0.3.1] (build 44) — 2026-12-22
 
 - Developer ID signed and Apple-notarized (`Rasc-0.3.1.dmg`, `6.59 MiB`, `19.83 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.

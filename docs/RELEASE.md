@@ -314,6 +314,10 @@ The DMG contains:
 
 - `Rasc.app`
 - `Applications` alias
+- the install window (`.background`, `.DS_Store`) and the disk's icon (`.VolumeIcon.icns`)
+
+The window is drawn ahead of time and committed in `Scripts/release/dmg/`; packaging only
+copies it. To change it, edit `window.html` or `window.py` there and run `make-window.sh`.
 
 ### Convenience wrapper
 
