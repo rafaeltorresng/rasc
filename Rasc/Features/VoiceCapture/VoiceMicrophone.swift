@@ -446,6 +446,8 @@ final class MicBuffer: @unchecked Sendable {
     // multilingual, 48 kHz mono/stereo). The earlier six-word loss at 300 s is recovered by
     // the leveled whole-window retry; see Experiments/VoiceCapture/Round5/REPORT.md.
     static let defaultMaxDurationSeconds: Double = 300
+    /// Below this no microphone is sending sound: hardware mute or a virtual device with no source.
+    static let noSignal: Float = 0.000_001
 
     struct Status {
         let count: Int

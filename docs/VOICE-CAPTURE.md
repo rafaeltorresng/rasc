@@ -56,8 +56,10 @@ can import that same directory through **Choose Model Folder…**.
   remembers a press that started a capture. Released before 400 ms (the modifier tap
   limit) it was a tap and the capture keeps recording until the next press; held longer
   while `listening`, release finishes it. A release while still `checking`/`starting` is
-  treated as a tap, so a slow keypress on a cold start never cancels. A held capture with
-  no detected speech is dismissed without the No Speech issue. Chords
+  treated as a tap, so a slow keypress on a cold start never cancels. A held capture in
+  which the model finds no words is dismissed without the No Speech issue. Stop rejects a
+  recording by itself only when it is digital silence; anything louder goes to the model,
+  because speech near -60 dBFS is transcribed as well as louder speech. Chords
   use the `KeyboardShortcuts` key-up event. Modifier-only triggers cannot start on press
   (the modifier may belong to another shortcut), so `ModifierTapRecognizer` begins a hold
   only after the modifier stays down 400 ms with no other key, modifier, click or scroll

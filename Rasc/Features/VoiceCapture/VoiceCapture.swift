@@ -1639,22 +1639,28 @@ final class VoiceCapture: ObservableObject {
             let audio = buffer.audio()
             self.buffer = nil
             recordedAudioDuration = max(recordedAudioDuration, .seconds(audio.activitySeconds))
-            guard audio.activitySeconds >= 0.07 else {
+            interruptionReason = interruption
+            // Only digital silence is settled here. Speech can be quieter than any fixed level,
+            // so whether words were said is for the model to tell.
+            guard audio.peak > MicBuffer.noSignal else {
                 stopLivePreview(endingSession: true)
-                clearCancelConfirmation()
-                if quietIfSilent && !interrupted {
-                    // A push-to-talk hold with nothing said is not worth an error.
-                    dismiss()
-                } else {
-                    transition(.issue(interrupted ? .microphone : .noSpeech))
-                }
+                nothingHeard(quietly: quietIfSilent)
                 return
             }
-            interruptionReason = interruption
             await tailDecode?.value
             guard owns(token) else { return }
             let reuse = plan == .ordinary ? nil : VoicePauseReuse.requiredCount(buffer.pauseState())
-            transcribe(audio, owner: token, reusingDecodeCovering: reuse)
+            transcribe(audio, owner: token, reusingDecodeCovering: reuse, quietIfSilent: quietIfSilent)
+        }
+    }
+
+    /// The recording holds no words. A push-to-talk hold with nothing said is not worth an error.
+    private func nothingHeard(quietly: Bool) {
+        clearCancelConfirmation()
+        switch interruptionReason {
+        case .none where quietly: dismiss()
+        case .none, .timeLimit: transition(.issue(.noSpeech))
+        case .inputSilence, .hardwareInterrupted: transition(.issue(.microphone))
         }
     }
 
@@ -1664,7 +1670,9 @@ final class VoiceCapture: ObservableObject {
 
     /// `minimumCount`: commit the decode made at the pause when it covers at least that
     /// many 16 kHz samples; otherwise, or when nil, decode the recording as usual.
-    private func transcribe(_ audio: VoiceAudio, owner token: UUID, reusingDecodeCovering minimumCount: Int? = nil) {
+    private func transcribe(
+        _ audio: VoiceAudio, owner token: UUID, reusingDecodeCovering minimumCount: Int? = nil, quietIfSilent: Bool = false
+    ) {
         // `speech.transcribe` takes ownership of the live session for this recording.
         if liveSessionToken == token { liveSessionToken = nil }
         let attempt = UUID()
@@ -1706,8 +1714,7 @@ final class VoiceCapture: ObservableObject {
                     guard owns(token) else { return }
                 }
                 guard text.contains(where: { $0.isLetter || $0.isNumber }) else {
-                    clearCancelConfirmation()
-                    transition(.issue(.noSpeech))
+                    nothingHeard(quietly: quietIfSilent)
                     return
                 }
                 pendingTranscript = text

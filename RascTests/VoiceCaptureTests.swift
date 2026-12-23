@@ -2842,6 +2842,55 @@ struct VoiceCaptureTests {
         #expect(CustomWordSelection(in: text, range: NSRange(location: 0, length: (text as NSString).length)) == nil)
     }
 
+    // MARK: No spoken word is lost
+
+    @Test func quietSpeechReachesTheModel() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let microphone = SpeakingMicrophone([(-60, nil)])
+        let capture = fixture.capture(input: microphone.input(), pasteboard: pasteboard, decode: { _ in "Said under my breath." })
+        capture.setOutput(.clipboard)
+        capture.activate()
+        try await wait { capture.phase == .listening && microphone.fedMilliseconds >= 300 }
+        capture.finish()
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == "Said under my breath.")
+    }
+
+    /// A quiet room is not digital silence: the model hears it and finds no words.
+    @Test func quietHoldWithoutWordsStillClosesByItself() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let microphone = SpeakingMicrophone([(-66, nil)])
+        let capture = fixture.capture(input: microphone.input(), decode: { _ in "" })
+        let pressed = ContinuousClock.now
+        capture.shortcutPressed(intent: .dictate, at: pressed)
+        try await wait { capture.phase == .listening }
+        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(600)))
+        try await wait { capture.phase == .idle || capture.phase == .issue(.noSpeech) }
+        #expect(capture.phase == .idle)
+
+        // Tapped, the same recording says that nothing was heard.
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .issue(.noSpeech) }
+    }
+
+    @Test func digitalSilenceIsNeverDecoded() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        nonisolated(unsafe) var decodes = 0
+        let capture = fixture.capture(audible: false, decode: { _ in decodes += 1; return "Invented." })
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .issue(.noSpeech) }
+        #expect(decodes == 0)
+    }
+
     /// Polls until `predicate` holds. It returns as soon as it does, so the long ceiling only
     /// matters on a slow CI runner; on failure the caller's line is reported.
     private func wait(
