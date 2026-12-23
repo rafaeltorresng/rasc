@@ -145,7 +145,7 @@ can import that same directory through **Choose Model Folder…**.
   short captures off the CoreAudio callback, resamples non-16 kHz streams through a reusable
   continuous `15 s` chunked `AVAudioConverter` loop inside `autoreleasepool` without
   resetting FIR filter state (`VoiceAudio.mono16k()`), guards audio-engine startup with a
-  5.5 s HAL watchdog, and applies a dynamic transcription timeout
+  5.5 s HAL watchdog (counted from the open microphone to its first frame), and applies a dynamic transcription timeout
   (`max(30, audioSeconds * 0.5 + 15)`).
 - Dictate (`VoiceTextInsertion`) wakes Electron accessibility trees (`AXManualAccessibility` /
   `AXEnhancedUserInterface`), refuses Secure Input (`IsSecureEventInputEnabled()` and
@@ -339,6 +339,17 @@ writes every dictation as a sentence, with a capital and a closing period.
   do not expose their text get the transcript as before.
 
 The clipboard copy and Dictation History keep the transcript unchanged.
+
+## When the microphone fails
+
+`VoiceMicrophoneHost` owns the microphone and never waits on macOS audio without a limit: 8 s to
+open it, 1.5 s to close it, including on cancel. Past the limit the hung `VoiceMicrophone`, which
+runs on its own queue, is replaced by a fresh one and closes as soon as macOS lets go of it. At
+Stop, what was captured is transcribed all the same. With two still hung, new recordings fail at
+once with **Microphone unavailable**.
+
+A recording the microphone ended says so beside its result (**Inserted — microphone changed**,
+**… microphone stopped**) and stays for 4 s.
 
 ## When the text cannot be delivered
 

@@ -862,7 +862,11 @@ final class VoiceInputDeviceList: ObservableObject {
     }
 }
 
-actor VoiceMicrophone {
+actor VoiceMicrophone: VoiceRecordingDevice {
+    /// Core Audio can block its caller for good. Its own queue keeps that off Swift's shared threads.
+    private let queue = DispatchSerialQueue(label: "app.rasc.voice.microphone", qos: .userInitiated)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
     private static let startupBackoffMs: [Int] = [0, 140, 220, 300, 380]
     private static let maxHandshakeReconfigures = 4
 

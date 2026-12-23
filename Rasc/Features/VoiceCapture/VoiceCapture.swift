@@ -225,10 +225,15 @@ final class VoiceCapture: ObservableObject {
         var stop: @Sendable (UUID) async -> Void
 
         static func microphone() -> Self {
-            let device = VoiceMicrophone(preferredInputUID: {
-                UserDefaults.standard.string(forKey: VoiceInputDevices.uidPreferenceKey)
+            Self.device(VoiceMicrophoneHost {
+                VoiceMicrophone(preferredInputUID: {
+                    UserDefaults.standard.string(forKey: VoiceInputDevices.uidPreferenceKey)
+                })
             })
-            return Self(
+        }
+
+        static func device(_ device: VoiceMicrophoneHost) -> Self {
+            Self(
                 authorization: { AVCaptureDevice.authorizationStatus(for: .audio) },
                 requestAccess: { await AVCaptureDevice.requestAccess(for: .audio) },
                 start: { id, changed in try await device.start(id: id, onRouteChange: changed) },

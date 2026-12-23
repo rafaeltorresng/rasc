@@ -3006,6 +3006,33 @@ struct VoiceCaptureTests {
         #expect(title() == "Inserted")
     }
 
+    @Test func aHungMicrophoneStillDeliversWhatWasSaidAndRecordsAgain() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let factory = FakeDevices(hang: [.stop, .stop, nil])
+        defer { factory.devices.forEach { $0.letGo() } }
+        let host = VoiceMicrophoneHost(startLimit: .seconds(30), stopLimit: .milliseconds(100)) { factory.make() }
+        let microphone = VoiceCapture.Input.device(host)
+        let capture = fixture.capture(
+            input: .init(authorization: { .authorized }, requestAccess: { true }, start: microphone.start, stop: microphone.stop),
+            pasteboard: pasteboard, insertResult: .inserted
+        )
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .insertedAndCopied }
+        #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
+
+        // Cancelling on a second hung one gets back to idle too.
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.requestCancel(fromEscape: true)
+        try await wait { capture.phase == .idle }
+        #expect(factory.devices.count == 3)
+    }
+
     /// Polls until `predicate` holds. It returns as soon as it does, so the long ceiling only
     /// matters on a slow CI runner; on failure the caller's line is reported.
     private func wait(
