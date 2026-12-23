@@ -1,6 +1,6 @@
 # Rasc Release Workflow
 
-> Latest release: [0.3.1, build 44](https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.1) (2026-12-22), Developer ID signed and Apple-notarized. Releases since `0.2.5` are notarized; `0.2.4` and earlier were ad-hoc signed and unnotarized and remain untouched. Preserve published artifacts and verify each candidate independently.
+> Latest release: [0.3.2, build 45](https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.2) (2026-12-23), Developer ID signed and Apple-notarized. Releases since `0.2.5` are notarized; `0.2.4` and earlier were ad-hoc signed and unnotarized and remain untouched. Preserve published artifacts and verify each candidate independently.
 
 Published releases use the Developer ID + notarized Sparkle path, `Scripts/release/build-signed-release.sh` (see [Release artifact flow](#release-artifact-flow)). The older ad-hoc Library Load Constraint updater path in [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md) is historical. Background update checks (`SUEnableAutomaticChecks = true`) surface passively in Home, Settings, and the menu bar icon without interrupting typing or recording. See [installation](INSTALL-UNSIGNED.md) and the [changelog](../CHANGELOG.md).
 
@@ -10,8 +10,8 @@ Published releases use the Developer ID + notarized Sparkle path, `Scripts/relea
 | --- | --- |
 | Product name | Rasc |
 | Bundle identifier | `com.rafaeltorres.rasc` |
-| Marketing version | `0.3.1` |
-| Build number | `CURRENT_PROJECT_VERSION = 44` |
+| Marketing version | `0.3.2` |
+| Build number | `CURRENT_PROJECT_VERSION = 45` |
 | Deployment target | macOS 15.0 (since 0.2.9; 0.2.8 was the last build that launched on macOS 14) |
 | First public artifact | Apple silicon (`arm64`); `archive.sh` fixes the architecture |
 | Hardened Runtime | Enabled for Debug and Release |
@@ -43,21 +43,24 @@ and dylib slice in `Contents/Frameworks/` (including `Sparkle.framework` and
 
 ## Published release
 
-The latest release is **v0.3.1 / build 44** (2026-12-22, tag `v0.3.1`):
+The latest release is **v0.3.2 / build 45** (2026-12-23, tag `v0.3.2`):
 Developer ID signed, Apple-notarized and stapled (app and DMG; the DMG container is
 code-signed too), Hardened Runtime without App Sandbox, Apple silicon, macOS 15+
 (Voice/Dictate included, Refine macOS 26+), Sparkle updates from
 `https://rasc.app/appcast.xml` (`sparkle:minimumSystemVersion` `15.0`). Built with
 `Scripts/release/build-signed-release.sh`. The GitHub Release
-([v0.3.1](https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.1)) contains:
+([v0.3.2](https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.2)) contains:
 
 | Asset | Value |
 | --- | --- |
-| DMG | `Rasc-0.3.1.dmg` (`6,913,068 B` / `6.59 MiB`) |
-| SHA-256 | `2dfe40358f65fdc998ee01faf3579d52addd108355908829ad5247f27c5c88cd` |
-| App bundle | `20,793,471 B` (`19.83 MiB`) |
-| Checksum sidecar | `Rasc-0.3.1.dmg.sha256` |
-| Deltas | `Rasc44-43.delta`, `Rasc44-42.delta`, `Rasc44-41.delta`, `Rasc44-40.delta`, `Rasc44-39.delta`, `Rasc44-38.delta` |
+| DMG | `Rasc-0.3.2.dmg` (`7,554,569 B` / `7.20 MiB`) |
+| SHA-256 | `cfd12ca1115a0aec0391e6c7740682e1a0049d4a7df755d91675efa46e537c0a` |
+| App bundle | `20,793,472 B` (`19.83 MiB`) |
+| Checksum sidecar | `Rasc-0.3.2.dmg.sha256` |
+| Deltas | `Rasc45-44.delta`, `Rasc45-43.delta`, `Rasc45-42.delta`, `Rasc45-41.delta`, `Rasc45-40.delta`, `Rasc45-39.delta` |
+
+Previous: **v0.3.1 / build 44** (2026-12-22), `Rasc-0.3.1.dmg` (`6,913,068 B` / `6.59 MiB`),
+SHA-256 `2dfe40358f65fdc998ee01faf3579d52addd108355908829ad5247f27c5c88cd`, app bundle `20,793,471 B` (`19.83 MiB`), deltas `Rasc44-43`, `44-42`, `44-41`, `44-40`, `44-39`, `44-38`.
 
 Previous: **v0.3.0 / build 43** (2026-12-22), `Rasc-0.3.0.dmg` (`6,904,176 B` / `6.58 MiB`),
 SHA-256 `67f93f30e0ba20daff3e45a0f2c3db945c777d624ae9a8b274b2c0ad532ac6e9`, app bundle `20,776,030 B` (`19.81 MiB`), deltas `Rasc43-42`, `43-41`, `43-40`, `43-39`, `43-38`, `43-37`.

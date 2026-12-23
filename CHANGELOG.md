@@ -4,6 +4,11 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## [Unreleased]
 
+## [0.3.2] (build 45) — 2026-12-23
+
+- Developer ID signed and Apple-notarized (`Rasc-0.3.2.dmg`, `7.20 MiB`, `19.83 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
+- Release notes: [docs/RELEASE-NOTES-v0.3.2.md](docs/RELEASE-NOTES-v0.3.2.md)
+
 - **A proper install window.** Opening the DMG shows where to drag Rasc: one line of ink, the one Rasc draws while you talk, from the app to Applications, over a painting by Sisley. The disk has Rasc's icon.
 
 ## [0.3.1] (build 44) — 2026-12-22
@@ -130,6 +135,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 - [v0.1.15](docs/RELEASE-NOTES-v0.1.15.md) (build 21, 2026-11-24)
 - [v0.1.14](docs/RELEASE-NOTES-v0.1.14.md) · [v0.1.13](docs/RELEASE-NOTES-v0.1.13.md) · [v0.1.12](docs/RELEASE-NOTES-v0.1.12.md) · [v0.1.11](docs/RELEASE-NOTES-v0.1.11.md) · [v0.1.10](docs/RELEASE-NOTES-v0.1.10.md) · [v0.1.9](docs/RELEASE-NOTES-v0.1.9.md) · [v0.1.8](docs/RELEASE-NOTES-v0.1.8.md) · [v0.1.7](docs/RELEASE-NOTES-v0.1.7.md) · [v0.1.6](docs/RELEASE-NOTES-v0.1.6.md) · [v0.1.5](docs/RELEASE-NOTES-v0.1.5.md) · [v0.1.4](docs/RELEASE-NOTES-v0.1.4.md) · [v0.1.3](docs/RELEASE-NOTES-v0.1.3.md) · [v0.1.2](docs/RELEASE-NOTES-v0.1.2.md) · [v0.1.1](docs/RELEASE-NOTES-v0.1.1.md) · [v0.1](docs/RELEASE-NOTES-v0.1.md)
 
+[0.3.2]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.2
 [0.3.1]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.1
 [0.3.0]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.0
 [0.2.10]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.2.10
