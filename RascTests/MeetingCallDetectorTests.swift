@@ -21,6 +21,37 @@ struct MeetingCallDetectorTests {
         #expect(CallApp.matching(bundleID: "com.rafaeltorres.rasc") == nil)
     }
 
+    /// The ids are those of the apps themselves, read from the installed app or its published sources.
+    @Test(arguments: [
+        ("us.zoom.ZoomMeeting", "Zoom"), ("us.zoom.ZoomHybridConf", "Zoom"), ("us.zoom.ZoomPhone", "Zoom"),
+        ("com.apple.mobilephone", "Phone"), ("com.hnc.DiscordPTB", "Discord"), ("com.hnc.DiscordCanary.helper", "Discord"),
+        ("ru.keepcoder.Telegram", "Telegram"), ("com.tdesktop.Telegram", "Telegram"),
+        ("org.whispersystems.signal-desktop.helper.Renderer", "Signal"), ("org.chromium.Chromium.helper", "Chromium"),
+        ("com.openai.atlas", "Atlas"), ("com.kagi.kagimacOS", "Orion"),
+    ])
+    func everyProcessThatCanHoldACallIsRecognised(id: String, name: String) {
+        #expect(CallApp.matching(bundleID: id)?.name == name)
+    }
+
+    @Test
+    func recordersAndLookalikesAreNotCalls() {
+        for id in ["us.zoom.ZoomClips", "us.zoom.ZoomClips.helper", "us.zoomer.app", "com.openai.codex", "com.loom.desktop"] {
+            #expect(CallApp.matching(bundleID: id) == nil)
+        }
+    }
+
+    @Test
+    func aZoomCallSplitAcrossItsProcessesIsOneCall() {
+        var tracker = CallTracker()
+        for time in [0.0, 4] {
+            tracker.observe([
+                Self.process("us.zoom.ZoomMeeting", audio: false), Self.process(Self.zoom, mic: false),
+            ], at: time)
+        }
+        #expect(tracker.takeOffer()?.name == "Zoom")
+        #expect(tracker.takeOffer() == nil)
+    }
+
     @Test
     func aCallIsOfferedOnceAfterItSettles() {
         var tracker = CallTracker()

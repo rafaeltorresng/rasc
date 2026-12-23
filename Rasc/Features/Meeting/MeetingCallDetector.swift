@@ -8,21 +8,31 @@ struct CallApp: Equatable, Hashable, Sendable {
     /// Matches an app and its helper processes. Anything not listed is never offered.
     static func matching(bundleID: String) -> CallApp? {
         let id = bundleID.lowercased()
+        // Zoom's recorder of video messages also listens, to nobody.
+        guard !id.hasPrefix("us.zoom.zoomclips") else { return nil }
         return known.first { id == $0.id || id.hasPrefix($0.id + ".") }.map { CallApp(name: $0.name) }
     }
 
     private static let known: [(id: String, name: String)] = [
-        ("us.zoom.xos", "Zoom"),
+        // All of Zoom: a call may run in its own process, such as `us.zoom.ZoomMeeting` in 7.2.5.
+        ("us.zoom", "Zoom"),
         ("com.microsoft.teams2", "Teams"),
         ("com.microsoft.teams", "Teams"),
         ("com.apple.facetime", "FaceTime"),
         ("com.apple.avconferenced", "FaceTime"),
+        ("com.apple.mobilephone", "Phone"),
         ("com.tinyspeck.slackmacgap", "Slack"),
         ("com.hnc.discord", "Discord"),
+        ("com.hnc.discordptb", "Discord"),
+        ("com.hnc.discordcanary", "Discord"),
         ("com.cisco.webexmeetingsapp", "Webex"),
         ("cisco-systems.spark", "Webex"),
         ("net.whatsapp.whatsapp", "WhatsApp"),
+        ("ru.keepcoder.telegram", "Telegram"),
+        ("com.tdesktop.telegram", "Telegram"),
+        ("org.whispersystems.signal-desktop", "Signal"),
         ("com.google.chrome", "Chrome"),
+        ("org.chromium.chromium", "Chromium"),
         ("com.apple.safari", "Safari"),
         ("com.apple.webkit.gpu", "Safari"),
         ("company.thebrowser.browser", "Arc"),
@@ -34,6 +44,8 @@ struct CallApp: Equatable, Hashable, Sendable {
         ("com.vivaldi.vivaldi", "Vivaldi"),
         ("com.operasoftware.opera", "Opera"),
         ("ai.perplexity.comet", "Comet"),
+        ("com.openai.atlas", "Atlas"),
+        ("com.kagi.kagimacos", "Orion"),
     ]
 }
 
