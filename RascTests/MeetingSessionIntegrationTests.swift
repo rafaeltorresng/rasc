@@ -1110,6 +1110,27 @@ struct MeetingSessionIntegrationTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    @MainActor
+    func aSoftVoiceIsInTheTranscriptWithHeadphones(reachesTheRoom: Bool) async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        var metrics = capture.metricsSnapshot()
+        metrics.outputReachesTheRoom = reachesTheRoom
+        capture.setMetrics(metrics)
+        let session = makeControlled(repository, defaults, capture: capture, decoder: ScriptedDecoder())
+        #expect(await session.startAndWait())
+        capture.enqueue(MeetingAudioChunk(
+            track: .you, samples: silenceSamples(durationMs: 512) + toneSamples(durationMs: 1_200, amplitude: 0.0035) + silenceSamples(durationMs: 1_500),
+            startHostTimeNs: 0, sampleRate: 16_000
+        ))
+        _ = await session.stopAndWait()
+        #expect(session.transcriptLines.map(\.text) == (reachesTheRoom ? [] : ["Words."]))
+    }
+
     @Test
     @MainActor
     func aRefusedMicrophoneNeverLoadsTheModel() async throws {

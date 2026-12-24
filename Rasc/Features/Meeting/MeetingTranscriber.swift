@@ -82,6 +82,9 @@ actor MeetingTranscriber {
     private var othersEstimator = MeetingEnergyActivityEstimator()
     private var echoGuard: MeetingEchoGuard
     private var glossary: VoiceGlossary?
+    private var outputReachesTheRoom = true
+    /// An echo was heard although the output looks like headphones: it is a Bluetooth speaker.
+    private var hasHeardEcho = false
 
     private var othersQueue: [MeetingSpeechSegment] = []
     private var youQueue: [MeetingSpeechSegment] = []
@@ -140,6 +143,22 @@ actor MeetingTranscriber {
     /// Another microphone, or the same one with echo cancellation switched, hears the voice at another level.
     func microphoneChanged() {
         echoGuard.forgetUsualLevel()
+        hasHeardEcho = false
+        listenForEcho()
+    }
+
+    func outputChanged(reachesTheRoom: Bool) {
+        outputReachesTheRoom = reachesTheRoom
+        hasHeardEcho = false
+        listenForEcho()
+    }
+
+    /// Only speakers put the others in the microphone. With headphones, everything it hears is this
+    /// person, so a voice counts however soft it is.
+    private func listenForEcho() {
+        let expectsEcho = outputReachesTheRoom || hasHeardEcho
+        echoGuard.expectsEcho = expectsEcho
+        youEstimator.absoluteFloorRMS = (expectsEcho ? MeetingEnergyActivityEstimator.microphone : .init()).absoluteFloorRMS
     }
 
     // MARK: - Lifecycle
@@ -486,6 +505,10 @@ actor MeetingTranscriber {
 
         // Layer 1: acoustic echo guard runs BEFORE ASR decode to drop speaker bleed cheaply.
         let acoustic = echoGuard.evaluateAndRecordAcoustic(segment: segment)
+        if acoustic.reason == .acousticCorrelation, !outputReachesTheRoom, !hasHeardEcho {
+            hasHeardEcho = true
+            listenForEcho()
+        }
         if acoustic.shouldDrop {
             let emission = MeetingTranscriptEmission(
                 track: .you,
@@ -591,6 +614,8 @@ actor MeetingTranscriber {
         youSegmenter.reset()
         othersSegmenter.reset()
         youEstimator = MeetingEnergyActivityEstimator.microphone
+        hasHeardEcho = false
+        listenForEcho()
         othersEstimator = MeetingEnergyActivityEstimator()
         echoGuard.reset(releaseAudioMemory: releaseAudioMemory)
         othersQueue.removeAll(keepingCapacity: false)

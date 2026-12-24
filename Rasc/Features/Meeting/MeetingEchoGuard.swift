@@ -268,6 +268,8 @@ struct MeetingEchoGuard: Sendable {
     private var cleanYouRMSHistory: [Float] = []
     private var latestKnownTimeMs = 0
     private(set) var metrics = Metrics()
+    /// False with headphones. Then a voice is never taken for an echo only because it is soft.
+    var expectsEcho = true
 
     /// Current rolling median estimate of the user's clean speaking RMS (nil until clean `You` speech is observed).
     var userCleanRMS: Float? {
@@ -399,7 +401,7 @@ struct MeetingEchoGuard: Sendable {
                     isOwnVoice: (peakCorrelation ?? 0) < config.unrelatedCorrelation
                 )
             }
-            if youRMS < cleanRMS * config.weakUserRMSFactor && energyRatio < config.energyRatioThreshold {
+            if expectsEcho, youRMS < cleanRMS * config.weakUserRMSFactor && energyRatio < config.energyRatioThreshold {
                 if let reply = reply() { return reply }
                 return MeetingEchoEvaluation(
                     shouldDrop: true,

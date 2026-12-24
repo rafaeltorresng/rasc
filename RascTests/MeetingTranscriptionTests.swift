@@ -247,6 +247,10 @@ struct MeetingTranscriptionTests {
         #expect(bleedEval.shouldDrop)
         #expect(bleedEval.reason == .energyRatio)
         #expect(guardState.metrics.droppedByEnergy == 1)
+
+        // With headphones nothing bleeds, so it is this person speaking softly.
+        guardState.expectsEcho = false
+        #expect(!guardState.evaluateAcoustic(segment: bleedSeg).shouldDrop)
     }
 
     @Test
@@ -534,6 +538,44 @@ struct MeetingTranscriptionTests {
         var roomEstimator = MeetingEnergyActivityEstimator()
         #expect(room.push(Self.noiseWave(durationMs: 20_000, amplitude: 0.006, seed: 4), estimator: &roomEstimator).isEmpty)
         #expect(room.flush().isEmpty)
+    }
+
+    /// About -52 dBFS, with quiet before and after.
+    private static let softVoice = silence(durationMs: 512) + speechLikeWave(durationMs: 2_000, amplitude: 0.01, seed: 3)
+        + silence(durationMs: 1_500)
+
+    @Test(arguments: [true, false])
+    func aSoftVoiceIsHeardWithHeadphones(reachesTheRoom: Bool) async throws {
+        let transcriber = MeetingTranscriber(
+            decoder: FakeDecoder { _, _, _ in "Softly" }, dictionaryLookupProvider: Self.fixedDictionary([])
+        )
+        try await transcriber.start()
+        await transcriber.outputChanged(reachesTheRoom: reachesTheRoom)
+        await transcriber.pushAudio(Self.softVoice, track: .you, enqueuedAtMs: 4_012)
+        #expect(await transcriber.processReady(nowMs: 10_000).map(\.text) == (reachesTheRoom ? [] : ["Softly"]))
+    }
+
+    /// A Bluetooth speaker looks like headphones until the others come back through the microphone.
+    @Test
+    func anEchoShowsThatTheHeadphonesAreASpeaker() async throws {
+        let transcriber = MeetingTranscriber(
+            decoder: FakeDecoder { track, _, _ in track == .you ? "Softly" : "Bom dia" },
+            dictionaryLookupProvider: Self.fixedDictionary([])
+        )
+        try await transcriber.start()
+        await transcriber.outputChanged(reachesTheRoom: false)
+        let others = Self.speechLikeWave(durationMs: 3_072, amplitude: 0.45, seed: 42, baseFrequency: 175)
+        let echo = Self.delayedAttenuatedEcho(from: others, delayMs: 60, gain: 0.25, noiseAmplitude: 0, seed: 9)
+        await transcriber.pushAudio(others + Self.silence(durationMs: 1_500), track: .others, enqueuedAtMs: 4_572)
+        await transcriber.pushAudio(echo + Self.silence(durationMs: 1_500), track: .you, enqueuedAtMs: 4_632)
+        #expect(await transcriber.processReady(nowMs: 20_000).filter { !$0.droppedByEcho }.map(\.text) == ["Bom dia"])
+        await transcriber.pushAudio(Self.softVoice, track: .you, enqueuedAtMs: 24_012)
+        #expect(await transcriber.processReady(nowMs: 40_000).isEmpty)
+
+        // The next output is judged afresh.
+        await transcriber.outputChanged(reachesTheRoom: false)
+        await transcriber.pushAudio(Self.softVoice, track: .you, enqueuedAtMs: 44_012)
+        #expect(await transcriber.processReady(nowMs: 60_000).map(\.text) == ["Softly"])
     }
 
     @Test

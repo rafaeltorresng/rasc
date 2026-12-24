@@ -222,6 +222,7 @@ final class MeetingSession: MeetingSessionControlling {
     @ObservationIgnored private var trackClock = MeetingTrackClock()
     /// False while the speech model loads: what is heard meanwhile waits in the transcriber.
     @ObservationIgnored private var canReadSpeech = false
+    @ObservationIgnored private var outputReachesTheRoom = true
 
     init(
         repository: NoteRepository,
@@ -598,6 +599,7 @@ final class MeetingSession: MeetingSessionControlling {
         wasVoiceRecording = false
         trackClock = MeetingTrackClock()
         canReadSpeech = false
+        outputReachesTheRoom = true
         observeSleep()
         refreshPermissions()
         state = .preparing
@@ -1229,6 +1231,10 @@ final class MeetingSession: MeetingSessionControlling {
         let mutesYou = voiceRecording || wasVoiceRecording
         wasVoiceRecording = voiceRecording
         checkMicrophone(chunks, systemRMS: metrics.systemRMS)
+        if metrics.outputReachesTheRoom != outputReachesTheRoom {
+            outputReachesTheRoom = metrics.outputReachesTheRoom
+            await transcriber.outputChanged(reachesTheRoom: outputReachesTheRoom)
+        }
         trackClock.start(with: chunks)
         for chunk in chunks {
             let speaker: MeetingSpeaker = chunk.track == .you ? .you : .others
