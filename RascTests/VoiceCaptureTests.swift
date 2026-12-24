@@ -3341,7 +3341,6 @@ struct VoiceCaptureTests {
 
     /// Kept at the question about a long recording, the text is still on its way when Rasc quits.
     @Test func quittingWaitsForTextKeptAtTheQuestion() async throws {
-        _ = NSApplication.shared
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let pasteboard = NSPasteboard.withUniqueName()
@@ -3508,6 +3507,8 @@ struct VoiceCaptureTests {
         var defaults: UserDefaults { UserDefaults(suiteName: suite)! }
 
         init() throws {
+            // Delivery asks the application for its key window.
+            _ = NSApplication.shared
             directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             database = directory.appending(path: "rasc.sqlite")
