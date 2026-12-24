@@ -47,8 +47,9 @@ On Apple silicon with macOS 15 or later, enable Voice in Settings and record eit
 standard global shortcut or a clean single-modifier tap (`Option`, `Command`, `Control`,
 or `Shift`; Accessibility permission is requested only when using global modifier-only
 shortcuts or cursor insertion). The menu bar can also start, finish, or dismiss capture.
-A quick tap of a Voice shortcut starts recording and the next tap finishes it; holding the
-shortcut longer than 400 ms is push-to-talk, recording while held and finishing on
+A quick tap of a Voice shortcut starts recording and the next tap finishes it; holding the shortcut is push-to-talk (a single-key shortcut begins after
+  250 ms, or 400 ms if you typed in the last 2 seconds or moved the pointer; a release before 400 ms
+  is still a tap), recording while held and finishing on
 release (a hold with nothing said is dismissed quietly; a release before the microphone
 is listening counts as a tap, so recording continues until the next press). Settings → Voice → **Microphone** chooses the input device (default: **System
 default**); a saved device that is disconnected falls back to the system default.
@@ -261,7 +262,7 @@ copies and `⌘⌫` discards the selected thought, Keep keeps it, and the next t
 discard. The same actions are in the Edit menu, gray when nothing can act, and in VoiceOver's actions. Home Search
 scopes to the active view (**Thoughts** or **Dictation History**). Both retrieval
 surfaces use local FTS5 (not AI), prioritizing Kept notes (`-0.15` on BM25) and
-scratch thoughts (`-0.05` on BM25). Quick Search (`⌘P`) shows recent **Thoughts**
+scratch thoughts (`-0.05` on BM25). A single letter lists matches newest first. Quick Search (`⌘P`) shows recent **Thoughts**
 when the query is empty and searches globally across **Thoughts** and **Dictation
 History** once you type, showing a dictated marker on dictation results.
 Snippets prefer context around an actual query term. Quick Search shows up to 12 results

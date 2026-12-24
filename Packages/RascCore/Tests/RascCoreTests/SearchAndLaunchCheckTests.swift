@@ -211,4 +211,32 @@ struct SearchAndLaunchCheckTests {
             #expect(try await repository.repairSearchIndexes() == 0)
         }
     }
+
+    /// What a crash or a power cut leaves: the newest notes only in the write-ahead log.
+    @Test(arguments: [false, true]) func opensWithEveryNoteAfterACrash(keepsSharedMemory: Bool) async throws {
+        try await withDatabase { url in
+            let left = url.deletingLastPathComponent().appending(path: "left/Rasc.sqlite")
+            try FileManager.default.createDirectory(at: left.deletingLastPathComponent(), withIntermediateDirectories: true)
+            var ids = try seed(url, notes: ["alpha"])
+            do {
+                let queue = try AppDatabase.open(at: url)
+                defer { try? queue.close() }
+                let note = Note(id: UUID(), content: "written last", createdAt: .now, updatedAt: .now, deletedAt: nil, keptAt: nil, origin: .scratch)
+                try await queue.write { try note.insert($0) }
+                ids.append(note.id)
+                for suffix in ["", "-wal"] + (keepsSharedMemory ? ["-shm"] : []) {
+                    try FileManager.default.copyItem(atPath: url.path + suffix, toPath: left.path + suffix)
+                }
+            }
+            let log = try FileManager.default.attributesOfItem(atPath: left.path + "-wal")[.size] as? Int
+            #expect(try #require(log) > 0)
+
+            let repository = try NoteRepository(databaseURL: left)
+            defer { try? repository.closeForTesting() }
+            #expect(try await repository.fetch(id: ids[1])?.content == "written last")
+            #expect(try await repository.search("written", limit: 5).map(\.id) == [ids[1]])
+            #expect(try await repository.search("alpha", limit: 5).map(\.id) == [ids[0]])
+            #expect(try await repository.repairSearchIndexes() == 0)
+        }
+    }
 }
