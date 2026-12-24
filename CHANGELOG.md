@@ -4,6 +4,11 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## [Unreleased]
 
+## [0.4.0] (build 46) — 2026-12-24
+
+- Developer ID signed and Apple-notarized (`Rasc-0.4.0.dmg`, `5.84 MiB`, `15.86 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
+- Release notes: [docs/RELEASE-NOTES-v0.4.0.md](docs/RELEASE-NOTES-v0.4.0.md)
+
 - **Moments: your notes, with what was being said.** Each note you write during a call remembers when you wrote it. Afterwards, Moments shows your notes with the exact words said around each one, who said them and when. It is made only of your notes and the transcript: no summary, nothing nobody said. The full transcript is one click away, and Copy and Export include it. Meetings from earlier versions open as before.
 - **Find your way in a transcript, and fix it.** Click the time beside a note or a match in Find to see it in the transcript. Select a word in a saved meeting to spell it right everywhere in it, or remove a line. Both can be undone.
 - **Meetings notice more calls.** Current versions of Zoom, Phone, Telegram, Signal, Discord PTB and Canary, Chromium, Atlas and Orion. When a call starts right after another, Rasc asks whether to start a new transcript.
@@ -161,6 +166,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 - [v0.1.15](docs/RELEASE-NOTES-v0.1.15.md) (build 21, 2026-11-24)
 - [v0.1.14](docs/RELEASE-NOTES-v0.1.14.md) · [v0.1.13](docs/RELEASE-NOTES-v0.1.13.md) · [v0.1.12](docs/RELEASE-NOTES-v0.1.12.md) · [v0.1.11](docs/RELEASE-NOTES-v0.1.11.md) · [v0.1.10](docs/RELEASE-NOTES-v0.1.10.md) · [v0.1.9](docs/RELEASE-NOTES-v0.1.9.md) · [v0.1.8](docs/RELEASE-NOTES-v0.1.8.md) · [v0.1.7](docs/RELEASE-NOTES-v0.1.7.md) · [v0.1.6](docs/RELEASE-NOTES-v0.1.6.md) · [v0.1.5](docs/RELEASE-NOTES-v0.1.5.md) · [v0.1.4](docs/RELEASE-NOTES-v0.1.4.md) · [v0.1.3](docs/RELEASE-NOTES-v0.1.3.md) · [v0.1.2](docs/RELEASE-NOTES-v0.1.2.md) · [v0.1.1](docs/RELEASE-NOTES-v0.1.1.md) · [v0.1](docs/RELEASE-NOTES-v0.1.md)
 
+[0.4.0]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.4.0
 [0.3.2]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.2
 [0.3.1]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.1
 [0.3.0]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.0
