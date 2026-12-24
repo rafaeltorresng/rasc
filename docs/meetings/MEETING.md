@@ -1,6 +1,6 @@
 # Meetings
 
-Status: on `main`, not in a release yet.
+Status: released since 0.3.0.
 
 It needs the speech model from Settings → Voice, Microphone access, and System Audio Recording, which macOS asks for on the first start.
 
@@ -8,9 +8,9 @@ A meeting is a transcript, not a note. Rasc writes down what **You** (microphone
 
 ## Flow
 
-1. **Start.** When a call app or browser uses the microphone and plays sound for a few seconds, Rasc asks "Transcribe this call?". Each call is asked about once. Home → Meetings, the Command Palette and the menu bar start one at any time.
+1. **Start.** When a call app or browser uses the microphone and plays sound for a few seconds, Rasc asks "Transcribe this call?". Each call is asked about once. Home → Meetings, the Command Palette and the menu bar start one at any time. Listening starts at once, also while the speech model is still loading: what is said meanwhile is written as soon as it has loaded.
 2. **During.** From the question, it starts without a window. A small mark and an ink line sit beside the notch, or in a small capsule under the menu bar; a click opens the live transcript. Closing the window never stops the recording. **Pause** closes the microphone and this Mac's audio until you resume. **Notes for yourself**, in the margin, are saved with the meeting and never mixed into the transcript.
-3. **End.** Stop, or answer "Did the call end?" when the call app lets go of the microphone and nobody has been heard for a while. That question is asked once. Unanswered, the meeting stops by itself only after the call app has let go of the microphone and ten minutes have passed in silence.
+3. **End.** Stop, or answer "Did the call end?" when the call app lets go of the microphone and nobody has been heard for a while. That question is asked once. Unanswered, the meeting stops by itself only after the call app has let go of the microphone and ten minutes have passed in silence. When the next call starts while the last one is still being transcribed, Rasc asks "Is this a new call?": **New Transcript** saves this one and starts another. No answer for 45 s, or **Same Call**, keeps the one that is running.
 4. **After.** The window shows the saved transcript: name it, Copy (⌘⇧C), Export, Find (⌘F). Keep moves it to Kept. It stays in Home → Meetings. A meeting without a word is not saved. Discard finishes writing what was heard first, so Undo brings all of it back.
 
 ## Who said what
@@ -20,6 +20,10 @@ A meeting is a transcript, not a note. Rasc writes down what **You** (microphone
 ## Call detection
 
 `CallTracker` reads, per process, whether it uses the microphone and whether it plays audio (`kAudioProcessPropertyIsRunningInput` / `Output`). That needs no permission and carries no audio, window title or address. Only a fixed list of call apps and browsers counts. `MicrophoneUseObserver` wakes it when a microphone starts being used, so it does nothing while none is.
+
+All of Zoom counts, because its calls may run in a process of their own (`us.zoom.ZoomMeeting` in 7.2.5), except the recorder of its video messages. A phone call taken through FaceTime's service is named FaceTime.
+
+A second call is told from the first by a hang-up: the app lets go of the microphone and of the sound within 4 s of each other, after both were in use, and stays quiet for 8 s. Muting lets go of the microphone at most, so it never raises the question, and a headset switch is over sooner. Another app's call counts only once the first one has been quiet for 8 s. What this does not notice: a hang-up while muted, in the browsers that let go of the microphone on mute, or while another tab of the same browser plays. What is said between the start of the new call and the answer stays in the old transcript.
 
 A web page that listens and plays sound without being a call, such as a voice assistant, looks the same and can raise the question. Settings → Voice → Meetings turns it off.
 
@@ -41,7 +45,7 @@ Word error, 14 FLEURS clips joined into one speaker, same model, fixed -42 dBFS 
 | English (most clips very quiet) | 82.3% | 8.0% |
 | English, levelled, with hiss | 7.3% | 7.3% |
 
-This is read speech, not conversation. The microphone track keeps a higher floor, so it does not pick up this Mac's own speakers.
+This is read speech, not conversation. The microphone track keeps a higher floor (-48 dBFS), so it does not pick up this Mac's own speakers. With headphones there is nothing to pick up, so it uses the same low floor as the others (-62 dBFS) and a soft voice is never taken for an echo. A Bluetooth speaker looks like headphones until the others are heard through the microphone; from then on it counts as a speaker.
 
 A word that lasts a quarter of a second ("sim") is kept; the click of a key is not.
 
@@ -52,7 +56,7 @@ Dictate hears a whole recording at once. A meeting is cut into utterances, and a
 - An utterance under 6 s is decoded in one model window (15 s) with the ones before it on the same track, and words are given to utterances by their time. The model always runs a full window, so this costs nothing extra.
 - That gives every line several readings, each next to different words. The one the others agree with most is kept, on screen and in the database, unless it would lose words: a mistake rarely repeats, the right word does.
 - The microphone is the one chosen in Settings → Voice. Echo cancellation, which reshapes the voice, only runs when sound comes out of speakers; with headphones the microphone is heard as Dictate hears it.
-- When you talk over a loud echo, your words are kept once your usual level is known. When you answer right after the others, in the same breath as their echo, only the echo is cut. Answering with their own words ("Tudo bem?", "Tudo bem") is not an echo when the voice is plainly yours.
+- When you talk over a loud echo, your words are kept once your usual level is known. When you interrupt them, or answer in the same breath as their echo, only the echo is cut: every tenth of a second is compared with how loud that echo can be at that moment. Answering with their own words ("Tudo bem?", "Tudo bem") is not an echo when the voice is plainly yours.
 - Both tracks share one timeline (`MeetingTrackClock`), so a source that starts late or is switched does not put lines out of order.
 
 While the transcript is on screen, a sentence still being said is read again after every 1.5 s of new speech and shown in a lighter ink. Those words are never saved: the line comes from the whole utterance. With the window closed, covered or on another Space, in Low Power Mode or on a hot Mac, nothing is read ahead.
@@ -111,6 +115,7 @@ This is still read speech. Real calls add codecs, people talking at once and roo
 
 - `Rasc --ui-gallery <folder>` renders every state.
 - `Rasc --meeting-audio-check <folder> --play <file> --expect "<words>" [--others-only]` runs the real capture, model and database (temporary) with real audio.
+- `MeetingOverlapBenchTests` runs the real pipeline and model on simulated calls over speakers, only when it is given clips and a model (its header says how). It counts the words kept under You, the others' words that end up there, and the word error of Others.
 - `Rasc --meeting-audio-check <folder> --against-dictate <manifest.json>` runs the same recordings through Dictate and through a meeting and compares their word error. Public recordings only.
 
 Not verified by hand: accuracy in a real call, the microphone track with a real microphone, the call question in each call app, device switching, sleep, Spaces, full screen, an external display, VoiceOver, macOS 15.
