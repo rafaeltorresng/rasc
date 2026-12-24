@@ -66,9 +66,14 @@ struct CallTracker {
     /// Some browsers let go of the microphone on mute, so a muted call may look finished.
     static let mutedEndsAfter: TimeInterval = 60
     static let mutedForgottenAfter: TimeInterval = 300
+    /// Switching a headset takes less than this.
+    static let hungUpAfter: TimeInterval = 8
+    /// Hanging up lets go of the microphone and of the sound within two looks. Muting only lets go of the first.
+    static let hangsUpWithin: TimeInterval = 4
 
     private struct Call {
         var twoWaySince: TimeInterval?
+        var lastTwoWay: TimeInterval?
         var lastMicrophone: TimeInterval
         var lastActivity: TimeInterval
         var wasOffered = false
@@ -76,6 +81,8 @@ struct CallTracker {
 
     private var calls: [CallApp: Call] = [:]
     private var now: TimeInterval = 0
+    /// The app being followed has hung up. Its next call is another one, not the end of a mute.
+    private var hungUp: CallApp?
 
     var isIdle: Bool { calls.isEmpty }
 
@@ -93,9 +100,16 @@ struct CallTracker {
             if use.microphone { call.lastMicrophone = time }
             if use.microphone || use.audio { call.lastActivity = time }
             call.twoWaySince = use.microphone && use.audio ? (call.twoWaySince ?? time) : nil
+            if call.twoWaySince != nil { call.lastTwoWay = time }
             calls[app] = call
         }
         for app in calls.keys where active[app] == nil { calls[app]?.twoWaySince = nil }
+        if hungUp != followed { hungUp = nil }
+        if let followed, let call = calls[followed], let lastTwoWay = call.lastTwoWay,
+           time - call.lastActivity >= Self.hungUpAfter, call.lastActivity - lastTwoWay <= Self.hangsUpWithin {
+            hungUp = followed
+            calls[followed] = nil
+        }
         calls = calls.filter {
             time - $0.value.lastActivity < Self.endedAfter
                 && ($0.key == followed || time - $0.value.lastMicrophone < Self.mutedForgottenAfter)
@@ -122,6 +136,19 @@ struct CallTracker {
         guard let app = settled.first(where: { calls[$0]?.wasOffered == false }) else { return nil }
         calls[app]?.wasOffered = true
         return app
+    }
+
+    /// A call that began after `app` hung up, in the same app or in another one. Each is given once.
+    mutating func takeCall(after app: CallApp) -> CallApp? {
+        let isQuiet = calls[app].map { now - $0.lastActivity >= Self.hungUpAfter } ?? true
+        let next = settled.first { calls[$0]?.wasOffered == false && ($0 == app ? hungUp == app : isQuiet) }
+        if let next {
+            calls[next]?.wasOffered = true
+        } else if calls[app]?.lastActivity == now {
+            // The call goes on, so whatever else has started is not the next one.
+            while takeOffer() != nil {}
+        }
+        return next
     }
 
     /// Whether the call is over. `silentFor` is how long nobody else has been heard.

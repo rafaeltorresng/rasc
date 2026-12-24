@@ -56,6 +56,9 @@ enum MeetingCopy {
     static let callEndedDetail = "Rasc is still transcribing"
     static let callEndedAccept = "Stop"
     static let callEndedDecline = "Keep Going"
+    static let nextCallTitle = "Is this a new call?"
+    static let nextCallAccept = "New Transcript"
+    static let nextCallDecline = "Same Call"
     static let callOfferSetting = "Offer to transcribe calls"
     static let callOfferSettingDetail =
         "Rasc asks when a call app or browser is using your microphone. It hears nothing until you say yes."
@@ -186,6 +189,7 @@ enum MeetingCopy {
         nothingHeard,
         callStartedTitle, callStartedAccept, callStartedDecline,
         callEndedTitle, callEndedDetail, callEndedAccept, callEndedDecline,
+        nextCallTitle, nextCallAccept, nextCallDecline,
         callOfferSetting, callOfferSettingDetail,
         nothingSaved,
         returnToLive,
