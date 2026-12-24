@@ -1705,6 +1705,7 @@ final class VoiceCapture: ObservableObject {
                     // Decode timers are already cleared; a cancel during correction drops the token.
                     guard owns(token) else { return }
                 }
+                text = VoiceAddresses.format(text)
                 guard text.contains(where: { $0.isLetter || $0.isNumber }) else {
                     clearCancelConfirmation()
                     transition(.issue(.noSpeech))

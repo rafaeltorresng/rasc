@@ -268,11 +268,20 @@ can import that same directory through **Choose Model Folder…**.
   uncertainty words ("like", "so", "tipo", "bueno", "maybe", "talvez",
   "quizás"), hyphenated answers ("uh-huh", "mm-hmm"), quoted mentions and
   identifiers stay. Removal applies to Voice to Scratchpad and Dictate alike,
-  with no setting. Every other word stays verbatim. Refine is invoked
-  separately by the user. Recognition diagnostics
-  record timing only. For current metrics see:
+  with no setting. Every other word stays verbatim, apart from Custom Words and
+  dictated addresses below. Refine is invoked separately by the user.
+  Recognition diagnostics record timing only. For current metrics see:
   - Round 4 FLEURS (`5.354%` pooled WER, `69.90 ms` p50 warm): `Experiments/VoiceCapture/Round4/RESULTS.md`.
   - Historical engine comparisons, software timing endpoints and the final reliability follow-up have separate provenance. [Voice evidence](evidence/voice-competitive-web-data.json)
+- **Emails and web addresses** (`VoiceAddresses`) are the last text step. The model
+  already writes the dots of an address, so nothing starts without a complete
+  domain: "ana.silva arroba empresa.com" becomes `ana.silva@empresa.com`, and
+  "fieldbook.app slash new" (or "barra") becomes `fieldbook.app/new`. "arroba"
+  joins what is before it; "at" only when that can be nothing but a mailbox
+  ("priya.raman at northwind.io", "the username should be ops at northwind.io").
+  "Look at github.com", "contact us at example.com" and "an email to Maria at
+  booking.com" stay. Times, prices and phone numbers are never touched. When the
+  model hears "arroba" as a dot (`financeiro.padaria.com.br`), nothing can tell.
 - **Custom Words** (`VoiceGlossary`, Settings → Voice) run right after
   `VoiceTranscriptSanitizer.clean`, for Voice to Scratchpad and Dictate, only when
   the list is not empty. The pass is text-only and deterministic: no model,
