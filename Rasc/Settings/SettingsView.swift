@@ -396,7 +396,7 @@ struct SettingsView: View {
             SettingsSectionCard(title: "Local Storage") {
                 SettingsRow(
                     title: "Database Backup",
-                    subtitle: "Export a portable copy of your local SQLite thoughts."
+                    subtitle: "Save a copy of all your thoughts wherever you choose."
                 ) {
                     Button("Back Up Database…") {
                         backUpDatabase()
@@ -438,7 +438,7 @@ struct SettingsView: View {
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
                         .frame(width: 22)
 
-                    Text("Your thoughts live locally in SQLite on this Mac. Capture works instantly, with or without Refine.")
+                    Text("Your thoughts live on this Mac. Capture works instantly, with or without Refine.")
                         .font(.system(size: 12))
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
                         .fixedSize(horizontal: false, vertical: true)
@@ -499,18 +499,6 @@ struct SettingsView: View {
                 ) {
                     Button("Welcome Guide…") {
                         NotificationCenter.default.post(name: OnboardingCoordinator.replayNotification, object: nil)
-                    }
-                    .buttonStyle(SettingsPillButtonStyle())
-                }
-
-                SettingsRowDivider()
-
-                SettingsRow(
-                    title: "Feedback",
-                    subtitle: "Share bugs, friction, or UI suggestions."
-                ) {
-                    Button("Send Feedback…") {
-                        BetaFeedback.open()
                     }
                     .buttonStyle(SettingsPillButtonStyle())
                 }

@@ -1103,6 +1103,11 @@ struct VoiceCaptureSettings: View {
                     if capture.enabled {
                         SettingsRowDivider()
                         microphoneRow
+                        SettingsRowDivider()
+                        SettingsRow(title: "Shortcuts", subtitle: shortcutSummary) {
+                            Button("Change Shortcuts…") { SettingsNavigation.revealKeyboardShortcuts() }
+                                .buttonStyle(SettingsPillButtonStyle())
+                        }
                     }
                 }
 
@@ -1111,35 +1116,10 @@ struct VoiceCaptureSettings: View {
 
                     if needsContextualAccessibilityPrompt { permissionsSection }
 
-                    SettingsSectionCard(title: "Voice to Scratchpad") {
-                        RascDrawnBadgeGlyph(kind: .inkLine)
-                            .accessibilityHidden(true)
-                    } content: {
-                        UnifiedShortcutRow(
-                            action: .voiceScratchpad,
-                            title: "Shortcut",
-                            subtitle: "Record directly into a new thought in Scratchpad. Tap to start and stop, or hold while you talk.",
-                            showsRestoreDefault: false
-                        )
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                    }
-
                     SettingsSectionCard(title: "Dictate") {
                         RascDrawnBadgeGlyph(kind: .voiceStroke)
                             .accessibilityHidden(true)
                     } content: {
-                        UnifiedShortcutRow(
-                            action: .voiceDictate,
-                            title: "Shortcut",
-                            subtitle: "Dictate where you’re typing without opening Rasc. Tap to start and stop, or hold while you talk.",
-                            showsRestoreDefault: false
-                        )
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-
-                        SettingsRowDivider()
-
                         SettingsRow(
                             title: "After dictating",
                             subtitle: capture.dictationDelivery.detail
@@ -1180,7 +1160,7 @@ struct VoiceCaptureSettings: View {
 
                         SettingsRow(
                             title: "Save a copy in Rasc",
-                            subtitle: "Save dictated text as unfinished thoughts in Rasc."
+                            subtitle: "Keep dictated text in Dictation History."
                         ) {
                             Toggle("Save a copy in Rasc", isOn: Binding(
                                 get: { capture.standaloneKeepsHistory },
@@ -1188,7 +1168,7 @@ struct VoiceCaptureSettings: View {
                             ))
                             .labelsHidden()
                             .toggleStyle(.switch)
-                            .accessibilityHint("Save dictated text as unfinished thoughts in Rasc.")
+                            .accessibilityHint("Keep dictated text in Dictation History.")
                         }
                     }
 
@@ -1348,6 +1328,13 @@ struct VoiceCaptureSettings: View {
         case (false, false):
             return ""
         }
+    }
+
+    /// The shortcuts are set in one place, the Shortcuts tab.
+    private var shortcutSummary: String {
+        [GlobalShortcutAction.voiceDictate, .voiceScratchpad].map { action in
+            "\(action.title): \(shortcutStore.trigger(for: action)?.displayString ?? "not set")"
+        }.joined(separator: "\n") + "\nTap to start and stop, or hold while you talk."
     }
 
     private var showsStatusSection: Bool {
