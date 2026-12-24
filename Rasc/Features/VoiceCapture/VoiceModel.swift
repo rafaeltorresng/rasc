@@ -140,12 +140,6 @@ enum VoiceModelAssets {
         let storage = try storage()
         try fm.createDirectory(at: storage, withIntermediateDirectories: true)
 
-        let capacity = (try? storage.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage)
-            ?? (try? storage.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity).map(Int64.init)
-        if let capacity, capacity < totalBytes * 2 + 200_000_000 {
-            throw VoiceModel.PreparationError.lowDiskSpace
-        }
-
         for url in try fm.contentsOfDirectory(at: storage, includingPropertiesForKeys: nil)
             where url.lastPathComponent.hasPrefix(".incoming-") {
             try? fm.removeItem(at: url)
@@ -157,6 +151,15 @@ enum VoiceModelAssets {
         let receiver = VoiceModelDownloadProgressReceiver(totalBytes: totalBytes, onProgress: progress)
         let box = DownloaderConnectionBox(serviceName: VoiceModelDownloaderConstants.serviceName, receiver: receiver)
         defer { box.connection.invalidate() }
+
+        // What an earlier attempt already fetched is on this disk, so it is not asked for twice.
+        let cached = await downloadedBytes(using: box.connection)
+        var clones = VoiceModelFile.supportsCloning(at: storage)
+        try VoiceModelFile.requireSpace(
+            toDownload: totalBytes - cached, toCopy: clones ? 0 : totalBytes,
+            available: VoiceModelFile.availableSpace(at: storage)
+        )
+        var remaining = totalBytes
 
         let entries = expected.sorted { $0.key < $1.key }
         do {
@@ -186,21 +189,18 @@ enum VoiceModelAssets {
 
                     let destination = staging.appending(path: path)
                     try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    fm.createFile(atPath: destination.path, contents: nil)
-                    let output = try FileHandle(forWritingTo: destination)
-                    defer { try? output.close() }
-
-                    var hash = SHA256()
-                    var writtenBytes = 0
-                    while let block = try handle.read(upToCount: 1 << 20), !block.isEmpty {
-                        try Task.checkCancellation()
-                        try output.write(contentsOf: block)
-                        hash.update(data: block)
-                        writtenBytes += block.count
+                    if clones { clones = VoiceModelFile.clone(handle, to: destination) }
+                    if !clones {
+                        let after = remaining - Int64(file.bytes)
+                        let cachedAfter = max(0, cached - (totalBytes - after))
+                        try VoiceModelFile.requireSpace(
+                            toDownload: after - cachedAfter, toCopy: remaining,
+                            available: VoiceModelFile.availableSpace(at: storage)
+                        )
+                        try VoiceModelFile.copy(handle, to: destination, bytes: file.bytes)
                     }
-                    guard writtenBytes == file.bytes else { throw Issue.invalid }
-                    let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
-                    guard digest == file.sha256 else { throw Issue.invalid }
+                    try VoiceModelFile.verify(destination, bytes: file.bytes, sha256: file.sha256)
+                    remaining -= Int64(file.bytes)
                 }
 
                 try Task.checkCancellation()
@@ -224,6 +224,19 @@ enum VoiceModelAssets {
         }
 
         await clearDownloaderCacheAsync(using: box.connection)
+    }
+
+    private static func downloadedBytes(using connection: NSXPCConnection) async -> Int64 {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Int64, Never>) in
+            let proxy = connection.remoteObjectProxyWithErrorHandler { _ in
+                continuation.resume(returning: 0)
+            } as? VoiceModelDownloaderProtocol
+            guard let proxy else {
+                continuation.resume(returning: 0)
+                return
+            }
+            proxy.downloadedBytes(revision: revision) { continuation.resume(returning: $0) }
+        }
     }
 
     private static func clearDownloaderCacheAsync(using connection: NSXPCConnection) async {
