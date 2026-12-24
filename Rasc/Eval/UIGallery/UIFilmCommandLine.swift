@@ -39,7 +39,7 @@ enum UIFilmCommandLine {
     }
 
     /// Answers yes to a system display option inside this process, leaving the Mac's own setting alone.
-    private static func turnOn(_ option: Selector) {
+    static func turnOn(_ option: Selector) {
         let yes: @convention(block) (AnyObject) -> Bool = { _ in true }
         guard let method = class_getInstanceMethod(NSWorkspace.self, option) else { return }
         method_setImplementation(method, imp_implementationWithBlock(yes))
