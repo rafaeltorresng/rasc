@@ -114,7 +114,7 @@ struct MeetingOverlapBenchTests {
         func release() async {}
 
         func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String {
-            try await transcribe(samples, after: [], track: track).text
+            try await transcribe(samples, after: [], track: track).text.text
         }
 
         func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment {
