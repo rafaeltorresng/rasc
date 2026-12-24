@@ -300,7 +300,8 @@ can import that same directory through **Choose Model Folder…**.
   the model was guessing: a word no dictionary knows then needs only 0.7 similarity in
   letters or sound, and a known name gives way to a term written almost the same (0.85:
   "Everton" for Weverton, not "Justin" for Austin). An ordinary word still stays. An
-  exact "sounds like" always applies. Words inside a written address are never
+  exact "sounds like" always applies, so one that is an everyday word changes every use
+  of it, and Settings says so as it is typed. Words inside a written address are never
   corrected. Meetings use the same corrector and confidence. Casing of the saved term,
   surrounding punctuation and possessives are kept. On the Round 6 set (271 clips, 43
   terms plus 64 distractors) exact term recall rose from 41.2% to 69.3% (real speech 40%
@@ -309,7 +310,10 @@ can import that same directory through **Choose Model Folder…**.
   [Round 6](../Experiments/VoiceCapture/Round6/REPORT.md) Spellings far from the
   term (Voicek/Wojciech) need a "sounds like" entry. The list lives in the
   `voice_custom_words` table of the local notes database (migration
-  `v12_voice_custom_words`), never in preferences or logs.
+  `v12_voice_custom_words`), never in preferences or logs. A pasted list whose lines
+  hold two fields, mostly two spellings of one word (`Whisper Flow,Wispr Flow`, as other
+  apps export), or under a `wrong,right` header, is read as "sounds like" and word. When
+  only some lines look like that, the likely misspelling is left out and Settings says so.
 
 A built-in developer vocabulary (`VoiceDeveloperVocabulary`, 115 programming terms,
 no aliases) runs in that same pass for Voice to Scratchpad and Dictate, on by

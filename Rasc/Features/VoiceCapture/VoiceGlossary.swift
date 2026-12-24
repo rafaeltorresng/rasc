@@ -31,8 +31,71 @@ extension VoiceCustomWord {
             .filter { !$0.isWhitespace && !"-_'’".contains($0) }
     }
 
+    /// Shown while a "sounds like" that is an ordinary word is typed: Rasc cannot tell the two uses apart.
+    @MainActor
+    static func everydayWordNote(alias rawAlias: String, term: String) -> String? {
+        let alias = normalized(rawAlias)
+        let key = VoiceGlossary.letters(alias)
+        guard key.count > 1, !alias.contains(" "), key != VoiceGlossary.letters(term),
+              VoiceGlossary.dictionaryLookup(for: alias)(alias.lowercased())
+        else { return nil }
+        return "“\(alias)” is an everyday word. Every use of it will change."
+    }
+
     private static func normalized(_ text: String) -> String {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+}
+
+/// What a pasted list means. Other apps export two columns, the misspelling and its correction; read as
+/// a plain list, every misspelling would become a word to write.
+struct VoiceCustomWordList {
+    private(set) var entries: [(term: String, alias: String)] = []
+    /// The first column is how each word sounds.
+    private(set) var isPaired = false
+    /// Likely misspellings in a list that is not clearly two columns.
+    private(set) var leftOut = 0
+
+    init(_ text: String) {
+        var rows = text.split(whereSeparator: \.isNewline).map { Self.fields(String($0)) }.filter { !$0.isEmpty }
+        let hasHeader = rows.count > 1 && rows[0].count == 2 && rows[0].allSatisfy { Self.headings.contains($0.lowercased()) }
+        if hasHeader { rows.removeFirst() }
+        let pairs = rows.filter { $0.count == 2 }
+        let isTable = rows.allSatisfy { $0.count <= 2 }
+        let alike = pairs.count { VoiceGlossary.soundAlike($0[0], $0[1]) }
+        isPaired = isTable && !pairs.isEmpty && (hasHeader || pairs.count > 1 && alike * 2 >= pairs.count)
+        for row in rows {
+            if isPaired, row.count == 2 {
+                entries.append((term: row[1], alias: row[0]))
+            } else if isTable, row.count == 2, VoiceGlossary.soundAlike(row[0], row[1]) {
+                entries.append((term: row[1], alias: ""))
+                leftOut += 1
+            } else {
+                entries += row.map { (term: $0, alias: "") }
+            }
+        }
+    }
+
+    private static let headings: Set<String> = [
+        "wrong", "right", "misspelling", "misspelled", "correct", "correction", "correct spelling", "from", "to",
+        "original", "replacement", "word", "phrase", "sounds like", "spelling",
+    ]
+
+    /// The fields of one line, separated by commas or tabs. A field in quotes keeps its commas.
+    private static func fields(_ line: String) -> [String] {
+        var fields = [""]
+        var isQuoted = false
+        for character in line {
+            let isBlank = fields[fields.count - 1].allSatisfy(\.isWhitespace)
+            if character == "\"", isQuoted || isBlank {
+                isQuoted.toggle()
+            } else if !isQuoted, character == "," || character == "\t" {
+                fields.append("")
+            } else {
+                fields[fields.count - 1].append(character)
+            }
+        }
+        return fields.map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.contains { $0.isLetter || $0.isNumber } }
     }
 }
 
@@ -314,6 +377,14 @@ struct VoiceGlossary: Sendable {
             Self.similarity(letters, key.letters, atLeast: Self.doubtfulSimilarity),
             Self.similarity(spoken, key.sound, atLeast: Self.doubtfulSimilarity),
         ].compactMap { $0 }.max()
+    }
+
+    /// Two spellings of one word ("Whisper Flow", "Wispr Flow"), not two names ("Daniel", "Daniela").
+    static func soundAlike(_ a: String, _ b: String) -> Bool {
+        let first = scalars(letters(a)), second = scalars(letters(b))
+        guard !first.isEmpty, !second.isEmpty, !differByFinalVowel(first, second) else { return false }
+        return similarity(first, second, atLeast: doubtfulSimilarity) != nil
+            || similarity(sound(first), sound(second), atLeast: doubtfulSimilarity) != nil
     }
 
     private static func differByFinalVowel(_ a: [UInt32], _ b: [UInt32]) -> Bool {

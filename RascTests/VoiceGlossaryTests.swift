@@ -258,6 +258,44 @@ struct VoiceGlossaryTests {
         }
     }
 
+    @Test func anEverydaySoundsLikeIsAnnounced() async {
+        #expect(await VoiceCustomWord.everydayWordNote(alias: " jewel ", term: "Joule") == "“jewel” is an everyday word. Every use of it will change.")
+        for (alias, term) in [("", "Joule"), ("jool", "Joule"), ("jewel", "Jewel"), ("get hub", "GitHub"), ("j", "Jay")] {
+            #expect(await VoiceCustomWord.everydayWordNote(alias: alias, term: term) == nil)
+        }
+    }
+
+    // MARK: - Pasted lists
+
+    private static func listed(_ text: String) -> [String] {
+        VoiceCustomWordList(text).entries.map { $0.alias.isEmpty ? $0.term : "\($0.alias) → \($0.term)" }
+    }
+
+    @Test func anExportWithTwoColumnsTeachesHowTheWordsSound() {
+        #expect(Self.listed("Whisper Flow,Wispr Flow\n\"O'Caffer\",\"Okafor\"\nk8s,Kubernetes\n") == ["Whisper Flow → Wispr Flow", "O'Caffer → Okafor", "k8s → Kubernetes"])
+        // Spreadsheets paste tabs; a header names the columns; a line may hold a word alone.
+        #expect(Self.listed("wrong\tright\nbtw\tby the way\nZelle") == ["btw → by the way", "Zelle"])
+        #expect(Self.listed("Smith and Suns,\"Smith, Sons\"\nOcafor,Okafor") == ["Smith and Suns → Smith, Sons", "Ocafor → Okafor"])
+    }
+
+    @Test func aPlainListStaysAList() {
+        #expect(Self.listed("Github, Zelle") == ["Github", "Zelle"])
+        #expect(Self.listed("Okafor, Zelle\nTailwind, Nginx") == ["Okafor", "Zelle", "Tailwind", "Nginx"])
+        #expect(Self.listed("Daniel, Daniela\nBruno, Bruna") == ["Daniel", "Daniela", "Bruno", "Bruna"])
+        #expect(Self.listed("C, C++, C#") == ["C", "C++", "C#"])
+        #expect(Self.listed("GitHub, GitLab") == ["GitHub", "GitLab"])
+        #expect(!VoiceCustomWordList("Okafor, Zelle\nTailwind, Nginx").isPaired)
+    }
+
+    @Test func aMisspellingInAnUnclearTableIsLeftOut() {
+        let list = VoiceCustomWordList("Ana, Pedro\nOcafor, Okafor\nLoggi, Omie")
+        #expect(!list.isPaired)
+        #expect(list.leftOut == 1)
+        #expect(list.entries.map(\.term) == ["Ana", "Pedro", "Okafor", "Loggi", "Omie"])
+        // One line could be a list of two or a pair, so only the likely misspelling is dropped.
+        #expect(Self.listed("Whisper Flow, Wispr Flow") == ["Wispr Flow"])
+    }
+
     // MARK: - Entries
 
     @Test func entriesAreTrimmedValidatedAndLimited() throws {

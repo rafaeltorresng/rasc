@@ -2797,6 +2797,29 @@ struct VoiceCaptureTests {
         #expect(VoiceCustomWordsSection.listed(capture.customWords, matching: "kube").map(\.term) == ["Kubeflow"])
     }
 
+    @Test func aPastedExportNeverSavesTheMisspelling() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture()
+        let result = await capture.addCustomWords("Whisper Flow,Wispr Flow\nO'Caffer,Okafor", alias: "")
+        #expect(result.added == 2)
+        #expect(result.message == "Added 2. The first column is how they sound.")
+        let stored = try await fixture.repository.voiceCustomWords()
+        #expect(stored.map(\.term) == ["Wispr Flow", "Okafor"])
+        #expect(stored.map(\.alias) == ["Whisper Flow", "O'Caffer"])
+    }
+
+    @Test func aPastedExportSaysWhichWordsWillAlwaysChange() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture()
+        let result = await capture.addCustomWords("wrong,right\njewel,Joule\nO'Caffer,Okafor", alias: "")
+        #expect(result.message == "Added 2. The first column is how they sound. “jewel” is an everyday word. Every use of it will change.")
+        let unclear = await capture.addCustomWords("Whisper Flow, Wispr Flow", alias: "")
+        #expect(unclear.added == 1)
+        #expect(unclear.message == "Added 1. 1 looked like a misspelling of the word beside it and was left out.")
+    }
+
     @Test func symbolsKeepEntriesApart() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

@@ -740,23 +740,26 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    /// Adds what was typed or pasted: one entry, or a list separated by new lines or commas.
+    /// Adds what was typed or pasted: one entry, a list separated by new lines or commas, or another
+    /// app's export with a misspelling and its correction on each line.
     /// `message` is nil after a single successful add; `alias` applies to a single entry only.
     func addCustomWords(_ text: String, alias: String) async -> (added: Int, message: String?) {
-        let entries = text.split { $0.isNewline || $0 == "," }.map(String.init)
-            .filter { $0.contains { $0.isLetter || $0.isNumber } }
-        guard entries.count > 1 else {
-            let problem = await addCustomWord(term: entries.first ?? text, alias: alias)
+        let list = VoiceCustomWordList(text)
+        let entries = list.entries
+        guard entries.count > 1 || list.isPaired || list.leftOut > 0 else {
+            let problem = await addCustomWord(term: entries.first?.term ?? text, alias: alias)
             return (problem == nil ? 1 : 0, problem)
         }
         var added = 0, listed = 0, long = 0, over = 0
+        var everyday: [String] = []
         for entry in entries {
             guard let repository else { return (added, "Custom Words are available once your notes finish loading.") }
             do {
-                let word = try VoiceCustomWord.make(term: entry, alias: "", existing: customWords)
+                let word = try VoiceCustomWord.make(term: entry.term, alias: entry.alias, existing: customWords)
                 try await repository.addVoiceCustomWord(word)
                 applyCustomWords(customWords + [word])
                 added += 1
+                if let alias = word.alias, let note = VoiceCustomWord.everydayWordNote(alias: alias, term: word.term) { everyday.append(note) }
             } catch let problem as VoiceCustomWord.Problem {
                 switch problem {
                 case .duplicate: listed += 1
@@ -769,6 +772,12 @@ final class VoiceCapture: ObservableObject {
             }
         }
         var parts = ["Added \(added)."]
+        if list.isPaired, added > 0 { parts.append("The first column is how they sound.") }
+        if everyday.count == 1 { parts += everyday }
+        if everyday.count > 1 { parts.append("\(everyday.count) are everyday words. Every use of them will change.") }
+        if list.leftOut > 0 {
+            parts.append("\(list.leftOut) looked like a misspelling of the word beside \(list.leftOut == 1 ? "it" : "them") and \(list.leftOut == 1 ? "was" : "were") left out.")
+        }
         if listed > 0 { parts.append("\(listed) \(listed == 1 ? "was" : "were") already there.") }
         if long > 0 { parts.append("\(long) \(long == 1 ? "was" : "were") over \(VoiceCustomWord.maximumLength) characters.") }
         if over > 0 { parts.append("\(over) didn’t fit: the list holds \(VoiceCustomWord.maximumCount).") }
