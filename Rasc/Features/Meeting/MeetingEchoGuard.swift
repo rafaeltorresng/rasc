@@ -368,14 +368,41 @@ struct MeetingEchoGuard: Sendable {
         let ownRMS = youRMS * max(0, 1 - pow(peakCorrelation ?? 0, 2)).squareRoot()
         let talksOver = userCleanRMS.map { ownRMS >= $0 * config.talkOverRMSFactor } ?? false
 
-        // Someone who answers right after the others finish shares one segment with the echo of their last words.
+        let own = ownVoice(in: segment, startSample: youStartSample, reference: ref.samples, referenceStart: ref.startSample)
+        // A word begins and ends softer than its middle.
+        func withMargins(_ parts: [Range<Int>]) -> [Range<Int>] {
+            let block = config.sampleRate / 10
+            return parts.map { max(0, $0.lowerBound - 3 * block)..<min(segment.samples.count, $0.upperBound + 4 * block) }
+        }
+        func correlation(of samples: [Float], from start: Int = 0, minOverlap: Int) -> Float {
+            Self.peakNormalizedCorrelation(
+                you: samples, youStartSample: youStartSample + Int64(start), othersRef: ref.samples, refStartSample: ref.startSample,
+                decimationFactor: config.decimationFactor, maxLagSamples: config.maxLagSamples, minOverlapSamples: minOverlap
+            ) ?? 0
+        }
+
+        // Someone who interrupts the others, or answers right after them, shares one segment with their echo.
+        // What still sounds like the others is a loud moment of the echo and not a reply.
         func reply() -> MeetingEchoEvaluation? {
-            ownSpan(in: segment, startSample: youStartSample, reference: ref.samples, referenceStart: ref.startSample).map {
-                MeetingEchoEvaluation(
-                    shouldDrop: false, reason: nil, correlation: peakCorrelation, energyRatio: energyRatio,
-                    textSimilarity: nil, ownSamples: $0
-                )
+            let replies = own.parts.filter {
+                correlation(of: Array(segment.samples[$0]), from: $0.lowerBound, minOverlap: config.sampleRate / 10) < config.correlationThreshold
             }
+            guard !replies.isEmpty else { return nil }
+            return MeetingEchoEvaluation(
+                shouldDrop: false, reason: nil, correlation: peakCorrelation, energyRatio: energyRatio,
+                textSimilarity: nil, ownParts: withMargins(replies)
+            )
+        }
+
+        // A segment that is kept loses the echo around the voice, but only what is proven to be echo and
+        // never from someone who talks for most of it or over an echo about as loud as they are.
+        func partsWithoutEcho() -> [Range<Int>]? {
+            let parts = withMargins(own.parts)
+            guard !parts.isEmpty, parts.reduce(0, { $0 + $1.count }) * 2 < segment.samples.count,
+                  userCleanRMS.map({ own.echoRMS <= $0 * 0.5 }) ?? true else { return nil }
+            var rest = segment.samples
+            for part in parts { rest.replaceSubrange(part, with: repeatElement(0, count: part.count)) }
+            return correlation(of: rest, minOverlap: config.minOverlapSamples) >= 0.5 ? parts : nil
         }
 
         if let peakCorrelation, peakCorrelation >= config.correlationThreshold, !talksOver {
@@ -398,6 +425,7 @@ struct MeetingEchoGuard: Sendable {
                     correlation: peakCorrelation,
                     energyRatio: energyRatio,
                     textSimilarity: nil,
+                    ownParts: partsWithoutEcho(),
                     isOwnVoice: (peakCorrelation ?? 0) < config.unrelatedCorrelation
                 )
             }
@@ -418,34 +446,44 @@ struct MeetingEchoGuard: Sendable {
             reason: nil,
             correlation: peakCorrelation,
             energyRatio: energyRatio,
-            textSimilarity: nil
+            textSimilarity: nil,
+            ownParts: partsWithoutEcho()
         )
     }
 
-    /// Where this person speaks while the others are quiet and their echo has died away: at least 0.3 s of
-    /// it, as loud as this person usually is or, before that is known, louder than the echo.
-    private func ownSpan(
+    /// Where this person speaks, also over the others: at least 0.3 s within 0.5 s, much louder than the
+    /// echo can be at that moment. A pause of up to 1.5 s belongs to it. `echoRMS` is how loud the echo usually is in this segment.
+    private func ownVoice(
         in segment: MeetingSpeechSegment, startSample: Int64, reference: [Float], referenceStart: Int64
-    ) -> Range<Int>? {
+    ) -> (parts: [Range<Int>], echoRMS: Float) {
         let block = config.sampleRate / 10
         func level(_ samples: [Float], _ start: Int) -> Float {
             let from = max(0, start), to = min(samples.count, start + block)
             return from < to ? MeetingSegmenter.rms(of: samples[from..<to]) : 0
         }
-        // An echo arrives late and rings on, so the reference has to have been quiet for a while.
-        let lead = config.maxLagSamples / block + 2
+        func median(_ values: [Float]) -> Float { values.isEmpty ? 0 : values.sorted()[(values.count - 1) / 2] }
+
         let starts = Array(stride(from: 0, to: segment.samples.count - block + 1, by: block))
         let levels = starts.map { level(segment.samples, $0) }
-        let isAlone = starts.map { start in
-            let at = Int(startSample - referenceStart) + start
-            return (0...lead).allSatisfy { level(reference, at - $0 * block) < config.speechFloorRMS * 0.5 }
+        // An echo arrives late and rings on, so what counts is the loudest of the last moments.
+        let offset = Int(startSample - referenceStart)
+        let others = starts.map { start in (0...3).map { level(reference, offset + start - $0 * block) }.max() ?? 0 }
+        let isActive = others.map { $0 > config.speechFloorRMS * 0.5 }
+        // How much of the others' voice the room gives back. An interruption is too short to move the median.
+        let gain = median(starts.indices.filter { isActive[$0] }.map { levels[$0] / others[$0] })
+        let isOwn = starts.indices.map { levels[$0] >= max(config.speechFloorRMS, 2.5 * gain * others[$0]) }
+
+        var parts: [Range<Int>] = []
+        for index in starts.indices where isOwn[index] {
+            guard isOwn[max(0, index - 2)...min(isOwn.count - 1, index + 2)].count(where: { $0 }) >= 3 else { continue }
+            let end = starts[index] + block
+            if let last = parts.last, starts[index] - last.upperBound <= 15 * block {
+                parts[parts.count - 1] = last.lowerBound..<end
+            } else {
+                parts.append(starts[index]..<end)
+            }
         }
-        let echo = zip(levels, isAlone).filter { !$1 && $0 > 0 }.map(\.0).sorted()
-        let echoLevel = echo.isEmpty ? 0 : echo[echo.count * 3 / 4]
-        let enough = max(config.speechFloorRMS, userCleanRMS.map { $0 * config.bargeInRMSFactor } ?? echoLevel)
-        let own = starts.indices.filter { isAlone[$0] && levels[$0] >= enough }
-        guard own.count >= 3, let first = own.first, let last = own.last else { return nil }
-        return max(0, starts[first] - block)..<min(segment.samples.count, starts[last] + 4 * block)
+        return (parts, gain * median(starts.indices.filter { isActive[$0] }.map { others[$0] }))
     }
 
     /// The usual level belongs to one microphone.

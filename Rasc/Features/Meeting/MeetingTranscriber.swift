@@ -241,7 +241,7 @@ actor MeetingTranscriber {
                 var guardCopy = echoGuard
                 let acoustic = guardCopy.evaluateAcoustic(segment: said)
                 guard !acoustic.shouldDrop else { continue }
-                if let own = acoustic.ownSamples { segment = said.part(own, sampleRate: config.sampleRate) }
+                if let own = acoustic.ownParts { segment = said.keeping(own, sampleRate: config.sampleRate) }
             }
             guard let decoded = try? await decoder.transcribe(
                 segment.samples, after: context(of: segment).map(\.segment.samples), track: track
@@ -524,7 +524,7 @@ actor MeetingTranscriber {
             return emission
         }
         // The rest of it is the others, coming out of the speakers.
-        if let own = acoustic.ownSamples { segment = segment.part(own, sampleRate: config.sampleRate) }
+        if let own = acoustic.ownParts { segment = segment.keeping(own, sampleRate: config.sampleRate) }
 
         let audioMs = max(1.0, Double(segment.samples.count) * 1_000.0 / Double(config.sampleRate))
         let start = ContinuousClock.now

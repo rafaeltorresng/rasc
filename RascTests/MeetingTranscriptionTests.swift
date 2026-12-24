@@ -331,13 +331,82 @@ struct MeetingTranscriptionTests {
         let segment = Self.echoThenReply(others: others)
         let result = guardState.evaluateAcoustic(segment: segment)
         #expect(!result.shouldDrop)
-        let own = try #require(result.ownSamples)
+        let parts = try #require(result.ownParts)
+        #expect(parts.count == 1)
+        let own = parts[0]
         #expect((3_200...3_600).contains(own.lowerBound / 16))
         #expect(own.upperBound == segment.samples.count)
 
         // The echo alone still goes.
         let echo = MeetingSpeechSegment(track: .you, startMs: 10_000, endMs: 13_080, samples: Array(segment.samples[..<(3_080 * 16)]))
         #expect(guardState.evaluateAcoustic(segment: echo).shouldDrop)
+    }
+
+    /// Six seconds of the others on the speakers, with this person saying something short over them, twice.
+    private static func interruption(echo gain: Float) -> (others: [Float], segment: MeetingSpeechSegment, spoken: [Range<Int>]) {
+        let others = speechLikeWave(durationMs: 6_000, amplitude: 0.4, seed: 7, baseFrequency: 240)
+        var samples = delayedAttenuatedEcho(from: others, delayMs: 80, gain: gain, noiseAmplitude: 0.001, seed: 8)
+        let spoken = [1_000 * 16..<1_700 * 16, 4_000 * 16..<4_700 * 16]
+        for (seed, range) in spoken.enumerated() {
+            let words = noiseWave(durationMs: 700, amplitude: 0.3, seed: UInt64(30 + seed))
+            for (index, word) in zip(range, words) { samples[index] += word }
+        }
+        return (others, MeetingSpeechSegment(track: .you, startMs: 10_000, endMs: 10_000 + samples.count / 16, samples: samples), spoken)
+    }
+
+    @Test(arguments: [0.05, 0.1, 0.2, 0.3] as [Float], [true, false])
+    func aShortInterruptionIsKeptWithoutTheEchoAroundIt(echo gain: Float, knowsUsualLevel: Bool) throws {
+        var guardState = MeetingEchoGuard()
+        if knowsUsualLevel {
+            _ = guardState.evaluateAcoustic(segment: MeetingSpeechSegment(
+                track: .you, startMs: 0, endMs: 2_000, samples: Self.noiseWave(durationMs: 2_000, amplitude: 0.3, seed: 3)
+            ))
+        }
+        let (others, segment, spoken) = Self.interruption(echo: gain)
+        guardState.recordOthersAudio(others + Self.silence(durationMs: 2_000), startMs: 10_000)
+        let result = guardState.evaluateAcoustic(segment: segment)
+        #expect(!result.shouldDrop)
+        let parts = try #require(result.ownParts)
+        #expect(parts.count == 2)
+        for (part, words) in zip(parts, spoken) {
+            #expect(part.lowerBound <= words.lowerBound && part.upperBound >= words.upperBound)
+            #expect(part.count <= words.count + 1_100 * 16)
+        }
+
+        // The same echo with nobody over it still goes.
+        let echo = Self.delayedAttenuatedEcho(from: others, delayMs: 80, gain: gain, noiseAmplitude: 0.001, seed: 8)
+        let alone = MeetingSpeechSegment(track: .you, startMs: 10_000, endMs: segment.endMs, samples: echo)
+        #expect(guardState.evaluateAcoustic(segment: alone).shouldDrop)
+    }
+
+    /// The margins around a short answer are full of a loud echo, which must not make the answer one.
+    @Test
+    func anAnswerInAShortPauseOfALoudEchoIsKept() throws {
+        var guardState = MeetingEchoGuard()
+        let first = Self.speechLikeWave(durationMs: 3_000, amplitude: 0.4, seed: 7, baseFrequency: 240)
+        let second = Self.speechLikeWave(durationMs: 3_000, amplitude: 0.4, seed: 12, baseFrequency: 210)
+        let others = first + Self.silence(durationMs: 700) + second
+        var samples = Self.delayedAttenuatedEcho(from: others, delayMs: 80, gain: 0.8, noiseAmplitude: 0.001, seed: 8)
+        for (index, word) in Self.noiseWave(durationMs: 500, amplitude: 0.3, seed: 31).enumerated() { samples[3_150 * 16 + index] += word }
+        guardState.recordOthersAudio(others + Self.silence(durationMs: 2_000), startMs: 10_000)
+        let result = guardState.evaluateAcoustic(segment: MeetingSpeechSegment(
+            track: .you, startMs: 10_000, endMs: 10_000 + samples.count / 16, samples: samples
+        ))
+        #expect(!result.shouldDrop)
+        let parts = try #require(result.ownParts)
+        #expect(parts.count == 1)
+        #expect(parts[0].lowerBound <= 3_150 * 16 && parts[0].upperBound >= 3_650 * 16)
+    }
+
+    @Test
+    func theEchoBetweenTwoInterruptionsIsReadAsSilence() {
+        let samples = [Float](repeating: 1, count: 16_000)
+        let segment = MeetingSpeechSegment(track: .you, startMs: 5_000, endMs: 6_000, samples: samples, enqueuedAtMs: 7)
+        let kept = segment.keeping([1_600..<3_200, 8_000..<9_600], sampleRate: 16_000)
+        #expect(kept.startMs == 5_100)
+        #expect(kept.endMs == 5_600)
+        #expect(kept.enqueuedAtMs == 7)
+        #expect(kept.samples == [Float](repeating: 1, count: 1_600) + [Float](repeating: 0, count: 4_800) + [Float](repeating: 1, count: 1_600))
     }
 
     @Test
@@ -350,7 +419,7 @@ struct MeetingTranscriptionTests {
             let echo = Self.delayedAttenuatedEcho(from: others, delayMs: 80, gain: 0.4, noiseAmplitude: 0.002, seed: 8)
             let samples = Self.silence(durationMs: offset) + echo + Self.silence(durationMs: 2_500)
             let segment = MeetingSpeechSegment(track: .you, startMs: 0, endMs: samples.count / 16, samples: samples)
-            #expect(guardState.evaluateAcoustic(segment: segment).ownSamples == nil)
+            #expect(guardState.evaluateAcoustic(segment: segment).ownParts == nil)
         }
     }
 
