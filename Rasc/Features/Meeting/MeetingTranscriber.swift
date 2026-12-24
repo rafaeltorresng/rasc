@@ -144,9 +144,14 @@ actor MeetingTranscriber {
 
     // MARK: - Lifecycle
 
-    /// Acquires the ASR model for the meeting session and resets per-session buffers and metrics.
+    /// Resets per-session buffers and metrics, then loads the model.
     func start() async throws {
         resetSessionState(releaseAudioMemory: false)
+        try await load()
+    }
+
+    /// Loads the model and holds it for the meeting. Audio may already be coming in: it waits its turn.
+    func load() async throws {
         try await decoder.acquire()
         isStarted = true
     }
