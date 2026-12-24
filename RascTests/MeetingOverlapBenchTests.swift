@@ -6,10 +6,11 @@ import Testing
 @testable import RascCore
 
 /// How a meeting on speakers comes out when this person talks over the others: what the app's own pipeline and
-/// speech model write under You and under Others. It runs only when asked, with clips and a model on this Mac:
+/// speech model write under You and under Others. It runs only when asked, with clips and a model on this Mac, in
+/// the package that `Scripts/test-domain.py` makes:
 ///
-///     RASC_MEETING_BENCH_OTHERS=clips.json RASC_MEETING_BENCH_YOU=clips.json \
-///     RASC_MEETING_BENCH_MODEL=folder swift test --filter MeetingOverlapBench
+///     RASC_MEETING_BENCH_OTHERS=clips.json RASC_MEETING_BENCH_YOU=clips.json RASC_MEETING_BENCH_MODEL=folder \
+///     swift test --package-path .derivedData/DomainVerification --filter MeetingOverlapBench
 ///
 /// A clip list is `[{"audio": "path.wav", "reference": "what is said"}]`, 16 kHz mono 16-bit, paths relative to
 /// it or absolute. Only counts are printed, never words.

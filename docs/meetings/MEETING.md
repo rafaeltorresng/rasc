@@ -59,6 +59,19 @@ Dictate hears a whole recording at once. A meeting is cut into utterances, and a
 - When you talk over a loud echo, your words are kept once your usual level is known. When you interrupt them, or answer in the same breath as their echo, only the echo is cut: every tenth of a second is compared with how loud that echo can be at that moment. Answering with their own words ("Tudo bem?", "Tudo bem") is not an echo when the voice is plainly yours.
 - Both tracks share one timeline (`MeetingTrackClock`), so a source that starts late or is switched does not put lines out of order.
 
+Short interruptions of one to three seconds over the others on speakers, 60 simulated calls in Portuguese and English (FLEURS clips as the others, macOS voices as You, a simulated room, 266 words said by You). The level is the echo's, next to the voice of the person who interrupts:
+
+| Echo | Words kept, before → now | Others' words under You, before → now |
+|---|---|---|
+| Headphones | 98% → 98% | 2 → 2 |
+| -30 dB | 98% → 98% | 0 → 0 |
+| -18 dB | 88% → 96% | 166 → 1 |
+| -12 dB | 39% → 92% | 13 → 1 |
+| -6 dB | 28% → 60% | 43 → 42 |
+| 0 dB | 23% → 35% | 204 → 204 |
+
+With nobody interrupting, no echo was written under You at any level, before or now. A real room with macOS's echo cancellation was not measured.
+
 While the transcript is on screen, a sentence still being said is read again after every 1.5 s of new speech and shown in a lighter ink. Those words are never saved: the line comes from the whole utterance. With the window closed, covered or on another Space, in Low Power Mode or on a hot Mac, nothing is read ahead.
 
 ### What the engine has to meet
