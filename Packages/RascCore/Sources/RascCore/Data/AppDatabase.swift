@@ -255,6 +255,17 @@ public enum AppDatabase {
             }
         }
 
+        // Beside the notes, never in them: without these rows a meeting reads as it always did.
+        migrator.registerMigration("v15_meeting_note_times") { database in
+            try database.create(table: "meeting_note_times") { table in
+                table.column("note_id", .text).notNull()
+                    .references(Note.databaseTableName, onDelete: .cascade)
+                table.column("line", .integer).notNull()
+                table.column("time_ms", .integer).notNull()
+                table.primaryKey(["note_id", "line"])
+            }
+        }
+
         return migrator
     }
 }

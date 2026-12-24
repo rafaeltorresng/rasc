@@ -12,19 +12,22 @@ public struct NoteExportSnapshot: Sendable {
     public let meetingSegments: [MeetingSegment]
     public let meetingSpeakers: MeetingSpeakers
     public let meetingNotes: String
+    public let meetingMoments: [MeetingMoment]
 
     public init(
         note: Note,
         documentRevision: Int64?,
         meetingSegments: [MeetingSegment] = [],
         meetingSpeakers: MeetingSpeakers = .init(),
-        meetingNotes: String = ""
+        meetingNotes: String = "",
+        meetingMoments: [MeetingMoment] = []
     ) {
         self.note = note
         self.documentRevision = documentRevision
         self.meetingSegments = meetingSegments
         self.meetingSpeakers = meetingSpeakers
         self.meetingNotes = meetingNotes
+        self.meetingMoments = meetingMoments
     }
 }
 

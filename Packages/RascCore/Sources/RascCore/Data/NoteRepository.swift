@@ -365,15 +365,14 @@ public actor NoteRepository {
             let segmentsByNote = try Self.fetchMeetingSegmentsByNoteID(for: meetingIDs, in: db)
             let speakersByNote = try Self.fetchMeetingSpeakers(for: meetingIDs, in: db)
             return try entries.map { entry in
-                let notes = entry.note.origin == .meeting
-                    ? try String.fetchOne(db, sql: "SELECT notes FROM meetings WHERE note_id = ?", arguments: [entry.note.id])
-                    : nil
+                let notes = entry.note.origin == .meeting ? try Self.fetchMeetingNotes(noteID: entry.note.id, in: db) : nil
                 return NoteExportSnapshot(
                     note: entry.note,
                     documentRevision: entry.revision,
                     meetingSegments: segmentsByNote[entry.note.id] ?? [],
                     meetingSpeakers: speakersByNote[entry.note.id] ?? .init(),
-                    meetingNotes: notes ?? ""
+                    meetingNotes: notes?.text ?? "",
+                    meetingMoments: notes.map { MeetingMoments.moments(for: $0, in: segmentsByNote[entry.note.id] ?? []) } ?? []
                 )
             }
         }
@@ -1067,11 +1066,74 @@ public actor NoteRepository {
         }
     }
 
-    /// Saves what the person typed about a meeting. Returns false when it is missing or discarded.
+    /// Saves what the person typed about a meeting, with when each line was written. Returns false when it is
+    /// missing or discarded.
+    @discardableResult
+    public func setMeetingNotes(_ notes: MeetingNotes, noteID: UUID) throws -> Bool {
+        try updateMeetingNote(noteID) { try Self.writeMeetingNotes(notes, noteID: noteID, in: $0) }
+    }
+
+    /// The same for text whose times are not known: lines already there keep theirs, new ones get none.
     @discardableResult
     public func setMeetingNotes(_ text: String, noteID: UUID) throws -> Bool {
         try updateMeetingNote(noteID) { database in
-            try database.execute(sql: "UPDATE meetings SET notes = ? WHERE note_id = ?", arguments: [text, noteID])
+            var notes = try Self.fetchMeetingNotes(noteID: noteID, in: database) ?? .init()
+            notes.edit(to: text, atMs: nil)
+            try Self.writeMeetingNotes(notes, noteID: noteID, in: database)
+        }
+    }
+
+    public func fetchMeetingNotes(noteID: UUID) throws -> MeetingNotes? {
+        try database.read { try Self.fetchMeetingNotes(noteID: noteID, in: $0) }
+    }
+
+    private nonisolated static func writeMeetingNotes(_ notes: MeetingNotes, noteID: UUID, in database: Database) throws {
+        try database.execute(sql: "UPDATE meetings SET notes = ? WHERE note_id = ?", arguments: [notes.text, noteID])
+        try database.execute(sql: "DELETE FROM meeting_note_times WHERE note_id = ?", arguments: [noteID])
+        for (line, time) in notes.timeByLine {
+            try database.execute(
+                sql: "INSERT INTO meeting_note_times (note_id, line, time_ms) VALUES (?, ?, ?)", arguments: [noteID, line, time]
+            )
+        }
+    }
+
+    private nonisolated static func fetchMeetingNotes(noteID: UUID, in database: Database) throws -> MeetingNotes? {
+        guard let text = try String.fetchOne(
+            database, sql: "SELECT notes FROM meetings WHERE note_id = ?", arguments: [noteID]
+        ) else { return nil }
+        let rows = try Row.fetchAll(
+            database, sql: "SELECT line, time_ms FROM meeting_note_times WHERE note_id = ?", arguments: [noteID]
+        )
+        return MeetingNotes(text: text, times: Dictionary(uniqueKeysWithValues: rows.map { ($0["line"], $0["time_ms"]) }))
+    }
+
+    /// Corrects or removes saved lines, or takes that back, in one write: all of it or, when a line is no longer
+    /// what the change expects, none of it.
+    @discardableResult
+    public func applyMeetingChange(_ change: MeetingTranscriptChange) throws -> Bool {
+        do {
+            return try updateMeetingNote(change.noteID) { database in
+                let after = Dictionary(uniqueKeysWithValues: change.after.compactMap { line in line.id.map { ($0, line) } })
+                for line in change.before {
+                    guard let id = line.id else { throw PersistenceError.staleContent }
+                    if let changed = after[id] {
+                        try database.execute(
+                            sql: "UPDATE meeting_segments SET text = ? WHERE id = ? AND note_id = ? AND text = ?",
+                            arguments: [changed.text, id, change.noteID, line.text]
+                        )
+                    } else {
+                        try database.execute(
+                            sql: "DELETE FROM meeting_segments WHERE id = ? AND note_id = ? AND text = ?",
+                            arguments: [id, change.noteID, line.text]
+                        )
+                    }
+                    guard database.changesCount > 0 else { throw PersistenceError.staleContent }
+                }
+                let known = Set(change.before.compactMap(\.id))
+                for var line in change.after where line.id.map(known.contains) != true { try line.insert(database) }
+            }
+        } catch PersistenceError.staleContent {
+            return false
         }
     }
 
