@@ -13,7 +13,9 @@ struct SavedMeetingTranscript: Equatable, Sendable {
     /// Text typed into meetings recorded before they stopped being notes. Shown, never edited here.
     let olderNotes: String?
     /// The margin as saved. The window edits its own draft of it.
-    let notes: String
+    let notes: MeetingNotes
+    /// What was said around each note written during the meeting. Empty when there is none.
+    let moments: [MeetingMoment]
     let speakers: MeetingSpeakers
     let callApp: String?
     let isKept: Bool
@@ -29,12 +31,16 @@ struct SavedMeetingTranscript: Equatable, Sendable {
 
     static let longestTitle = 120
 
-    init(note: Note, record: MeetingRecord?, segments: [MeetingSegment], speakers: MeetingSpeakers = .init()) {
+    init(
+        note: Note, record: MeetingRecord?, segments: [MeetingSegment], speakers: MeetingSpeakers = .init(),
+        notes: MeetingNotes? = nil
+    ) {
         noteID = note.id
         startedAt = record?.startedAt ?? note.createdAt
         self.segments = segments
         self.speakers = speakers
-        notes = record?.notes ?? ""
+        self.notes = notes ?? MeetingNotes(text: record?.notes ?? "")
+        moments = MeetingMoments.moments(for: self.notes, in: segments)
         callApp = record?.callApp
         isKept = note.isKept
         // A meeting cut short by a crash has no end time, but its last words do.
@@ -58,13 +64,14 @@ struct SavedMeetingTranscript: Equatable, Sendable {
     }
 }
 
-/// A transcript on its way to the pasteboard: name, date, what the person wrote, what was said.
+/// A transcript on its way to the pasteboard: name, date, what the person wrote, what was said around it, and all of it.
 enum MeetingCopyText {
-    static func make(title: String, details: String, notes: String, transcript: String) -> String {
+    static func make(title: String, details: String, notes: String, moments: String = "", transcript: String) -> String {
         var sections = ["\(title)\n\(details)"]
         let notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         if !notes.isEmpty {
             sections.append("Notes\n\(notes)")
+            if !moments.isEmpty { sections.append("Moments\n\(moments)") }
             if !transcript.isEmpty { sections.append("Transcript\n\(transcript)") }
         } else if !transcript.isEmpty {
             sections.append(transcript)
@@ -79,6 +86,25 @@ enum MeetingSpeakerScope: Equatable, Sendable {
     case sameVoice
     /// Only the paragraph that was clicked.
     case onlyHere
+}
+
+/// A place in the transcript to scroll to. Counted, so asking for the same one twice scrolls twice.
+struct MeetingJump: Equatable, Sendable {
+    let turn: MeetingTurn.ID
+    let count: Int
+}
+
+/// The last correction made to a saved transcript, while it can still be taken back with a click.
+struct MeetingEdit: Equatable {
+    let id = UUID()
+    let change: MeetingTranscriptChange
+    var message: String
+    /// The word as it was heard and as it is spelled, until it is in Custom Words.
+    var word: (heard: String, spelling: String)?
+
+    static func == (left: Self, right: Self) -> Bool {
+        left.id == right.id && left.message == right.message
+    }
 }
 
 /// Decides what the meeting window shows: the session in progress or one saved transcript.
@@ -106,18 +132,28 @@ final class MeetingWindowModel {
     private(set) var didDiscardLive = false
     var titleDraft = ""
     private(set) var titleError = false
-    private(set) var notesDraft = ""
+    private(set) var draft = MeetingNotes()
+    var notesDraft: String { draft.text }
     private(set) var notesError = false
     /// Edits the database refused, of a page that was left since. `flush()` tries them again.
     @ObservationIgnored private var leftTitles: [UUID: String] = [:]
-    @ObservationIgnored private var leftNotes: [UUID: String] = [:]
+    @ObservationIgnored private var leftNotes: [UUID: MeetingNotes] = [:]
     /// The margin beside the transcript, remembered between meetings.
     private(set) var isMarginCollapsed: Bool
     /// On a narrow window the margin takes the transcript's place instead.
     var showsNotesTab = false
+    /// A meeting with moments opens on them. The whole transcript is behind this.
+    var showsTranscript = false
+    private(set) var jump: MeetingJump?
+    @ObservationIgnored private var jumps = 0
+    private(set) var lastEdit: MeetingEdit?
+    private(set) var editFailed = false
+    @ObservationIgnored private var undoable: [(edit: MeetingTranscriptChange, registration: DiscardUndoRegistration)] = []
     var isConfirmingDiscard = false
     var isFinding = false
-    var findQuery = ""
+    var findQuery = "" { didSet { if findQuery != oldValue { findShowsAll = false } } }
+    /// Find keeps its words marked in the whole transcript after one of its matches was opened there.
+    var findShowsAll = false
     private(set) var retryFailed = false
     private(set) var didCopyUnsaved = false
 
@@ -174,9 +210,11 @@ final class MeetingWindowModel {
         notesTask?.cancel()
         isFinding = false
         findQuery = ""
+        jump = nil
+        forgetEdits()
         guard case let .saved(saved) = page else { return }
         let title = titleDraft
-        let notes = notesDraft
+        let notes = draft
         titleError = false
         notesError = false
         Task {
@@ -241,7 +279,7 @@ final class MeetingWindowModel {
         await flush()
         if case let .saved(left) = page {
             if titleError { leftTitles[left.noteID] = titleDraft }
-            if notesError { leftNotes[left.noteID] = notesDraft }
+            if notesError { leftNotes[left.noteID] = draft }
         }
         loadGeneration += 1
         let generation = loadGeneration
@@ -253,12 +291,15 @@ final class MeetingWindowModel {
             guard generation == loadGeneration else { return }
             titleDraft = leftTitles.removeValue(forKey: noteID) ?? saved.title
             titleError = false
-            notesDraft = leftNotes.removeValue(forKey: noteID) ?? saved.notes
+            draft = leftNotes.removeValue(forKey: noteID) ?? saved.notes
             notesError = false
             let found = !find.trimmingCharacters(in: .whitespaces).isEmpty && !saved.matching(find).isEmpty
             isFinding = found
             findQuery = found ? find : ""
             showsNotesTab = false
+            showsTranscript = false
+            jump = nil
+            forgetEdits()
             page = .saved(saved)
         } catch {
             if generation == loadGeneration { page = .unavailable }
@@ -270,7 +311,8 @@ final class MeetingWindowModel {
         let record = try await repository.fetchMeeting(noteID: noteID)
         let segments = try await repository.fetchMeetingSegments(noteID: noteID)
         let speakers = try await repository.fetchMeetingSpeakers(noteID: noteID)
-        return SavedMeetingTranscript(note: note, record: record, segments: segments, speakers: speakers)
+        let notes = try await repository.fetchMeetingNotes(noteID: noteID)
+        return SavedMeetingTranscript(note: note, record: record, segments: segments, speakers: speakers, notes: notes)
     }
 
     /// Reads the page's meeting again, leaving the drafts alone.
@@ -318,7 +360,8 @@ final class MeetingWindowModel {
 
     func editNotes(_ text: String) {
         guard text != notesDraft else { return }
-        notesDraft = text
+        // The meeting is over, so what is written now has no moment of its own.
+        draft.edit(to: text, atMs: nil)
         notesTask?.cancel()
         notesTask = Task { [weak self] in
             do { try await Task.sleep(for: Self.notesSaveDelay) } catch { return }
@@ -328,7 +371,7 @@ final class MeetingWindowModel {
 
     func saveNotes() async {
         guard case let .saved(saved) = page else { return }
-        await persistNotes(notesDraft, for: saved)
+        await persistNotes(draft, for: saved)
     }
 
     /// The transcript may have been discarded from Home while this window was behind it.
@@ -357,7 +400,7 @@ final class MeetingWindowModel {
         }
     }
 
-    private func persistNotes(_ notes: String, for saved: SavedMeetingTranscript) async {
+    private func persistNotes(_ notes: MeetingNotes, for saved: SavedMeetingTranscript) async {
         // `saved` may be older than what the database has: compare with the page when it is the same meeting.
         var stored = saved.notes
         if case let .saved(current) = page, current.noteID == saved.noteID { stored = current.notes }
@@ -375,6 +418,126 @@ final class MeetingWindowModel {
         }
     }
 
+    // MARK: - Moments and places in the transcript
+
+    var showsMoments: Bool {
+        guard case let .saved(saved) = page else { return false }
+        return !saved.moments.isEmpty && !showsTranscript && !isFinding
+    }
+
+    func showMoments() {
+        isFinding = false
+        findQuery = ""
+        showsNotesTab = false
+        showsTranscript = false
+    }
+
+    /// Shows what was being said at a time, in the whole transcript.
+    func show(atMs time: Int64) {
+        let turns = if case let .saved(saved) = page { saved.turns } else { liveTurns }
+        guard let turn = turns.last(where: { $0.startMs <= time }) ?? turns.first else { return }
+        showsTranscript = true
+        showsNotesTab = false
+        findShowsAll = isFinding
+        jumps += 1
+        jump = MeetingJump(turn: turn.id, count: jumps)
+    }
+
+    /// The transcript has scrolled there. Opening it again later starts from wherever it was left.
+    func jumped() { jump = nil }
+
+    // MARK: - Corrections to a saved transcript
+
+    /// How often a word stands whole in this transcript.
+    func count(of word: String) -> Int {
+        guard case let .saved(saved) = page else { return 0 }
+        return MeetingWord(word)?.count(in: saved.segments.lazy.map(\.text)) ?? 0
+    }
+
+    /// Spells a misheard word right everywhere in this transcript.
+    @discardableResult
+    func correct(_ heard: String, to spelling: String, undoManager: UndoManager? = nil) async -> Bool {
+        guard case let .saved(saved) = page,
+              let change = MeetingTranscriptChange.correcting(heard, to: spelling, in: saved.segments)
+        else { return false }
+        let spelling = spelling.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let isKnown = voice == nil || voice?.customWord(spelled: spelling) != nil
+        return await perform(change, as: MeetingEdit(
+            change: change, message: MeetingCopy.corrected(count(of: heard)), word: isKnown ? nil : (heard, spelling)
+        ), named: MeetingCopy.correctAction, undoManager: undoManager)
+    }
+
+    @discardableResult
+    func removeLine(_ turn: MeetingTurn, undoManager: UndoManager? = nil) async -> Bool {
+        guard case let .saved(saved) = page,
+              let change = MeetingTranscriptChange.removing(turn.segmentIDs, from: saved.segments)
+        else { return false }
+        return await perform(
+            change, as: MeetingEdit(change: change, message: MeetingCopy.lineRemoved),
+            named: MeetingCopy.removeLineCommand, undoManager: undoManager
+        )
+    }
+
+    private func perform(
+        _ change: MeetingTranscriptChange, as edit: MeetingEdit, named name: String, undoManager: UndoManager?
+    ) async -> Bool {
+        guard (try? await repository.applyMeetingChange(change)) == true else {
+            editFailed = true
+            return false
+        }
+        editFailed = false
+        if let undoManager {
+            let registration = DiscardUndoRegistration(manager: undoManager, actionName: name) { [weak self] in
+                Task { await self?.undo(change) }
+            }
+            undoable.append((change, registration))
+            registration.register()
+        }
+        lastEdit = edit
+        try? await reload(change.noteID)
+        onChanged()
+        return true
+    }
+
+    /// Takes back the last correction, from the button beside it.
+    func undoLastEdit() async {
+        guard let lastEdit else { return }
+        await undo(lastEdit.change)
+    }
+
+    private func undo(_ change: MeetingTranscriptChange) async {
+        guard (try? await repository.applyMeetingChange(change.reversed)) == true else {
+            editFailed = true
+            return
+        }
+        if let index = undoable.lastIndex(where: { $0.edit == change }) {
+            undoable.remove(at: index).registration.invalidate()
+        }
+        if lastEdit?.change == change { lastEdit = nil }
+        editFailed = false
+        try? await reload(change.noteID)
+        onChanged()
+    }
+
+    /// Custom Words are for the meetings and dictations to come; this transcript is already corrected.
+    func teachCorrectedWord() async {
+        guard let word = lastEdit?.word, let voice else { return }
+        let problem = await voice.teachCustomWord(heard: word.heard, spelling: word.spelling)
+        lastEdit?.message = problem ?? MeetingCopy.addedToCustomWords
+        lastEdit?.word = nil
+    }
+
+    func dismissEdit() {
+        lastEdit = nil
+        editFailed = false
+    }
+
+    private func forgetEdits() {
+        for entry in undoable { entry.registration.invalidate() }
+        undoable = []
+        dismissEdit()
+    }
+
     // MARK: - Actions on a saved transcript
 
     func copyText() -> String? {
@@ -384,6 +547,9 @@ final class MeetingWindowModel {
             title: title.isEmpty ? saved.defaultTitle : title,
             details: saved.dateLine,
             notes: [saved.olderNotes, notesDraft].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n"),
+            moments: MeetingTranscriptFormatter.plainText(
+                for: MeetingMoments.moments(for: draft, in: saved.segments), speakers: saved.speakers
+            ),
             transcript: MeetingTranscriptFormatter.plainText(for: saved.segments, speakers: saved.speakers)
         )
     }

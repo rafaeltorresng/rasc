@@ -140,7 +140,8 @@ final class MeetingSession: MeetingSessionControlling {
     /// Lets the meeting `discard()` threw away be brought back.
     private(set) var lastDiscardReceipt: NoteDiscardReceipt?
     private(set) var isPaused = false
-    private(set) var ownNotes = ""
+    private(set) var writtenNotes = MeetingNotes()
+    private(set) var ownNotes: String { get { writtenNotes.text } set { writtenNotes = MeetingNotes(text: newValue) } }
     private(set) var speakers = MeetingSpeakers()
     private var captureWarningRaisedAtNs: UInt64 = 0
 
@@ -357,7 +358,7 @@ final class MeetingSession: MeetingSessionControlling {
     }
 
     func setOwnNotes(_ text: String) {
-        ownNotes = text
+        writtenNotes.edit(to: text, atMs: state == .recording ? Int64(currentElapsedMs()) : nil)
         notesDebounce?.cancel()
         notesDebounce = Task { @MainActor [weak self] in
             do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
@@ -683,11 +684,11 @@ final class MeetingSession: MeetingSessionControlling {
 
     private func saveOwnNotes() async {
         guard let noteID = activeNoteID, ownNotes != savedNotes else { return }
-        let text = ownNotes
+        let notes = writtenNotes
         do {
-            _ = try await repository.setMeetingNotes(text, noteID: noteID)
+            _ = try await repository.setMeetingNotes(notes, noteID: noteID)
             guard activeNoteID == noteID else { return }
-            savedNotes = text
+            savedNotes = notes.text
             notesNotSaved = false
         } catch {
             Self.logger.error("meeting notes save failed")

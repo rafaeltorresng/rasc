@@ -1172,6 +1172,48 @@ struct MeetingSessionIntegrationTests {
 
     @Test
     @MainActor
+    func eachNoteRemembersTheMeetingTimeWhichStandsStillWhilePaused() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let clock = TickBox()
+        let decoder = ScriptedDecoder(holdsAcquire: true)
+        let session = makeControlled(repository, defaults, capture: FakeMeetingAudioCapture(), decoder: decoder, clock: clock)
+        session.requestStart()
+        #expect(await waitUntil { await decoder.isHolding })
+        session.setOwnNotes("before")
+        await decoder.open()
+        #expect(await waitUntil { session.state == .recording })
+        clock.advance(by: .seconds(60))
+        session.setOwnNotes("before\nfirst")
+        clock.advance(by: .seconds(30))
+        session.pause()
+        clock.advance(by: .seconds(600))
+        session.setOwnNotes("before\nfirst\npaused")
+        session.resume()
+        clock.advance(by: .seconds(10))
+        session.setOwnNotes("before\nfirst\npaused\nafter")
+        let times = session.writtenNotes.times
+        // Resuming waits for the microphone to open again, and the time stands still until then.
+        #expect(times[0] == nil)
+        #expect(times[1] == 60_000)
+        #expect(times[2] == 90_000)
+        #expect((90_000...100_000).contains(try #require(times[3])))
+        let noteID = try #require(session.activeNoteID)
+        #expect(await session.stopAndWait() != nil)
+        #expect(try await repository.fetchMeetingNotes(noteID: noteID) == session.writtenNotes)
+        // Written once the meeting is over.
+        session.setOwnNotes("before\nfirst\npaused\nafter\nlater")
+        #expect(session.writtenNotes.times == times + [nil])
+        // The next meeting starts with nothing.
+        #expect(await session.startAndWait())
+        #expect(session.writtenNotes == MeetingNotes())
+        _ = await session.stopAndWait()
+    }
+
+    @Test
+    @MainActor
     func discardStopsAtOnceAndCanBeUndone() async throws {
         let (repository, cleanupRepo) = try makeIsolatedRepository()
         defer { cleanupRepo() }

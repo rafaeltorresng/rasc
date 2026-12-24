@@ -493,13 +493,18 @@ final class HomeSession {
             return try await repository.fetchDocument(id: id)
         }
         let segments = try await repository.fetchMeetingSegments(noteID: id)
-        let notes = try await repository.fetchMeeting(noteID: id)?.notes.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let written = try await repository.fetchMeetingNotes(noteID: id) ?? .init()
+        let notes = written.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !segments.isEmpty || !notes.isEmpty else { return document }
         let title = document.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let transcript = MeetingTranscriptFormatter.plainText(
-            for: segments, speakers: try await repository.fetchMeetingSpeakers(noteID: id)
+        let speakers = try await repository.fetchMeetingSpeakers(noteID: id)
+        let transcript = MeetingTranscriptFormatter.plainText(for: segments, speakers: speakers)
+        let moments = MeetingTranscriptFormatter.plainText(
+            for: MeetingMoments.moments(for: written, in: segments), speakers: speakers
         )
-        let body = notes.isEmpty ? [transcript] : ["Notes\n\(notes)", transcript.isEmpty ? "" : "Transcript\n\(transcript)"]
+        let body = notes.isEmpty ? [transcript] : [
+            "Notes\n\(notes)", moments.isEmpty ? "" : "Moments\n\(moments)", transcript.isEmpty ? "" : "Transcript\n\(transcript)",
+        ]
         return NoteDocument(parts: [.text(([title] + body).filter { !$0.isEmpty }.joined(separator: "\n\n"))])
     }
 
