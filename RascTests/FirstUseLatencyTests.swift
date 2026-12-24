@@ -89,6 +89,17 @@ struct FirstUseLatencyTests {
         check(!filter.drops(keyCode: backslash, isRepeat: true))
     }
 
+    @Test func theFirstKeySearchesAtOnceAndABurstWaits() {
+        var pace = SearchPace()
+        check(pace.delay(at: at(0)) == nil)
+        // Ordinary typing.
+        check(pace.delay(at: at(120)) == nil)
+        // A held Delete repeats every 30 ms.
+        check(pace.delay(at: at(150)) == .milliseconds(30))
+        check(pace.delay(at: at(180)) == .milliseconds(30))
+        check(pace.delay(at: at(300)) == nil)
+    }
+
     // MARK: Microphone before capsule
 
     private func makeCapture(

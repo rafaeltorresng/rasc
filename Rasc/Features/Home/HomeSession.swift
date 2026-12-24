@@ -82,6 +82,7 @@ final class HomeSession {
     private let calendar: Calendar
     private let clock: @MainActor () -> Date
     private var reloadTask: Task<Void, Never>?
+    private var searchPace = SearchPace()
     private var discardBannerDismissTask: Task<Void, Never>?
     private var now: Date
 
@@ -212,12 +213,13 @@ final class HomeSession {
     func scheduleReload() {
         reloadTask?.cancel()
         let query = searchQuery
+        let delay = searchPace.delay()
 
         reloadTask = Task { [weak self] in
             guard let self else { return }
 
             do {
-                try await Task.sleep(for: .milliseconds(75))
+                if let delay { try await Task.sleep(for: delay) }
                 guard !Task.isCancelled, searchQuery == query else { return }
                 await performReload()
             } catch is CancellationError {

@@ -29,7 +29,7 @@ the separate sandboxed `VoiceModelDownloader.xpc` helper.
 - FTS5 indexes note content with prefix matching and diacritic normalization.
   Discarded notes are filtered out of retrieval immediately; on app launch, soft-deleted
   notes older than 7 days and their `refinement_revisions` are permanently purged.
-  After launch, each FTS5 index is
+  Search reads through a second, read-only connection. After launch, each FTS5 index is
   checked (SQLite 3.44 or later) and, if damaged, built again from the notes, which are
   only read.
 - Accepted refinements store both before and after text in `refinement_revisions`

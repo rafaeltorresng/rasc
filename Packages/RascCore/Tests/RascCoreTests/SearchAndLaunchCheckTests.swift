@@ -4,6 +4,11 @@ import SQLite3
 import Testing
 @testable import RascCore
 
+private actor Counter {
+    private(set) var value = 0
+    func add() { value += 1 }
+}
+
 struct SearchAndLaunchCheckTests {
     private func withDatabase(_ body: (URL) async throws -> Void) async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "SearchAndLaunchCheckTests-\(UUID())")
@@ -43,6 +48,94 @@ struct SearchAndLaunchCheckTests {
         let queue = try DatabaseQueue(path: url.path)
         defer { try? queue.close() }
         return try queue.read { try Int.fetchAll($0, sql: "SELECT pageno FROM dbstat WHERE name = ? ORDER BY pageno", arguments: [table]) }
+    }
+
+    // MARK: Search
+
+    @Test func oneLetterListsEveryMatchNewestFirst() async throws {
+        try await withDatabase { url in
+            let ids = try seed(
+                url, notes: ["Deploy on Friday", "nothing here", "ask Daniel, then ask Daniel again, Daniel decides", "um dia"],
+                segments: ["we are late", "the demo works"]
+            )
+            let repository = try NoteRepository(databaseURL: url)
+            defer { try? repository.closeForTesting() }
+            #expect(try await repository.search("d", limit: 10).map(\.id) == [ids[0], ids[2], ids[3], ids[4]])
+            #expect(try await repository.search(" D ", limit: 2).map(\.id) == [ids[0], ids[2]])
+            #expect(try await repository.search("d", limit: 10, scope: .thoughts).map(\.id) == [ids[0], ids[2], ids[3]])
+            #expect(try await repository.search("d", limit: 10, scope: .meetings).map(\.id) == [ids[4]])
+            // From two letters on, the best match still comes first.
+            #expect(try await repository.search("daniel", limit: 10).map(\.id) == [ids[2]])
+
+            // A meeting found only through its own notes, and nothing discarded.
+            #expect(try await repository.setMeetingNotes("quarterly", noteID: ids[4]))
+            #expect(try await repository.search("q", limit: 10).map(\.id) == [ids[4]])
+            _ = try await repository.delete(id: ids[0])
+            #expect(try await repository.search("d", limit: 10, scope: .thoughts).map(\.id) == [ids[2], ids[3]])
+        }
+    }
+
+    @Test func searchSeesASaveAtOnce() async throws {
+        try await withDatabase { url in
+            let repository = try NoteRepository(databaseURL: url)
+            defer { try? repository.closeForTesting() }
+            for index in 0..<50 {
+                let note = try await repository.createScratch(content: "entry\(index)x")
+                #expect(try await repository.search("entry\(index)x", limit: 5).map(\.id) == [note.id])
+                try await repository.update(id: note.id, content: "changed\(index)x")
+                #expect(try await repository.search("entry\(index)x", limit: 5).isEmpty)
+                #expect(try await repository.search("changed\(index)x", limit: 5).map(\.id) == [note.id])
+            }
+        }
+    }
+
+    @Test func aRunningSearchHoldsUpNoSaveAndStopsWhenCancelled() async throws {
+        try await withDatabase { url in
+            let text = (0..<60).map { "word\($0) deploy" }.joined(separator: " ")
+            _ = try seed(url, notes: Array(repeating: text, count: 4_000))
+            let repository = try NoteRepository(databaseURL: url)
+            defer { try? repository.closeForTesting() }
+
+            // Once the first of twenty searches has answered, the rest are waiting in line.
+            let finished = Counter()
+            let searches = (0..<20).map { _ in
+                Task {
+                    _ = try await repository.search("wo", limit: 13)
+                    await finished.add()
+                }
+            }
+            while await finished.value == 0 { try await Task.sleep(for: .milliseconds(1)) }
+            let note = try await repository.createScratch(content: "saved")
+            #expect(await finished.value < 20)
+
+            let stopping = ContinuousClock.now
+            for search in searches { search.cancel() }
+            var cancelled = 0
+            for search in searches {
+                do { try await search.value } catch is CancellationError { cancelled += 1 }
+            }
+            #expect(cancelled >= 1)
+            #expect(stopping.duration(to: .now) < .seconds(20))
+
+            // Neither connection is left interrupted.
+            #expect(try await repository.fetch(id: note.id)?.content == "saved")
+            #expect(try await repository.search("saved", limit: 5).map(\.id) == [note.id])
+        }
+    }
+
+    @Test func snippetsKeepTheBestPassageOfEachMeeting() async throws {
+        try await withDatabase { url in
+            let ids = try seed(url, notes: ["other"], segments: [
+                "a very long passage in which somebody finally mentions the deploy among many other unrelated things",
+                "deploy", "deploy",
+            ])
+            let repository = try NoteRepository(databaseURL: url)
+            defer { try? repository.closeForTesting() }
+            let snippets = try await repository.searchMeetingSnippets(for: ids, matching: "deploy")
+            #expect(snippets.keys.sorted { $0.uuidString < $1.uuidString } == [ids[1]])
+            // The earlier of two equally good passages, never the long one.
+            #expect(snippets[ids[1]]?.contains("passage") == false)
+        }
     }
 
     // MARK: Launch check
