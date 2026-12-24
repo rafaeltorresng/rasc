@@ -1280,7 +1280,7 @@ enum VoiceTranscriptSanitizer {
             .replacingOccurrences(of: "\r", with: "\n")
 
         let lines = normalizedNewlines.split(separator: "\n", omittingEmptySubsequences: false).map { line in
-            removingStutters(from: removingPauseMarks(from: removingHesitations(from: String(line))))
+            VoiceRestarts.removing(from: removingStutters(from: removingPauseMarks(from: removingHesitations(from: String(line)))))
                 .replacingOccurrences(of: #"[ \t]{2,}"#, with: " ", options: .regularExpression)
                 .trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
         }

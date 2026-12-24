@@ -257,9 +257,14 @@ can import that same directory through **Choose Model Folder…**.
   anywhere. A short function word said twice in a row ("o o problema", "the the
   bug", "eu eu acho") keeps one copy; only words never doubled on purpose count,
   so "o que que é", "no no", "la la" and "that that" stay, as does any repeat
-  with punctuation between. "um", "hm", "eh", "hã", "ahn" and "hum" are also real words or
-  questions ("um carro", "um 5 Uhr", "I hum", "¿eh?", "hã?"), so they are
-  removed only when set off by punctuation, as in "Um, so…". Discourse and
+  with punctuation between. A phrase of two to four words begun twice in the
+  middle of a sentence ("Did you did you feed the dog", "a gente a gente vai")
+  keeps one copy too (`VoiceRestarts`): only an exact repeat with nothing but
+  spaces between and a word right after it. Repeats that belong to the sentence
+  stay ("step by step by the book", "quando eu vou eu vou de carro", "a friend of
+  a friend of mine"), as does anything with a number. "um", "hm", "eh", "hã",
+  "ahn" and "hum" are also real words or questions ("um carro", "um 5 Uhr",
+  "I hum", "¿eh?", "hã?"), so they are removed only when set off by punctuation, as in "Um, so…". Discourse and
   uncertainty words ("like", "so", "tipo", "bueno", "maybe", "talvez",
   "quizás"), hyphenated answers ("uh-huh", "mm-hmm"), quoted mentions and
   identifiers stay. Removal applies to Voice to Scratchpad and Dictate alike,
