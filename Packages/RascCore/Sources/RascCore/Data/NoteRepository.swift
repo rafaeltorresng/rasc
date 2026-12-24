@@ -888,7 +888,9 @@ public actor NoteRepository {
             }
             return receipts
         }
-        for receipt in receipts { recordDiscardReceipt(receipt) }
+        // A batch is restored whole or not at all.
+        let limit = max(Self.maxDiscardReceipts, receipts.count)
+        for receipt in receipts { recordDiscardReceipt(receipt, limit: limit) }
         return receipts
     }
 
@@ -1503,11 +1505,11 @@ public actor NoteRepository {
         AppDatabase.checkpointForTermination(database)
     }
 
-    private func recordDiscardReceipt(_ receipt: NoteDiscardReceipt) {
+    private func recordDiscardReceipt(_ receipt: NoteDiscardReceipt, limit: Int = maxDiscardReceipts) {
         discardReceipts[receipt.noteID] = receipt
         discardReceiptOrder.removeAll { $0 == receipt.noteID }
         discardReceiptOrder.append(receipt.noteID)
-        while discardReceiptOrder.count > Self.maxDiscardReceipts {
+        while discardReceiptOrder.count > limit {
             let evicted = discardReceiptOrder.removeFirst()
             discardReceipts.removeValue(forKey: evicted)
         }

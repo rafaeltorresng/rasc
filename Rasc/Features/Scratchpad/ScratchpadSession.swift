@@ -594,7 +594,12 @@ final class ScratchpadSession {
         dismissTransientSurfaces(except: nil)
         editorSelection = nil
         editorHasMultipleSelections = false
-        try await flush()
+        // What is typed while the last words are being saved belongs to this thought too.
+        var saved: Int
+        repeat {
+            saved = contentRevision
+            try await flush()
+        } while contentRevision != saved
         resetSearchState()
         resetCommandPaletteState()
         clearDisplayedIdentity()
@@ -1160,6 +1165,7 @@ final class ScratchpadSession {
                 activeRefinementRequest = nil
                 refinementPreview = nil
                 refinementTask = nil
+                surface = .editor
                 saveErrorMessage = "Couldn't save locally."
                 return
             }
@@ -1380,8 +1386,8 @@ final class ScratchpadSession {
             } else {
                 // No suspension before this write. A published identity has a non-nil
                 // noteID, so this branch cannot clear an id that another save already exposed.
+                // The stored id stays: at a quit it may name a thought this session never opened.
                 guard sessionEpoch == epoch else { return }
-                activeNoteStore.noteID = nil
             }
             isLoadFailure = false
             saveErrorMessage = nil

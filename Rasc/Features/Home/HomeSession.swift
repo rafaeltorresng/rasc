@@ -379,7 +379,8 @@ final class HomeSession {
             let registration = DiscardUndoRegistration(manager: undoManager, actionName: actionName) { [weak self] in
                 Task { await self?.undoDiscardBatch(receipts) }
             }
-            for receipt in receipts { recordDiscardUndoRegistration(id: receipt.id, registration) }
+            let limit = max(Self.maxDiscardUndoRegistrations, receipts.count)
+            for receipt in receipts { recordDiscardUndoRegistration(id: receipt.id, registration, limit: limit) }
             registration.register()
         }
         clearSelection()
@@ -736,11 +737,11 @@ final class HomeSession {
         selectedNoteID = notes.first?.id
     }
 
-    private func recordDiscardUndoRegistration(id: UUID, _ registration: DiscardUndoRegistration) {
+    private func recordDiscardUndoRegistration(id: UUID, _ registration: DiscardUndoRegistration, limit: Int = maxDiscardUndoRegistrations) {
         discardUndoRegistrations[id] = registration
         discardUndoOrder.removeAll { $0 == id }
         discardUndoOrder.append(id)
-        while discardUndoOrder.count > Self.maxDiscardUndoRegistrations {
+        while discardUndoOrder.count > limit {
             let evicted = discardUndoOrder.removeFirst()
             discardUndoRegistrations.removeValue(forKey: evicted)?.invalidate()
         }
