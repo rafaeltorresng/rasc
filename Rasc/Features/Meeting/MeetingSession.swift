@@ -31,7 +31,7 @@ struct SharedVoiceModelMeetingDecoder: MeetingTranscriptDecoding {
     }
 
     func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String {
-        try await speech.transcribeMeetingSegment(samples, []).text
+        try await speech.transcribeMeetingSegment(samples, []).text.text
     }
 
     func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment {

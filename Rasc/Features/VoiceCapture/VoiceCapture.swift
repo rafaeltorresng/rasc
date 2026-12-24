@@ -169,7 +169,7 @@ final class VoiceCapture: ObservableObject {
         var removeInstalled: @Sendable () throws -> Void = {}
         var prepare: @Sendable () async throws -> Void
         var warmIfNeeded: @Sendable () async -> Void = {}
-        var transcribe: @Sendable (VoiceAudio, @escaping Ready) async throws -> String
+        var transcribe: @Sendable (VoiceAudio, @escaping Ready) async throws -> VoiceReading
         var release: @Sendable () async -> Void
         /// Live partial text while recording; display-only. `transcribe` still commits the batch text.
         var startLive: @Sendable (UUID) async -> Bool = { _ in false }
@@ -182,7 +182,7 @@ final class VoiceCapture: ObservableObject {
         /// Final decode of everything recorded so far, kept for Stop: raw text and 16 kHz samples covered.
         var decodeLive: @Sendable (UUID, MicBuffer) async -> (text: String, count: Int)? = { _, _ in nil }
         /// The kept decode when it covers at least that many samples of this recording; nil otherwise.
-        var commitLive: @Sendable (UUID, VoiceAudio, Int) async -> String? = { _, _, _ in nil }
+        var commitLive: @Sendable (UUID, VoiceAudio, Int) async -> VoiceReading? = { _, _, _ in nil }
 
         static func local() -> Self {
             // Keep Core ML ASR models unloaded at rest and release them 60s after
@@ -1684,23 +1684,23 @@ final class VoiceCapture: ObservableObject {
         armDeadline(modelTimeout, owner: token, attempt: attempt, issue: .modelTimeout)
         operation = Task {
             do {
-                let rawText: String
+                let reading: VoiceReading
                 if let minimumCount, let kept = await speech.commitLive(token, audio, minimumCount) {
-                    rawText = kept
+                    reading = kept
                 } else {
-                    rawText = try await speech.transcribe(audio) { [weak self] in
+                    reading = try await speech.transcribe(audio) { [weak self] in
                         await self?.didPrepareModel(owner: token, attempt: attempt, audioSeconds: audioSeconds)
                     }
                 }
                 guard owns(token), decodeID == attempt else { return }
                 clearDecodeTimers()
                 releaseAudio()
-                var text = VoiceTranscriptSanitizer.clean(rawText)
+                var text = VoiceTranscriptSanitizer.clean(reading.text)
                 if let glossary {
                     let isDictionaryWord = VoiceGlossary.dictionaryLookup(for: text)
                     let cleaned = text
                     text = await Task.detached(priority: .userInitiated) {
-                        glossary.correct(cleaned, isDictionaryWord: isDictionaryWord)
+                        glossary.correct(cleaned, heard: reading.words, isDictionaryWord: isDictionaryWord)
                     }.value
                     // Decode timers are already cleared; a cancel during correction drops the token.
                     guard owns(token) else { return }

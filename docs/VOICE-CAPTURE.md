@@ -293,11 +293,19 @@ can import that same directory through **Choose Model Folder…**.
   become a term of four letters or fewer, and a dictionary word is never recased
   when it already has the term's letters ("Merge" stays Merge; "Github" can still
   become GitHub); spans never cross punctuation or start or end on a stopword
-  ("I like" stays, not ILIKE). Casing of the saved term, surrounding
-  punctuation and possessives are kept. On the Round 6 set (271 clips, 43
-  terms plus 64 distractors) exact term recall rose from 41.2% to 69.3% (real
-  speech 40% → 83%), WER 10.01% → 9.03%, with one false insertion ("I like",
-  since guarded) in 144 term-free clips; about 10 ms per transcript.
+  ("I like" stays, not ILIKE). A capitalized name the dictionaries or the macOS word
+  list know ("Tailândia", "Justin") is protected the same way, unless it sounds the
+  same as the term ("Thomas" for Tomas); names are also checked in Spanish. Each word
+  carries the model's confidence (`VoiceReading`, the lowest of its tokens). Below 0.8
+  the model was guessing: a word no dictionary knows then needs only 0.7 similarity in
+  letters or sound, and a known name gives way to a term written almost the same (0.85:
+  "Everton" for Weverton, not "Justin" for Austin). An ordinary word still stays. An
+  exact "sounds like" always applies. Words inside a written address are never
+  corrected. Meetings use the same corrector and confidence. Casing of the saved term,
+  surrounding punctuation and possessives are kept. On the Round 6 set (271 clips, 43
+  terms plus 64 distractors) exact term recall rose from 41.2% to 69.3% (real speech 40%
+  → 83%), WER 10.01% → 9.03%, with one false insertion ("I like", since guarded) in 144
+  term-free clips; about 10 ms per transcript.
   [Round 6](../Experiments/VoiceCapture/Round6/REPORT.md) Spellings far from the
   term (Voicek/Wojciech) need a "sounds like" entry. The list lives in the
   `voice_custom_words` table of the local notes database (migration

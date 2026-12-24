@@ -102,7 +102,7 @@ enum VoiceEvalCommandLine {
 
                         if cold { await model.release() }
                         let transcribeStart = ContinuousClock.now
-                        let text = try await model.transcribe(audio, modelReady: {})
+                        let text = try await model.transcribe(audio, modelReady: {}).text
                         let totalMs = Self.ms(transcribeStart.duration(to: .now))
                         let timing = await model.lastTiming
 

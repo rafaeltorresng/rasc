@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Rasc
+@testable import RascCore
 
 /// Dictated emails and web addresses, in the spellings the speech model writes.
 struct VoiceAddressesTests {
@@ -74,5 +75,13 @@ struct VoiceAddressesTests {
     ])
     func stays(input: String) {
         #expect(VoiceAddresses.format(input) == input)
+    }
+
+    @Test func customWordsLeaveAWrittenAddressAlone() {
+        let words = [VoiceCustomWord(id: UUID(), term: "GitHub", alias: nil, createdAt: Date())]
+        let glossary = VoiceGlossary(words: words)
+        #expect(glossary.correct("Look at github.com, then github.") { _ in false } == "Look at github.com, then GitHub.")
+        #expect(glossary.correct("Mail ops@github.com today.") { _ in false } == "Mail ops@github.com today.")
+        #expect(VoiceAddresses.ranges(in: "No address here. None at 4.40.").isEmpty)
     }
 }

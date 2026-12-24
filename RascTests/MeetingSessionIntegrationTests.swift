@@ -114,7 +114,7 @@ private actor FakeMeetingDecoder: MeetingTranscriptDecoding {
     func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment {
         earlierCounts.append(earlier.count)
         let text = try await transcribe(samples, track: track)
-        return MeetingDecodedSegment(text: text, earlier: earlier.isEmpty ? [] : revisions)
+        return MeetingDecodedSegment(text: VoiceReading(text), earlier: earlier.isEmpty ? [] : revisions.map { $0.map { VoiceReading($0) } })
     }
 
     func setRevisions(_ texts: [String?]) { revisions = texts }

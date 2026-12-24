@@ -210,7 +210,7 @@ struct MeetingTranscriptionTests {
         let tokens = [
             token(" Pode", 0.2), token(" ser", 0.9), token(".", 1.1), token(" amanhã", 1.4), token(" ce", 1.9), token("do", 2.05),
         ]
-        #expect(VoiceRecordingTranscription.split(tokens, into: [16_000, 16_000]) == ["Pode ser.", "amanhã cedo", nil])
+        #expect(VoiceRecordingTranscription.split(tokens, into: [16_000, 16_000]).map { $0?.text } == ["Pode ser.", "amanhã cedo", nil])
 
         // Nothing heard for the new words in context: they are read again on their own.
         let decoded = try await VoiceRecordingTranscription.transcribe(
@@ -223,6 +223,29 @@ struct MeetingTranscriptionTests {
             }
         )
         #expect(decoded == MeetingDecodedSegment(text: "Sim."))
+    }
+
+    @Test
+    func eachUtteranceKeepsHowSureTheModelWasOfItsWords() {
+        let tokens = [(" Fala", 0.1, 0.9), (" com", 0.5, 0.9), (" Shoa", 1.2, 0.9), ("kim", 1.4, 0.3), (".", 1.5, 0.1)].map {
+            TokenTiming(token: $0.0, tokenId: 1, startTime: $0.1, endTime: $0.1 + 0.1, confidence: Float($0.2))
+        }
+        let parts = VoiceRecordingTranscription.split(tokens, into: [16_000])
+        #expect(parts.map { $0?.words.map(\.confidence) } == [[0.9, 0.9], [0.3]])
+    }
+
+    @Test
+    func meetingLinesUseTheSameCorrectionsAsVoice() async {
+        let transcriber = MeetingTranscriber(
+            decoder: FailingOnceDecoder(), customWords: [VoiceCustomWord(id: UUID(), term: "Joaquim", alias: nil, createdAt: Date())],
+            dictionaryLookupProvider: Self.fixedDictionary(["fala", "com", "o"])
+        )
+        func reading(_ confidence: Float) -> VoiceReading {
+            VoiceReading("Fala com o Shoakim.", words: ["Fala", "com", "o", "Shoakim."].map { .init(text: $0, confidence: confidence) })
+        }
+        #expect(await transcriber.cleanTranscript(reading(0.4)) == "Fala com o Joaquim.")
+        #expect(await transcriber.cleanTranscript(reading(0.95)) == "Fala com o Shoakim.")
+        #expect(await transcriber.cleanTranscript("A gente a gente usa ana.silva arroba empresa.com.") == "A gente usa ana.silva@empresa.com.")
     }
 
     @Test

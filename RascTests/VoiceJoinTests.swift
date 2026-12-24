@@ -25,7 +25,7 @@ struct VoiceJoinTests {
         let text = try await VoiceRecordingTranscription.transcribe(recording) {
             ASRResult(text: await script.next($0.count), confidence: 1, duration: 0, processingTime: 0, tokenTimings: [])
         }
-        return (text, await script.lengths)
+        return (text.text, await script.lengths)
     }
 
     @Test(arguments: [
@@ -63,6 +63,24 @@ struct VoiceJoinTests {
         #expect(lengths.last == 16_000 * 14)
     }
 
+    /// The corrector needs to know which words the model doubted, whichever window they came from.
+    @Test func theJoinedReadingKeepsEveryWordsConfidence() async throws {
+        let script = Script(["we do not.", "Want it.", "do not want it"])
+        let decode: VoiceRecordingTranscription.Decode = {
+            let text = await script.next($0.count)
+            let tokens = text.split(separator: " ").flatMap { word in
+                [(" " + word.prefix(1), Float(0.9)), (String(word.dropFirst()), word == "Want" ? 0.3 : 0.95)]
+            }.filter { !$0.0.isEmpty }.enumerated().map { index, token in
+                TokenTiming(token: token.0, tokenId: index, startTime: Double(index) * 0.1, endTime: Double(index) * 0.1 + 0.1, confidence: token.1)
+            }
+            return ASRResult(text: text, confidence: 1, duration: 0, processingTime: 0, tokenTimings: tokens)
+        }
+        let reading = try await VoiceRecordingTranscription.transcribe(Self.recording, decode: decode)
+        #expect(reading.text == "we do not want it.")
+        #expect(reading.words.map { $0.text.trimmingCharacters(in: .whitespaces) } == ["we", "do", "not.", "Want", "it."])
+        #expect(reading.words.map(\.confidence) == [0.9, 0.9, 0.9, 0.3, 0.9])
+    }
+
     @Test func liveWindowsCommitTheSameText() async throws {
         let script = Script(["we do not.", "Want it.", "do not want it"])
         let decode: VoiceRecordingTranscription.Decode = {
@@ -70,6 +88,6 @@ struct VoiceJoinTests {
         }
         var live = VoiceIncrementalTranscription()
         try await live.append(Self.recording, decode: decode)
-        #expect(try await live.finish(Self.recording, decode: decode) == "we do not want it.")
+        #expect(try await live.finish(Self.recording, decode: decode)?.text == "we do not want it.")
     }
 }

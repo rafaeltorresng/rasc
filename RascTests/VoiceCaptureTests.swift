@@ -55,6 +55,33 @@ struct VoiceCaptureTests {
         #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
     }
 
+    @Test func aTranscriptIsCleanedCorrectedWhereDoubtedAndItsAddressesJoined() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let said = "Did you did you ask Shoakim to write to ana.silva arroba empresa.com? Shoakim knows."
+        let capture = fixture.capture(speech: .init(
+            assetsAvailable: { true }, prepare: {},
+            transcribe: { _, ready in
+                await ready()
+                let words = said.split(separator: " ").enumerated().map { index, word in
+                    VoiceReading.Word(text: String(word), confidence: index == 5 ? 0.4 : 0.95)
+                }
+                return VoiceReading(said, words: words)
+            },
+            release: {}
+        ), pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        #expect(await capture.addCustomWord(term: "Joaquim", alias: "") == nil)
+        capture.activate()
+        try await wait {
+            if capture.phase == .listening { capture.finish() }
+            return pasteboard.string(forType: .string) != nil
+        }
+        #expect(pasteboard.string(forType: .string) == "Did you ask Joaquim to write to ana.silva@empresa.com? Shoakim knows.")
+    }
+
     @Test func customWordsCorrectTranscriptsAfterFillerRemovalOnlyOnceSaved() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -436,7 +463,7 @@ struct VoiceCaptureTests {
         let attempts = ModelReadinessProbe()
         let capture = fixture.capture(speech: .init(
             assetsAvailable: { true }, prepare: {}, transcribe: { _, ready in
-                if await attempts.nextAttempt() == 1 { return await stale.wait() }
+                if await attempts.nextAttempt() == 1 { return VoiceReading(await stale.wait()) }
                 await ready()
                 return "Recovered from the same recording."
             }, release: {}
@@ -1116,7 +1143,7 @@ struct VoiceCaptureTests {
                 prepare: {},
                 transcribe: { _, ready in
                     await ready()
-                    return try await probe.waitResult("Confirmado com segurança.")
+                    return VoiceReading(try await probe.waitResult("Confirmado com segurança."))
                 },
                 release: {}
             ),
@@ -1163,7 +1190,7 @@ struct VoiceCaptureTests {
                 prepare: {},
                 transcribe: { _, ready in
                     await ready()
-                    return try await probe.waitResult("Texto descartado.")
+                    return VoiceReading(try await probe.waitResult("Texto descartado."))
                 },
                 release: {}
             ),
@@ -2918,7 +2945,7 @@ struct VoiceCaptureTests {
                 presentWindows: presentWindows,
                 speech: speech ?? .init(assetsAvailable: { true }, prepare: {}, transcribe: { audio, ready in
                     await ready()
-                    return try await decode(audio)
+                    return VoiceReading(try await decode(audio))
                 }, release: {}),
                 modelTimeout: modelTimeout,
                 cancelConfirmationThreshold: cancelConfirmationThreshold,
