@@ -3341,6 +3341,7 @@ struct VoiceCaptureTests {
 
     /// Kept at the question about a long recording, the text is still on its way when Rasc quits.
     @Test func quittingWaitsForTextKeptAtTheQuestion() async throws {
+        _ = NSApplication.shared
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let pasteboard = NSPasteboard.withUniqueName()
