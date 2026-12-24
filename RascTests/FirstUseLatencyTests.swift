@@ -88,4 +88,74 @@ struct FirstUseLatencyTests {
         check(!filter.drops(keyCode: backslash, isRepeat: false))
         check(!filter.drops(keyCode: backslash, isRepeat: true))
     }
+
+    // MARK: Microphone before capsule
+
+    private func makeCapture(
+        _ defaults: UserDefaults, input: VoiceCapture.Input, available: Bool = true
+    ) throws -> (VoiceCapture, () -> Void) {
+        defaults.set(true, forKey: VoiceCapture.preferenceKey)
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let repository = try NoteRepository(databaseURL: directory.appending(path: "rasc.sqlite"))
+        let capture = VoiceCapture(
+            preferences: defaults, supported: true, input: input, presentWindows: false,
+            speech: .init(assetsAvailable: { available }, prepare: {}, transcribe: { _, _ in "" }, release: {}),
+            accessibilityTrusted: { false }
+        )
+        capture.connect(repository: repository)
+        return (capture, {
+            capture.cancel()
+            try? repository.closeForTesting()
+            try? FileManager.default.removeItem(at: directory)
+        })
+    }
+
+    @Test func theMicrophoneOpensWhileTheCapsuleIsStillBeingDrawn() async throws {
+        try await withDefaults { defaults in
+            let opening = DispatchSemaphore(value: 0)
+            let (capture, cleanUp) = try makeCapture(defaults, input: .init(
+                authorization: { .authorized }, requestAccess: { true },
+                start: { _, _ in opening.signal(); return MicBuffer(rate: 16_000) }, stop: { _ in }
+            ))
+            defer { cleanUp() }
+            var openedBeforeDrawingEnded: Bool?
+            // Blocks the main thread like a slow first draw: the microphone must not wait for it.
+            capture.onShowStatus = { openedBeforeDrawingEnded = opening.wait(timeout: .now() + 20) == .success }
+            capture.activate(intent: .scratchpad)
+            try await wait { openedBeforeDrawingEnded != nil }
+            #expect(openedBeforeDrawingEnded == true)
+        }
+    }
+
+    @Test func aStartThatFailsStillShowsTheCapsuleAndNeverOpensTheMicrophone() async throws {
+        for (authorization, available, issue) in [
+            (AVAuthorizationStatus.denied, true, VoiceCapture.Issue.permission),
+            (.authorized, false, .speechModelNeeded),
+        ] {
+            try await withDefaults { defaults in
+                let starts = OSAllocatedUnfairLock(initialState: 0)
+                let (capture, cleanUp) = try makeCapture(defaults, input: .init(
+                    authorization: { authorization }, requestAccess: { false },
+                    start: { _, _ in starts.withLock { $0 += 1 }; return MicBuffer(rate: 16_000) }, stop: { _ in }
+                ), available: available)
+                defer { cleanUp() }
+                var shown = 0
+                capture.onShowStatus = { shown += 1 }
+                capture.activate(intent: .scratchpad)
+                try await wait { capture.phase == .issue(issue) }
+                #expect(shown == 1)
+                #expect(starts.withLock { $0 } == 0)
+            }
+        }
+    }
+
+    // MARK: Text fitting
+
+    @Test func warmingLeavesTheSameVerdictAsAskingLater() async {
+        await VoiceTextInsertion.warmTextFitting()
+        let warmed = VoiceTextInsertion.nameTaggerVerdicts[.english]
+        #expect(warmed != nil)
+        #expect(warmed == VoiceTextInsertion.probeNameTagger(for: .english))
+    }
 }
