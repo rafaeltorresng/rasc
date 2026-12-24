@@ -233,6 +233,63 @@ struct OnboardingBehaviorTests {
         #expect(coordinator.presentedStep == .completion)
     }
 
+    @Test(arguments: [true, false])
+    func welcomeDownloadsOnlyAfterTheVoiceChoice(voice: Bool) async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let defaults = fixture.userDefaults
+        let downloads = MicStatusBox(.notDetermined)
+        let capture = VoiceCapture(
+            preferences: defaults,
+            supported: true,
+            input: .init(
+                authorization: { .notDetermined }, requestAccess: { false },
+                start: { _, _ in MicBuffer(rate: 16_000) }, stop: { _ in }
+            ),
+            presentWindows: false,
+            speech: .init(
+                assetsAvailable: { false },
+                download: { _ in downloads.set(.authorized); throw NSError(domain: "server", code: 1) },
+                prepare: {}, transcribe: { _, _ in "" }, release: {}
+            ),
+            accessibilityTrusted: { false }
+        )
+        let store = OnboardingStore(userDefaults: defaults)
+        let coordinator = OnboardingCoordinator(
+            store: store,
+            activeNoteStore: ActiveNoteStore(userDefaults: defaults),
+            windowFrameStore: WindowFrameStore(userDefaults: defaults),
+            voiceCapture: capture,
+            shortcutStore: GlobalShortcutStore(userDefaults: defaults, chordBacking: .userDefaultsOnly),
+            isVoiceSupported: true,
+            presentUIWindows: false,
+            microphoneAuthorized: { false },
+            accessibilityTrusted: { false },
+            refineAvailabilityCheck: { false }
+        )
+        coordinator.resetOnboardingStateOnly()
+        #expect(!capture.enabled)
+
+        if voice {
+            coordinator.startWithVoice()
+            #expect(store.voiceOptedIn)
+            // The download runs behind the practice, not after it.
+            for _ in 0..<6000 where capture.modelProblem == nil { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(downloads.get() == .authorized)
+            #expect(capture.modelProblem == .download)
+            #expect(coordinator.showsVoiceStepInFlow)
+        } else {
+            coordinator.startWithNotes()
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(downloads.get() == .notDetermined)
+            #expect(!capture.enabled)
+            #expect(!store.voiceOptedIn)
+            #expect(!coordinator.showsVoiceStepInFlow)
+        }
+        #expect(coordinator.presentedStep == .capturePractice)
+        #expect(!coordinator.showsVoiceModel)
+    }
+
     @Test
     func replayPreservesExistingNotesShortcutsAndPreferences() async throws {
         let fixture = try makeFixture()
