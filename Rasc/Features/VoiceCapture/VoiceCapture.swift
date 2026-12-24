@@ -1590,6 +1590,10 @@ final class VoiceCapture: ObservableObject {
         recorderShowsWords && (recorderPosition == .top || recorderStyle == .full)
     }
 
+    /// With no speech heard since the last read, the next one waits this long. It still comes: speech
+    /// close to the noise of the room escapes `VoicePauseDetector`, but not always the model.
+    nonisolated static let idleReadInterval: Duration = .seconds(2)
+
     /// The time between live reads. Hidden words need none, but a read also finishes the 15 s windows
     /// of a long recording, which Stop would otherwise have to do; pauses usually see to that sooner.
     nonisolated static func liveReadInterval(showsWords: Bool, isLowPower: Bool) -> Duration {
@@ -1598,7 +1602,7 @@ final class VoiceCapture: ObservableObject {
     }
 
     /// Previews run at most every `liveReadInterval`; a slow decode only delays the next one.
-    /// 200 ms into a pause, the final decode runs in place of the next preview so Stop
+    /// 450 ms into a pause, the final decode runs in place of the next preview so Stop
     /// can commit it without waiting; previews then rest until speech resumes.
     /// If a preview fails or falls far behind, previews stop silently and Stop still
     /// commits the batch text.
@@ -1613,6 +1617,8 @@ final class VoiceCapture: ObservableObject {
                 return
             }
             var spokenAt: ContinuousClock.Instant?
+            /// 16 kHz samples recorded when the last read began.
+            var readTo = 0
             // The first words are read at once when they are shown.
             var lastRead = ContinuousClock.now
             if self.showsLiveWords { lastRead = lastRead.advanced(by: .seconds(-2)) }
@@ -1623,6 +1629,8 @@ final class VoiceCapture: ObservableObject {
                 let interval = Self.liveReadInterval(
                     showsWords: self.showsLiveWords, isLowPower: ProcessInfo.processInfo.isLowPowerModeEnabled
                 )
+                // The last word needs the pause after it to be read whole.
+                let hasNewSpeech = state.speechEnd.map { $0 + VoicePauseReuse.decodeAfter > readTo } ?? false
                 let raw: String
                 if VoicePauseReuse.shouldDecode(state, decodedSpeechEnd: decoded), let end = state.speechEnd {
                     self.pauseDecodedSpeechEnd = (token, end)
@@ -1630,7 +1638,8 @@ final class VoiceCapture: ObservableObject {
                           tick.duration(to: .now) < .seconds(2)
                     else { break }
                     raw = result.text
-                } else if lastRead.duration(to: tick) >= interval, decoded == nil || decoded != state.speechEnd {
+                } else if decoded == nil || decoded != state.speechEnd,
+                          lastRead.duration(to: tick) >= (hasNewSpeech ? interval : max(interval, Self.idleReadInterval)) {
                     guard let text = await speech.previewLive(token, audio),
                           tick.duration(to: .now) < .seconds(2)
                     else { break }
@@ -1640,6 +1649,7 @@ final class VoiceCapture: ObservableObject {
                     continue
                 }
                 lastRead = tick
+                readTo = state.analyzed
                 guard self.owns(token), self.phase == .listening else { return }
                 // Nothing is shown while a secure text field is active.
                 let text = self.isSecureFieldOrInputActive() ? "" : Self.partialTail(raw)
@@ -2137,8 +2147,8 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    /// Leaves nothing that was said behind. A log out, restart or shutdown (`isSystemQuit`) is never
-    /// refused: a capture in progress is finished within `finishLimit` first.
+    /// Leaves nothing that was said behind. A log out, restart or shutdown (`isSystemQuit`) is
+    /// refused only if saving fails: a capture in progress is finished within `finishLimit` first.
     func flushForTermination(
         isSystemQuit: Bool = false,
         finishLimit: Duration = .seconds(10),

@@ -3232,10 +3232,10 @@ struct VoiceCaptureTests {
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
         let discarded = try await heldDictation(fixture, on: pasteboard)
-        #expect(await discarded.flushForTermination(askAboutHeldText: { isSystemQuit in
-            #expect(!isSystemQuit)
-            return .discard
-        }))
+        var asked: [Bool] = []
+        let discardedQuit = await discarded.flushForTermination(askAboutHeldText: { asked.append($0); return .discard })
+        #expect(discardedQuit)
+        #expect(asked == [false])
         #expect(pasteboard.string(forType: .string) == "Mine")
 
         let kept = try await heldDictation(fixture, on: pasteboard)
@@ -3265,16 +3265,17 @@ struct VoiceCaptureTests {
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
         nonisolated(unsafe) var deliveries = 0
-        nonisolated(unsafe) var questions = 0
+        var questions = 0
         let capture = fixture.capture(pasteboard: pasteboard, deliverExternalText: { _, _, _, _, _ in
             deliveries += 1
             return .inserted
         })
         capture.activate(intent: .dictate)
         try await wait { capture.phase == .listening }
-        #expect(await capture.flushForTermination(
+        let quit = await capture.flushForTermination(
             isSystemQuit: true, finishLimit: .seconds(60), askAboutHeldText: { _ in questions += 1; return .discard }
-        ))
+        )
+        #expect(quit)
         #expect(await fixture.input.active == nil)
         #expect(deliveries == 0)
         #expect(questions == 0)
@@ -3324,6 +3325,36 @@ struct VoiceCaptureTests {
         #expect(VoiceCapture.liveReadInterval(showsWords: true, isLowPower: false) == .milliseconds(500))
         #expect(VoiceCapture.liveReadInterval(showsWords: true, isLowPower: true) == .milliseconds(1_500))
         #expect(VoiceCapture.liveReadInterval(showsWords: false, isLowPower: false) == .seconds(10))
+    }
+
+    /// Runs one recording of `script` and returns the live reads made once `milliseconds` were heard.
+    private func liveReads(
+        _ script: [(dB: Double, ms: Int?)], after milliseconds: Int
+    ) async throws -> (reads: Int, heard: Int) {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let probe = PauseReuseProbe()
+        let microphone = SpeakingMicrophone(script)
+        let capture = fixture.capture(presentWindows: false, speech: probe.speech(), input: microphone.input())
+        capture.activate()
+        try await wait { microphone.fedMilliseconds >= milliseconds }
+        let result = (probe.previews, probe.previewedTo.last ?? 0)
+        capture.cancel()
+        try await wait { capture.phase == .idle }
+        return result
+    }
+
+    /// At one read per 500 ms, 4 s used to give about eight.
+    @Test func aSilentRoomIsReadRarely() async throws {
+        #expect((1...3).contains(try await liveReads([(-60, nil)], after: 4_000).reads))
+    }
+
+    /// Speech the pause decode does not trust (no reliable level): the live words are its only
+    /// reads, and they reach past the last word and the pause after it.
+    @Test func quietSpeechIsReadToItsEnd() async throws {
+        let read = try await liveReads([(-78, 300), (-64, 1_200), (-78, nil)], after: 3_500)
+        #expect(read.reads >= 4)
+        #expect(read.heard >= (1_500 + 440) * 16)
     }
 
     /// Polls until `predicate` holds. It returns as soon as it does, so the long ceiling only
@@ -4062,12 +4093,14 @@ private final class PauseReuseProbe: @unchecked Sendable {
     private var decoded: [Int] = []
     private var committed: [Int] = []
     private var transcribed = 0
-    private var previewed = 0
+    private var previewed: [Int] = []
     private var accepts: Bool
     var decodes: [Int] { lock.withLock { decoded } }
     var commits: [Int] { lock.withLock { committed } }
     var transcribes: Int { lock.withLock { transcribed } }
-    var previews: Int { lock.withLock { previewed } }
+    var previews: Int { previewedTo.count }
+    /// 16 kHz samples recorded at each live read.
+    var previewedTo: [Int] { lock.withLock { previewed } }
     var acceptsCommit: Bool {
         get { lock.withLock { accepts } }
         set { lock.withLock { accepts = newValue } }
@@ -4085,8 +4118,9 @@ private final class PauseReuseProbe: @unchecked Sendable {
             },
             release: {},
             startLive: { _ in true },
-            previewLive: { [self] _, _ in
-                lock.withLock { previewed += 1 }
+            previewLive: { [self] _, buffer in
+                let count = buffer.pauseState().analyzed
+                lock.withLock { previewed.append(count) }
                 return "A partial guess"
             },
             endLive: { _ in },

@@ -85,7 +85,9 @@ can import that same directory through **Choose Model Folder…**.
   loaded model: `windows` makes exactly the calls the batch path would make, in order;
   `previews` decodes only display text. Every ≤500 ms (1.5 s in Low Power Mode, 10 s when the
   words are not shown, which only keeps long recordings quick to Stop) `VoiceCapture` calls `previewLive`,
-  which reads the new 16 kHz samples from `MicBuffer.liveSamples(from:)` (a partly filled
+  or every 2 s while `VoicePauseDetector` hears nothing new: resting completely would hide the live
+  words of speech close to the room noise, which the detector misses and the model may not. It
+  reads the new 16 kHz samples from `MicBuffer.liveSamples(from:)` (a partly filled
   capture chunk is handed to the streaming resampler early; `AVAudioConverter` output is
   bit-identical for any block size, so the recording is unchanged) and feeds
   `VoiceIncrementalTranscription`. A window is frozen (decoded with its gap-recovery
@@ -388,8 +390,8 @@ nothing inserted, copied or saved to Dictation History, and without showing the 
 
 Text that exists nowhere else ignores Esc and the next shortcut and has no timer. Only
 **Copy** or the dismiss button ends it, and Voice cannot be turned off meanwhile. Quitting
-Rasc asks first: **Copy and quit** or **Quit**. A log out, restart or shutdown is never refused:
-a capture in progress is finished within 10 s and its text held instead of inserted; it is then
+Rasc asks first: **Copy and quit** or **Quit**. A log out, restart or shutdown goes on, unless
+saving fails: a capture in progress is finished within 10 s and its text held instead of inserted; it is then
 saved to Dictation History when that is on and Secure Input did not cause the wait, and otherwise
 Rasc asks **Save and quit** or **Quit**, going on without saving after 30 s with no answer.
 
