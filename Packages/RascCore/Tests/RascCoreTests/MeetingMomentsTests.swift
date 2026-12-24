@@ -312,6 +312,7 @@ struct MeetingCorrectionTests {
     func onlyWholeWordsAreReplaced() {
         #expect(corrected("Ana, banana e Ana's. (Ana)", "Ana", "Hanna") == "Hanna, banana e Hanna's. (Hanna)")
         #expect(corrected("esta está estar", "esta", "essa") == "essa está estar")
+        #expect(corrected("a nata e a ata", "ata", "minuta") == "a nata e a minuta")
         #expect(corrected("use cube flow and cube  flow now", "cube flow", "Kubeflow") == "use Kubeflow and Kubeflow now")
         #expect(corrected("a.b axb", "a.b", "c") == "c axb")
         #expect(corrected("pay $1", "pay", "$2 \\1") == "$2 \\1 $1")
