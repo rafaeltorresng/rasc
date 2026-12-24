@@ -427,7 +427,7 @@ enum VoicePauseReuse {
     static let minimumTrailing = 6_560
 
     enum StopPlan: Equatable {
-        /// The pause decode holds every word: stop the microphone without the tail.
+        /// The pause decode holds every word heard: wait only for sound still on its way.
         case skipTail
         /// Speech resumed after the last pause decode and has paused again long enough: decode
         /// what is recorded now while the tail records; keep it if the tail is silent.
@@ -458,6 +458,35 @@ enum VoicePauseReuse {
     }
 }
 
+/// When the microphone may close after Stop. Sound arrives late, at least 100 ms at a time and later
+/// still from a headset or on a busy Mac, so a fixed wait can close it before the last word arrives.
+/// The end is judged by when the sound was heard, and a word still being said is let finish.
+struct VoiceStopTail: Sendable {
+    /// Sound kept after Stop.
+    var least: Duration = .milliseconds(120)
+    /// Speech has ended once it has been quiet for this long.
+    var quiet: Duration = .milliseconds(200)
+    /// Speech that goes on is cut this long after Stop.
+    var most: Duration = .milliseconds(400)
+    /// A microphone that sends nothing is not waited for any longer.
+    var limit: Duration = .seconds(1)
+
+    /// `isRead`: the decode made at the pause holds every word heard so far, so only sound still on its
+    /// way could change the text.
+    func isOver(
+        _ status: MicBuffer.Status, _ speech: VoicePauseDetector.Snapshot, stoppedAt: ContinuousClock.Instant,
+        isRead: Bool, now: ContinuousClock.Instant = .now
+    ) -> Bool {
+        if status.full || status.isSwitching || stoppedAt.duration(to: now) >= limit { return true }
+        guard let heardUntil = status.heardUntil else { return false }
+        let heard = stoppedAt.duration(to: heardUntil)
+        if heard >= most { return true }
+        let silence: Duration = .seconds(Double(speech.silence) / 16_000)
+        guard speech.speechEnd == nil || silence >= quiet else { return false }
+        return heard >= (isRead ? .zero : least)
+    }
+}
+
 final class MicBuffer: @unchecked Sendable {
     // Re-checked through 300 s on the Round 5 fixtures (gain stress, loudness-matched, dense,
     // multilingual, 48 kHz mono/stereo). The earlier six-word loss at 300 s is recovered by
@@ -471,6 +500,8 @@ final class MicBuffer: @unchecked Sendable {
         let rms: Float
         let first: ContinuousClock.Instant?
         let last: ContinuousClock.Instant?
+        /// When the newest sample reached the microphone. It arrives here later, a whole block at a time.
+        let heardUntil: ContinuousClock.Instant?
         let full: Bool
         let elapsedSeconds: Double
         let remainingSeconds: Double
@@ -503,6 +534,7 @@ final class MicBuffer: @unchecked Sendable {
     private var sealed = false
     private var first: ContinuousClock.Instant?
     private var last: ContinuousClock.Instant?
+    private var heardUntil: ContinuousClock.Instant?
 
     init(
         rate: Double,
@@ -520,7 +552,8 @@ final class MicBuffer: @unchecked Sendable {
         compactTo16kDuringCapture && rate.isFinite && (8000...192000).contains(rate) && rate != 16_000
     }
 
-    func append(_ block: AVAudioPCMBuffer, through converter: VoiceRateConverter? = nil) {
+    /// `age`: how long ago the end of the block reached the microphone.
+    func append(_ block: AVAudioPCMBuffer, age: Duration = .zero, through converter: VoiceRateConverter? = nil) {
         let frameLength = Int(block.frameLength)
         guard frameLength > 0, let channelData = block.floatChannelData else { return }
         let channelCount = Int(block.format.channelCount)
@@ -538,13 +571,13 @@ final class MicBuffer: @unchecked Sendable {
         }
         let frames = UnsafeBufferPointer(start: channelData[selectedChannel], count: frameLength)
         if let converter {
-            converter.convert(frames) { append($0) }
+            converter.convert(frames) { append($0, age: age) }
         } else {
-            append(frames)
+            append(frames, age: age)
         }
     }
 
-    func append(_ frames: UnsafeBufferPointer<Float>) {
+    func append(_ frames: UnsafeBufferPointer<Float>, age: Duration = .zero) {
         let timestamp = ContinuousClock.now
         lock.withLock {
             guard !sealed else { return }
@@ -553,6 +586,8 @@ final class MicBuffer: @unchecked Sendable {
             if first == nil { first = timestamp }
             isSwitching = false
             last = timestamp
+            let heard = timestamp - age
+            heardUntil = heardUntil.map { max($0, heard) } ?? heard
             frameCount += count
             var appended = 0
             while appended < count {
@@ -626,6 +661,7 @@ final class MicBuffer: @unchecked Sendable {
                 rms: level,
                 first: first,
                 last: last,
+                heardUntil: heardUntil,
                 full: frameCount == limit,
                 elapsedSeconds: elapsed,
                 remainingSeconds: remaining,
@@ -926,11 +962,12 @@ protocol VoiceInputEngine: AnyObject {
     /// False when macOS refused the chosen device and the system default is used instead.
     var usesChosenDevice: Bool { get }
     var microphoneName: String? { get }
-    func start(_ receive: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws
+    /// Each block comes with how long ago its end reached the microphone.
+    func start(_ receive: @escaping @Sendable (AVAudioPCMBuffer, Duration) -> Void) throws
     func stop()
 }
 
-private final class SystemVoiceInputEngine: VoiceInputEngine {
+final class SystemVoiceInputEngine: VoiceInputEngine {
     private let engine = AVAudioEngine()
     private let input: AVAudioInputNode
     private let onChange: @Sendable () -> Void
@@ -947,14 +984,38 @@ private final class SystemVoiceInputEngine: VoiceInputEngine {
 
     var microphoneName: String? { input.audioUnit.flatMap(VoiceInputDevices.name(of:)) }
 
-    func start(_ receive: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws {
+    func start(_ receive: @escaping @Sendable (AVAudioPCMBuffer, Duration) -> Void) throws {
         let onChange = self.onChange
         changes = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
         ) { _ in onChange() }
-        input.installTap(onBus: 0, bufferSize: 512, format: format) { block, _ in receive(block) }
+        let delay = DeviceDelay()
+        // macOS sends at least 100 ms at a time, whatever size is asked for.
+        input.installTap(onBus: 0, bufferSize: 512, format: format) { block, time in
+            receive(block, Self.age(of: block, at: time, deviceDelay: delay.seconds))
+        }
         engine.prepare()
         try engine.start()
+        delay.seconds = input.presentationLatency
+    }
+
+    /// The device's own delay, known only once it runs.
+    private final class DeviceDelay: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: TimeInterval = 0
+        var seconds: TimeInterval {
+            get { lock.withLock { value } }
+            set { lock.withLock { value = newValue } }
+        }
+    }
+
+    /// Zero when macOS gives no time for the block. A device that reports a delay no microphone has is
+    /// not believed beyond half a second.
+    static func age(of block: AVAudioPCMBuffer, at time: AVAudioTime, deviceDelay: TimeInterval) -> Duration {
+        guard time.isHostTimeValid else { return .zero }
+        let end = AVAudioTime.seconds(forHostTime: time.hostTime) + Double(block.frameLength) / block.format.sampleRate
+        let age = AVAudioTime.seconds(forHostTime: mach_absolute_time()) - end + min(max(0, deviceDelay), 0.5)
+        return age.isFinite ? .seconds(min(max(0, age), 2)) : .zero
     }
 
     func stop() {
@@ -1092,7 +1153,7 @@ actor VoiceMicrophone: VoiceRecordingDevice {
         self.engine = engine
         framesAtOpen = buffer.status().count
         do {
-            try engine.start { buffer.append($0, through: converter) }
+            try engine.start { buffer.append($0, age: $1, through: converter) }
             buffer.microphoneName = engine.microphoneName
             return true
         } catch {

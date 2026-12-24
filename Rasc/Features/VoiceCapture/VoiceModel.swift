@@ -827,6 +827,8 @@ actor VoiceModel {
 
     private func expire(_ id: UUID) {
         guard expiryID == id, prediction == nil, !isHeldByMeeting else { return }
+        // Still recording, through a long silence: Stop would have to load it again.
+        guard live == nil else { return renewLease() }
         release()
     }
 
@@ -1059,10 +1061,12 @@ enum VoiceRecordingTranscription {
         return windows
     }
 
-    /// Leave enough audio for the decoder's minimum window, including just
-    /// above the single-window threshold. Look for a pause near the limit.
+    /// A word alone in the last window is often misheard, so a cut leaves it this much company.
+    static let leastAfterCut = sampleRate * 3
+
+    /// Looks for a pause near the limit, also just above the single-window threshold.
     static func nextCut(in samples: [Float], from start: Int) -> Int {
-        let latest = min(start + maximum - frame, samples.count - sampleRate) / frame * frame
+        let latest = min(start + maximum - frame, samples.count - leastAfterCut) / frame * frame
         return quietCut(in: samples, from: latest - 50 * frame, through: latest)
     }
 
@@ -1219,8 +1223,8 @@ enum VoiceRecordingTranscription {
 /// batch text without re-decoding the whole recording on Stop.
 ///
 /// `VoiceRecordingTranscription.nextCut` picks a quiet frame inside
-/// `[latest - 50 frames, latest]`, where `latest = min(start + max - frame, count - 1 s)`.
-/// Once `count >= start + max - frame + 1 s`, that cut no longer depends on how much
+/// `[latest - 50 frames, latest]`, where `latest = min(start + max - frame, count - 3 s)`.
+/// Once `count >= start + max - frame + 3 s`, that cut no longer depends on how much
 /// more audio arrives, so the window and its gap-recovery retry are decoded and frozen
 /// while recording. On Stop only the rest is decoded, with the identical loop.
 /// Previews are display-only and never reach the committed text.
@@ -1237,7 +1241,7 @@ struct VoiceIncrementalTranscription {
     /// Appends 16 kHz audio and freezes every window whose cut can no longer move.
     mutating func append(_ chunk: [Float], decode: Decode) async throws {
         samples.append(contentsOf: chunk)
-        while samples.count >= start + Self.maximum - Self.frame + Self.sampleRate {
+        while samples.count >= start + Self.maximum - Self.frame + VoiceRecordingTranscription.leastAfterCut {
             let cut = VoiceRecordingTranscription.nextCut(in: samples, from: start)
             var text = try await VoiceRecordingTranscription.window(start..<cut, in: samples, decode: decode)
             try await VoiceRecordingTranscription.repairJoin(&frozen, &text, at: start, in: samples, decode: decode)
@@ -1248,10 +1252,16 @@ struct VoiceIncrementalTranscription {
 
     /// Frozen windows plus a plain decode of the current tail; no retries for previews.
     func preview(decode: Decode) async throws -> String {
-        let end = min(samples.count, start + Self.maximum)
         var parts = frozen.map(\.text)
-        if end - start >= Self.sampleRate {
-            parts.append(try await decode(Array(samples[start..<end])).text)
+        var start = self.start
+        // Past the limit but not yet frozen: cut where it stands now, so live words keep up.
+        if samples.count - start > Self.maximum {
+            let cut = VoiceRecordingTranscription.nextCut(in: samples, from: start)
+            parts.append(try await decode(Array(samples[start..<cut])).text)
+            start = cut
+        }
+        if samples.count - start >= Self.sampleRate {
+            parts.append(try await decode(Array(samples[start...])).text)
         }
         return parts.filter { !$0.isEmpty }.joined(separator: " ")
     }

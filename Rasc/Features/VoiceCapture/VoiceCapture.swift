@@ -164,6 +164,10 @@ final class VoiceCapture: ObservableObject {
         case switching
 
         static let deadAfterSeconds = 2.0
+        /// No sound at all for this long is said; the recording goes on until `givenUpAfter`. A headset
+        /// can fall silent for a moment, and macOS may take as long to say that it changed.
+        static let quietAfter: Duration = .seconds(1)
+        static let givenUpAfter: Duration = .seconds(4)
 
         var title: String {
             switch self {
@@ -321,6 +325,7 @@ final class VoiceCapture: ObservableObject {
     private let input: Input
     private let speech: Speech
     private let modelTimeout: Duration
+    private let stopTail: VoiceStopTail
     private let cancelConfirmationThreshold: Duration
     private let escapeConfirmGuard: Duration
     private let cancelConfirmationTimeout: Duration
@@ -426,7 +431,8 @@ final class VoiceCapture: ObservableObject {
         input: Input = .microphone(),
         presentWindows: Bool = true,
         speech: Speech = .local(),
-        modelTimeout: Duration = .seconds(35),
+        modelTimeout: Duration = .seconds(90),
+        stopTail: VoiceStopTail = VoiceStopTail(),
         cancelConfirmationThreshold: Duration = .seconds(30),
         escapeConfirmGuard: Duration = .milliseconds(400),
         cancelConfirmationTimeout: Duration = .seconds(6),
@@ -471,6 +477,7 @@ final class VoiceCapture: ObservableObject {
         self.presentWindows = presentWindows
         self.speech = speech
         self.modelTimeout = modelTimeout
+        self.stopTail = stopTail
         self.cancelConfirmationThreshold = cancelConfirmationThreshold
         self.escapeConfirmGuard = escapeConfirmGuard
         self.cancelConfirmationTimeout = cancelConfirmationTimeout
@@ -1694,7 +1701,8 @@ final class VoiceCapture: ObservableObject {
                     }
                     let notice: MicrophoneNotice? = if state.isSwitching {
                         .switching
-                    } else if state.deadSeconds >= MicrophoneNotice.deadAfterSeconds {
+                    } else if state.deadSeconds >= MicrophoneNotice.deadAfterSeconds
+                        || state.last.map({ $0.duration(to: .now) > MicrophoneNotice.quietAfter }) == true {
                         .noSound(microphone: audio.microphoneName)
                     } else {
                         nil
@@ -1707,9 +1715,8 @@ final class VoiceCapture: ObservableObject {
                         finish(interruption: .timeLimit)
                         return
                     }
-                    // A new microphone gets longer to open, a Bluetooth headset most of all.
-                    let patience: Duration = state.isSwitching ? .seconds(4) : .milliseconds(850)
-                    if let last = state.last, last.duration(to: .now) > patience {
+                    // Read again: the work above may have taken long on a busy Mac.
+                    if let last = audio.status().last, last.duration(to: .now) > MicrophoneNotice.givenUpAfter {
                         finish(interruption: state.isSwitching ? .hardwareInterrupted : .inputSilence)
                         return
                     }
@@ -1849,6 +1856,7 @@ final class VoiceCapture: ObservableObject {
 
     private func finish(interruption: VoiceCaptureInterruptionReason, quietIfSilent: Bool = false) {
         let interrupted = interruption != .none
+        let stoppedAt = ContinuousClock.now
         guard phase == .listening || (interrupted && phase == .finishing),
               let token = id, let buffer else { return }
         if !interrupted {
@@ -1874,8 +1882,10 @@ final class VoiceCapture: ObservableObject {
         // Decode what is recorded while the tail records; Stop keeps it only if the tail is silent.
         let tailDecode = plan == .decodeDuringTail ? Task { _ = await speech.decodeLive(token, buffer) } : nil
         operation = Task {
-            if !interrupted && plan != .skipTail {
-                do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+            while !interrupted, !stopTail.isOver(
+                buffer.status(), buffer.pauseState(), stoppedAt: stoppedAt, isRead: plan == .skipTail
+            ) {
+                do { try await Task.sleep(for: .milliseconds(8)) } catch { return }
             }
             await input.stop(token)
             guard owns(token) else { return }
@@ -1970,6 +1980,8 @@ final class VoiceCapture: ObservableObject {
                 }
                 await deliverTranscript(text, owner: token)
             } catch {
+                // A cancel before the reading took the live session over would keep the model loaded.
+                await speech.endLive(token)
                 guard owns(token), decodeID == attempt else { return }
                 clearCancelConfirmation()
                 let issue: Issue = switch error as? VoiceModel.PreparationError {
@@ -2006,7 +2018,8 @@ final class VoiceCapture: ObservableObject {
         canRetryAudio = retryAudio != nil
         transition(.issue(issue))
         audioExpiry = Task {
-            do { try await Task.sleep(for: .seconds(120)) } catch { return }
+            // A model that is slow to load, as after a macOS update, may need minutes before Retry works.
+            do { try await Task.sleep(for: issue == .modelTimeout ? .seconds(600) : .seconds(120)) } catch { return }
             if id == token { releaseAudio() }
         }
     }

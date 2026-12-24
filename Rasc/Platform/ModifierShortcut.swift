@@ -159,10 +159,10 @@ struct ModifierTapRecognizer: Equatable {
             }
             // A release before the hold began is a tap, even if a busy main
             // thread delayed the hold timer past the threshold.
-            let elapsed = started.duration(to: now)
+            // It may be dated before the press, if that one was handled late.
+            let elapsed = max(.zero, started.duration(to: now))
             let isCleanTap = !interfered
                 && !otherModifiersDown
-                && elapsed >= .zero
                 && elapsed <= maximumTapDuration
             clear()
             return isCleanTap ? .tap : .none
@@ -523,7 +523,11 @@ final class ModifierShortcutMonitor {
         for (key, recognizer) in recognizers where holdTimers[key] == nil {
             guard let deadline = recognizer.pendingHoldDeadline else { continue }
             holdTimers[key] = Task { [weak self] in
-                do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+                do {
+                    try await Task.sleep(until: deadline, clock: .continuous)
+                    // Woken late, the release may be waiting to be handled: a tap must not become a hold.
+                    if deadline.duration(to: .now) > .milliseconds(80) { try await Task.sleep(for: .milliseconds(40)) }
+                } catch { return }
                 self?.holdTimerFired(for: key)
             }
         }
@@ -628,7 +632,7 @@ final class ModifierShortcutMonitor {
                     if pressPointer?.isPressed == true { deliver(.otherInput) }
                 }
                 if released.contains(modifier.flag) {
-                    deliver(.modifierReleased(modifier, otherModifiersDown: !next.isEmpty))
+                    deliver(.modifierReleased(modifier, otherModifiersDown: !next.isEmpty), at: .now - Self.delay(of: event))
                 }
             }
         case .keyDown:
@@ -644,6 +648,12 @@ final class ModifierShortcutMonitor {
         }
         syncHoldTimers()
         syncScrollMonitors()
+    }
+
+    /// How late an event is handled. A busy main thread must not turn a tap into something longer.
+    static func delay(of event: NSEvent, now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Duration {
+        let delay = now - event.timestamp
+        return delay > 0 && delay < 10 ? .seconds(delay) : .zero
     }
 
     private func relevantFlags(_ event: NSEvent) -> NSEvent.ModifierFlags {

@@ -543,6 +543,36 @@ struct ModifierShortcutTests {
         return began.map { pressed.duration(to: $0) }
     }
 
+    /// The main thread was busy while the key was let go: the tap is as short as it really was.
+    @Test func aTapHandledLateIsStillATap() throws {
+        let monitor = ModifierShortcutMonitor(trustProvider: { false })
+        var taps = 0
+        monitor.start(bindings: [.option: { taps += 1 }])
+        defer { monitor.stop() }
+        func flags(_ flags: NSEvent.ModifierFlags, at timestamp: TimeInterval) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: timestamp,
+                windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
+                isARepeat: false, keyCode: 58
+            ))
+        }
+        let uptime = { ProcessInfo.processInfo.systemUptime }
+        let pressed = uptime()
+        monitor.benchmarkProcess(try flags(.option, at: pressed))
+        Thread.sleep(forTimeInterval: 0.6)
+        monitor.benchmarkProcess(try flags([], at: pressed + 0.1))
+        #expect(taps == 1)
+        // Both handled late, in order.
+        monitor.benchmarkProcess(try flags(.option, at: uptime() - 0.8))
+        monitor.benchmarkProcess(try flags([], at: uptime() - 0.7))
+        #expect(taps == 2)
+        // Really held that long: not a tap.
+        monitor.benchmarkProcess(try flags(.option, at: uptime()))
+        Thread.sleep(forTimeInterval: 0.6)
+        monitor.benchmarkProcess(try flags([], at: uptime()))
+        #expect(taps == 2)
+    }
+
     @Test func pointerMovementAndARunningRecordingKeepTheLongerThreshold() async throws {
         // Lower bounds only: a loaded machine can always be later.
         let quiet = try #require(await timeToHold())

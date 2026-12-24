@@ -243,7 +243,7 @@ private final class FakeEngine: VoiceInputEngine, @unchecked Sendable {
     private let fails: Bool
     private let changed: @Sendable () -> Void
     private let lock = NSLock()
-    private var receive: (@Sendable (AVAudioPCMBuffer) -> Void)?
+    private var receive: (@Sendable (AVAudioPCMBuffer, Duration) -> Void)?
     var isRunning: Bool { lock.withLock { receive != nil } }
 
     init(_ script: FakeEngines.Script, _ changed: @escaping @Sendable () -> Void) {
@@ -253,7 +253,7 @@ private final class FakeEngine: VoiceInputEngine, @unchecked Sendable {
         self.changed = changed
     }
 
-    func start(_ receive: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws {
+    func start(_ receive: @escaping @Sendable (AVAudioPCMBuffer, Duration) -> Void) throws {
         if fails { throw VoiceAudioIssue.noInput }
         lock.withLock { self.receive = receive }
     }
@@ -269,7 +269,7 @@ private final class FakeEngine: VoiceInputEngine, @unchecked Sendable {
             for frame in 0..<512 {
                 block.floatChannelData![0][frame] = amplitude * Float(sin(Double(start + frame) * 2 * .pi * 220 / format.sampleRate))
             }
-            lock.withLock { receive }?(block)
+            lock.withLock { receive }?(block, .zero)
         }
     }
 }

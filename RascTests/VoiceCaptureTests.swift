@@ -2363,6 +2363,22 @@ struct VoiceCaptureTests {
         #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
     }
 
+    /// A headset can fall silent for a moment before macOS says that it changed.
+    @Test func aMicrophoneThatPausesForAMomentDoesNotEndTheRecording() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let microphone = SpeakingMicrophone([(-20, 500), (-20, nil)], gapAfterFirst: .milliseconds(2_500), saysItChanged: false)
+        let capture = fixture.capture(presentWindows: false, input: microphone.input(named: "Headset"))
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { capture.microphoneNotice == .noSound(microphone: "Headset") }
+        try await wait { capture.microphoneNotice == nil }
+        #expect(capture.phase == .listening)
+        #expect(microphone.fedMilliseconds >= 500)
+        capture.cancel()
+        try await wait { capture.phase == .idle }
+    }
+
     @Test func aSlowTapThatBeganAsAHoldKeepsRecording() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -2631,6 +2647,35 @@ struct VoiceCaptureTests {
         try await wait { probe.ended.contains(third) }
     }
 
+    /// Cancelled while it waits its turn, a reading never takes the live session over: that session has to
+    /// end anyway, or it keeps the speech model loaded.
+    @Test func cancellingBeforeTheReadingStartsEndsTheLiveSession() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let probe = LivePreviewProbe()
+        let capture = fixture.capture(
+            presentWindows: false,
+            speech: .init(
+                assetsAvailable: { true }, prepare: {},
+                transcribe: { _, _ in
+                    try await Task.sleep(for: .seconds(60))
+                    return "Never."
+                },
+                release: {},
+                startLive: { probe.start($0) },
+                endLive: { probe.end($0) }
+            )
+        )
+        capture.activate()
+        try await wait { capture.phase == .listening && !probe.started.isEmpty }
+        let session = try #require(probe.started.last)
+        capture.finish()
+        try await wait { capture.phase == .waitingForModel }
+        #expect(!probe.ended.contains(session))
+        capture.cancel()
+        try await wait { probe.ended.contains(session) }
+    }
+
     @Test func stopCommitsThePauseDecodeWhenNothingWasSaidAfterIt() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -2658,6 +2703,47 @@ struct VoiceCaptureTests {
         let required = try #require(probe.commits.first)
         #expect(abs(required - (14_400 + 6_560)) <= 160)
         #expect(try #require(probe.decodes.first) >= required)
+    }
+
+    /// Sound reaches Rasc a block at a time and late, more so from a headset or on a busy Mac. Stop must
+    /// keep what was said before it, and let a word still being said finish.
+    @Test(arguments: [
+        // Stop right as the last word ends, and in the middle of it.
+        ([(-70, 300), (-20, 900), (-70, nil)], 1_200, 900),
+        ([(-70, 300), (-20, 900), (-70, nil)], 950, 900),
+        // A last word said after a long pause, not yet received at Stop: the pause decode lacks it.
+        ([(-70, 300), (-20, 600), (-70, 900), (-20, 300), (-70, nil)], 1_950, 900),
+    ] as [([(Double, Int?)], Int, Int)])
+    func stopKeepsTheLastWordOfAMicrophoneThatIsLate(script: [(Double, Int?)], stopAt: Int, speech: Int) async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let microphone = SpeakingMicrophone(script.map { (dB: $0.0, ms: $0.1) }, block: 100, late: .milliseconds(250))
+        let probe = PauseReuseProbe()
+        nonisolated(unsafe) var heard: VoiceAudio?
+        var model = probe.speech()
+        model.transcribe = { audio, ready in
+            await ready()
+            heard = audio
+            return "The batch text."
+        }
+        let capture = fixture.capture(
+            presentWindows: false, speech: model, input: microphone.input(),
+            stopTail: VoiceStopTail(limit: .seconds(30)), pasteboard: pasteboard
+        )
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        try await wait { microphone.spokenMilliseconds >= stopAt }
+        capture.finish()
+        try await wait { capture.phase == .copied }
+        let samples = try #require(heard).mono16k()
+        let loud = stride(from: 0, to: samples.count - 160, by: 160).count { start in
+            samples[start..<(start + 160)].contains { abs($0) > 0.05 }
+        }
+        #expect(loud * 10 >= speech - 20, "\(loud * 10) of \(speech) ms of speech")
     }
 
     @Test func speechAfterThePauseDecodeIsDecodedAsUsual() async throws {
@@ -3530,6 +3616,7 @@ struct VoiceCaptureTests {
             speech: VoiceCapture.Speech? = nil,
             input custom: VoiceCapture.Input? = nil,
             modelTimeout: Duration = .seconds(35),
+            stopTail: VoiceStopTail = VoiceStopTail(limit: .milliseconds(120)),
             cancelConfirmationThreshold: Duration = .seconds(30),
             escapeConfirmGuard: Duration = .milliseconds(400),
             cancelConfirmationTimeout: Duration = .seconds(6),
@@ -3566,6 +3653,7 @@ struct VoiceCaptureTests {
                     return VoiceReading(try await decode(audio))
                 }, release: {}),
                 modelTimeout: modelTimeout,
+                stopTail: stopTail,
                 cancelConfirmationThreshold: cancelConfirmationThreshold,
                 escapeConfirmGuard: escapeConfirmGuard,
                 cancelConfirmationTimeout: cancelConfirmationTimeout,
@@ -3757,7 +3845,8 @@ struct VoiceAudioPipelineTests {
         let windows = VoiceRecordingTranscription.windows(in: [Float](repeating: 0.04, count: frameCount))
         #expect(windows.first?.lowerBound == 0)
         #expect(windows.last?.upperBound == frameCount)
-        #expect(windows.allSatisfy { (16_000...240_000).contains($0.count) })
+        // A word alone in a short last window is misheard: it keeps 3 s of company.
+        #expect(windows.allSatisfy { (48_000...240_000).contains($0.count) })
         for (left, right) in zip(windows, windows.dropFirst()) {
             #expect(left.upperBound == right.lowerBound)
         }
@@ -4168,10 +4257,24 @@ private final class SpeakingMicrophone: @unchecked Sendable {
     var fedMilliseconds: Int { lock.withLock { fed / 16 } }
 
     /// With `gapAfterFirst` the microphone changes after the first part and needs that long to send the next.
-    init(_ script: [(dB: Double, ms: Int?)], gapAfterFirst: Duration? = nil) {
+    /// Sound is sent `block` at a time, `late` after it was heard, as a real microphone does.
+    init(
+        _ script: [(dB: Double, ms: Int?)], gapAfterFirst: Duration? = nil, saysItChanged: Bool = true,
+        block: Int = 20, late: Duration = .zero
+    ) {
         self.script = script
+        self.saysItChanged = saysItChanged
         gap = gapAfterFirst
+        blockFrames = block * 16
+        self.late = late
     }
+
+    private let blockFrames: Int
+    private let saysItChanged: Bool
+    private let late: Duration
+    private var begun: ContinuousClock.Instant?
+    /// How far into the script the speaker is; what has been sent is behind this.
+    var spokenMilliseconds: Int { lock.withLock { begun }.map { Int($0.duration(to: .now) / .milliseconds(1)) } ?? 0 }
 
     func interrupt() { lock.withLock { route }?() }
 
@@ -4194,10 +4297,12 @@ private final class SpeakingMicrophone: @unchecked Sendable {
         let script = self.script
         Task.detached { [self] in
             var start = ContinuousClock.now
+            lock.withLock { begun = start }
             var frame = 0
+            var pending: [Float] = []
             for (part, (dB, ms)) in script.enumerated() {
                 if part == 1, let gap {
-                    buffer.beginSwitch()
+                    if saysItChanged { buffer.beginSwitch() }
                     try? await Task.sleep(for: gap)
                     start = start.advanced(by: gap)
                 }
@@ -4205,11 +4310,17 @@ private final class SpeakingMicrophone: @unchecked Sendable {
                 let end = ms.map { frame + $0 * 16 } ?? .max
                 while frame < end {
                     guard lock.withLock({ running }) else { return }
-                    let block = (frame..<(frame + 320)).map { amplitude * Float(sin(Double($0) * 2 * .pi * 220 / 16_000)) }
-                    block.withUnsafeBufferPointer { buffer.append($0) }
+                    pending += (frame..<(frame + 320)).map { amplitude * Float(sin(Double($0) * 2 * .pi * 220 / 16_000)) }
                     frame += 320
-                    lock.withLock { fed = frame }
-                    try? await Task.sleep(until: start.advanced(by: .milliseconds(frame / 16)))
+                    let heard = start.advanced(by: .milliseconds(frame / 16))
+                    if late > .zero { try? await Task.sleep(until: heard.advanced(by: late)) }
+                    if pending.count >= blockFrames {
+                        guard lock.withLock({ running }) else { return }
+                        pending.withUnsafeBufferPointer { buffer.append($0, age: max(.zero, heard.duration(to: .now))) }
+                        pending = []
+                        lock.withLock { fed = frame }
+                    }
+                    try? await Task.sleep(until: heard)
                 }
             }
         }

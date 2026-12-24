@@ -606,7 +606,7 @@ final class VoiceCaptureWindows {
         case .insertedAndCopied:
             message = "Inserted at cursor and copied."
         case .copiedFallback:
-            if VoiceFallbackPresentation.showsAccessibilityAction(
+            if !capture.fallbackNeedsCopy, VoiceFallbackPresentation.showsAccessibilityAction(
                 reason: capture.lastFallbackReason,
                 hasAccessibilityAccess: capture.hasAccessibilityAccess
             ) {

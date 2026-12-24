@@ -94,8 +94,8 @@ can import that same directory through **Choose Model Folder…**.
   capture chunk is handed to the streaming resampler early; `AVAudioConverter` output is
   bit-identical for any block size, so the recording is unchanged) and feeds
   `VoiceIncrementalTranscription`. A window is frozen (decoded with its gap-recovery
-  retry) once its cut is final, `count ≥ start + 15 s − 1 frame + 1 s`; the preview is the
-  frozen windows plus a plain decode of the current tail. Ticks never overlap, so a slow
+  retry) once its cut is final, `count ≥ start + 15 s − 1 frame + 3 s`; the preview is the
+  frozen windows plus a plain decode of the current tail, cut provisionally once it passes 15 s. Ticks never overlap, so a slow
   decode coalesces into the next one. On Stop, `transcribe` checks that the audio seen
   live is a byte-exact prefix of the recording and decodes only the rest with the batch
   loop (with nothing frozen, it is the batch call itself, short-clip retry included);
@@ -128,7 +128,8 @@ can import that same directory through **Choose Model Folder…**.
   last window with its retries, short-clip retry) on a copy of the live engine, kept with
   the 16 kHz sample count it covers. The HUD shows that text, and previews rest until
   speech resumes. On Stop (`VoicePauseReuse.plan`): if that decode was made for the
-  current end of speech, the microphone stops without the 120 ms tail; if speech resumed
+  current end of speech, the microphone stops as soon as the sound from before Stop has
+  arrived (see *The end of the recording*); if speech resumed
   and paused 450 ms again before the next pause decode, the recording is decoded while
   the tail records; otherwise, and always after an interruption, the time limit or with
   an unreliable end, Stop is unchanged. The sealed recording's detector state then sets
@@ -146,6 +147,34 @@ can import that same directory through **Choose Model Folder…**.
   (pt-BR): 3 s with a 500 ms pause 192 → 25 ms, 800 ms 193 → 1 ms; 8 s 221 → 54 and
   201 → 1 ms; pauses under 450 ms are unchanged. Needs manual check: real microphone,
   macOS 15, energy.
+- **The end of the recording (`VoiceStopTail`).** macOS hands over sound at least 100 ms at a time
+  (the tap's documented range is 100 to 400 ms, whatever size is asked for), and later still from a
+  headset or on a busy Mac. A fixed wait after Stop could therefore close the microphone before the
+  last word had arrived. `MicBuffer.heardUntil` tracks when the newest sample reached the microphone
+  (the block's host time plus the device's `presentationLatency`), and Stop closes the microphone only
+  once sound up to 120 ms after Stop has arrived (up to Stop itself when the pause decode is reused)
+  and speech has been quiet for 200 ms, so a word still being said is finished. Speech that goes on is
+  cut 400 ms after Stop, and a microphone that sends nothing is given up after 1 s. An interruption
+  and the time limit do not wait. Simulated on 85 FLEURS sentence endings (EN/PT; clean, room noise,
+  faded) with the speech model, Stop from 150 ms before to 300 ms after the last word, 20 to 250 ms of
+  delay, idle and busy: last word lost or garbled **14.7% → 0.4%** (built-in microphone on an idle Mac
+  1.8% → 0.3%; 250 ms of delay on a busy Mac 47.8% → 0.4%). Pressing Stop 100 to 300 ms after the last
+  word on a built-in microphone waits about 230 ms instead of 120. Adding silence before decoding was
+  measured and rejected: no reliable gain, and it can invent words. Needs manual check: a real
+  Bluetooth headset, whose reported delay may be wrong.
+- **A word is never left alone after a cut.** A recording over 15 s is read in windows, and the last one
+  used to be as short as 1 s: a single word there was misheard or dropped ("tarde" became "Touch"). Every
+  cut now leaves at least 3 s. With 600 ms of pause before the last word, on 57 FLEURS clips it was kept in
+  44 → 54 at 15.3 s, 41 → 55 at 16 s, 53 → 54 at 16.6 s and 52 → 54 at 30.3 s; word errors overall did not rise.
+- **Slow or busy Macs (2026-12-24).** Speed changes when the text comes, not the text: in 94 real-time
+  recordings of 3 to 60 s under 10 setups (efficiency cores, competing load, CPU or GPU only, up to 2.5 s
+  added to every model call, main thread blocked again and again) the text at Stop was identical to an
+  unhurried decode, including where live reading had stopped. Stop→text was 0.2 to 0.4 s on an M3 Pro
+  and up to 1.4 s on busy efficiency cores. The rest is about the edges: a microphone that sends nothing
+  is said after 1 s and given up after 4 s (it was 850 ms, sooner than macOS may report a changed
+  headset); the model has 90 s to load, and a recording it could not read waits 10 minutes for Retry;
+  and a modifier tap is timed by when it happened, not by when Rasc got to it. Not
+  run on a real M1.
 - Audio capture allocates memory lazily in 5 s chunks up to the capture limit (`MicBuffer`), selects
   the active channel via `vDSP.maximumMagnitude` on multi-channel/USB interfaces, compacts
   short captures off the CoreAudio callback, resamples non-16 kHz streams through a reusable
@@ -219,9 +248,8 @@ can import that same directory through **Choose Model Folder…**.
   Settings to reclaim storage, or import a local folder with **Choose Model Folder…**.
 - Rasc does not load the speech model at launch. It warms the model in parallel
   when the microphone opens, so a recording shares the in-progress load. The
-  microphone opens only when recording starts. A 120 ms end buffer preserves
-  speech near Finish; it is skipped only when the decode made at a reliable pause already
-  holds every word (above). Silence never triggers Finish. The socket-free inference
+  microphone opens only when recording starts. After Finish it
+  stays open until everything said before has arrived (*The end of the recording*, above). Silence never triggers Finish. The socket-free inference
   path loads one cleanly versioned Core ML pack with CPU + Neural Engine.
   Rasc releases the pack after 60 seconds idle, on sleep, under memory pressure,
   when removed, or when the feature is disabled, and loads it again on the next
@@ -345,7 +373,7 @@ can import that same directory through **Choose Model Folder…**.
   apps export), or under a `wrong,right` header, is read as "sounds like" and word. When
   only some lines look like that, the likely misspelling is left out and Settings says so.
 
-A built-in developer vocabulary (`VoiceDeveloperVocabulary`, 115 programming terms,
+A built-in developer vocabulary (`VoiceDeveloperVocabulary`, 114 programming terms,
 no aliases) runs in that same pass for Voice to Scratchpad and Dictate, on by
 default. Ordinary English words were removed. Built-in terms are matched more
 strictly than Custom Words: letters must be close on their own (no sound-alike
