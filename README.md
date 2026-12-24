@@ -2,7 +2,7 @@
   <a href="https://rasc.app">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.gif">
-      <img src="docs/images/hero-light.gif" width="100%" alt="A voice runs in as a line of ink, turns once around the Rasc mark and is written out as a sentence. A place for unfinished thoughts.">
+      <img src="docs/images/hero-light.gif" width="100%" alt="A voice runs in as a line of ink, turns once around the Rasc mark and is written out as a sentence. Put it into words.">
     </picture>
   </a>
 
