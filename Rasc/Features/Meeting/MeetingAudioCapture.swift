@@ -32,7 +32,7 @@ struct MeetingAudioCaptureMetrics: Sendable, Equatable {
     let outputDeviceChanges: UInt64
     let aecActive: Bool
     /// False with headphones: what this Mac plays does not come back through the microphone.
-    var outputReachesTheRoom = true
+    var outputReachesTheRoom: Bool?
 }
 
 enum MeetingAudioCaptureEvent: Sendable, Equatable {
@@ -1237,7 +1237,8 @@ final class MeetingAudioCapture: @unchecked Sendable {
         let refs = state.withLock { s in
             (s.micSource, s.systemSource)
         }
-        let mic = refs.0?.metricsSnapshot() ?? (rms: 0, sampleRate: 0, overflows: 0, deviceChanges: 0, aecActive: false, outputReachesTheRoom: true)
+        let source = refs.0?.metricsSnapshot()
+        let mic = source ?? (rms: 0, sampleRate: 0, overflows: 0, deviceChanges: 0, aecActive: false, outputReachesTheRoom: true)
         let sys = refs.1?.metricsSnapshot() ?? (
             rms: 0,
             sampleRate: 0,
@@ -1256,7 +1257,7 @@ final class MeetingAudioCapture: @unchecked Sendable {
             micDeviceChanges: mic.deviceChanges,
             outputDeviceChanges: sys.outputDeviceChanges,
             aecActive: mic.aecActive,
-            outputReachesTheRoom: mic.outputReachesTheRoom
+            outputReachesTheRoom: source?.outputReachesTheRoom
         )
     }
 

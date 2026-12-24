@@ -172,11 +172,12 @@ final class MeetingCallWatcher {
     }
 
     private func offerIfCallStarted(at time: TimeInterval) {
+        // A discarded meeting goes back to idle, like one that has not begun yet, but its call was followed.
+        if call != nil || session.state != .idle { accepted = nil }
         call = nil
         keepsGoing = false
         microphoneReleasedAt = nil
         lineCount = 0
-        if session.state != .idle { accepted = nil }
         switch prompt {
         case .ended, .next: prompt = nil
         case .started, nil: break

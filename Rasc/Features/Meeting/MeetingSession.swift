@@ -49,8 +49,8 @@ struct SharedVoiceModelMeetingDecoder: MeetingTranscriptDecoding {
 struct MeetingTrackClock {
     private var expected: [MeetingAudioTrack: Double] = [:]
     private var origin: Double?
-    /// Below this it is jitter; above the other limit the clock itself cannot be right.
-    private static let smallestGap = 0.05, largestGap = 600.0
+    /// Below this it is jitter; above the other limit, longer than any meeting, the clock itself cannot be right.
+    private static let smallestGap = 0.05, largestGap = Double(MeetingUIConstants.maxDurationSeconds)
     private static let smallestLead = 0.08
     private static let pauseRMS: Float = 0.003
 
@@ -376,9 +376,10 @@ final class MeetingSession: MeetingSessionControlling {
     }
 
     /// Notes typed for a meeting that never got as far as a note become a thought when Rasc quits.
+    /// `cannotWait`: the Mac is shutting down, so also while the speech model is still loading.
     /// False when they could not be saved.
-    func keepNotesWithoutAMeeting() async -> Bool {
-        guard activeNoteID == nil, !state.isActive,
+    func keepNotesWithoutAMeeting(cannotWait: Bool = false) async -> Bool {
+        guard activeNoteID == nil, cannotWait || !state.isActive,
               !ownNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return true }
         guard (try? await repository.createScratch(content: ownNotes)) != nil else { return false }
         ownNotes = ""
@@ -1244,8 +1245,8 @@ final class MeetingSession: MeetingSessionControlling {
         let mutesYou = voiceRecording || wasVoiceRecording
         wasVoiceRecording = voiceRecording
         checkMicrophone(chunks, systemRMS: metrics.systemRMS)
-        if metrics.outputReachesTheRoom != outputReachesTheRoom {
-            outputReachesTheRoom = metrics.outputReachesTheRoom
+        if let reachesTheRoom = metrics.outputReachesTheRoom, reachesTheRoom != outputReachesTheRoom {
+            outputReachesTheRoom = reachesTheRoom
             await transcriber.outputChanged(reachesTheRoom: outputReachesTheRoom)
         }
         trackClock.start(with: chunks)

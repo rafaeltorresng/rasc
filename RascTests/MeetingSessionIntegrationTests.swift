@@ -556,7 +556,9 @@ struct MeetingSessionIntegrationTests {
         // A headset was connected: the microphone was away from 1 s to 2.5 s.
         #expect(abs(clock.correction(for: chunk(.you, at: 2.5)) - 24_000) <= 1)
         #expect(clock.correction(for: chunk(.you, at: 3.5)) == 0)
-        #expect(clock.correction(for: chunk(.you, at: 9_000)) == 0)
+        // Away for eleven minutes, a headset left in its case: what follows keeps its real time.
+        #expect(abs(clock.correction(for: chunk(.you, at: 664.5)) - 660 * 16_000) <= 1)
+        #expect(clock.correction(for: chunk(.you, at: 90_000)) == 0)
     }
 
     @Test
@@ -842,7 +844,8 @@ struct MeetingSessionIntegrationTests {
         clock: TickBox = TickBox(),
         date: ClockBox = ClockBox(Date(timeIntervalSince1970: 1_750_000_000)),
         sleep: NotificationCenter = NotificationCenter(),
-        maxDurationSeconds: Int = MeetingUIConstants.maxDurationSeconds
+        maxDurationSeconds: Int = MeetingUIConstants.maxDurationSeconds,
+        youDeferralMs: Int = 0
     ) -> MeetingSession {
         MeetingSession(
             repository: repository,
@@ -850,7 +853,7 @@ struct MeetingSessionIntegrationTests {
             decoder: decoder,
             defaults: defaults,
             microphonePermissionProvider: { .authorized },
-            transcriberConfig: MeetingTranscriber.Config(youDeferralMs: 0),
+            transcriberConfig: MeetingTranscriber.Config(youDeferralMs: youDeferralMs),
             dictionaryLookupProvider: { _ in { _ in false } },
             drainInterval: .milliseconds(20),
             tickInterval: .milliseconds(20),
@@ -1547,6 +1550,60 @@ struct MeetingSessionIntegrationTests {
             let kept = try await repository.fetchAllNonDeleted()
             #expect(kept.map(\.content) == ["ask about January"])
         }
+    }
+
+    /// Shutting down gives Rasc seconds, and the speech model may need more.
+    @Test
+    @MainActor
+    func shuttingDownWhileTheModelLoadsKeepsTheNotes() async throws {
+        try await whileLoading(saying: false) { session, _, decoder, repository in
+            session.setOwnNotes("Budget approved: 40k")
+            let stopping = Task { await session.stopAndWait() }
+            #expect(await waitUntil { session.state == .finishing })
+            #expect(await session.keepNotesWithoutAMeeting(cannotWait: true))
+            let kept = try await repository.fetchAllNonDeleted()
+            #expect(kept.map(\.content) == ["Budget approved: 40k"])
+            await decoder.open()
+            _ = await stopping.value
+        }
+    }
+
+    /// The last lines are judged after the microphone has closed, when it can no longer tell.
+    @Test
+    @MainActor
+    func headphonesStillCountForTheLastWordsBeforeStop() async throws {
+        #expect(MeetingAudioCapture().metricsSnapshot().outputReachesTheRoom == nil)
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        var metrics = capture.metricsSnapshot()
+        metrics.outputReachesTheRoom = false
+        capture.setMetrics(metrics)
+        let session = makeControlled(
+            repository, defaults, capture: capture,
+            decoder: FakeMeetingDecoder(others: ["They said this."], you: ["First thing.", "Soft reply."]), youDeferralMs: 2_000
+        )
+        #expect(await session.startAndWait())
+        // The others talk for three seconds, with a quiet reply over them.
+        capture.enqueue(MeetingAudioChunk(
+            track: .you,
+            samples: silenceSamples(durationMs: 1_024) + toneSamples(durationMs: 2_000) + silenceSamples(durationMs: 3_000)
+                + toneSamples(durationMs: 1_500, amplitude: 0.05, freqHz: 517) + silenceSamples(durationMs: 1_500),
+            startHostTimeNs: 1_000_000_000, sampleRate: 16_000
+        ))
+        capture.enqueue(MeetingAudioChunk(
+            track: .others,
+            samples: silenceSamples(durationMs: 5_000) + toneSamples(durationMs: 3_000, amplitude: 0.3, freqHz: 260) + silenceSamples(durationMs: 1_024),
+            startHostTimeNs: 1_000_000_000, sampleRate: 16_000
+        ))
+        let drains = capture.drainsSinceStart
+        #expect(await waitUntil { capture.pendingChunkCount == 0 && capture.drainsSinceStart > drains + 2 })
+        metrics.outputReachesTheRoom = nil
+        capture.setMetrics(metrics)
+        _ = await session.stopAndWait()
+        #expect(session.transcriptLines.filter { $0.speaker == .you }.map(\.text) == ["First thing.", "Soft reply."])
     }
 
     @Test

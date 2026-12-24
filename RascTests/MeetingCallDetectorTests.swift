@@ -200,6 +200,30 @@ struct MeetingCallDetectorTests {
         #expect(scene.watcher.prompt == nil)
     }
 
+    /// People around a table, an hour after a call was discarded: silence must not end their meeting.
+    @Test
+    @MainActor
+    func aDiscardedCallIsForgottenByTheNextMeeting() async {
+        let suite = "RascTests.MeetingWatcher.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        MeetingConsentStore.markAccepted(in: defaults)
+        let session = StubMeetingSessionController(defaults: defaults)
+        let scene = Scene(session)
+        await scene.pass(6, [Self.process(Self.zoom)])
+        scene.watcher.accept()
+        session.requestStart()
+        await scene.pass(20, [Self.process(Self.zoom)])
+        session.discard()
+        await scene.pass(60, [])
+        #expect(scene.watcher.acceptedAppName == nil)
+
+        session.requestStart()
+        await scene.pass(800, [])
+        #expect(scene.watcher.prompt == nil)
+        #expect(session.state == .recording)
+    }
+
     @Test
     @MainActor
     func aPausedOrKeptGoingOrHandStartedMeetingIsNeverStoppedByItself() async {
