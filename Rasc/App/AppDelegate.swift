@@ -243,19 +243,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             #endif
         }
 
-        KeyboardShortcuts.onKeyDown(for: .toggleScratchpad) {
-            VoiceCapture.shared.noteExternalChordInput()
-        }
-        KeyboardShortcuts.onKeyUp(for: .toggleScratchpad) { [weak self] in
-            self?.triggerScratchpadShortcut()
-        }
-
-        KeyboardShortcuts.onKeyDown(for: .toggleHome) {
-            VoiceCapture.shared.noteExternalChordInput()
-        }
-        KeyboardShortcuts.onKeyUp(for: .toggleHome) { [weak self] in
-            self?.triggerHomeShortcut()
-        }
+        ChordPress.register(.toggleScratchpad) { [weak self] in self?.triggerScratchpadShortcut() }
+        ChordPress.register(.toggleHome) { [weak self] in self?.triggerHomeShortcut() }
 
         globalShortcutObserver = NotificationCenter.default.addObserver(
             forName: GlobalShortcutStore.didChange,
