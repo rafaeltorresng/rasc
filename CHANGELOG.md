@@ -4,6 +4,20 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## [Unreleased]
 
+- **Moments: your notes, with what was being said.** Each note you write during a call remembers when you wrote it. Afterwards, Moments shows your notes with the exact words said around each one, who said them and when. It is made only of your notes and the transcript: no summary, nothing nobody said. The full transcript is one click away, and Copy and Export include it. Meetings from earlier versions open as before.
+- **Find your way in a transcript, and fix it.** Click the time beside a note or a match in Find to see it in the transcript. Select a word in a saved meeting to spell it right everywhere in it, or remove a line. Both can be undone.
+- **Meetings notice more calls.** Current versions of Zoom, Phone, Telegram, Signal, Discord PTB and Canary, Chromium, Atlas and Orion. When a call starts right after another, Rasc asks whether to start a new transcript.
+- **Your side of a meeting is heard better.** It listens from the moment you start, also while the speech model is loading. With headphones, a quiet voice is written down. On speakers, a short interruption is kept far more often.
+- **Dictate loses fewer words.** Quiet speech is transcribed instead of being turned away as silence. If the microphone changes while you speak, the recording goes on with the new one, and Rasc says so. A microphone that sends no sound is named after two seconds, and one that stops responding no longer blocks Rasc.
+- **"Inserted" means the app took the text.** Your previous clipboard comes back only after the app has read the dictation, so a slow app no longer pastes the old contents. If nothing reads it, the text stays on the clipboard, or waits behind Copy.
+- **Password prompts and locked screens.** A dictation that ends there waits as "Text ready", unsaved and with its words hidden, until you copy or dismiss it. Quit asks before dropping it.
+- **Dictation drops a false start.** "Did you did you feed the dog" keeps one "did you", in English, Portuguese and Spanish. Repeats you mean, and numbers, stay.
+- **Dictated emails and web addresses are written as addresses.** "ana ponto silva arroba empresa ponto com" becomes ana.silva@empresa.com, and "fieldbook.app slash new" becomes fieldbook.app/new. "Look at github.com" stays a sentence.
+- **Custom Words leave real names alone.** Tailândia no longer becomes Tailwind, nor Justin Austin. Where Rasc was unsure of a word, your list now helps more. Paste a list from another app, with a misspelling and its correction on each line, and it is understood.
+- **Voice starts at the first yes.** Welcome asks whether to start with Voice (one 652 MB download) or just notes. The download shows the time left, continues by itself after a dropped connection, needs about 0.9 GB free instead of 1.5 GB on most Macs, and one capsule tells you when Dictate is ready. When something goes wrong, Rasc says what, with Retry.
+- **The Command Palette understands everyday words**, in English and Portuguese: "delete", "backup", "dark mode", "excluir". When nothing matches, it offers to search or to start a scratch with what you typed.
+- **Home from the keyboard.** ⌘C copies the selected thought, ⌘⌫ discards it with Undo, and Keep works there too.
+- **Smaller fixes.** Pasting works on Dvorak and other keyboard layouts, Esc goes back to your app as soon as the text is in, short entries in one-line fields have no closing period, and live words use less energy when they are hidden, in Low Power Mode, or while you are not speaking. The app itself is about 4.5 MB smaller.
 - **Home no longer quits when you switch tabs.** Moving between Thoughts, Dictation History and Meetings could close Rasc if one list had fewer sections than the other. No notes were affected.
 
 ## [0.3.2] (build 45) — 2026-12-23
