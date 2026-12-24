@@ -83,6 +83,20 @@ final class OnboardingCoordinator {
         shortcutStore
     }
 
+    /// The Voice steps already say when the model is ready.
+    var showsVoiceModel: Bool {
+        isActive && [.voiceSetup, .dictatePractice, .completion].contains(presentedStep)
+    }
+
+    var voiceIsPending: Bool {
+        voiceCapture.enabled && voiceCapture.setup != .installed && voiceCapture.setup != .unchecked
+    }
+
+    /// Never claims more than is true: notes work from the first second, Voice needs its model.
+    var completionTitle: String {
+        voiceIsPending ? "Your notes are ready." : "You’re ready."
+    }
+
     var voiceSetupState: VoiceCapture.Setup {
         voiceCapture.setup
     }
@@ -304,6 +318,18 @@ final class OnboardingCoordinator {
         if !isReplaying {
             store.focus = resolved
         }
+    }
+
+    /// The explicit yes to the speech model: the download starts here and goes on behind the practice.
+    func startWithVoice() {
+        selectFocus(.scratchpadAndVoice)
+        enableVoiceSetup()
+        continueFromWelcome()
+    }
+
+    func startWithNotes() {
+        selectFocus(.scratchpadOnly)
+        continueFromWelcome()
     }
 
     func continueFromWelcome() {

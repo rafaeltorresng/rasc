@@ -267,9 +267,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         presentPanel()
     }
 
-    func startNewScratch() async {
+    func startNewScratch(with text: String = "") async {
         do {
-            try await session.startNewScratch()
+            try await session.startNewScratch(with: text)
         } catch {
             if session.saveErrorMessage == nil {
                 session.markLoadFailed()
@@ -1091,6 +1091,26 @@ final class PanelController: NSObject, NSWindowDelegate {
         case .settings:
             session.closeCommandPalette()
             onOpenSettings?()
+        case .appearance:
+            SettingsNavigation.revealGeneral(SettingsNavigation.appearanceID)
+        case .launchAtLogin:
+            SettingsNavigation.revealGeneral(SettingsNavigation.startupID)
+        case .databaseBackup:
+            SettingsNavigation.revealGeneral(SettingsNavigation.storageID)
+        case .voiceSettings:
+            SettingsNavigation.revealVoiceCapture()
+        case .checkForUpdates:
+            AppUpdaterState.shared.checkForUpdates()
+        case .welcomeGuide:
+            NotificationCenter.default.post(name: OnboardingCoordinator.replayNotification, object: nil)
+        case .sendFeedback:
+            BetaFeedback.open()
+        case .searchTypedText:
+            let typed = session.commandPaletteQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            Task { await openSearch(query: typed) }
+        case .newScratchWithTypedText:
+            let typed = session.commandPaletteQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            Task { await startNewScratch(with: typed) }
         }
     }
 }

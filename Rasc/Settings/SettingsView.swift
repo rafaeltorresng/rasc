@@ -229,13 +229,24 @@ struct SettingsView: View {
     }
 
     private func settingsPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                content()
+        let page = content()
+        return ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    page
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 15)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 15)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // Sections load with the tab, so one exists a turn after the reveal.
+            .task(id: scrollTarget) {
+                guard let target = scrollTarget else { return }
+                try? await Task.sleep(for: .milliseconds(80))
+                guard !Task.isCancelled else { return }
+                proxy.scrollTo(target, anchor: .top)
+                scrollTarget = nil
+            }
         }
     }
 
@@ -337,6 +348,7 @@ struct SettingsView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
             }
+            .id(SettingsNavigation.appearanceID)
 
             SettingsSectionCard(title: "Startup") {
                 SettingsRow(
@@ -376,6 +388,7 @@ struct SettingsView: View {
                         .padding(.vertical, 10)
                 }
             }
+            .id(SettingsNavigation.startupID)
             .onChange(of: launchAtLoginError) { _, message in
                 if let message { RascAccessibility.announce(message) }
             }
@@ -383,7 +396,7 @@ struct SettingsView: View {
             SettingsSectionCard(title: "Local Storage") {
                 SettingsRow(
                     title: "Database Backup",
-                    subtitle: "Export a portable copy of your local SQLite thoughts."
+                    subtitle: "Save a copy of all your thoughts wherever you choose."
                 ) {
                     Button("Back Up Database…") {
                         backUpDatabase()
@@ -413,6 +426,7 @@ struct SettingsView: View {
                     .padding(.vertical, 9)
                 }
             }
+            .id(SettingsNavigation.storageID)
             .onChange(of: databaseBackupFeedback) { _, message in
                 if let message { RascAccessibility.announce(message) }
             }
@@ -424,7 +438,7 @@ struct SettingsView: View {
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
                         .frame(width: 22)
 
-                    Text("Your thoughts live locally in SQLite on this Mac. Capture works instantly, with or without Refine.")
+                    Text("Your thoughts live on this Mac. Capture works instantly, with or without Refine.")
                         .font(.system(size: 12))
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
                         .fixedSize(horizontal: false, vertical: true)
@@ -485,18 +499,6 @@ struct SettingsView: View {
                 ) {
                     Button("Welcome Guide…") {
                         NotificationCenter.default.post(name: OnboardingCoordinator.replayNotification, object: nil)
-                    }
-                    .buttonStyle(SettingsPillButtonStyle())
-                }
-
-                SettingsRowDivider()
-
-                SettingsRow(
-                    title: "Feedback",
-                    subtitle: "Share bugs, friction, or UI suggestions."
-                ) {
-                    Button("Send Feedback…") {
-                        BetaFeedback.open()
                     }
                     .buttonStyle(SettingsPillButtonStyle())
                 }
@@ -711,18 +713,8 @@ struct SettingsView: View {
     // MARK: - Voice
 
     private var voiceTab: some View {
-        ScrollViewReader { proxy in
-            settingsPage {
-                VoiceCaptureSettings(capture: voiceCapture)
-            }
-            // The list loads with the tab, so the section exists a turn after the reveal.
-            .task(id: scrollTarget) {
-                guard let target = scrollTarget else { return }
-                try? await Task.sleep(for: .milliseconds(80))
-                guard !Task.isCancelled else { return }
-                proxy.scrollTo(target, anchor: .top)
-                scrollTarget = nil
-            }
+        settingsPage {
+            VoiceCaptureSettings(capture: voiceCapture)
         }
         .id(SettingsNavigation.voiceCaptureID)
     }
@@ -823,6 +815,9 @@ struct SettingsView: View {
             selectedTab = .voice
         case SettingsNavigation.customWordsID:
             selectedTab = .voice
+            scrollTarget = target
+        case SettingsNavigation.appearanceID, SettingsNavigation.startupID, SettingsNavigation.storageID:
+            selectedTab = .general
             scrollTarget = target
         default:
             break

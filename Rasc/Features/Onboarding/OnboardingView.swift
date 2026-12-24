@@ -21,6 +21,8 @@ struct OnboardingView: View {
     @Environment(\.colorScheme) private var colorScheme
     private enum FocusTarget: Hashable {
         case welcomePrimary
+        case welcomeVoice
+        case welcomeNotes
         case shortcutContinue
         case resumeOpen
         case voiceContinue
@@ -32,6 +34,7 @@ struct OnboardingView: View {
     @State private var dictationPracticeDraft = ""
     @State private var dictationDelivered = false
     @State private var shortcutRevision = 0
+    @State private var speechModelIsHere = false
 
     init(coordinator: OnboardingCoordinator) {
         self.coordinator = coordinator
@@ -239,14 +242,18 @@ struct OnboardingView: View {
             }
 
             VStack(spacing: 12) {
-                Button("Get started") {
-                    coordinator.continueFromWelcome()
+                if coordinator.environment.isVoiceSupported {
+                    welcomeChoices
+                } else {
+                    Button("Get started") {
+                        coordinator.continueFromWelcome()
+                    }
+                    .buttonStyle(OnboardingProminentButtonStyle(fullWidth: false))
+                    .frame(minWidth: OnboardingLayout.ctaMinWidth)
+                    .keyboardShortcut(.defaultAction)
+                    .focused($focusedTarget, equals: .welcomePrimary)
+                    .accessibilityLabel("Get started")
                 }
-                .buttonStyle(OnboardingProminentButtonStyle(fullWidth: false))
-                .frame(minWidth: OnboardingLayout.ctaMinWidth)
-                .keyboardShortcut(.defaultAction)
-                .focused($focusedTarget, equals: .welcomePrimary)
-                .accessibilityLabel("Get started")
 
                 HStack(spacing: 8) {
                     Text("Free")
@@ -263,6 +270,72 @@ struct OnboardingView: View {
         }
         .frame(maxWidth: OnboardingLayout.welcomeMaxWidth)
         .accessibilityElement(children: .contain)
+    }
+
+    /// Neither choice is the default: starting with Voice downloads the speech model, so it takes a
+    /// deliberate press. Return first shows where it will land, then chooses.
+    private var welcomeChoices: some View {
+        HStack(alignment: .top, spacing: 12) {
+            welcomeChoice(
+                title: "Start with Voice",
+                detail: speechModelIsHere
+                    ? "The speech model is here.\nSpeech stays on this Mac."
+                    : "One download of \(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)).\nSpeech stays on this Mac.",
+                target: .welcomeVoice
+            ) { coordinator.startWithVoice() }
+
+            welcomeChoice(
+                title: "Just notes",
+                detail: "Nothing to download.\nAdd Voice later in Settings.",
+                target: .welcomeNotes
+            ) { coordinator.startWithNotes() }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.bottom, 8)
+        .onMoveCommand { direction in
+            if direction == .left { focusedTarget = .welcomeVoice }
+            if direction == .right { focusedTarget = .welcomeNotes }
+        }
+        .background {
+            Button("") {
+                switch focusedTarget {
+                case .welcomeVoice: coordinator.startWithVoice()
+                case .welcomeNotes: coordinator.startWithNotes()
+                default: focusedTarget = .welcomeVoice
+                }
+            }
+            .keyboardShortcut(.defaultAction)
+            .opacity(0)
+            .accessibilityHidden(true)
+        }
+        .onAppear { speechModelIsHere = voiceCapture.hasSpeechModel }
+    }
+
+    private func welcomeChoice(
+        title: String,
+        detail: String,
+        target: FocusTarget,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(palette.noteText(for: colorScheme))
+                Text(detail)
+                    .font(.system(size: 12))
+                    .lineSpacing(1.5)
+                    .foregroundStyle(secondaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .buttonStyle(OnboardingChoiceButtonStyle(isFocused: focusedTarget == target))
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focusedTarget, equals: target)
+        .accessibilityLabel(title)
+        .accessibilityHint(detail)
     }
 
     private var welcomeSubtitle: String {
@@ -590,7 +663,7 @@ struct OnboardingView: View {
 
         return VStack(spacing: 16) {
             VStack(spacing: 6) {
-                Text("Speak naturally. In any language.")
+                Text("Speak naturally, in 25 languages.")
                     .font(.system(size: 24, weight: .medium))
                     .tracking(-0.4)
                     .foregroundStyle(palette.noteText(for: colorScheme))
@@ -598,8 +671,8 @@ struct OnboardingView: View {
 
                 Text(
                     globalShortcuts.trigger(for: .voiceDictate) != nil
-                        ? "Auto-detects 25 languages on your Mac. Tap \(dictateShortcut) to start and stop, or hold it while you talk."
-                        : "Auto-detects 25 languages on your Mac. Set a Dictate shortcut below to try it."
+                        ? "Rasc detects the language. Tap \(dictateShortcut) to start and stop, or hold it."
+                        : "Rasc detects the language. Set a Dictate shortcut below to try it."
                 )
                     .font(.system(size: 13.5))
                     .foregroundStyle(secondaryText)
@@ -684,50 +757,7 @@ struct OnboardingView: View {
                     )
                 }
 
-                switch voiceCapture.setup {
-                case .downloading(let downloaded, let total):
-                    HStack(spacing: 8) {
-                        ProgressView()
-                            .controlSize(.small)
-                        Text(total > 0
-                             ? "Downloading speech model (\(formattedSize(downloaded)) / \(formattedSize(total)))…"
-                             : "Downloading speech model…")
-                            .font(.caption)
-                            .foregroundStyle(secondaryText)
-                    }
-                case .importing:
-                    HStack(spacing: 8) {
-                        ProgressView()
-                            .controlSize(.small)
-                        Text("Installing speech model…")
-                            .font(.caption)
-                            .foregroundStyle(secondaryText)
-                    }
-                case .preparing:
-                    HStack(spacing: 8) {
-                        ProgressView()
-                            .controlSize(.small)
-                        Text("Preparing the speech model…")
-                            .font(.caption)
-                            .foregroundStyle(secondaryText)
-                    }
-                case .failed, .downloadFailed, .lowDiskSpace:
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("The speech model couldn’t be prepared.")
-                            .font(.caption)
-                            .foregroundStyle(palette.destructiveText(for: colorScheme))
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 8)
-                        Button("Retry") { voiceCapture.enableAndDownloadIfMissing() }
-                            .buttonStyle(.borderless)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(palette.noteText(for: colorScheme))
-                    }
-                case .unchecked, .missing, .installed:
-                    EmptyView()
-                @unknown default:
-                    EmptyView()
-                }
+                VoiceModelStatusView(capture: voiceCapture)
 
                 if voiceCapture.dictationDelivery == .clipboard {
                     Text("Delivery is set to Clipboard — press \(dictateShortcut), then paste here with ⌘V.")
@@ -791,7 +821,7 @@ struct OnboardingView: View {
                         )
                 }
 
-                Text("25 languages detected automatically · 100% on-device · Audio never leaves your Mac")
+                Text("Audio never leaves your Mac.")
                     .font(.caption)
                     .foregroundStyle(secondaryText)
             }
@@ -822,15 +852,19 @@ struct OnboardingView: View {
 
     private var dictatePlaygroundPlaceholder: String {
         if globalShortcuts.trigger(for: .voiceDictate) == nil {
-            return "Set a Dictate shortcut above, then click here and speak in any language."
+            return "Set a Dictate shortcut above, then click here and speak."
         }
-        return "Try English, Português, Español, Français, 日本語…\nYour words appear right here, processed locally on your Mac."
+        if voiceCapture.setup != .installed {
+            return "Your words appear here once the speech model is ready."
+        }
+        return "Try English, Português, Español, Français, Deutsch…\nYour words appear right here."
     }
 
     private var isDictatePlaygroundReadyForFocus: Bool {
         coordinator.environment.isMicrophoneAuthorized
             && !coordinator.needsAccessibilityForVoiceSetup
             && globalShortcuts.trigger(for: .voiceDictate) != nil
+            && voiceCapture.setup == .installed
     }
 
     private func voiceModeRow(
@@ -865,79 +899,62 @@ struct OnboardingView: View {
         }
     }
 
-    @ViewBuilder
     private var voiceActivationHeader: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("On-device Voice")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(palette.noteText(for: colorScheme))
-                Text(voiceModelStatusSubtitle)
-                    .font(.caption)
-                    .foregroundStyle(secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer(minLength: 8)
-
-            switch voiceCapture.setup {
-            case .downloading(let downloaded, let total):
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text("\(formattedSize(downloaded)) / \(formattedSize(total))")
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(secondaryText)
-                    ProgressView(value: Double(min(downloaded, max(total, 1))), total: Double(max(total, 1)))
-                        .frame(width: 96)
-                        .accessibilityLabel("Downloading speech model")
-                        .accessibilityValue("\(formattedSize(downloaded)) of \(formattedSize(total))")
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("On-device Voice")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(palette.noteText(for: colorScheme))
+                    if let voiceModelStatusSubtitle {
+                        Text(voiceModelStatusSubtitle)
+                            .font(.caption)
+                            .foregroundStyle(secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-            case .preparing, .importing:
-                HStack(spacing: 6) {
-                    ProgressView().controlSize(.small).accessibilityHidden(true)
-                    Text("Preparing…")
-                        .font(.caption)
-                        .foregroundStyle(secondaryText)
-                }
-                .accessibilityElement(children: .combine)
-            case .installed:
-                Text(voiceCapture.enabled ? "Ready" : "Installed")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(secondaryText)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(palette.subtleFill(for: colorScheme), in: Capsule())
-            case .missing, .downloadFailed, .unchecked, .failed, .lowDiskSpace:
-                if !voiceCapture.enabled {
-                    Text(formattedSize(coordinator.voiceDownloadSizeBytes))
-                        .font(.caption.monospacedDigit().weight(.medium))
-                        .foregroundStyle(secondaryText)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(palette.subtleFill(for: colorScheme), in: Capsule())
-                } else {
-                    Button("Download (\(formattedSize(coordinator.voiceDownloadSizeBytes)))") {
+
+                Spacer(minLength: 8)
+
+                switch voiceCapture.setup {
+                case .installed:
+                    statusCapsule(voiceCapture.enabled ? "Ready" : "Installed")
+                case .missing where voiceCapture.enabled:
+                    Button("Download (\(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)))") {
                         coordinator.downloadVoiceModel()
                     }
                     .buttonStyle(.bordered)
+                case .missing, .unchecked:
+                    if !voiceCapture.enabled {
+                        statusCapsule(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes))
+                    }
+                default:
+                    EmptyView()
                 }
             }
+
+            VoiceModelStatusView(capture: voiceCapture)
         }
     }
 
-    private var voiceModelStatusSubtitle: String {
+    private func statusCapsule(_ text: String) -> some View {
+        Text(text)
+            .font(.caption.weight(.medium).monospacedDigit())
+            .foregroundStyle(secondaryText)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(palette.subtleFill(for: colorScheme), in: Capsule())
+    }
+
+    private var voiceModelStatusSubtitle: String? {
         switch voiceCapture.setup {
-        case .installed:
-            return voiceCapture.enabled
-                ? "Speech model ready on this Mac."
-                : "Speech model installed."
-        case .downloading:
-            return "Downloading in the background — you can continue setup right now."
-        case .preparing, .importing:
-            return "Preparing the on-device speech model — you don’t have to wait here."
+        case .installed: "The speech model is on this Mac."
+        case .downloading: "Downloading the speech model. You can keep going."
         case .missing, .unchecked:
-            return "One-time \(formattedSize(coordinator.voiceDownloadSizeBytes)) download. Never blocks typing capture."
-        case .downloadFailed, .failed, .lowDiskSpace:
-            return "You can finish onboarding now and set up the model in Settings → Voice."
+            voiceCapture.enabled && voiceCapture.setup == .unchecked
+                ? "Checking for the speech model…"
+                : "Needs the speech model, a one-time \(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)) download."
+        case .importing, .preparing, .downloadFailed, .failed, .lowDiskSpace: nil
         }
     }
 
@@ -993,7 +1010,7 @@ struct OnboardingView: View {
                 .padding(.bottom, -4)
 
             VStack(spacing: 6) {
-                Text("You’re ready.")
+                Text(coordinator.completionTitle)
                     .font(.system(size: 24, weight: .medium))
                     .tracking(-0.4)
                     .foregroundStyle(palette.noteText(for: colorScheme))
@@ -1006,24 +1023,34 @@ struct OnboardingView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if showsBackgroundDownloadNotice {
-                Text("Speech model is finishing setup in the background — Rasc works right now while it completes.")
-                    .font(.caption)
-                    .foregroundStyle(secondaryText)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(palette.subtleFill(for: colorScheme), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            if coordinator.voiceIsPending {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(voiceCapture.setup.isProblem ? "Voice isn’t ready" : "Voice is on its way")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(palette.noteText(for: colorScheme))
+                    if voiceCapture.setup == .missing {
+                        contextualPermissionRow(
+                            title: "The speech model is not on this Mac.",
+                            buttonTitle: "Download (\(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)))",
+                            action: { coordinator.downloadVoiceModel() }
+                        )
+                    } else {
+                        VoiceModelStatusView(capture: voiceCapture)
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: OnboardingLayout.completionMaxWidth, alignment: .leading)
+                .onboardingFeatureSurface()
             }
 
             VStack(spacing: 10) {
                 completionCommandRow(
                     title: "Open Scratchpad",
-                    detail: voiceCapture.enabled ? "Write or speak, then Esc to park" : "Capture anywhere and Esc to park",
+                    detail: voiceIsReady ? "Write or speak, then Esc to park" : "Capture anywhere and Esc to park",
                     shortcut: GlobalShortcutFormatting.currentToggleShortcutDisplay()
                 )
 
-                if voiceCapture.enabled, globalShortcuts.trigger(for: .voiceScratchpad) != nil {
+                if voiceIsReady, globalShortcuts.trigger(for: .voiceScratchpad) != nil {
                     completionCommandRow(
                         title: "Voice to Scratchpad",
                         detail: "Speak a rough thought straight into Rasc",
@@ -1031,7 +1058,7 @@ struct OnboardingView: View {
                     )
                 }
 
-                if voiceCapture.enabled, globalShortcuts.trigger(for: .voiceDictate) != nil {
+                if voiceIsReady, globalShortcuts.trigger(for: .voiceDictate) != nil {
                     completionCommandRow(
                         title: "Dictate",
                         detail: "Speak into any text field at your cursor",
@@ -1123,17 +1150,11 @@ struct OnboardingView: View {
             return "Your first thought is Kept in Home."
         }
         let keepShortcut = InternalShortcutStore.shared.displayString(for: .keep)
-        return "Your draft stays saved whenever you summon Rasc. Press \(keepShortcut) anytime to Keep a thought."
+        return "Your draft stays saved. Press \(keepShortcut) anytime to Keep a thought."
     }
 
-    private var showsBackgroundDownloadNotice: Bool {
-        guard voiceCapture.enabled else { return false }
-        switch voiceCapture.setup {
-        case .downloading, .importing, .preparing:
-            return true
-        default:
-            return false
-        }
+    private var voiceIsReady: Bool {
+        voiceCapture.enabled && voiceCapture.setup == .installed
     }
 
     private func completionCommandRow(
@@ -1178,14 +1199,10 @@ struct OnboardingView: View {
         .accessibilityLabel("Step \(progress.current) of \(progress.total)")
     }
 
-    private func formattedSize(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-    }
-
     private func focusCurrentStep() {
         switch coordinator.presentedStep {
         case .welcome:
-            focusedTarget = .welcomePrimary
+            focusedTarget = coordinator.environment.isVoiceSupported ? nil : .welcomePrimary
         case .shortcut:
             focusedTarget = .shortcutContinue
         case .capturePractice, .refinePractice:
@@ -1228,9 +1245,9 @@ struct OnboardingView: View {
         case .voiceSetup:
             message = "Voice, where you need it."
         case .dictatePractice:
-            message = "Speak naturally. In any language."
+            message = "Speak naturally, in 25 languages."
         case .completion:
-            message = "You're ready."
+            message = coordinator.completionTitle
         case .finished:
             return
         }
@@ -1290,5 +1307,40 @@ private struct OnboardingProminentButtonStyle: ButtonStyle {
             }
             .opacity(configuration.isPressed ? 0.9 : 1)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+    }
+}
+
+private struct OnboardingChoiceButtonStyle: ButtonStyle {
+    let isFocused: Bool
+
+    @Environment(\.rascPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 14)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(
+                isHovered || configuration.isPressed
+                    ? palette.subtleFill(for: colorScheme)
+                    : palette.raisedFill(for: colorScheme),
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(
+                        isFocused
+                            ? palette.focus(for: colorScheme)
+                            : contrast == .increased ? palette.secondaryText(for: colorScheme) : palette.border(for: colorScheme),
+                        lineWidth: isFocused ? 2 : 1
+                    )
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+            .onHover { isHovered = $0 }
     }
 }

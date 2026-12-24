@@ -49,10 +49,13 @@ records microphone input only.
 
 Fluid Speech Pro transcribes on this Mac using Core ML. The main app has no
 network client for Voice Capture, no remote fallback and no speech or audio
-telemetry. When you opt in and choose **Download Speech Model**, an embedded
+telemetry. When you opt in with **Start with Voice** in the Welcome Guide or
+**Download** in Settings, an embedded
 sandboxed XPC helper (`com.rafaeltorres.rasc.VoiceModelDownloader.xpc`, holding
 only `app-sandbox` and `network.client` entitlements) fetches only the pinned
 model files into its own cache and passes read-only file handles back to Rasc.
+If the connection drops, Rasc watches for it to return, on this Mac only, and
+continues that same download.
 Rasc verifies every file against the built-in byte size and SHA-256 manifest
 before moving the pack into `~/Library/Application Support/Rasc/Direct/VoiceModels/<revision>/`
 (Release) or `~/Library/Application Support/Rasc/Development/VoiceModels/<revision>/` (Debug). After installation,

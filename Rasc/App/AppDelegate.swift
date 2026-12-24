@@ -213,6 +213,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         VoiceCapture.shared.onRefreshGlobalModifiers = { [weak self] in
             self?.refreshGlobalModifierDispatcher()
         }
+        VoiceCapture.shared.onModelReady = { [weak self] in
+            VoiceReadyNotice.present(
+                for: .shared,
+                showsCapsule: self?.onboardingCoordinator.showsVoiceModel != true
+            )
+        }
         bootstrap.start()
 
         let forceResetOnboarding = ProcessInfo.processInfo.arguments.contains("-resetOnboarding")
@@ -446,7 +452,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         activeKeyScratchpadPanel?.startRefinement()
     }
 
+    private(set) lazy var noteMenu = NoteMenuState { [weak self] in
+        if let panel = self?.activeKeyScratchpadPanel { return .scratchpad(panel.scratchpadSession) }
+        if let home = self?.bootstrap.keyHomeSession { return .home(home) }
+        return .none
+    }
+
     func keepActiveNote() {
+        if let home = bootstrap.keyHomeSession { return home.request(.keep) }
         guard let panel = activeKeyScratchpadPanel else { return }
         Task { @MainActor in
             await panel.keepActiveNote()
@@ -461,6 +474,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     }
 
     func copyActiveNote() {
+        if let home = bootstrap.keyHomeSession { return home.request(.copy) }
         guard let panel = activeKeyScratchpadPanel else { return }
         Task { @MainActor in
             await panel.copyActiveNote()
@@ -480,6 +494,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     }
 
     func discardActiveNote() {
+        if let home = bootstrap.keyHomeSession { return home.request(.discard) }
         guard let panel = activeKeyScratchpadPanel else { return }
         Task { @MainActor in
             await panel.discardActiveNote()

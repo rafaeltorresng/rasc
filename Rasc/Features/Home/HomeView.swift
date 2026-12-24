@@ -286,6 +286,20 @@ struct HomeView: View {
             openSelectedNote()
             return .handled
         }
+        .onKeyPress(.delete, phases: .down) { press in
+            guard !searchIsFocused, press.modifiers == .command, session.canPerform(.discard) else { return .ignored }
+            session.request(.discard)
+            return .handled
+        }
+        .onChange(of: session.actionRequest) { _, request in
+            // A multiple selection belongs to the bar that shows it.
+            guard let request, session.selectedCount == 0, let id = session.selectedNoteID else { return }
+            switch request.action {
+            case .keep: keepNote(id)
+            case .copy: copyNote(id)
+            case .discard: discardNote(id)
+            }
+        }
         .onKeyPress(KeyEquivalent("a"), phases: .down) { press in
             guard !searchIsFocused, press.modifiers == .command else { return .ignored }
             listIsFocused = true
@@ -1019,6 +1033,9 @@ private struct HomeNoteRowView: View {
         .contextMenu {
             noteActionsMenuContent
         }
+        .accessibilityActions {
+            noteActionsMenuContent
+        }
         .onHover { isHovered = $0 }
         .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
         .animation(RascMotion.selection(reduceMotion: reduceMotion), value: isSelected)
@@ -1621,6 +1638,9 @@ private struct HomeNoteCardView: View {
         .contextMenu {
             noteActionsMenuContent
         }
+        .accessibilityActions {
+            noteActionsMenuContent
+        }
         .onHover { isHovered = $0 }
         .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
         .animation(RascMotion.selection(reduceMotion: reduceMotion), value: isSelected)
@@ -1848,13 +1868,7 @@ struct HomeBatchActionsBar: View {
             Button("Export…") { onExportSelected(session.selectedNoteIDs) }
                 .buttonStyle(HomePillButtonStyle())
                 .disabled(isWorking)
-            Button("Discard", role: .destructive) {
-                if session.selectedCount > 10 {
-                    confirmingLargeDiscardCount = session.selectedCount
-                } else {
-                    discardSelected()
-                }
-            }
+            Button("Discard", role: .destructive, action: discardOrConfirm)
             .buttonStyle(HomePillButtonStyle(role: .destructive))
             .disabled(isWorking)
             Button("Clear") { session.clearSelection() }
@@ -1878,6 +1892,14 @@ struct HomeBatchActionsBar: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Batch actions, \(session.selectedCount) selected")
+        .onChange(of: session.actionRequest) { _, request in
+            guard !isWorking else { return }
+            switch request?.action {
+            case .copy: copySelected()
+            case .discard: discardOrConfirm()
+            case .keep, nil: break
+            }
+        }
         .alert(
             "Discard \(confirmingLargeDiscardCount ?? 0) thoughts?",
             isPresented: Binding(
@@ -1895,6 +1917,14 @@ struct HomeBatchActionsBar: View {
             }
         } message: {
             Text("You can still undo immediately afterward.")
+        }
+    }
+
+    private func discardOrConfirm() {
+        if session.selectedCount > 10 {
+            confirmingLargeDiscardCount = session.selectedCount
+        } else {
+            discardSelected()
         }
     }
 

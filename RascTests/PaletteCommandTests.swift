@@ -152,3 +152,71 @@ struct PaletteCommandTests {
         #expect(RascTransientFieldCommand(keyEquivalent: try event(0, .command)) == nil)
     }
 }
+
+/// What people type when they do not know Rasc's names, in English and Portuguese.
+@MainActor
+struct PaletteSearchTermTests {
+    private let draft = PaletteCommand.availableCommands(
+        isKept: false,
+        hasPersistableContent: true,
+        canPerformCompletion: true,
+        includesVoiceCapture: true,
+        includesStartMeeting: true
+    )
+
+    nonisolated private static let audited: [(String, PaletteCommand)] = [
+        ("delete", .discardNote), ("trash", .discardNote), ("record", .voiceCapture), ("microphone", .voiceCapture),
+        ("mic", .voiceCapture), ("transcribe", .startMeeting), ("meeting", .startMeeting), ("call", .startMeeting),
+        ("preferences", .settings), ("theme", .appearance), ("dark mode", .appearance), ("font", .appearance),
+        ("backup", .databaseBackup), ("back up", .databaseBackup), ("update", .checkForUpdates),
+        ("feedback", .sendFeedback), ("onboarding", .welcomeGuide), ("login", .launchAtLogin),
+        ("vocabulary", .customWords), ("dictionary", .customWords), ("dictation", .dictationHistory),
+        ("history", .dictationHistory), ("voice", .voiceCapture), ("save", .keep), ("clipboard", .copyNote),
+        ("copy", .copyNote), ("new note", .newScratch), ("find", .findNote), ("search", .findNote), ("home", .openHome),
+        ("export", .exportThought), ("markdown", .exportThought), ("polish", .refine), ("rewrite", .refine),
+        ("translate", .refine), ("fix grammar", .refine), ("ditar", .dictate), ("reunião", .startMeeting),
+        ("configurações", .settings), ("excluir", .discardNote), ("buscar", .findNote), ("nota", .newScratch),
+    ]
+
+    nonisolated private static let more: [(String, PaletteCommand)] = [
+        ("remove", .discardNote), ("apagar", .discardNote), ("lixeira", .discardNote), ("create", .newScratch),
+        ("nova nota", .newScratch), ("atalhos", .keyboardShortcuts), ("hotkey", .keyboardShortcuts),
+        ("tema", .appearance), ("modo escuro", .appearance), ("text size", .appearance), ("atualizar", .checkForUpdates),
+        ("version", .checkForUpdates), ("speech model", .voiceSettings), ("microfone", .voiceCapture),
+        ("gravar", .voiceCapture), ("chamada", .startMeeting), ("copiar", .copyNote), ("salvar", .keep),
+        ("compartilhar", .shareNote), ("traduzir", .refine), ("melhorar", .refine), ("corrigir", .refine),
+        ("biblioteca", .openHome), ("kept", .openHome), ("startup", .launchAtLogin), ("help", .welcomeGuide),
+        ("ajuda", .welcomeGuide), ("bug", .sendFeedback), ("dicionario", .customWords), ("REUNIAO", .startMeeting),
+        ("histórico", .dictationHistory), ("speech to text", .dictate), ("preferencias", .settings),
+    ]
+
+    @Test(arguments: audited + more)
+    func peopleFindTheCommandByTheirOwnWord(query: String, expected: PaletteCommand) {
+        #expect(PaletteCommand.filtered(by: query, in: draft).first == expected, "\(query)")
+    }
+
+    @Test
+    func theAuditedListIsComplete() {
+        #expect(Self.audited.count == 42)
+        #expect(Self.more.count >= 20)
+    }
+
+    @Test
+    func namesComeFirstAndDiscardComesLastUnlessItIsNamed() throws {
+        // "Dictate" is only a synonym here, so the command with the name leads.
+        #expect(PaletteCommand.filtered(by: "dictation", in: draft) == [.dictationHistory, .dictate])
+        let remove = PaletteCommand.filtered(by: "re", in: draft)
+        #expect(remove.first == .refine)
+        #expect(remove.last == .discardNote)
+        #expect(PaletteCommand.filtered(by: "discard", in: draft) == [.discardNote])
+    }
+
+    @Test
+    func openPaletteStaysShortAndSynonymsNeverShow() {
+        #expect(PaletteCommand.filtered(by: "", in: draft).allSatisfy { !PaletteCommand.foundByTyping.contains($0) })
+        // One letter only looks at names: synonyms would match nearly everything.
+        #expect(!PaletteCommand.filtered(by: "z", in: draft).contains(.discardNote))
+        #expect(PaletteCommand.filtered(by: "xyzzy", in: draft).isEmpty)
+        #expect(PaletteCommand.title(.searchTypedText, typed: " milk ") == "Search thoughts for “milk”")
+    }
+}

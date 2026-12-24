@@ -12,6 +12,8 @@ import Foundation
         expectedBytes: Int64,
         reply: @escaping @Sendable (FileHandle?, NSError?) -> Void
     )
+    /// Bytes an earlier attempt left in the helper's cache.
+    func downloadedBytes(revision: String, reply: @escaping @Sendable (Int64) -> Void)
     func cancelDownload()
     func clearCache(revision: String, reply: @escaping @Sendable () -> Void)
 }

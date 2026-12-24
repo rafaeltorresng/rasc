@@ -240,6 +240,8 @@ final class AppBootstrap {
         }
     }
 
+    var keyHomeSession: HomeSession? { homeWindowController?.keySession }
+
     func toggleHome() async {
         if homeIsVisible {
             homeWindowController?.close()

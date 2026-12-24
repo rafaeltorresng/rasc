@@ -1103,6 +1103,11 @@ struct VoiceCaptureSettings: View {
                     if capture.enabled {
                         SettingsRowDivider()
                         microphoneRow
+                        SettingsRowDivider()
+                        SettingsRow(title: "Shortcuts", subtitle: shortcutSummary) {
+                            Button("Change Shortcuts…") { SettingsNavigation.revealKeyboardShortcuts() }
+                                .buttonStyle(SettingsPillButtonStyle())
+                        }
                     }
                 }
 
@@ -1111,35 +1116,10 @@ struct VoiceCaptureSettings: View {
 
                     if needsContextualAccessibilityPrompt { permissionsSection }
 
-                    SettingsSectionCard(title: "Voice to Scratchpad") {
-                        RascDrawnBadgeGlyph(kind: .inkLine)
-                            .accessibilityHidden(true)
-                    } content: {
-                        UnifiedShortcutRow(
-                            action: .voiceScratchpad,
-                            title: "Shortcut",
-                            subtitle: "Record directly into a new thought in Scratchpad. Tap to start and stop, or hold while you talk.",
-                            showsRestoreDefault: false
-                        )
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                    }
-
                     SettingsSectionCard(title: "Dictate") {
                         RascDrawnBadgeGlyph(kind: .voiceStroke)
                             .accessibilityHidden(true)
                     } content: {
-                        UnifiedShortcutRow(
-                            action: .voiceDictate,
-                            title: "Shortcut",
-                            subtitle: "Dictate where you’re typing without opening Rasc. Tap to start and stop, or hold while you talk.",
-                            showsRestoreDefault: false
-                        )
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-
-                        SettingsRowDivider()
-
                         SettingsRow(
                             title: "After dictating",
                             subtitle: capture.dictationDelivery.detail
@@ -1180,7 +1160,7 @@ struct VoiceCaptureSettings: View {
 
                         SettingsRow(
                             title: "Save a copy in Rasc",
-                            subtitle: "Save dictated text as unfinished thoughts in Rasc."
+                            subtitle: "Keep dictated text in Dictation History."
                         ) {
                             Toggle("Save a copy in Rasc", isOn: Binding(
                                 get: { capture.standaloneKeepsHistory },
@@ -1188,7 +1168,7 @@ struct VoiceCaptureSettings: View {
                             ))
                             .labelsHidden()
                             .toggleStyle(.switch)
-                            .accessibilityHint("Save dictated text as unfinished thoughts in Rasc.")
+                            .accessibilityHint("Keep dictated text in Dictation History.")
                         }
                     }
 
@@ -1350,6 +1330,13 @@ struct VoiceCaptureSettings: View {
         }
     }
 
+    /// The shortcuts are set in one place, the Shortcuts tab.
+    private var shortcutSummary: String {
+        [GlobalShortcutAction.voiceDictate, .voiceScratchpad].map { action in
+            "\(action.title): \(shortcutStore.trigger(for: action)?.displayString ?? "not set")"
+        }.joined(separator: "\n") + "\nTap to start and stop, or hold while you talk."
+    }
+
     private var showsStatusSection: Bool {
         capture.phase != .idle
     }
@@ -1457,40 +1444,24 @@ struct VoiceCaptureSettings: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-        case .downloading(let downloaded, let total):
+        case .downloading, .downloadFailed, .failed, .lowDiskSpace:
             VStack(alignment: .leading, spacing: 10) {
+                VoiceModelStatusView(capture: capture)
                 HStack(spacing: 8) {
-                    Text("Downloading Speech Model")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(palette.noteText(for: scheme))
-                    Spacer(minLength: 8)
-                    Text("\(formattedSize(downloaded)) of \(formattedSize(total))")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(palette.secondaryText(for: scheme))
-                        .monospacedDigit()
+                    if capture.isFetchingModel {
+                        Button("Cancel Download") { capture.cancelModelDownload() }
+                    } else {
+                        Button("Choose Model Folder…") { importModel() }
+                    }
                 }
-                ProgressView(value: Double(min(downloaded, max(total, 1))), total: Double(max(total, 1)))
-                    .accessibilityLabel("Downloading speech model")
-                    .accessibilityValue("\(formattedSize(downloaded)) of \(formattedSize(total))")
-                HStack {
-                    Spacer(minLength: 0)
-                    Button("Cancel Download") { capture.cancelModelDownload() }
-                        .buttonStyle(SettingsPillButtonStyle())
-                }
+                .buttonStyle(SettingsPillButtonStyle())
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-        case .importing:
-            modelProgress("Verifying…")
+        case .importing, .preparing:
+            VoiceModelStatusView(capture: capture)
                 .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-        case .preparing:
-            VStack(alignment: .leading, spacing: 6) {
-                modelProgress("Preparing…")
-                detail("The first preparation may take 20 seconds or more.")
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+                .padding(.vertical, 12)
         case .installed:
             VStack(alignment: .leading, spacing: 0) {
                 Button {
@@ -1546,43 +1517,11 @@ struct VoiceCaptureSettings: View {
                     }
                 }
             }
-        case .downloadFailed:
-            VStack(alignment: .leading, spacing: 10) {
-                detail("Rasc couldn’t finish downloading the speech model. Check your connection and try again.")
-                HStack(spacing: 8) {
-                    Button("Retry Download") { capture.downloadModel() }
-                        .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
-                    Button("Choose Model Folder…") { importModel() }
-                        .buttonStyle(SettingsPillButtonStyle())
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-        case .failed:
-            VStack(alignment: .leading, spacing: 10) {
-                detail("Rasc couldn’t prepare the speech model.")
-                HStack(spacing: 8) {
-                    Button("Check Model Again") { capture.checkSetup(prepare: true) }
-                        .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
-                    Button("Choose Model Folder…") { importModel() }
-                        .buttonStyle(SettingsPillButtonStyle())
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-        case .lowDiskSpace:
-            VStack(alignment: .leading, spacing: 10) {
-                detail("Free up disk space to install and prepare the speech model.")
-                Button("Check Model Again") { capture.checkSetup(prepare: true) }
-                    .buttonStyle(SettingsPillButtonStyle())
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
         }
     }
 
     private func formattedSize(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        VoiceModelSize.text(bytes)
     }
 
     private func modelProgress(_ text: String) -> some View {
