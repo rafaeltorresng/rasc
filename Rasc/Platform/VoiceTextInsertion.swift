@@ -1081,7 +1081,7 @@ enum VoiceTextInsertion {
         .portuguese: ("Maria viajou para Paris com Pedro.", ["Maria": .personalName, "Paris": .placeName, "Pedro": .personalName]),
         .spanish: ("María viajó a París con Pedro.", ["María": .personalName, "París": .placeName, "Pedro": .personalName]),
     ]
-    @MainActor private static var nameTaggerVerdicts: [NLLanguage: Bool] = [:]
+    @MainActor private(set) static var nameTaggerVerdicts: [NLLanguage: Bool] = [:]
 
     /// The language of `text` when the name tagger is proven to work for it on this Mac, else nil.
     @MainActor
@@ -1096,12 +1096,27 @@ enum VoiceTextInsertion {
     @MainActor
     static func nameTaggerIsReliable(for language: NLLanguage) -> Bool {
         if let verdict = nameTaggerVerdicts[language] { return verdict }
+        let verdict = probeNameTagger(for: language)
+        nameTaggerVerdicts[language] = verdict
+        return verdict
+    }
+
+    /// Loads what the first mid-sentence dictation needs while the person is still speaking.
+    /// The name tagger takes about 90 ms per language the first time, away from the main thread.
+    @MainActor
+    static func warmTextFitting() async {
+        _ = VoiceGlossary.dictionaryLookup(for: "ok")
+        let spoken = Set(Locale.preferredLanguages.map { NLLanguage(String($0.prefix(2))) }).union([.english])
+        for language in nameTaggerProbes.keys where spoken.contains(language) && nameTaggerVerdicts[language] == nil {
+            let verdict = await Task.detached(priority: .utility) { probeNameTagger(for: language) }.value
+            nameTaggerVerdicts[language] = verdict
+        }
+    }
+
+    nonisolated static func probeNameTagger(for language: NLLanguage) -> Bool {
         guard let probe = nameTaggerProbes[language],
               NLTagger.availableTagSchemes(for: .word, language: language).contains(.nameType)
-        else {
-            nameTaggerVerdicts[language] = false
-            return false
-        }
+        else { return false }
         let tagger = NLTagger(tagSchemes: [.nameType])
         tagger.string = probe.sentence
         tagger.setLanguage(language, range: probe.sentence.startIndex..<probe.sentence.endIndex)
@@ -1113,9 +1128,7 @@ enum VoiceTextInsertion {
             if let tag { found[String(probe.sentence[range])] = tag }
             return true
         }
-        let verdict = probe.names.allSatisfy { found[$0.key] == $0.value }
-        nameTaggerVerdicts[language] = verdict
-        return verdict
+        return probe.names.allSatisfy { found[$0.key] == $0.value }
     }
 
     /// Fits a transcript to the text around the cursor (UTF-16 `location` and `length` of the

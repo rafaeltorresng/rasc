@@ -55,6 +55,8 @@ enum ScratchpadPanelLevelPolicy {
 }
 
 private struct PanelKeySnapshot: Sendable {
+    var keyCode: UInt16
+    var isRepeat: Bool
     var isCommandW: Bool
     var shortcut: InternalShortcut?
 }
@@ -73,6 +75,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private nonisolated(unsafe) var defaultObservers: [NSObjectProtocol] = []
     private nonisolated(unsafe) var workspaceObservers: [NSObjectProtocol] = []
     private nonisolated(unsafe) var keyMonitor: Any?
+    private var heldKeyFilter = HeldKeyFilter()
     private var homeIsVisible = false
     private var menuIsTracking = false
     private nonisolated(unsafe) var occlusionTimer: Timer?
@@ -694,6 +697,8 @@ final class PanelController: NSObject, NSWindowDelegate {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             let snapshot = PanelKeySnapshot(
+                keyCode: event.keyCode,
+                isRepeat: event.isARepeat,
                 isCommandW: flags == .command && event.charactersIgnoringModifiers?.lowercased() == "w",
                 shortcut: InternalShortcut(event: event)
             )
@@ -745,6 +750,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func handleKeySnapshot(_ snapshot: PanelKeySnapshot) -> Bool {
+        if heldKeyFilter.drops(keyCode: snapshot.keyCode, isRepeat: snapshot.isRepeat) { return true }
         guard panel.isKeyWindow else { return false }
         if snapshot.isCommandW {
             Task { await hide() }

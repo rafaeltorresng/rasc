@@ -2363,6 +2363,22 @@ struct VoiceCaptureTests {
         #expect(pasteboard.string(forType: .string) == "Talvez não fazer o deploy ainda.")
     }
 
+    @Test func aSlowTapThatBeganAsAHoldKeepsRecording() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(presentWindows: false)
+        // The hold began at 250 ms and Option came up before the 400 ms tap limit.
+        capture.handleModifierHold(
+            .began(pressedAt: .now.advanced(by: .zero - ModifierTapRecognizer.quietHoldThreshold)),
+            intent: .dictate
+        )
+        capture.handleModifierHold(.ended, intent: .dictate)
+        try await wait { capture.phase == .listening }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(capture.phase == .listening)
+        capture.cancel()
+    }
+
     @Test func heldShortcutFinishesOnRelease() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

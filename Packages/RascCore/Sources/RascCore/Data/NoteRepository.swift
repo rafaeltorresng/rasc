@@ -22,6 +22,8 @@ public actor NoteRepository {
     static public let maxDiscardReceipts = 50
 
     private let database: DatabaseQueue
+    private let reader: DatabaseQueue
+    private let databaseURL: URL
     private var discardReceipts: [UUID: NoteDiscardReceipt] = [:]
     private var discardReceiptOrder: [UUID] = []
     // Retain at most one decoded note; the revision is checked in SQLite on every write.
@@ -86,10 +88,13 @@ public actor NoteRepository {
 
     public init(databaseURL: URL) throws {
         database = try AppDatabase.open(at: databaseURL)
+        reader = try AppDatabase.openReader(at: databaseURL)
+        self.databaseURL = databaseURL
     }
 
     #if DEBUG
     nonisolated public func closeForTesting() throws {
+        try reader.close()
         try database.close()
     }
 
@@ -531,11 +536,25 @@ public actor NoteRepository {
         }
     }
 
-    public func search(_ query: String, limit: Int, scope: NoteBrowseScope = .all) throws -> [Note] {
+    /// Completes the launch check with the part that needs no waiting for: a damaged search index
+    /// is built again from the notes, which are only read.
+    /// Returns the number of indexes rebuilt.
+    @discardableResult
+    public nonisolated func repairSearchIndexes() async throws -> Int {
+        let damaged = try await AppDatabase.damagedSearchIndexes(at: databaseURL)
+        for index in damaged {
+            let name = index.quotedDatabaseIdentifier
+            try await database.write { try $0.execute(sql: "INSERT INTO \(name)(\(name)) VALUES('rebuild')") }
+        }
+        return damaged.count
+    }
+
+    /// Runs beside saves on its own connection. Cancelling the task stops the query.
+    public nonisolated func search(_ query: String, limit: Int, scope: NoteBrowseScope = .all) async throws -> [Note] {
         let normalizedQuery = query.precomposedStringWithCanonicalMapping
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalizedQuery.isEmpty else {
-            return try recent(limit: limit, scope: scope)
+            return try await recent(limit: limit, scope: scope)
         }
         guard limit > 0,
               let pattern = FTS5Pattern(matchingAllPrefixesIn: normalizedQuery)
@@ -544,7 +563,36 @@ public actor NoteRepository {
         }
 
         let scopeClause = Self.scopeSQLCondition(scope)
-        return try database.read { database in
+        // One letter matches almost everything, so ranking says nothing and costs the most.
+        if normalizedQuery.count == 1 {
+            return try await reader.read { database in
+                try Note.fetchAll(
+                    database,
+                    sql: """
+                        SELECT notes.* FROM notes INDEXED BY notes_active_updated
+                        WHERE notes.deleted_at IS NULL
+                          \(scopeClause)
+                          AND (
+                            notes.rowid IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)
+                            OR notes.origin = 'meeting' AND (
+                              EXISTS (
+                                SELECT 1 FROM meetings WHERE meetings.note_id = notes.id AND meetings.rowid IN
+                                  (SELECT rowid FROM meeting_own_notes_fts WHERE meeting_own_notes_fts MATCH ?)
+                              )
+                              OR EXISTS (
+                                SELECT 1 FROM meeting_segments ms WHERE ms.note_id = notes.id AND ms.id IN
+                                  (SELECT rowid FROM meeting_segments_fts WHERE meeting_segments_fts MATCH ?)
+                              )
+                            )
+                          )
+                        ORDER BY notes.updated_at DESC, notes.rowid DESC
+                        LIMIT ?
+                        """,
+                    arguments: [pattern, pattern, pattern, limit]
+                )
+            }
+        }
+        return try await reader.read { database in
             // Execute both FTS5 queries directly so SQLite always evaluates bm25() on the
             // driving virtual table cursor, then merge and deduplicate within this snapshot.
             let noteRows = try Row.fetchAll(
@@ -694,7 +742,7 @@ public actor NoteRepository {
     /// Returns the best matching transcript excerpt per meeting note for `query`,
     /// omitting notes whose own text already matches it.
     /// Intended for batch enrichment of search results without N+1 queries.
-    public func searchMeetingSnippets(for noteIDs: [UUID], matching query: String) throws -> [UUID: String] {
+    public nonisolated func searchMeetingSnippets(for noteIDs: [UUID], matching query: String) async throws -> [UUID: String] {
         guard !noteIDs.isEmpty else { return [:] }
         let normalizedQuery = query.precomposedStringWithCanonicalMapping
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -704,7 +752,7 @@ public actor NoteRepository {
             return [:]
         }
 
-        return try database.read { database in
+        return try await reader.read { database in
             var result: [UUID: String] = [:]
             for chunkStart in stride(from: 0, to: noteIDs.count, by: 500) {
                 let chunk = Array(noteIDs[chunkStart..<min(chunkStart + 500, noteIDs.count)])
@@ -713,7 +761,7 @@ public actor NoteRepository {
                 var arguments: [any DatabaseValueConvertible] = [pattern]
                 arguments.append(contentsOf: chunk)
                 arguments.append(pattern)
-                let rows = try Row.fetchAll(
+                let rows = try Row.fetchCursor(
                     database,
                     sql: """
                         SELECT ms.*
@@ -728,15 +776,15 @@ public actor NoteRepository {
                         """,
                     arguments: StatementArguments(arguments)
                 )
-                for row in rows {
-                    let segment = try MeetingSegment(row: row)
-                    if result[segment.noteID] == nil {
-                        result[segment.noteID] = MeetingTranscriptFormatter.searchSnippet(
-                            for: segment,
-                            matching: normalizedQuery,
-                            speakers: speakers[segment.noteID] ?? .init()
-                        )
-                    }
+                // Best passage first; a long meeting can have thousands more that are not needed.
+                while let row = try rows.next() {
+                    let noteID: UUID = row["note_id"]
+                    guard result[noteID] == nil else { continue }
+                    result[noteID] = MeetingTranscriptFormatter.searchSnippet(
+                        for: try MeetingSegment(row: row),
+                        matching: normalizedQuery,
+                        speakers: speakers[noteID] ?? .init()
+                    )
                 }
                 let ownNotes = try Row.fetchAll(
                     database,

@@ -464,6 +464,44 @@ final class GlobalShortcutStore: ObservableObject {
     }
 }
 
+/// A window shortcut acts as its chord goes down. Carbon reports a held hot key once; if a
+/// repeat ever arrived it would close the window that was just opened, so a second press counts
+/// only after the release, or after two quiet seconds in case the release was missed.
+struct ChordPress {
+    private static let longestRepeatDelay: Duration = .seconds(2)
+    private var lastDown: ContinuousClock.Instant?
+
+    mutating func down(at now: ContinuousClock.Instant = .now) -> Bool {
+        defer { lastDown = now }
+        guard let lastDown else { return true }
+        return lastDown.duration(to: now) > Self.longestRepeatDelay
+    }
+
+    mutating func up() { lastDown = nil }
+
+    @MainActor
+    static func register(_ name: KeyboardShortcuts.Name, action: @escaping @MainActor () -> Void) {
+        var press = ChordPress()
+        KeyboardShortcuts.onKeyDown(for: name) {
+            VoiceCapture.shared.noteExternalChordInput()
+            if press.down() { action() }
+        }
+        KeyboardShortcuts.onKeyUp(for: name) { press.up() }
+    }
+}
+
+/// Drops the repeats of a key that was already down when Rasc took the keyboard, so the key
+/// that opened the Scratchpad never types into it.
+struct HeldKeyFilter {
+    private var pressedHere: UInt16?
+
+    mutating func drops(keyCode: UInt16, isRepeat: Bool) -> Bool {
+        if isRepeat { return keyCode != pressedHere }
+        pressedHere = keyCode
+        return false
+    }
+}
+
 /// Coordinates a single `ModifierShortcutMonitor` across all active global
 /// actions configured with a single-modifier trigger.
 @MainActor
@@ -484,11 +522,13 @@ final class GlobalModifierDispatcher {
         actions[action]
     }
 
-    /// Voice actions also receive push-to-talk hold events through `onHold`.
+    /// Voice actions also receive push-to-talk hold events through `onHold`,
+    /// sooner on a quiet keyboard while `allowsQuietHold` is true.
     func sync(
         bindings: [GlobalShortcutAction: ModifierShortcut],
         onTrigger: @escaping (GlobalShortcutAction) -> Void,
-        onHold: ((GlobalShortcutAction, ModifierHoldEvent) -> Void)? = nil
+        onHold: ((GlobalShortcutAction, ModifierHoldEvent) -> Void)? = nil,
+        allowsQuietHold: @escaping () -> Bool = { true }
     ) {
         actions = bindings
         var perModifier: [ModifierShortcut: () -> Void] = [:]
@@ -499,7 +539,7 @@ final class GlobalModifierDispatcher {
                 holdPerModifier[modifier] = { onHold(action, $0) }
             }
         }
-        monitor.start(bindings: perModifier, holdBindings: holdPerModifier)
+        monitor.start(bindings: perModifier, holdBindings: holdPerModifier, allowsQuietHold: allowsQuietHold)
     }
 
     func stop() {

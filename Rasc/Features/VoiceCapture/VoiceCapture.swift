@@ -393,8 +393,11 @@ final class VoiceCapture: ObservableObject {
     private var confirmingCancelStartedAt: ContinuousClock.Instant?
     private var recordedAudioDuration: Duration = .zero
     private var legacyDefaultIntent: VoiceCaptureIntent?
+    private lazy var modelUpkeep = VoiceModelUpkeep(preferences: preferences)
     #if DEBUG
     private var debugDeliveryObserver: NSObjectProtocol?
+    /// Runs in place of drawing the capsule in tests.
+    var onShowStatus: (() -> Void)?
     #endif
 
     var modelDownloadSizeBytes: Int64 {
@@ -604,6 +607,13 @@ final class VoiceCapture: ObservableObject {
         }
         refreshShortcut()
         refreshModifierShortcut()
+        modelUpkeep.start { [weak self] in
+            // Turning Voice on, or downloading the model, prepares it anyway.
+            guard let self, self.enabled, self.setup != .missing else { return true }
+            guard self.setup == .installed, self.phase == .idle, !self.isMeetingActive() else { return false }
+            self.prepareModel()
+            return true
+        }
     }
 
     func setEnabled(_ value: Bool) {
@@ -1328,6 +1338,7 @@ final class VoiceCapture: ObservableObject {
                 try Task.checkCancellation()
                 setup = .installed
                 noticeReadyModel()
+                modelUpkeep.modelLoaded()
             } catch is CancellationError {
                 guard !Task.isCancelled else { return }
                 setup = .installed
@@ -1540,6 +1551,13 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
+    private func showStatus() {
+        #if DEBUG
+        onShowStatus?()
+        #endif
+        if presentWindows { windows.showStatus() }
+    }
+
     private func begin() {
         guard repository != nil, setup != .importing else { return }
         refreshAccessibilityStatus()
@@ -1560,18 +1578,20 @@ final class VoiceCapture: ObservableObject {
         }
         activatedAt = .now
         if activeIntent == .dictate && isSecureFieldOrInputActive() {
-            if presentWindows { windows.showStatus() }
+            showStatus()
             transition(.issue(.secureInputBlocked))
             return
         }
-        if presentWindows { windows.showStatus() }
         transition(.checking)
         observeResources()
 
+        // The capsule takes 12–17 ms to build, and up to 200 the first time, so the
+        // microphone starts first and the capsule is drawn while it opens.
         operation = Task {
             let available = await Task.detached(operation: speech.assetsAvailable).value
             guard owns(token) else { return }
             guard available else {
+                showStatus()
                 if case .downloading = setup { } else if !setup.isProblem { setup = .missing }
                 transition(.issue(.speechModelNeeded))
                 return
@@ -1581,6 +1601,7 @@ final class VoiceCapture: ObservableObject {
             case .authorized: break
             case .notDetermined:
                 awaitingMicrophonePermission = true
+                showStatus()
                 let granted = await input.requestAccess()
                 guard owns(token) else { return }
                 if presentWindows { windows.restorePreviousApplicationAfterPermission() }
@@ -1598,18 +1619,21 @@ final class VoiceCapture: ObservableObject {
                     }
                 }
             default:
+                showStatus()
                 transition(.issue(.permission))
                 return
             }
             transition(.starting)
             let input = self.input
-            do {
-                let audio = try await input.start(token) { [weak self] in
-                    Task { @MainActor in
-                        guard self?.id == token else { return }
-                        self?.interruptInput()
-                    }
+            async let opening = input.start(token) { [weak self] in
+                Task { @MainActor in
+                    guard self?.id == token else { return }
+                    self?.interruptInput()
                 }
+            }
+            showStatus()
+            do {
+                let audio = try await opening
                 guard owns(token) else { await input.stop(token); return }
                 buffer = audio
                 monitor(audio, owner: token)
@@ -1619,6 +1643,7 @@ final class VoiceCapture: ObservableObject {
                 // were still running at Stop (Experiments/VoiceCapture/Round8).
                 let speech = self.speech
                 Task(priority: .userInitiated) { await speech.warmIfNeeded() }
+                if activeIntent == .dictate { await VoiceTextInsertion.warmTextFitting() }
             } catch {
                 if owns(token) {
                     await input.stop(token)

@@ -204,6 +204,7 @@ final class ScratchpadSession {
     private(set) var editorIdentity = 0
     private var autosaveTask: Task<Void, Never>?
     private var searchTask: Task<Void, Never>?
+    private var searchPace = SearchPace()
     private var refinementTask: Task<Void, Never>?
     private var acceptanceTask: Task<Void, Error>?
     private var messageTask: Task<Void, Never>?
@@ -626,12 +627,13 @@ final class ScratchpadSession {
         searchTask?.cancel()
         let query = searchQuery
         searchErrorMessage = nil
+        let delay = searchPace.delay()
 
         searchTask = Task { [weak self] in
             guard let self else { return }
 
             do {
-                try await Task.sleep(for: .milliseconds(75))
+                if let delay { try await Task.sleep(for: delay) }
                 guard !Task.isCancelled,
                       surface == .search,
                       searchQuery == query

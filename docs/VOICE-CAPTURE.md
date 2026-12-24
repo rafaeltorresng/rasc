@@ -62,8 +62,11 @@ can import that same directory through **Choose Model Folder…**.
   because speech near -60 dBFS is transcribed as well as louder speech. Chords
   use the `KeyboardShortcuts` key-up event. Modifier-only triggers cannot start on press
   (the modifier may belong to another shortcut), so `ModifierTapRecognizer` begins a hold
-  only after the modifier stays down 400 ms with no other key, modifier, click or scroll
-  (never before the tap limit, so every tap stays a tap); input during the hold interrupts
+  only after the modifier stays down with no other key, modifier, click or scroll: 250 ms
+  when no key was pressed in the last 2 s and the pointer has not moved since the press,
+  400 ms otherwise, because Option also types accents and picks up drags. While a recording
+  runs it is always 400 ms. A release before 400 ms is still a tap even if the hold had
+  begun, so a slow tap keeps recording; input during the hold interrupts
   it, discarding a capture younger than 1.5 s and otherwise finishing it (quietly if
   silent). While a hold is active the monitor polls `NSEvent.modifierFlags` every 250 ms
   and ends the hold if the release was missed. Esc during a modifier hold cancels through the usual
@@ -226,6 +229,13 @@ can import that same directory through **Choose Model Folder…**.
   A load needed by an active capture is protected until that capture finishes. Core ML can still specialize the model again on
   a cache miss. If a load fails with low available disk space, the capsule
   offers a disk-space message and **Retry** for the same recording.
+- macOS keeps its prepared copy of the model per system build, so the first load after a
+  macOS update prepares it again. `VoiceModelUpkeep` does that load once per system version,
+  with Voice on, the model installed, no recording or meeting, 2 minutes without input, on
+  power, not in Low Power Mode and not hot. It opens no microphone, and the model is released
+  as after any recording. Any successful load counts, a recording's included.
+- The microphone starts before the capsule is drawn. Spelling and name checks used to fit a
+  dictation are warmed once it is open, not when the text is ready.
 - SQLite saves the transcript as an ordinary unfinished thought. The existing
   Scratchpad opening path flushes the previous thought and guards against
   concurrent edits before switching. If the switch must wait, the transcript

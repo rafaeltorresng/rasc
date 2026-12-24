@@ -30,6 +30,12 @@ final class AppBootstrap {
                     try await repository.backup(to: destinationURL)
                 }
                 Task.detached(priority: .utility) {
+                    // The rest of the launch check, once nobody is waiting for the first window.
+                    do {
+                        if try await repository.repairSearchIndexes() > 0 { AppDiagnostics.searchIndexRepaired() }
+                    } catch {
+                        AppDiagnostics.searchIndexRepairFailed()
+                    }
                     _ = try? await repository.purgeExpiredSoftDeletedNotes()
                 }
                 let controller = PanelController(repository: repository)
