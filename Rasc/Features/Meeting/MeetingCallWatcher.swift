@@ -207,7 +207,7 @@ extension MeetingCallWatcher.Prompt {
             )
         case .next:
             .callPrompt(
-                title: MeetingCopy.nextCallTitle, detail: MeetingCopy.callEndedDetail,
+                title: MeetingCopy.nextCallTitle, detail: MeetingCopy.nextCallDetail,
                 decline: MeetingCopy.nextCallDecline, accept: MeetingCopy.nextCallAccept
             )
         }

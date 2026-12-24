@@ -57,6 +57,7 @@ enum MeetingCopy {
     static let callEndedAccept = "Stop"
     static let callEndedDecline = "Keep Going"
     static let nextCallTitle = "Is this a new call?"
+    static let nextCallDetail = "Still transcribing"
     static let nextCallAccept = "New Transcript"
     static let nextCallDecline = "Same Call"
     static let callOfferSetting = "Offer to transcribe calls"
@@ -189,7 +190,7 @@ enum MeetingCopy {
         nothingHeard,
         callStartedTitle, callStartedAccept, callStartedDecline,
         callEndedTitle, callEndedDetail, callEndedAccept, callEndedDecline,
-        nextCallTitle, nextCallAccept, nextCallDecline,
+        nextCallTitle, nextCallDetail, nextCallAccept, nextCallDecline,
         callOfferSetting, callOfferSettingDetail,
         nothingSaved,
         returnToLive,
