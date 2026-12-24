@@ -6,18 +6,28 @@ import SwiftUI
 /// DEBUG-only renderer for eye-checking transient surfaces and meetings without a call,
 /// a microphone or the note database.
 ///
-/// `Rasc.app/Contents/MacOS/Rasc --ui-gallery <output dir>` writes one PNG per state and exits.
+/// `Rasc.app/Contents/MacOS/Rasc --ui-gallery <output dir> [meetings] [contrast]` writes one PNG per state and
+/// exits. `meetings` renders only the meeting window's moments; `contrast` renders with Increase Contrast.
 /// Every string is a fixture; nothing personal is read.
 enum UIGalleryCommandLine {
     static let launchArgument = "--ui-gallery"
 
-    static func runIfRequested() -> Bool {
+    @MainActor static func runIfRequested() -> Bool {
         let args = ProcessInfo.processInfo.arguments
         guard let index = args.firstIndex(of: launchArgument), args.indices.contains(index + 1) else { return false }
         let output = URL(fileURLWithPath: args[index + 1], isDirectory: true)
+        let options = args.dropFirst(index + 2)
+        if options.contains("contrast") {
+            UIFilmCommandLine.turnOn(#selector(getter: NSWorkspace.accessibilityDisplayShouldIncreaseContrast))
+            UIGallery.increasesContrast = true
+        }
         Task { @MainActor in
             do {
                 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+                if options.contains("meetings") {
+                    print("Rendered \(try await UIGallery.renderMoments(to: output)) images to \(output.path)")
+                    exit(0)
+                }
                 var count = try UIGallery.renderAll(to: output)
                 count += try await UIGallery.renderCompositions(to: output)
                 print("Rendered \(count) images to \(output.path)")
@@ -33,6 +43,8 @@ enum UIGalleryCommandLine {
 
 @MainActor
 enum UIGallery {
+    static var increasesContrast = false
+
     static let screen = NotchScreenDescriptor(
         frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
         visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 944),
@@ -335,6 +347,7 @@ enum UIGallery {
             capture.cancel()
         }
         count += try await renderVoiceWords(to: directory, defaults: defaults, repository: repository)
+        count += try await renderMoments(to: directory)
         return count
     }
 
@@ -425,10 +438,26 @@ enum UIGallery {
     private enum ModelOutcome { case idle, downloading, failed }
 
     static func render<V: View>(_ view: V, size: CGSize, scheme: ColorScheme, titled: Bool = false, to url: URL) throws {
+        let window = stage(view, size: size, scheme: scheme, titled: titled)
+        // One run-loop turn lets onAppear-driven state settle before the capture.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        try capture(window, size: size, to: url)
+    }
+
+    /// For what a view does in a task, which a nested run loop never starts.
+    static func renderSettled<V: View>(_ view: V, size: CGSize, scheme: ColorScheme, titled: Bool = false, after wait: Duration, to url: URL) async throws {
+        let window = stage(view, size: size, scheme: scheme, titled: titled)
+        try await Task.sleep(for: wait)
+        try capture(window, size: size, to: url)
+    }
+
+    private static func stage<V: View>(_ view: V, size: CGSize, scheme: ColorScheme, titled: Bool) -> NSWindow {
         let palette = RascSurfacePalette.standard
         let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: size.width, height: size.height), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+        window.appearance = NSAppearance(named: increasesContrast
+            ? (scheme == .dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)
+            : (scheme == .dark ? .darkAqua : .aqua))
         let page = ZStack(alignment: .topLeading) {
             palette.canvas(for: scheme).ignoresSafeArea()
             view
@@ -443,8 +472,11 @@ enum UIGallery {
         host.frame = NSRect(origin: .zero, size: size)
         window.contentView = host
         host.layoutSubtreeIfNeeded()
-        // One run-loop turn lets onAppear-driven state settle before the capture.
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        return window
+    }
+
+    private static func capture(_ window: NSWindow, size: CGSize, to url: URL) throws {
+        guard let host = window.contentView else { throw CocoaError(.fileWriteUnknown) }
         window.displayIfNeeded()
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else {
             throw CocoaError(.fileWriteUnknown)

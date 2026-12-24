@@ -218,6 +218,11 @@ public enum MeetingTranscriptFormatter {
         turns(for: segments).map { formatTurn($0, speakers: speakers) }.joined(separator: "\n\n")
     }
 
+    /// The moments as plain text: each note, then the words around it.
+    public static func plainText(for moments: [MeetingMoment], speakers: MeetingSpeakers = .init()) -> String {
+        MeetingMoments.plainText(for: moments, speakers: speakers)
+    }
+
     static func formatTurn(_ turn: MeetingTurn, speakers: MeetingSpeakers) -> String {
         "\(speakers.name(of: turn.track, speaker: turn.speaker)) \(formatTimestamp(milliseconds: turn.startMs)) — \(turn.text)"
     }
@@ -244,13 +249,14 @@ public enum MeetingTranscriptFormatter {
         "\(segment.track.displayName) \(formatTimestamp(milliseconds: segment.startMs)) — \(singleLine(segment.text))"
     }
 
-    /// What the person typed, then what was said. Either may be missing.
+    /// What the person typed, then what was said around each note, then all of it. Any may be missing.
     public static func markdownSection(
-        for segments: [MeetingSegment], speakers: MeetingSpeakers = .init(), notes: String = ""
+        for segments: [MeetingSegment], speakers: MeetingSpeakers = .init(), notes: String = "", moments: [MeetingMoment] = []
     ) -> String {
         let notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         var sections: [String] = []
         if !notes.isEmpty { sections.append("## Notes\n\n\(notes)") }
+        if !moments.isEmpty { sections.append("## Moments\n\n\(MeetingMoments.markdown(for: moments, speakers: speakers))") }
         if !segments.isEmpty { sections.append("## Transcript\n\n\(plainText(for: segments, speakers: speakers))") }
         return sections.joined(separator: "\n\n")
     }
@@ -258,9 +264,10 @@ public enum MeetingTranscriptFormatter {
     /// Returns `noteText` with the meeting's own notes and transcript after it. Text that is not from a
     /// meeting is returned verbatim.
     public static func appendingMarkdownSection(
-        to noteText: String, segments: [MeetingSegment], speakers: MeetingSpeakers = .init(), notes: String = ""
+        to noteText: String, segments: [MeetingSegment], speakers: MeetingSpeakers = .init(), notes: String = "",
+        moments: [MeetingMoment] = []
     ) -> String {
-        let section = markdownSection(for: segments, speakers: speakers, notes: notes)
+        let section = markdownSection(for: segments, speakers: speakers, notes: notes, moments: moments)
         guard !section.isEmpty else { return noteText }
         if noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return section
