@@ -587,7 +587,7 @@ struct OnboardingView: View {
 
                 voiceModeRow(
                     title: "Dictate anywhere",
-                    subtitle: "Types straight at your cursor in any app, copies to clipboard, and logs locally.",
+                    subtitle: "Types at your cursor in any app and keeps a copy in Dictation History.",
                     action: .voiceDictate
                 )
 
@@ -1069,7 +1069,7 @@ struct OnboardingView: View {
                 completionCommandRow(
                     title: "Open Home",
                     detail: voiceCapture.enabled
-                        ? "Browse Kept notes, drafts, and dictation log"
+                        ? "Browse thoughts and Dictation History"
                         : "Browse Kept notes and unfinished drafts",
                     shortcut: GlobalShortcutFormatting.currentHomeShortcutDisplay()
                 )
