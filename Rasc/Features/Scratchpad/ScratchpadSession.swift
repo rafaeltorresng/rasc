@@ -589,7 +589,7 @@ final class ScratchpadSession {
         }
     }
 
-    func startNewScratch() async throws {
+    func startNewScratch(with newText: String = "") async throws {
         dismissTransientSurfaces(except: nil)
         editorSelection = nil
         editorHasMultipleSelections = false
@@ -597,7 +597,7 @@ final class ScratchpadSession {
         resetSearchState()
         resetCommandPaletteState()
         clearDisplayedIdentity()
-        text = ""
+        text = newText
         requestEditorFocus()
     }
 
@@ -673,6 +673,16 @@ final class ScratchpadSession {
 
     private func searchScope(for query: String) -> NoteBrowseScope {
         query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .thoughts : .all
+    }
+
+    /// Starts a scratch with what was searched for, once the search is sure there is nothing to open.
+    func startNewScratchFromSearch() async throws {
+        let query = searchQuery
+        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard surface == .search, !typed.isEmpty else { return }
+        try await refreshSearch()
+        guard surface == .search, searchQuery == query, searchResults.isEmpty else { return }
+        try await startNewScratch(with: typed)
     }
 
     func moveSearchSelection(by offset: Int) {
@@ -1627,11 +1637,14 @@ final class ScratchpadSession {
         PaletteCommand.refineInstruction(in: commandPaletteQuery)
     }
 
+    var paletteHasNoMatches: Bool { filteredCommands == PaletteCommand.whenNothingMatches }
+
     private func refreshPaletteCommands() {
         let available = paletteCommandsForCurrentState()
         filteredCommands = paletteRefineInstruction != nil && available.contains(.refine)
             ? [.refine]
             : PaletteCommand.filtered(by: commandPaletteQuery, in: available)
+        if filteredCommands.isEmpty { filteredCommands = PaletteCommand.whenNothingMatches }
         if !filteredCommands.indices.contains(selectedCommandIndex) {
             selectedCommandIndex = 0
         }

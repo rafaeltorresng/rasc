@@ -8,6 +8,9 @@ enum SettingsNavigation {
     static let keyboardShortcutsID = "keyboard-shortcuts"
     static let voiceCaptureID = "voice-capture"
     static let customWordsID = "custom-words"
+    static let appearanceID = "appearance"
+    static let startupID = "startup"
+    static let storageID = "storage"
     static let revealNotification = Notification.Name("RascSettingsRevealKeyboardShortcuts")
     private static var pendingSection: String?
 
@@ -27,6 +30,11 @@ enum SettingsNavigation {
 
     static func revealCustomWords() {
         reveal(customWordsID)
+        SettingsWindowPresentation.present()
+    }
+
+    static func revealGeneral(_ section: String) {
+        reveal(section)
         SettingsWindowPresentation.present()
     }
 
