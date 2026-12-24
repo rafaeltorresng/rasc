@@ -104,7 +104,9 @@ AI is a capability, not the brand.
 
 ## Core phrase
 
-**A scratchpad for unfinished thoughts.**
+**Put it into words.**
+
+"Unfinished thoughts" describes the Scratchpad, not the whole app.
 
 ## Supporting phrase
 

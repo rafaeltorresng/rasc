@@ -4,6 +4,8 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
+- The welcome screen opens with Rasc's new line, "Put it into words."
+
 ## [0.4.0] (build 46) — 2026-12-24
 
 - Developer ID signed and Apple-notarized (`Rasc-0.4.0.dmg`, `5.84 MiB`, `15.86 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.

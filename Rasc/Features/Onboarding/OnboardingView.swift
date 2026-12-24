@@ -224,7 +224,7 @@ struct OnboardingView: View {
                     .foregroundStyle(palette.noteText(for: colorScheme))
 
                 VStack(spacing: 8) {
-                    Text("A place for unfinished thoughts.")
+                    Text("Put it into words.")
                         .font(.system(size: 26, weight: .medium))
                         .tracking(-0.45)
                         .foregroundStyle(palette.noteText(for: colorScheme))
@@ -1233,7 +1233,7 @@ struct OnboardingView: View {
         let message: String
         switch coordinator.presentedStep {
         case .welcome:
-            message = "Welcome to Rasc. A place for unfinished thoughts."
+            message = "Welcome to Rasc. Put it into words."
         case .shortcut, .capturePractice, .refinePractice:
             if coordinator.captureSubstep == .waitingToResume {
                 message = "Draft parked and saved automatically. Continue when ready."
