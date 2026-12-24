@@ -1,13 +1,13 @@
 # Changelog
 
-All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md`.
+All notable releases of Rasc are documented here and in [docs/releases](docs/releases/).
 
 ## [Unreleased]
 
 ## [0.4.0] (build 46) — 2026-12-24
 
 - Developer ID signed and Apple-notarized (`Rasc-0.4.0.dmg`, `5.84 MiB`, `15.86 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
-- Release notes: [docs/RELEASE-NOTES-v0.4.0.md](docs/RELEASE-NOTES-v0.4.0.md)
+- Release notes: [v0.4.0](docs/releases/v0.4.0.md)
 
 - **Moments: your notes, with what was being said.** Each note you write during a call remembers when you wrote it. Afterwards, Moments shows your notes with the exact words said around each one, who said them and when. It is made only of your notes and the transcript: no summary, nothing nobody said. The full transcript is one click away, and Copy and Export include it. Meetings from earlier versions open as before.
 - **Find your way in a transcript, and fix it.** Click the time beside a note or a match in Find to see it in the transcript. Select a word in a saved meeting to spell it right everywhere in it, or remove a line. Both can be undone.
@@ -38,21 +38,21 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 ## [0.3.2] (build 45) — 2026-12-23
 
 - Developer ID signed and Apple-notarized (`Rasc-0.3.2.dmg`, `7.20 MiB`, `19.83 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
-- Release notes: [docs/RELEASE-NOTES-v0.3.2.md](docs/RELEASE-NOTES-v0.3.2.md)
+- Release notes: [v0.3.2](docs/releases/v0.3.2.md)
 
 - **A proper install window.** Opening the DMG shows where to drag Rasc: one line of ink, the one Rasc draws while you talk, from the app to Applications, over a painting by Sisley. The disk has Rasc's icon.
 
 ## [0.3.1] (build 44) — 2026-12-22
 
 - Developer ID signed and Apple-notarized (`Rasc-0.3.1.dmg`, `6.59 MiB`, `19.83 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
-- Release notes: [docs/RELEASE-NOTES-v0.3.1.md](docs/RELEASE-NOTES-v0.3.1.md)
+- Release notes: [v0.3.1](docs/releases/v0.3.1.md)
 
 - **Calmer capsules for Dictate, Voice to Scratchpad and Meeting.** They grow from their center instead of jumping to one side, one label leaves before the next arrives, and the words you are reading stay where they are when the pointer brings out the controls. Under the menu bar, Finish, Cancel and Open now join the same row. "Inserted" closes around its label, a paused meeting shows a pause mark and a still clock, every button answers the pointer, and Reduce Motion and Increase Contrast are followed in every state.
 
 ## [0.3.0] (build 43) — 2026-12-22
 
 - Developer ID signed and Apple-notarized (`Rasc-0.3.0.dmg`, `6.58 MiB`, `19.81 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
-- Release notes: [docs/RELEASE-NOTES-v0.3.0.md](docs/RELEASE-NOTES-v0.3.0.md)
+- Release notes: [v0.3.0](docs/releases/v0.3.0.md)
 
 - **Teach a word where you see the mistake.** Select it in Scratchpad and choose Add to Custom Words… (right-click or Command Palette), type the right spelling and press Return; the note is corrected, and Undo restores it. In Settings → Voice, Custom Words takes a pasted list, edits entries in place, filters long lists, undoes a removal, and keeps C, C++ and C# apart.
 - **Voice gets out of the way and loses nothing.** Errors with nothing to retry leave by themselves and Esc goes back to other apps a few seconds after a capture settles. A transcript that only the capsule holds is no longer dropped by the next shortcut or Esc. A missing or downloading speech model is reported in the capsule instead of opening Settings, and Settings → Voice shows what is missing first. ⌘↩ in Quick Search copies the result; the menu bar has Copy Last Dictation and, when a single-key shortcut cannot work yet, Allow Accessibility. Allow Accessibility now shows only the macOS prompt; asking again opens System Settings.
@@ -79,7 +79,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 ## [0.2.10] (build 42) — 2026-12-13
 
 - Developer ID signed and Apple-notarized (`Rasc-0.2.10.dmg`, `5.93 MiB`, `17.83 MiB` app bundle), with Sparkle deltas from `0.2.5`–`0.2.9` and `sparkle:minimumSystemVersion` `15.0`.
-- Release notes: [docs/RELEASE-NOTES-v0.2.10.md](docs/RELEASE-NOTES-v0.2.10.md)
+- Release notes: [v0.2.10](docs/releases/v0.2.10.md)
 
 - **Developer vocabulary** for Voice to Scratchpad and Dictate, on by default. A built-in list of 115 programming terms (PR, pull request, merge, branch, commit, deploy, rebase, Git, API, PostgreSQL, ESLint, Pydantic, and the rest) runs in the same on-device Custom Words pass, after filler removal. On recorded Portuguese speech, terms came out right 85% of the time instead of 64%, and ordinary sentences were not changed. Built-in terms need close spelling, so a sound-alike word stays, and Portuguese or Spanish verb forms ("deploya", "commitar") stay as spoken. Ordinary English words were removed. Nothing is sent off the Mac, and the list is not stored. A term you save yourself wins when it is the same word. A dictionary word that already spells a term keeps its spoken case ("Merge" stays Merge), including for Custom Words.
 - **Dictate fits the text to the cursor.** In the middle of a sentence, the first word is no longer capitalized ("Eu acho que devemos ir"), unless it is a name, an acronym, "I", or a product. Inserted before more text, it drops the closing period and adds the missing space. Fields that do not expose their text are unchanged.
@@ -101,14 +101,14 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 - **Integrations:** Shortcuts and Spotlight actions (New Thought, Open Scratchpad, Search Thoughts, Start Voice to Scratchpad), `rasc://new`, `rasc://open` and `rasc://search` links, and a **New Rasc Thought from Selection** Services item. New Thought with text saves an unfinished thought without opening a window. All inbound and local only; nothing Keeps, discards or edits an existing thought.
 - **Refine one-off instructions:** type `refine` and a short instruction in the Command Palette (`refine shorter`, `refine more formal`, `refine in English`, `refine as a bullet list`). Only an explicit target (`translate…`, `in English`, `para inglês`, `al español`) in a language other than the note's translates. It applies to that request only, is previewed and reversible like plain Refine, and keeps names, numbers and identifiers.
 - **Refine reliability:** suggestions that drop a hedge ("talvez", "maybe"), strip accents, or complete a note ending in an ellipsis are now set aside instead of previewed, including for selections; a transient on-device model error is retried once.
-- Release notes: [docs/RELEASE-NOTES-v0.2.9.md](docs/RELEASE-NOTES-v0.2.9.md)
+- Release notes: [v0.2.9](docs/releases/v0.2.9.md)
 
 ## [0.2.8] (build 40) — 2026-12-09
 
 - Developer ID signed and Apple-notarized (`Rasc-0.2.8.dmg`, `5.73 MiB`, `17.32 MiB` app bundle); the DMG container is now code-signed too.
 - **Voice to Scratchpad** and **Dictate** now run on macOS 15 or later on Apple silicon (previously macOS 26+). The Fluid Speech Pro Core ML model needs only macOS 15.0; Refine still requires macOS 26 with Apple Intelligence, and the core app still supports macOS 14.
 - **Refine** now explains why it is unavailable: older macOS, Apple Intelligence turned off, on-device model not ready yet, Mac not eligible, or unsupported language.
-- Release notes: [docs/RELEASE-NOTES-v0.2.8.md](docs/RELEASE-NOTES-v0.2.8.md)
+- Release notes: [v0.2.8](docs/releases/v0.2.8.md)
 
 ## [0.2.7] (build 39) — 2026-12-08
 
@@ -142,7 +142,7 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 - Cut 5-minute voice capture memory overhead by 82% and significantly reduced idle memory retention and Release bundle footprint (`21.21 MiB` app bundle, `9.42 MiB` DMG).
 - Enabled passive background Sparkle update checks (`SUEnableAutomaticChecks = true`) with non-intrusive status indicators in Home, Settings, and the menu bar icon.
 - Added signed/notarized Sparkle release automation (`Scripts/release/build-signed-release.sh`) and adopted Apache-2.0 with `NOTICE` and trademark policy.
-- Release notes: [docs/RELEASE-NOTES-v0.2.2.md](docs/RELEASE-NOTES-v0.2.2.md)
+- Release notes: [v0.2.2](docs/releases/v0.2.2.md)
 
 ## [0.2.1] (build 33) — 2026-12-01
 
@@ -151,20 +151,20 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 - Scoped Home Search to the active view and updated Quick Search (`⌘P`) so `Recent` shows only **Thoughts** while typed queries search globally across **Thoughts** and **Dictation History**.
 - Fixed vertical alignment of the dictation icon and timestamp with the row actions button (`...`) in Home.
 - Consolidated active product, privacy, installation, release, and `rasc-web` handoff documentation.
-- Release notes: [docs/RELEASE-NOTES-v0.2.1.md](docs/RELEASE-NOTES-v0.2.1.md)
+- Release notes: [v0.2.1](docs/releases/v0.2.1.md)
 
 ## [0.2.0] (build 32) — 2026-12-01
 
 - Direct-distribution **Dictate** consolidation (unsandboxed main app with Hardened Runtime, in-process Accessibility insertion, sandboxed `VoiceModelDownloader.xpc`).
 - Long-form **Voice Capture** reliability (pause-seeking independent windows, bounded retry, streaming `15 s` chunked `16 kHz` resampling, `120 s` cap).
 - **Refine** intent-preservation guards and SQLite `v10 → v11` durability.
-- Release notes: [docs/RELEASE-NOTES-v0.2.0.md](docs/RELEASE-NOTES-v0.2.0.md)
+- Release notes: [v0.2.0](docs/releases/v0.2.0.md)
 
 ## Earlier releases
 
 - [v0.1.16](https://github.com/rafaeltorresng/rasc/releases/tag/v0.1.16) (build 22, 2026-11-25) — see [GitHub Releases](https://github.com/rafaeltorresng/rasc/releases)
-- [v0.1.15](docs/RELEASE-NOTES-v0.1.15.md) (build 21, 2026-11-24)
-- [v0.1.14](docs/RELEASE-NOTES-v0.1.14.md) · [v0.1.13](docs/RELEASE-NOTES-v0.1.13.md) · [v0.1.12](docs/RELEASE-NOTES-v0.1.12.md) · [v0.1.11](docs/RELEASE-NOTES-v0.1.11.md) · [v0.1.10](docs/RELEASE-NOTES-v0.1.10.md) · [v0.1.9](docs/RELEASE-NOTES-v0.1.9.md) · [v0.1.8](docs/RELEASE-NOTES-v0.1.8.md) · [v0.1.7](docs/RELEASE-NOTES-v0.1.7.md) · [v0.1.6](docs/RELEASE-NOTES-v0.1.6.md) · [v0.1.5](docs/RELEASE-NOTES-v0.1.5.md) · [v0.1.4](docs/RELEASE-NOTES-v0.1.4.md) · [v0.1.3](docs/RELEASE-NOTES-v0.1.3.md) · [v0.1.2](docs/RELEASE-NOTES-v0.1.2.md) · [v0.1.1](docs/RELEASE-NOTES-v0.1.1.md) · [v0.1](docs/RELEASE-NOTES-v0.1.md)
+- [v0.1.15](docs/releases/v0.1.15.md) (build 21, 2026-11-24)
+- [v0.1.14](docs/releases/v0.1.14.md) · [v0.1.13](docs/releases/v0.1.13.md) · [v0.1.12](docs/releases/v0.1.12.md) · [v0.1.11](docs/releases/v0.1.11.md) · [v0.1.10](docs/releases/v0.1.10.md) · [v0.1.9](docs/releases/v0.1.9.md) · [v0.1.8](docs/releases/v0.1.8.md) · [v0.1.7](docs/releases/v0.1.7.md) · [v0.1.6](docs/releases/v0.1.6.md) · [v0.1.5](docs/releases/v0.1.5.md) · [v0.1.4](docs/releases/v0.1.4.md) · [v0.1.3](docs/releases/v0.1.3.md) · [v0.1.2](docs/releases/v0.1.2.md) · [v0.1.1](docs/releases/v0.1.1.md) · [v0.1](docs/releases/v0.1.md)
 
 [0.4.0]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.4.0
 [0.3.2]: https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.2

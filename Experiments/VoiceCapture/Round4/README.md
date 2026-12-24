@@ -13,7 +13,7 @@
 
 Rasc Voice Capture ships **Fluid Speech Pro** (`VoiceModelAssets.revision = 3b9d38a93d606f84011e5a0a669b7ea146375a22`, 652,304,885 bytes, SHA-256-verified `VoiceModelManifest.json`), **FluidAudio** commit `386f7195670b77f2954c7ee143ec63fcb50b6c3b`, `AsrModels.loadLocalOnly(version: .fluidParakeetPro)`, **verbatim**, **Core ML CPU + Neural Engine**, 16 kHz mono, **no language hint**, **no streaming**, **no vocabulary rescoring**, batch `AsrManager`, trailing-zero pad to 1 s, 120 ms finish tail, ≥0.07 s activity gate, no silence auto-stop. No network inference. See `docs/VOICE-CAPTURE.md`, `Rasc/Features/VoiceCapture/VoiceModel.swift`.
 
-**Verbatim transcription is measured separately from Refine.** Refine (Apple Foundation Models, explicit, isolated, conservative, reversible) is a separate optional step; its evidence is `Evals/Refine/`, `docs/REFINE-RELIABILITY.md`, `docs/REFINE-V2.md`. We do **not** mix WER with Refine output.
+**Verbatim transcription is measured separately from Refine.** Refine (Apple Foundation Models, explicit, isolated, conservative, reversible) is a separate optional step; its evidence is `Evals/Refine/`, `docs/archive/REFINE-RELIABILITY.md`, `docs/archive/REFINE-V2.md`. We do **not** mix WER with Refine output.
 
 ## Model identity / provenance
 

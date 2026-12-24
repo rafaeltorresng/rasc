@@ -1,0 +1,5 @@
+# Research and measurements, left out of GitHub's language statistics.
+Evals/** linguist-documentation
+Experiments/** linguist-documentation
+Scripts/analyze-*.py linguist-documentation
+Vendor/** linguist-vendored

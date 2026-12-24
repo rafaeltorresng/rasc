@@ -85,7 +85,7 @@ Domain tests (`631` tests / `49` suites + `AppReliabilityScaleTests`), `HomeSnap
 physical desktop interaction checks as passed. Record the actual signing and
 notarization status of each candidate (releases since `v0.2.5` are Developer ID signed and notarized; `v0.2.4` and earlier,
 including `v0.2.0`/`v0.2.1` and the `0.1.16` RCs, are ad-hoc signed with LLC and unnotarized). Ad-hoc builds use the documented **Open Anyway** path in
-[INSTALL-UNSIGNED.md](INSTALL-UNSIGNED.md); notarization is not required for them.
+[the install guide](INSTALL.md); notarization is not required for them.
 
 ## Independent reliability candidate pass
 

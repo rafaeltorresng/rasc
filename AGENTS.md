@@ -2,7 +2,7 @@
 
 Native macOS scratchpad for unfinished thoughts. The core loop is **capture → refine if needed → back to work**. Optimize for speed, trust, simplicity, and low cognitive overhead.
 
-Start with [current product](docs/CURRENT-PRODUCT.md), [Voice Capture and Dictate](docs/VOICE-CAPTURE.md), [design system](docs/DESIGN-SYSTEM.md), [brand](docs/BRAND.md), [data and privacy](docs/DATA-AND-PRIVACY.md), [native validation](docs/NATIVE-UI-VALIDATION.md), and the [release runbook](docs/RELEASE.md). Historical [product thesis](docs/Product.md), [architecture](docs/ARCHITECTURE.MD), [Refine design](docs/REFINE-V2.md) and [reliability evidence](docs/REFINE-RELIABILITY.md) are indexed in [docs](docs/README.md); historical documents are context, not proof of current behavior.
+Start with [current product](docs/CURRENT-PRODUCT.md), [Voice Capture and Dictate](docs/VOICE-CAPTURE.md), [design system](docs/DESIGN-SYSTEM.md), [brand](docs/BRAND.md), [data and privacy](docs/DATA-AND-PRIVACY.md), [native validation](docs/NATIVE-UI-VALIDATION.md), and the [release runbook](docs/RELEASE.md). Historical [product thesis](docs/archive/Product.md), [architecture](docs/archive/ARCHITECTURE.md), [Refine design](docs/archive/REFINE-V2.md) and [reliability evidence](docs/archive/REFINE-RELIABILITY.md) are indexed in [docs](docs/README.md); historical documents are context, not proof of current behavior.
 
 ## Product invariants
 
@@ -59,7 +59,7 @@ Start with [current product](docs/CURRENT-PRODUCT.md), [Voice Capture and Dictat
 
 ## Validation
 
-* Build and run the relevant tests with the shared Rasc scheme; commands are in [README](README.md). Quit any running Rasc before the full `xcodebuild … test` run; `python3 Scripts/test-domain.py` covers the non-window suites. Report failures instead of hiding them.
+* Build and run the relevant tests with the shared Rasc scheme; commands are in [CONTRIBUTING](CONTRIBUTING.md). Quit any running Rasc before the full `xcodebuild … test` run; `python3 Scripts/test-domain.py` covers the non-window suites. Report failures instead of hiding them.
 * Tests run against isolated storage and defaults; never point a test, fixture, or screenshot at personal Rasc data.
 * Add or update tests for meaningful domain, persistence, search, Voice, or Refine behavior. Async tests should poll for a state with a generous deadline rather than rely on short fixed timings.
 * Treat data loss, silent off-device transmission, stale Refine results, and broken autosave as release blockers.

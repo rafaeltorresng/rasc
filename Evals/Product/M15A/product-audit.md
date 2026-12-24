@@ -190,8 +190,8 @@ Exactly one capability: **thought completion via Keep + handoff** — marking wh
 
 ## References
 
-- `docs/Product.md` — thesis, anti-features, Keep lifecycle
-- `docs/PRD.md` — V1 scope, Keep entity
+- `docs/archive/Product.md` — thesis, anti-features, Keep lifecycle
+- `docs/archive/PRD.md` — V1 scope, Keep entity
 - `docs/DESIGN-SYSTEM.md` — Shaping arc
 - `Evals/AppReliability/M13A/issue-register.md`
 - `Evals/AppReliability/M14/acceptance-report.md`

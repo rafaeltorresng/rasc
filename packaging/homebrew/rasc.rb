@@ -1,11 +1,11 @@
 cask "rasc" do
-  version "0.2.9"
-  sha256 "de38ade51945071e353adb94454a41f6dc1c7dacf85c947fc9ff2c2e45714a92"
+  version "0.4.0"
+  sha256 "46df6a1f9ec0686840e525918f95eea1c2333f78e07bd98d8aacfbda062c8cd0"
 
   url "https://github.com/rafaeltorresng/rasc/releases/download/v#{version}/Rasc-#{version}.dmg",
       verified: "github.com/rafaeltorresng/rasc/"
   name "Rasc"
-  desc "Scratchpad for unfinished thoughts"
+  desc "Dictation, call transcripts and unfinished thoughts"
   homepage "https://rasc.app/"
 
   livecheck do

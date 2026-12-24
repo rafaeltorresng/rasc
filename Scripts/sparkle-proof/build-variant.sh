@@ -10,7 +10,7 @@
 # This intentionally uses ad-hoc signing. The app is weak-linked against
 # Sparkle, so it launches, but Hardened Runtime's Library Validation rejects the
 # embedded framework because the app and framework have no matching Team ID.
-# The updater is therefore unavailable. See docs/SPARKLE-UPDATES.md.
+# The updater is therefore unavailable. See docs/archive/SPARKLE-UPDATES.md.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

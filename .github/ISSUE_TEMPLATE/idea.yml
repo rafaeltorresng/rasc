@@ -1,0 +1,19 @@
+name: An idea
+description: Something Rasc could do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Rasc stays small. Folders, tags, chat, sync, accounts and summaries are [out of scope](https://github.com/rafaeltorresng/rasc/blob/main/CONTRIBUTING.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What were you trying to do?
+      description: The moment it got in your way matters more than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?

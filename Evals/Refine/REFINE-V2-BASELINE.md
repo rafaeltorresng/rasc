@@ -35,4 +35,4 @@ M12B-008 ran the frozen M12A holdout **once**. Do not re-tune against holdout or
 
 ## Product contract
 
-See `docs/REFINE-V2.md`.
+See `docs/archive/REFINE-V2.md`.

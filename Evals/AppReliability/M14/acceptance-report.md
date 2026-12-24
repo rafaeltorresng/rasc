@@ -29,7 +29,7 @@ M14 verified exactly the M13B packaged artifact. No rebuild. No artifact edits.
 
 ## Manual checklist
 
-Executed per `docs/RC-MANUAL-TEST.md` against packaged RC.  
+Executed per `docs/archive/RC-MANUAL-TEST.md` against packaged RC.  
 **Result: PASS** — see `checklist-results.md`.
 
 ## Known issues
@@ -61,7 +61,7 @@ Documented in `docs/RELEASE.md` § Artifact retention. Retain DMG + SHA256 + man
 **0.1.0-beta.2 (build 3)** is the maintainer-accepted canonical private beta.
 
 - Signing: ad-hoc (Developer ID / notarization unavailable)
-- Distribution: private-beta Gatekeeper flow (`docs/PRIVATE-BETA.md`)
+- Distribution: private-beta Gatekeeper flow (`docs/archive/PRIVATE-BETA.md`)
 
 ## Recommended next product milestone
 

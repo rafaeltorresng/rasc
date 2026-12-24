@@ -21,7 +21,7 @@ The upstream MIT license text is reproduced in:
 
 ### macOS compatibility
 
-The upstream package declares support for iOS 15+ and macOS 12+. Rasc targets macOS 14.0. No engine geometry changes were required for macOS compatibility at vendoring time.
+The upstream package declares support for iOS 15+ and macOS 12+. Rasc targets macOS 15.0. No engine geometry changes were required for macOS compatibility at vendoring time.
 
 ### Integration
 

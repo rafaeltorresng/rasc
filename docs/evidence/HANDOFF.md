@@ -20,7 +20,7 @@ Rasc is a native macOS app (`LSUIElement` menu-bar utility, Apple silicon, macOS
 
 ## Distribution, signing & artifact status
 
-- **Current release line:** Direct-distribution builds (`0.2.0`+) run **without App Sandbox** in the main app with Hardened Runtime and passive background Sparkle update checks (`SUEnableAutomaticChecks = true`) with user-initiated installation (`Check for Updates…`). Since `0.2.5` releases are **Developer ID signed and Apple-notarized** (latest: `0.4.0`, build 46); `0.2.4` and earlier were ad-hoc signed with Library Load Constraints and unnotarized. Install steps are in [INSTALL-UNSIGNED.md](../INSTALL-UNSIGNED.md). Deployment target is macOS 15.0 from `0.2.9` (`sparkle:minimumSystemVersion` `15.0`); Macs on macOS 14 stay on `0.2.8`.
+- **Current release line:** Direct-distribution builds (`0.2.0`+) run **without App Sandbox** in the main app with Hardened Runtime and passive background Sparkle update checks (`SUEnableAutomaticChecks = true`) with user-initiated installation (`Check for Updates…`). Since `0.2.5` releases are **Developer ID signed and Apple-notarized** (latest: `0.4.0`, build 46); `0.2.4` and earlier were ad-hoc signed with Library Load Constraints and unnotarized. Install steps are in [INSTALL.md](../INSTALL.md). Deployment target is macOS 15.0 from `0.2.9` (`sparkle:minimumSystemVersion` `15.0`); Macs on macOS 14 stay on `0.2.8`.
 - **Latest artifact in this handoff:** **v0.4.0 build 46** ([GitHub Release v0.4.0](https://github.com/rafaeltorresng/rasc/releases/tag/v0.4.0), `Rasc-0.4.0.dmg` `6,126,588 B` / `5.84 MiB`, SHA-256 `46df6a1f9ec0686840e525918f95eea1c2333f78e07bd98d8aacfbda062c8cd0`, `Rasc.app` `16,625,776 B` / `15.86 MiB`, Developer ID signed and notarized, feed `https://rasc.app/appcast.xml`).
 - **Previous published notarized artifact:** **v0.3.2 build 45** ([GitHub Release v0.3.2](https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.2), `Rasc-0.3.2.dmg` `7,554,569 B` / `7.20 MiB`, SHA-256 `cfd12ca1115a0aec0391e6c7740682e1a0049d4a7df755d91675efa46e537c0a`, `Rasc.app` `20,793,472 B` / `19.83 MiB`, Developer ID signed and notarized, feed `https://rasc.app/appcast.xml`).
 - **Earlier published notarized artifact:** **v0.3.1 build 44** ([GitHub Release v0.3.1](https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.1), `Rasc-0.3.1.dmg` `6,913,068 B` / `6.59 MiB`, SHA-256 `2dfe40358f65fdc998ee01faf3579d52addd108355908829ad5247f27c5c88cd`, `Rasc.app` `20,793,471 B` / `19.83 MiB`, Developer ID signed and notarized, feed `https://rasc.app/appcast.xml`).
@@ -79,7 +79,7 @@ step with a fixed string; capture, focus guards, insertion and clipboard
 fallback were production code. Slack, WhatsApp, VS Code, ChatGPT and the T3 Code
 composer were not tested; Cursor covers the Electron path. The pass used an
 ad-hoc signature, so a future Developer ID artifact needs its own Accessibility
-and insertion check. [Insertion evidence](../DICTATE-INSERTION-INVESTIGATION.md#direct-distribution-consolidation-2026-11-30)
+and insertion check. [Insertion evidence](../archive/DICTATE-INSERTION-INVESTIGATION.md#direct-distribution-consolidation-2026-11-30)
 
 ## Refine
 

@@ -220,7 +220,7 @@ release_preflight() {
   fi
   local gen="${ROOT_DIR}/build/sparkle-tools/bin/generate_keys"
   if [[ ! -x "${gen}" ]]; then
-    echo "error: Sparkle tools missing at ${gen} (see docs/SPARKLE-RELEASE.md)" >&2
+    echo "error: Sparkle tools missing at ${gen} (see docs/archive/SPARKLE-RELEASE.md)" >&2
     failed=1
   elif ! "${gen}" -p --account "${sparkle_account}" >/dev/null 2>&1; then
     echo "error: Sparkle key '${sparkle_account}' is not readable from the login keychain" >&2

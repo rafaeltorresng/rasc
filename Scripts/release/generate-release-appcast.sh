@@ -88,7 +88,7 @@ done
 
 if [[ ! -x "${GEN}" ]]; then
   echo "error: Sparkle command-line tools not found at ${GEN}" >&2
-  echo "       download and verify Sparkle 2.9.4 (see docs/SPARKLE-RELEASE.md):" >&2
+  echo "       download and verify Sparkle 2.9.4 (see docs/archive/SPARKLE-RELEASE.md):" >&2
   echo "       mkdir -p build/sparkle-tools && \\" >&2
   echo "       curl -L -o build/Sparkle-2.9.4.tar.xz \\" >&2
   echo "         https://github.com/sparkle-project/Sparkle/releases/download/2.9.4/Sparkle-2.9.4.tar.xz" >&2
@@ -232,7 +232,7 @@ cat <<EOF
 
 appcast generated at: ${FEED_DIR}/appcast.xml
 
-Manual publishing steps (see docs/SPARKLE-RELEASE.md):
+Manual publishing steps (see docs/archive/SPARKLE-RELEASE.md):
   1. Upload the updater DMG to the GitHub Release v${VERSION}. Do not publish otherwise.
   2. Upload appcast.xml fragment to the rasc.app web repository feed location.
      Base URL for this release: ${PREFIX}
