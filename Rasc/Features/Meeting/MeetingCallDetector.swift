@@ -8,21 +8,31 @@ struct CallApp: Equatable, Hashable, Sendable {
     /// Matches an app and its helper processes. Anything not listed is never offered.
     static func matching(bundleID: String) -> CallApp? {
         let id = bundleID.lowercased()
+        // Zoom's recorder of video messages also listens, to nobody.
+        guard !id.hasPrefix("us.zoom.zoomclips") else { return nil }
         return known.first { id == $0.id || id.hasPrefix($0.id + ".") }.map { CallApp(name: $0.name) }
     }
 
     private static let known: [(id: String, name: String)] = [
-        ("us.zoom.xos", "Zoom"),
+        // All of Zoom: a call may run in its own process, such as `us.zoom.ZoomMeeting` in 7.2.5.
+        ("us.zoom", "Zoom"),
         ("com.microsoft.teams2", "Teams"),
         ("com.microsoft.teams", "Teams"),
         ("com.apple.facetime", "FaceTime"),
         ("com.apple.avconferenced", "FaceTime"),
+        ("com.apple.mobilephone", "Phone"),
         ("com.tinyspeck.slackmacgap", "Slack"),
         ("com.hnc.discord", "Discord"),
+        ("com.hnc.discordptb", "Discord"),
+        ("com.hnc.discordcanary", "Discord"),
         ("com.cisco.webexmeetingsapp", "Webex"),
         ("cisco-systems.spark", "Webex"),
         ("net.whatsapp.whatsapp", "WhatsApp"),
+        ("ru.keepcoder.telegram", "Telegram"),
+        ("com.tdesktop.telegram", "Telegram"),
+        ("org.whispersystems.signal-desktop", "Signal"),
         ("com.google.chrome", "Chrome"),
+        ("org.chromium.chromium", "Chromium"),
         ("com.apple.safari", "Safari"),
         ("com.apple.webkit.gpu", "Safari"),
         ("company.thebrowser.browser", "Arc"),
@@ -34,6 +44,8 @@ struct CallApp: Equatable, Hashable, Sendable {
         ("com.vivaldi.vivaldi", "Vivaldi"),
         ("com.operasoftware.opera", "Opera"),
         ("ai.perplexity.comet", "Comet"),
+        ("com.openai.atlas", "Atlas"),
+        ("com.kagi.kagimacos", "Orion"),
     ]
 }
 
@@ -54,9 +66,14 @@ struct CallTracker {
     /// Some browsers let go of the microphone on mute, so a muted call may look finished.
     static let mutedEndsAfter: TimeInterval = 60
     static let mutedForgottenAfter: TimeInterval = 300
+    /// Switching a headset takes less than this.
+    static let hungUpAfter: TimeInterval = 8
+    /// Hanging up lets go of the microphone and of the sound within two looks. Muting only lets go of the first.
+    static let hangsUpWithin: TimeInterval = 4
 
     private struct Call {
         var twoWaySince: TimeInterval?
+        var lastTwoWay: TimeInterval?
         var lastMicrophone: TimeInterval
         var lastActivity: TimeInterval
         var wasOffered = false
@@ -64,6 +81,8 @@ struct CallTracker {
 
     private var calls: [CallApp: Call] = [:]
     private var now: TimeInterval = 0
+    /// The app being followed has hung up. Its next call is another one, not the end of a mute.
+    private var hungUp: CallApp?
 
     var isIdle: Bool { calls.isEmpty }
 
@@ -81,9 +100,16 @@ struct CallTracker {
             if use.microphone { call.lastMicrophone = time }
             if use.microphone || use.audio { call.lastActivity = time }
             call.twoWaySince = use.microphone && use.audio ? (call.twoWaySince ?? time) : nil
+            if call.twoWaySince != nil { call.lastTwoWay = time }
             calls[app] = call
         }
         for app in calls.keys where active[app] == nil { calls[app]?.twoWaySince = nil }
+        if hungUp != followed { hungUp = nil }
+        if let followed, let call = calls[followed], let lastTwoWay = call.lastTwoWay,
+           time - call.lastActivity >= Self.hungUpAfter, call.lastActivity - lastTwoWay <= Self.hangsUpWithin {
+            hungUp = followed
+            calls[followed] = nil
+        }
         calls = calls.filter {
             time - $0.value.lastActivity < Self.endedAfter
                 && ($0.key == followed || time - $0.value.lastMicrophone < Self.mutedForgottenAfter)
@@ -110,6 +136,19 @@ struct CallTracker {
         guard let app = settled.first(where: { calls[$0]?.wasOffered == false }) else { return nil }
         calls[app]?.wasOffered = true
         return app
+    }
+
+    /// A call that began after `app` hung up, in the same app or in another one. Each is given once.
+    mutating func takeCall(after app: CallApp) -> CallApp? {
+        let isQuiet = calls[app].map { now - $0.lastActivity >= Self.hungUpAfter } ?? true
+        let next = settled.first { calls[$0]?.wasOffered == false && ($0 == app ? hungUp == app : isQuiet) }
+        if let next {
+            calls[next]?.wasOffered = true
+        } else if calls[app]?.lastActivity == now {
+            // The call goes on, so whatever else has started is not the next one.
+            while takeOffer() != nil {}
+        }
+        return next
     }
 
     /// Whether the call is over. `silentFor` is how long nobody else has been heard.

@@ -68,6 +68,7 @@ enum UIGallery {
             ("meeting-alert", .meetingCompact(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0, isMutedOrSilentWarning: true)),
             ("call-started", MeetingCallWatcher.Prompt.started(CallApp(name: "Zoom")).displayState),
             ("call-ended", MeetingCallWatcher.Prompt.ended(CallApp(name: "Zoom")).displayState),
+            ("call-next", MeetingCallWatcher.Prompt.next(CallApp(name: "Zoom")).displayState),
             ("meeting-hover", .meetingExpanded(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0.7, lastSpeakerLabel: "Others", lastLine: "Perfeito. E o orçamento de janeiro, ficou em quanto?", warningText: nil)),
             ("meeting-paused", .meetingCompact(elapsedSeconds: 724, isMutedOrSilentWarning: false)),
             ("meeting-paused-hover", .meetingExpanded(elapsedSeconds: 724, lastSpeakerLabel: "Others", lastLine: "Perfeito.", warningText: nil)),

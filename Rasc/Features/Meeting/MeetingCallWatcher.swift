@@ -13,13 +13,15 @@ enum MeetingCallOfferStore {
     }
 }
 
-/// Offers a transcript when a call starts, and offers to stop when it ends. It only asks: nothing is
+/// Offers a transcript when a call starts, a new one when the next call starts, and to stop when it ends. It only asks: nothing is
 /// recorded, and the microphone stays closed, until the answer is yes.
 @MainActor
 final class MeetingCallWatcher {
     enum Prompt: Equatable {
         case started(CallApp)
         case ended(CallApp)
+        /// Another call began while the last one is still being transcribed.
+        case next(CallApp)
     }
 
     static let pollInterval: Duration = .seconds(2)
@@ -82,11 +84,14 @@ final class MeetingCallWatcher {
     var acceptedAppName: String? { accepted?.name }
 
     func accept() {
-        if case let .started(app) = prompt { accepted = app }
+        switch prompt {
+        case let .started(app), let .next(app): accepted = app
+        case .ended, nil: break
+        }
         prompt = nil
     }
 
-    /// "Not now" or "Keep Going": the same call is not asked about again.
+    /// "Not now", "Keep Going" or "Same Call": the same call is not asked about again.
     func dismiss() {
         if case .ended = prompt { keepsGoing = true }
         prompt = nil
@@ -120,13 +125,25 @@ final class MeetingCallWatcher {
 
     private func followRecording(at time: TimeInterval) {
         if case .started = prompt { prompt = nil }
-        // The offer is moot for a call already being transcribed, also after it is stopped by hand.
-        while tracker.takeOffer() != nil {}
         if session.levels.others > 0.05 || call == nil { lastOthersAt = time }
         if call == nil {
             call = accepted ?? tracker.current
             lastSpeechAt = time
             microphoneReleasedAt = nil
+        }
+        guard let followed = call else {
+            // The offer is moot for a call already being transcribed, also after it is stopped by hand.
+            while tracker.takeOffer() != nil {}
+            prompt = nil
+            return
+        }
+        if let next = tracker.takeCall(after: followed) {
+            // Whatever the answer, this is the call that is heard from now on.
+            call = next
+            keepsGoing = false
+            microphoneReleasedAt = nil
+            (lastOthersAt, lastSpeechAt, promptedAt) = (time, time, time)
+            prompt = canOffer() ? .next(next) : nil
         }
         guard let call, session.state == .recording else {
             prompt = nil
@@ -139,7 +156,10 @@ final class MeetingCallWatcher {
         }
         lineCount = session.transcriptLines.count
         microphoneReleasedAt = tracker.usesMicrophone(call) ? nil : microphoneReleasedAt ?? time
-        if tracker.hasEnded(call, silentFor: time - lastOthersAt) {
+        if case .next = prompt {
+            // No answer keeps the transcript as it is.
+            if time - promptedAt >= Self.offerDuration || tracker.hasEnded(call, silentFor: .infinity) { prompt = nil }
+        } else if tracker.hasEnded(call, silentFor: time - lastOthersAt) {
             if !keepsGoing { prompt = .ended(call) }
         } else {
             prompt = nil
@@ -157,7 +177,10 @@ final class MeetingCallWatcher {
         microphoneReleasedAt = nil
         lineCount = 0
         if session.state != .idle { accepted = nil }
-        if case .ended = prompt { prompt = nil }
+        switch prompt {
+        case .ended, .next: prompt = nil
+        case .started, nil: break
+        }
         if case let .started(app) = prompt {
             if time - promptedAt >= Self.offerDuration || tracker.hasEnded(app, silentFor: .infinity) { prompt = nil }
             return
@@ -181,6 +204,11 @@ extension MeetingCallWatcher.Prompt {
             .callPrompt(
                 title: MeetingCopy.callEndedTitle, detail: MeetingCopy.callEndedDetail,
                 decline: MeetingCopy.callEndedDecline, accept: MeetingCopy.callEndedAccept
+            )
+        case .next:
+            .callPrompt(
+                title: MeetingCopy.nextCallTitle, detail: MeetingCopy.nextCallDetail,
+                decline: MeetingCopy.nextCallDecline, accept: MeetingCopy.nextCallAccept
             )
         }
     }

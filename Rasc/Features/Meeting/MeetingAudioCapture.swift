@@ -31,6 +31,8 @@ struct MeetingAudioCaptureMetrics: Sendable, Equatable {
     let micDeviceChanges: UInt64
     let outputDeviceChanges: UInt64
     let aecActive: Bool
+    /// False with headphones: what this Mac plays does not come back through the microphone.
+    var outputReachesTheRoom = true
 }
 
 enum MeetingAudioCaptureEvent: Sendable, Equatable {
@@ -218,6 +220,7 @@ final class MeetingMicSource: @unchecked Sendable {
         var rawSampleRate: Double
         var latestRMS: Float = 0
         var aecActive: Bool = false
+        var outputReachesTheRoom = true
         var deviceChangeCount: UInt64 = 0
         var lastFrameNs: UInt64 = 0
     }
@@ -362,14 +365,17 @@ final class MeetingMicSource: @unchecked Sendable {
         }
     }
 
-    func metricsSnapshot() -> (rms: Float, sampleRate: Double, overflows: UInt64, deviceChanges: UInt64, aecActive: Bool) {
+    func metricsSnapshot() -> (
+        rms: Float, sampleRate: Double, overflows: UInt64, deviceChanges: UInt64, aecActive: Bool, outputReachesTheRoom: Bool
+    ) {
         let snapshot = ringState.withLock { state in
             (
                 state.latestRMS,
                 state.rawSampleRate,
                 state.rawRing.stats().overflowSamples,
                 state.deviceChangeCount,
-                state.aecActive
+                state.aecActive,
+                state.outputReachesTheRoom
             )
         }
         return (
@@ -377,7 +383,8 @@ final class MeetingMicSource: @unchecked Sendable {
             snapshot.1,
             snapshot.2 &+ outputRing.stats().overflowSamples,
             snapshot.3,
-            snapshot.4
+            snapshot.4,
+            snapshot.5
         )
     }
 
@@ -389,7 +396,8 @@ final class MeetingMicSource: @unchecked Sendable {
 
         // Echo cancellation reshapes the voice, so it only runs when there is an echo to cancel. With
         // headphones the microphone is heard exactly as Dictate hears it.
-        let needsAEC = aecRequested && MeetingCoreAudioHelpers.outputReachesTheRoom()
+        let reachesTheRoom = MeetingCoreAudioHelpers.outputReachesTheRoom()
+        let needsAEC = aecRequested && reachesTheRoom
         startedForRoomOutput = needsAEC
         var aecActive = false
         if needsAEC {
@@ -435,6 +443,7 @@ final class MeetingMicSource: @unchecked Sendable {
             state.rawRing = newRing
             state.rawSampleRate = format.sampleRate
             state.aecActive = resolvedAECActive
+            state.outputReachesTheRoom = reachesTheRoom
             state.lastFrameNs = MeetingHostTimeClock.nowNs()
         }
         drainLock.withLock {
@@ -1228,7 +1237,7 @@ final class MeetingAudioCapture: @unchecked Sendable {
         let refs = state.withLock { s in
             (s.micSource, s.systemSource)
         }
-        let mic = refs.0?.metricsSnapshot() ?? (rms: 0, sampleRate: 0, overflows: 0, deviceChanges: 0, aecActive: false)
+        let mic = refs.0?.metricsSnapshot() ?? (rms: 0, sampleRate: 0, overflows: 0, deviceChanges: 0, aecActive: false, outputReachesTheRoom: true)
         let sys = refs.1?.metricsSnapshot() ?? (
             rms: 0,
             sampleRate: 0,
@@ -1246,7 +1255,8 @@ final class MeetingAudioCapture: @unchecked Sendable {
             systemOverflows: sys.overflows,
             micDeviceChanges: mic.deviceChanges,
             outputDeviceChanges: sys.outputDeviceChanges,
-            aecActive: mic.aecActive
+            aecActive: mic.aecActive,
+            outputReachesTheRoom: mic.outputReachesTheRoom
         )
     }
 

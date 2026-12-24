@@ -43,8 +43,8 @@ struct MeetingEchoEvaluation: Equatable, Sendable {
     let correlation: Float?
     let energyRatio: Float?
     let textSimilarity: Double?
-    /// The part of the segment to transcribe when the rest is echo; `nil` for all of it.
-    var ownSamples: Range<Int>? = nil
+    /// The parts of the segment to transcribe when the rest is echo; `nil` for all of it.
+    var ownParts: [Range<Int>]? = nil
     /// At this person's usual level and unlike anything the others said, so no text can make it an echo.
     var isOwnVoice = false
 
@@ -90,12 +90,18 @@ struct MeetingSpeechSegment: Equatable, Sendable {
         self.enqueuedAtMs = enqueuedAtMs
     }
 
-    func part(_ range: Range<Int>, sampleRate: Int) -> MeetingSpeechSegment {
-        MeetingSpeechSegment(
+    /// From the first of `parts` to the last, with silence where the echo was.
+    func keeping(_ parts: [Range<Int>], sampleRate: Int) -> MeetingSpeechSegment {
+        guard let first = parts.first, let last = parts.last else { return self }
+        var kept = [Float](repeating: 0, count: last.upperBound - first.lowerBound)
+        for part in parts {
+            kept.replaceSubrange(part.lowerBound - first.lowerBound..<part.upperBound - first.lowerBound, with: samples[part])
+        }
+        return MeetingSpeechSegment(
             track: track,
-            startMs: startMs + range.lowerBound * 1_000 / sampleRate,
-            endMs: startMs + range.upperBound * 1_000 / sampleRate,
-            samples: Array(samples[range]),
+            startMs: startMs + first.lowerBound * 1_000 / sampleRate,
+            endMs: startMs + last.upperBound * 1_000 / sampleRate,
+            samples: kept,
             enqueuedAtMs: enqueuedAtMs
         )
     }

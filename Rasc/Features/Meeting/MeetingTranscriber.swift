@@ -82,6 +82,9 @@ actor MeetingTranscriber {
     private var othersEstimator = MeetingEnergyActivityEstimator()
     private var echoGuard: MeetingEchoGuard
     private var glossary: VoiceGlossary?
+    private var outputReachesTheRoom = true
+    /// An echo was heard although the output looks like headphones: it is a Bluetooth speaker.
+    private var hasHeardEcho = false
 
     private var othersQueue: [MeetingSpeechSegment] = []
     private var youQueue: [MeetingSpeechSegment] = []
@@ -140,13 +143,34 @@ actor MeetingTranscriber {
     /// Another microphone, or the same one with echo cancellation switched, hears the voice at another level.
     func microphoneChanged() {
         echoGuard.forgetUsualLevel()
+        hasHeardEcho = false
+        listenForEcho()
+    }
+
+    func outputChanged(reachesTheRoom: Bool) {
+        outputReachesTheRoom = reachesTheRoom
+        hasHeardEcho = false
+        listenForEcho()
+    }
+
+    /// Only speakers put the others in the microphone. With headphones, everything it hears is this
+    /// person, so a voice counts however soft it is.
+    private func listenForEcho() {
+        let expectsEcho = outputReachesTheRoom || hasHeardEcho
+        echoGuard.expectsEcho = expectsEcho
+        youEstimator.absoluteFloorRMS = (expectsEcho ? MeetingEnergyActivityEstimator.microphone : .init()).absoluteFloorRMS
     }
 
     // MARK: - Lifecycle
 
-    /// Acquires the ASR model for the meeting session and resets per-session buffers and metrics.
+    /// Resets per-session buffers and metrics, then loads the model.
     func start() async throws {
         resetSessionState(releaseAudioMemory: false)
+        try await load()
+    }
+
+    /// Loads the model and holds it for the meeting. Audio may already be coming in: it waits its turn.
+    func load() async throws {
         try await decoder.acquire()
         isStarted = true
     }
@@ -217,7 +241,7 @@ actor MeetingTranscriber {
                 var guardCopy = echoGuard
                 let acoustic = guardCopy.evaluateAcoustic(segment: said)
                 guard !acoustic.shouldDrop else { continue }
-                if let own = acoustic.ownSamples { segment = said.part(own, sampleRate: config.sampleRate) }
+                if let own = acoustic.ownParts { segment = said.keeping(own, sampleRate: config.sampleRate) }
             }
             guard let decoded = try? await decoder.transcribe(
                 segment.samples, after: context(of: segment).map(\.segment.samples), track: track
@@ -481,6 +505,10 @@ actor MeetingTranscriber {
 
         // Layer 1: acoustic echo guard runs BEFORE ASR decode to drop speaker bleed cheaply.
         let acoustic = echoGuard.evaluateAndRecordAcoustic(segment: segment)
+        if acoustic.reason == .acousticCorrelation, !outputReachesTheRoom, !hasHeardEcho {
+            hasHeardEcho = true
+            listenForEcho()
+        }
         if acoustic.shouldDrop {
             let emission = MeetingTranscriptEmission(
                 track: .you,
@@ -496,7 +524,7 @@ actor MeetingTranscriber {
             return emission
         }
         // The rest of it is the others, coming out of the speakers.
-        if let own = acoustic.ownSamples { segment = segment.part(own, sampleRate: config.sampleRate) }
+        if let own = acoustic.ownParts { segment = segment.keeping(own, sampleRate: config.sampleRate) }
 
         let audioMs = max(1.0, Double(segment.samples.count) * 1_000.0 / Double(config.sampleRate))
         let start = ContinuousClock.now
@@ -587,6 +615,8 @@ actor MeetingTranscriber {
         youSegmenter.reset()
         othersSegmenter.reset()
         youEstimator = MeetingEnergyActivityEstimator.microphone
+        hasHeardEcho = false
+        listenForEcho()
         othersEstimator = MeetingEnergyActivityEstimator()
         echoGuard.reset(releaseAudioMemory: releaseAudioMemory)
         othersQueue.removeAll(keepingCapacity: false)

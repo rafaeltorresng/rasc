@@ -761,6 +761,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 self?.meetingCallWatcher?.accept()
                 self?.stopMeeting()
             }
+        case .next:
+            accept = { [weak self] in
+                guard let self, let session = self.meetingSession, let window = self.meetingWindow else { return }
+                self.meetingCallWatcher?.accept()
+                let callApp = self.meetingCallWatcher?.acceptedAppName
+                session.stop(reason: .callEnded)
+                Task {
+                    _ = await session.stopAndWait()
+                    await window.startQuietly(session, callApp: callApp)
+                }
+            }
         }
         let state = prompt.displayState
         surface.update(

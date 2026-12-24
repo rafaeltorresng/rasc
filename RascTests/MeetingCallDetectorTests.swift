@@ -21,6 +21,37 @@ struct MeetingCallDetectorTests {
         #expect(CallApp.matching(bundleID: "com.rafaeltorres.rasc") == nil)
     }
 
+    /// The ids are those of the apps themselves, read from the installed app or its published sources.
+    @Test(arguments: [
+        ("us.zoom.ZoomMeeting", "Zoom"), ("us.zoom.ZoomHybridConf", "Zoom"), ("us.zoom.ZoomPhone", "Zoom"),
+        ("com.apple.mobilephone", "Phone"), ("com.hnc.DiscordPTB", "Discord"), ("com.hnc.DiscordCanary.helper", "Discord"),
+        ("ru.keepcoder.Telegram", "Telegram"), ("com.tdesktop.Telegram", "Telegram"),
+        ("org.whispersystems.signal-desktop.helper.Renderer", "Signal"), ("org.chromium.Chromium.helper", "Chromium"),
+        ("com.openai.atlas", "Atlas"), ("com.kagi.kagimacOS", "Orion"),
+    ])
+    func everyProcessThatCanHoldACallIsRecognised(id: String, name: String) {
+        #expect(CallApp.matching(bundleID: id)?.name == name)
+    }
+
+    @Test
+    func recordersAndLookalikesAreNotCalls() {
+        for id in ["us.zoom.ZoomClips", "us.zoom.ZoomClips.helper", "us.zoomer.app", "com.openai.codex", "com.loom.desktop"] {
+            #expect(CallApp.matching(bundleID: id) == nil)
+        }
+    }
+
+    @Test
+    func aZoomCallSplitAcrossItsProcessesIsOneCall() {
+        var tracker = CallTracker()
+        for time in [0.0, 4] {
+            tracker.observe([
+                Self.process("us.zoom.ZoomMeeting", audio: false), Self.process(Self.zoom, mic: false),
+            ], at: time)
+        }
+        #expect(tracker.takeOffer()?.name == "Zoom")
+        #expect(tracker.takeOffer() == nil)
+    }
+
     @Test
     func aCallIsOfferedOnceAfterItSettles() {
         var tracker = CallTracker()
@@ -225,7 +256,12 @@ struct MeetingCallDetectorTests {
         await scene.pass(120, [])
         #expect(scene.watcher.prompt == .ended(zoom))
 
-        // Back in the call: the question withdraws.
+        // A call again: this question withdraws for the one about a new call.
+        await scene.pass(2, [Self.process(Self.zoom)])
+        #expect(scene.watcher.prompt == nil)
+        await scene.pass(4, [Self.process(Self.zoom)])
+        #expect(scene.watcher.prompt == .next(zoom))
+        scene.watcher.dismiss()
         await scene.pass(6, [Self.process(Self.zoom)])
         #expect(scene.watcher.prompt == nil)
         await scene.pass(30, [])
@@ -236,6 +272,116 @@ struct MeetingCallDetectorTests {
 
         scene.session.stop()
         await scene.pass(4, [])
+        #expect(scene.watcher.prompt == nil)
+    }
+
+    /// Every question asked while one call was transcribed, in order.
+    @MainActor
+    private func questions(_ steps: [(TimeInterval, [CallAudioProcess])]) async -> [MeetingCallWatcher.Prompt] {
+        let scene = Scene(StubMeetingSessionController(state: .recording))
+        var asked: [MeetingCallWatcher.Prompt] = []
+        scene.watcher.onPrompt = { if let prompt = $0 { asked.append(prompt) } }
+        for (seconds, processes) in steps { await scene.pass(seconds, processes) }
+        return asked
+    }
+
+    @MainActor
+    private func asksAboutANextCall(_ steps: [(TimeInterval, [CallAudioProcess])]) async -> Bool {
+        await questions(steps).contains { if case .next = $0 { true } else { false } }
+    }
+
+    @Test(arguments: [10.0, 30, 45, 70, 120, 900])
+    @MainActor
+    func theNextCallInTheSameAppIsAskedAboutOnce(gap: TimeInterval) async {
+        let session = StubMeetingSessionController(state: .recording)
+        // Someone is always heard, so the ten quiet minutes never end the meeting by themselves.
+        let inCall = [Self.process(Self.zen)]
+        let scene = Scene(session)
+        var asked = 0
+        scene.watcher.onPrompt = { if case .next = $0 { asked += 1 } }
+        await scene.pass(600, inCall)
+        for step in stride(from: 0, to: gap, by: 10) {
+            session.appendLine(MeetingUITranscriptLine(speaker: .you, startMilliseconds: Int(step), endMilliseconds: Int(step) + 1, text: "."))
+            await scene.pass(10, [])
+        }
+        await scene.pass(2, inCall)
+        #expect(asked == 0)
+        await scene.pass(6, inCall)
+        #expect(scene.watcher.prompt == .next(CallApp(name: "Zen")))
+        // No answer keeps the transcript, and nobody is asked about this call again.
+        await scene.pass(300, inCall)
+        #expect(scene.watcher.prompt == nil)
+        #expect(asked == 1)
+        #expect(session.state == .recording)
+    }
+
+    @Test
+    @MainActor
+    func theNextCallInAnotherAppIsAskedAboutAndThenFollowed() async {
+        let zen = CallApp(name: "Zen")
+        let scene = Scene(StubMeetingSessionController(state: .recording))
+        await scene.pass(60, [Self.process(Self.zoom)])
+        await scene.pass(4, [])
+        await scene.pass(12, [Self.process(Self.zen)])
+        #expect(scene.watcher.prompt == .next(zen))
+        scene.watcher.dismiss()
+        await scene.pass(60, [Self.process(Self.zen)])
+        #expect(scene.watcher.prompt == nil)
+        // The end that matters now is the second call's.
+        await scene.pass(40, [])
+        #expect(scene.watcher.prompt == .ended(zen))
+    }
+
+    @Test
+    @MainActor
+    func aNewTranscriptIsForTheNextCall() async {
+        let scene = Scene(StubMeetingSessionController(state: .recording))
+        await scene.pass(60, [Self.process(Self.zoom)])
+        await scene.pass(20, [])
+        await scene.pass(6, [Self.process(Self.zoom)])
+        scene.watcher.accept()
+        #expect(scene.watcher.acceptedAppName == "Zoom")
+        #expect(scene.watcher.prompt == nil)
+        scene.session.stop()
+        await scene.pass(10, [Self.process(Self.zoom)])
+        #expect(scene.watcher.prompt == nil)
+    }
+
+    @Test
+    @MainActor
+    func mutingIsNeverANewCall() async {
+        let inCall = Self.process(Self.zen), muted = Self.process(Self.zen, mic: false)
+        for seconds in [10.0, 30, 120, 900] {
+            #expect(await asksAboutANextCall([(60, [inCall]), (seconds, [muted]), (60, [inCall])]) == false)
+        }
+        // Muted, and then nobody speaks for a while, so the app stops playing too.
+        for quiet in [10.0, 18] {
+            #expect(await asksAboutANextCall([(60, [inCall]), (10, [muted]), (quiet, []), (60, [inCall])]) == false)
+        }
+        let long = await questions([(60, [inCall]), (10, [muted]), (60, []), (60, [inCall])])
+        #expect(long == [.ended(CallApp(name: "Zen"))])
+        // Muted while alone in the call: nothing was playing in the first place.
+        #expect(await asksAboutANextCall([(60, [inCall]), (20, [Self.process(Self.zen, audio: false)]), (14, []), (60, [inCall])]) == false)
+    }
+
+    @Test
+    @MainActor
+    func aHeadsetSwitchOrASecondAppDuringTheCallIsNotANewCall() async {
+        let zoom = Self.process(Self.zoom), zen = Self.process(Self.zen)
+        #expect(await asksAboutANextCall([(60, [zoom]), (4, []), (60, [zoom])]) == false)
+        #expect(await asksAboutANextCall([(60, [zoom]), (30, [zoom, zen]), (30, [zoom])]) == false)
+        // It began while the first call was still going on.
+        #expect(await asksAboutANextCall([(60, [zoom]), (30, [zoom, zen]), (16, [zen])]) == false)
+    }
+
+    @Test
+    @MainActor
+    func theNextCallIsNotAskedAboutWhenOffersAreOff() async {
+        let scene = Scene(StubMeetingSessionController(state: .recording))
+        scene.watcher.canOffer = { false }
+        await scene.pass(60, [Self.process(Self.zoom)])
+        await scene.pass(20, [])
+        await scene.pass(20, [Self.process(Self.zoom)])
         #expect(scene.watcher.prompt == nil)
     }
 

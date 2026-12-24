@@ -141,6 +141,8 @@ private actor ScriptedDecoder: MeetingTranscriptDecoding {
     private var holdsAcquire: Bool
     private var waiting: CheckedContinuation<Void, Never>?
     private(set) var attempts = 0
+    private(set) var loads = 0
+    private var failingLoads = 0
     private var onDecode: @Sendable () -> Void = {}
 
     init(failing: Bool = false, holdsAcquire: Bool = false) {
@@ -153,8 +155,15 @@ private actor ScriptedDecoder: MeetingTranscriptDecoding {
     func setFailing(_ value: Bool) { failing = value }
     func setOnDecode(_ action: @escaping @Sendable () -> Void) { onDecode = action }
 
+    func failLoads(_ count: Int) { failingLoads = count }
+
     func acquire() async throws {
+        loads += 1
         if holdsAcquire { await withCheckedContinuation { waiting = $0 } }
+        if failingLoads > 0 {
+            failingLoads -= 1
+            throw Unreadable()
+        }
     }
 
     var isHolding: Bool { waiting != nil }
@@ -954,24 +963,188 @@ struct MeetingSessionIntegrationTests {
         #expect(try await repository.fetch(id: silentID) != nil)
     }
 
-    @Test
+    /// A meeting whose model is still loading, with the microphone open and one utterance heard.
     @MainActor
-    func sleepWhileStartingCancelsTheStart() async throws {
+    private func whileLoading(
+        saying words: Bool = true, sleep: NotificationCenter = NotificationCenter(), failingLoads: Int = 0,
+        _ body: (MeetingSession, FakeMeetingAudioCapture, ScriptedDecoder, NoteRepository) async throws -> Void
+    ) async throws {
         let (repository, cleanupRepo) = try makeIsolatedRepository()
         defer { cleanupRepo() }
         let (defaults, cleanup) = makeIsolatedDefaults()
         defer { cleanup() }
         let capture = FakeMeetingAudioCapture()
         let decoder = ScriptedDecoder(holdsAcquire: true)
-        let center = NotificationCenter()
-        let session = makeControlled(repository, defaults, capture: capture, decoder: decoder, sleep: center)
+        await decoder.failLoads(failingLoads)
+        let session = makeControlled(repository, defaults, capture: capture, decoder: decoder, sleep: sleep)
         session.requestStart()
         #expect(await waitUntil { await decoder.isHolding })
-        center.post(name: MeetingAudioCapture.sleepNotification, object: nil)
-        #expect(await waitUntil { session.endReason == .sleep })
-        await decoder.open()
-        #expect(await waitUntil { session.state == .idle })
-        #expect(capture.startCount == 0)
+        #expect(session.state == .recording)
+        #expect(capture.startCount == 1)
+        if words {
+            capture.enqueue(speech(.others))
+            #expect(await waitUntil { capture.pendingChunkCount == 0 })
+        }
+        #expect(await decoder.attempts == 0)
+        try await body(session, capture, decoder, repository)
+    }
+
+    @Test
+    @MainActor
+    func wordsSaidWhileTheModelLoadsAreInTheTranscript() async throws {
+        try await whileLoading { session, _, decoder, repository in
+            await decoder.open()
+            #expect(await waitUntil { session.transcriptLines.map(\.text) == ["Words."] })
+            let first = try #require(session.transcriptLines.first)
+            #expect(first.startMilliseconds < 500)
+            let noteID = try #require(session.activeNoteID)
+            #expect(try await repository.fetchMeetingSegments(noteID: noteID).map(\.text) == ["Words."])
+            _ = await session.stopAndWait()
+        }
+    }
+
+    @Test
+    @MainActor
+    func wordsHeardBeforeAPauseAreReadOnceTheModelHasLoaded() async throws {
+        try await whileLoading { session, capture, decoder, _ in
+            session.pause()
+            #expect(capture.stopCount == 1)
+            await decoder.open()
+            #expect(await waitUntil { session.transcriptLines.map(\.text) == ["Words."] })
+            #expect(session.isPaused)
+            _ = await session.stopAndWait()
+        }
+    }
+
+    @Test(arguments: [MeetingEndReason.stopped, .sleep])
+    @MainActor
+    func stoppingWhileTheModelLoadsClosesTheMicrophoneAtOnceAndKeepsTheWords(reason: MeetingEndReason) async throws {
+        let center = NotificationCenter()
+        try await whileLoading(sleep: center) { session, capture, decoder, repository in
+            if reason == .sleep {
+                center.post(name: MeetingAudioCapture.sleepNotification, object: nil)
+            } else {
+                session.stop()
+            }
+            #expect(await waitUntil { capture.stopCount == 1 && session.state == .finishing })
+            #expect(await decoder.isHolding)
+            await decoder.open()
+            #expect(await waitUntil { session.state == .saved })
+            #expect(session.endReason == reason)
+            #expect(session.transcriptLines.map(\.text) == ["Words."])
+            let noteID = try #require(session.activeNoteID)
+            #expect(try await repository.fetchMeetingSegments(noteID: noteID).count == 1)
+            #expect(capture.stopCount == 1)
+        }
+    }
+
+    @Test
+    @MainActor
+    func sleepWhileTheModelLoadsLeavesNothingWhenNobodySpoke() async throws {
+        let center = NotificationCenter()
+        try await whileLoading(saying: false, sleep: center) { session, capture, decoder, repository in
+            center.post(name: MeetingAudioCapture.sleepNotification, object: nil)
+            #expect(await waitUntil { capture.stopCount == 1 })
+            await decoder.open()
+            #expect(await waitUntil { session.state == .idle })
+            #expect(session.endReason == .sleep)
+            let meetings = try await repository.fetchAllNonDeleted(scope: .meetings)
+            #expect(meetings.isEmpty)
+        }
+    }
+
+    @Test
+    @MainActor
+    func discardWhileTheModelLoadsCanBeUndone() async throws {
+        try await whileLoading { session, capture, decoder, repository in
+            session.setOwnNotes("Mine")
+            session.discard()
+            #expect(await waitUntil { capture.stopCount == 1 })
+            await decoder.open()
+            #expect(await waitUntil { session.lastDiscardReceipt != nil && session.state == .idle })
+            let meetings = try await repository.fetchAllNonDeleted(scope: .meetings)
+            #expect(meetings.isEmpty)
+            let receipt = try #require(session.lastDiscardReceipt)
+            _ = try await repository.restoreDiscard(receipt)
+            let restored = try #require(try await repository.fetchAllNonDeleted(scope: .meetings).first)
+            #expect(try await repository.fetchMeetingSegments(noteID: restored.id).map(\.text) == ["Words."])
+            #expect(try await repository.fetchMeeting(noteID: restored.id)?.notes == "Mine")
+        }
+    }
+
+    @Test
+    @MainActor
+    func aModelThatFailsOnceIsTriedAgainAndLosesNothing() async throws {
+        try await whileLoading(failingLoads: 1) { session, _, decoder, _ in
+            await decoder.open()
+            #expect(await waitUntil { session.transcriptLines.map(\.text) == ["Words."] })
+            #expect(await decoder.loads == 2)
+            _ = await session.stopAndWait()
+        }
+    }
+
+    @Test(arguments: [false, true])
+    @MainActor
+    func aModelThatCannotLoadStopsListeningAndSaysSo(whileStopping: Bool) async throws {
+        try await whileLoading(failingLoads: 2) { session, capture, decoder, repository in
+            session.setOwnNotes("Mine")
+            if whileStopping {
+                session.stop()
+                #expect(await waitUntil { capture.stopCount == 1 })
+            }
+            await decoder.open()
+            #expect(await waitUntil { session.state == .failed("Couldn't load the local speech model.") })
+            _ = await session.stopAndWait()
+            #expect(session.state == .failed("Couldn't load the local speech model."))
+            #expect(capture.stopCount >= 1)
+            let meetings = try await repository.fetchAllNonDeleted(scope: .meetings)
+            #expect(meetings.isEmpty)
+            // What was typed goes to the next try.
+            #expect(session.ownNotes == "Mine")
+            #expect(await session.startAndWait())
+            #expect(await waitUntil {
+                guard let id = session.activeNoteID else { return false }
+                return (try? await repository.fetchMeeting(noteID: id))?.notes == "Mine"
+            })
+            _ = await session.stopAndWait()
+        }
+    }
+
+    @Test(arguments: [false, true])
+    @MainActor
+    func aSoftVoiceIsInTheTranscriptWithHeadphones(reachesTheRoom: Bool) async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        var metrics = capture.metricsSnapshot()
+        metrics.outputReachesTheRoom = reachesTheRoom
+        capture.setMetrics(metrics)
+        let session = makeControlled(repository, defaults, capture: capture, decoder: ScriptedDecoder())
+        #expect(await session.startAndWait())
+        capture.enqueue(MeetingAudioChunk(
+            track: .you, samples: silenceSamples(durationMs: 512) + toneSamples(durationMs: 1_200, amplitude: 0.0035) + silenceSamples(durationMs: 1_500),
+            startHostTimeNs: 0, sampleRate: 16_000
+        ))
+        _ = await session.stopAndWait()
+        #expect(session.transcriptLines.map(\.text) == (reachesTheRoom ? [] : ["Words."]))
+    }
+
+    @Test
+    @MainActor
+    func aRefusedMicrophoneNeverLoadsTheModel() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        capture.setStartError(.microphoneDenied)
+        let decoder = ScriptedDecoder()
+        let session = makeControlled(repository, defaults, capture: capture, decoder: decoder)
+        #expect(await session.startAndWait() == false)
+        #expect(session.state == .failed(MeetingAudioCaptureError.microphoneDenied.localizedDescription))
+        #expect(await decoder.loads == 0)
     }
 
     @Test
@@ -1153,7 +1326,7 @@ struct MeetingSessionIntegrationTests {
         session.setOwnNotes("Typed while starting")
         session.nameSpeaker(MeetingSpeakers.everyoneElse, as: "Sam")
         await decoder.open()
-        #expect(await waitUntil { session.state == .recording })
+        #expect(await waitUntil { session.activeNoteID != nil })
         let noteID = try #require(session.activeNoteID)
         #expect(await waitUntil { (try? await repository.fetchMeeting(noteID: noteID))?.notes == "Typed while starting" })
         #expect(await waitUntil {
@@ -1233,7 +1406,8 @@ struct MeetingSessionIntegrationTests {
         session.discard()
         _ = await session.stopAndWait()
         #expect(session.state == .idle)
-        #expect(try await repository.fetchAllNonDeleted(scope: .meetings).isEmpty)
+        let meetings = try await repository.fetchAllNonDeleted(scope: .meetings)
+        #expect(meetings.isEmpty)
         // The answer must not reach the next meeting.
         #expect(await session.startAndWait())
         session.setOwnNotes("Next")
@@ -1252,7 +1426,7 @@ struct MeetingSessionIntegrationTests {
         session.requestStart(callApp: "Zoom")
         #expect(session.state == .firstRunConsent)
         session.confirmFirstRunConsent()
-        #expect(await waitUntil { session.state == .recording })
+        #expect(await waitUntil { session.activeNoteID != nil })
         let noteID = try #require(session.activeNoteID)
         #expect(try await repository.fetchMeeting(noteID: noteID)?.callApp == "Zoom")
         _ = await session.stopAndWait()
