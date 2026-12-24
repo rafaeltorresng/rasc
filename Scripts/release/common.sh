@@ -29,7 +29,13 @@ fi
 # Command-line build settings apply to Swift package targets too (project
 # settings do not), so every shipping xcodebuild call optimizes for size.
 # Measured: -14.7% executable; FTS5 search ~+2%, ASR inference unchanged.
-RELEASE_BUILD_SETTINGS=(SWIFT_OPTIMIZATION_LEVEL=-Osize)
+# The shared scheme gathers test coverage, which otherwise leaves about 3.5 MB of
+# counters in the shipped executable. Both settings are needed to keep it out.
+RELEASE_BUILD_SETTINGS=(
+  SWIFT_OPTIMIZATION_LEVEL=-Osize
+  ENABLE_CODE_COVERAGE=NO
+  CLANG_COVERAGE_MAPPING=NO
+)
 
 BETA_DIR="${BUILD_DIR}/private-beta"
 BETA_DERIVED_DATA="${BETA_DIR}/DerivedData"

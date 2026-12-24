@@ -167,6 +167,11 @@ verify_app() {
     exit 1
   fi
 
+  if grep -Eq '__LLVM_COV|__llvm_prf' <<<"$(xcrun size -m "${app_path}/Contents/MacOS/Rasc")"; then
+    echo "error: test coverage data found in the executable; build with RELEASE_BUILD_SETTINGS" >&2
+    exit 1
+  fi
+
   echo "==> Gatekeeper assessment"
   spctl --assess --type execute --verbose=4 "${app_path}"
 }
