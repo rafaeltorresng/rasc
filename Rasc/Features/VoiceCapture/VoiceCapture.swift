@@ -340,6 +340,7 @@ final class VoiceCapture: ObservableObject {
     private var confirmingCancelStartedAt: ContinuousClock.Instant?
     private var recordedAudioDuration: Duration = .zero
     private var legacyDefaultIntent: VoiceCaptureIntent?
+    private lazy var modelUpkeep = VoiceModelUpkeep(preferences: preferences)
     #if DEBUG
     private var debugDeliveryObserver: NSObjectProtocol?
     /// Runs in place of drawing the capsule in tests.
@@ -553,6 +554,13 @@ final class VoiceCapture: ObservableObject {
         }
         refreshShortcut()
         refreshModifierShortcut()
+        modelUpkeep.start { [weak self] in
+            // Turning Voice on, or downloading the model, prepares it anyway.
+            guard let self, self.enabled, self.setup != .missing else { return true }
+            guard self.setup == .installed, self.phase == .idle, !self.isMeetingActive() else { return false }
+            self.prepareModel()
+            return true
+        }
     }
 
     func setEnabled(_ value: Bool) {
@@ -1180,6 +1188,7 @@ final class VoiceCapture: ObservableObject {
                 try await speech.prepare()
                 try Task.checkCancellation()
                 setup = .installed
+                modelUpkeep.modelLoaded()
             } catch is CancellationError {
                 guard !Task.isCancelled else { return }
                 setup = .installed

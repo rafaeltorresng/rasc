@@ -209,6 +209,11 @@ can import that same directory through **Choose Model Folder…**.
   A load needed by an active capture is protected until that capture finishes. Core ML can still specialize the model again on
   a cache miss. If a load fails with low available disk space, the capsule
   offers a disk-space message and **Retry** for the same recording.
+- macOS keeps its prepared copy of the model per system build, so the first load after a
+  macOS update prepares it again. `VoiceModelUpkeep` does that load once per system version,
+  with Voice on, the model installed, no recording or meeting, 2 minutes without input, on
+  power, not in Low Power Mode and not hot. It opens no microphone, and the model is released
+  as after any recording. Any successful load counts, a recording's included.
 - The microphone starts before the capsule is drawn. Spelling and name checks used to fit a
   dictation are warmed once it is open, not when the text is ready.
 - SQLite saves the transcript as an ordinary unfinished thought. The existing

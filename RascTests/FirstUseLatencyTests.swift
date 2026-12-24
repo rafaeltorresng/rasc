@@ -150,6 +150,60 @@ struct FirstUseLatencyTests {
         }
     }
 
+    // MARK: Model upkeep
+
+    @Test func theModelIsPreparedOncePerSystemAndOnlyAtAGoodMoment() async throws {
+        try await withDefaults { defaults in
+            var idle = false, asked = 0, ready = false, prepared = 0
+            @MainActor func upkeep(_ system: String) -> VoiceModelUpkeep {
+                VoiceModelUpkeep(preferences: defaults, system: system, isGoodMoment: { asked += 1; return idle }, interval: .milliseconds(5))
+            }
+            let first = upkeep("Version 26.5.1 (Build 25F80)")
+            first.start { @MainActor in
+                guard ready else { return false }
+                prepared += 1
+                first.modelLoaded()
+                return true
+            }
+            try await wait { asked >= 3 }
+            #expect(prepared == 0)
+            // Idle, but a recording or a meeting is running: asked again later.
+            idle = true
+            let before = asked
+            try await wait { asked >= before + 3 }
+            #expect(prepared == 0)
+            ready = true
+            try await wait { prepared == 1 }
+
+            // The same system again: nothing to do, not even a timer.
+            asked = 0
+            let again = upkeep("Version 26.5.1 (Build 25F80)")
+            #expect(!again.isNeeded)
+            again.start { prepared += 1; return true }
+            try await Task.sleep(for: .milliseconds(60))
+            #expect(asked == 0 && prepared == 1)
+
+            // A new build prepares it again.
+            let updated = upkeep("Version 26.6 (Build 25G10)")
+            updated.start { prepared += 1; updated.modelLoaded(); return true }
+            try await wait { prepared == 2 }
+        }
+    }
+
+    @Test func anyModelLoadCountsAsPrepared() async throws {
+        try await withDefaults { defaults in
+            let (capture, cleanUp) = try makeCapture(defaults, input: .init(
+                authorization: { .authorized }, requestAccess: { true },
+                start: { _, _ in MicBuffer(rate: 16_000) }, stop: { _ in }
+            ))
+            defer { cleanUp() }
+            try await wait { capture.setup == .installed }
+            #expect(VoiceModelUpkeep(preferences: defaults).isNeeded)
+            capture.prepareModel()
+            try await wait { !VoiceModelUpkeep(preferences: defaults).isNeeded }
+        }
+    }
+
     // MARK: Text fitting
 
     @Test func warmingLeavesTheSameVerdictAsAskingLater() async {
