@@ -1,53 +1,39 @@
 # Documentation
 
-Start with the [repository README](../README.md) and [current product](CURRENT-PRODUCT.md).
-The current guides below describe the source on `main` or an explicitly named release; installation and release notes describe
-the published **v0.4.0, build 46** artifact; earlier releases remain in the archive.
-Historical snapshots below are reference only; they are not proof of current
-behavior.
+The [repository README](../README.md) is the place to start. These guides describe the source on
+`main`; the [changelog](../CHANGELOG.md) says what each release contains.
 
-## Current guides
+## Using Rasc
 
-| Guide | Purpose |
+| | |
 | --- | --- |
-| [Current product](CURRENT-PRODUCT.md) | Implemented behavior, known limitations, and scope boundaries |
-| [Voice Capture and Dictate](VOICE-CAPTURE.md) | Opt-in speech model, Dictate insertion, permissions, and validation |
-| [Meetings](meetings/MEETING.md) | Live transcript of a call, call detection, accuracy against Dictate |
-| [Notch surface](meetings/NOTCH-SURFACE.md) | The recorder and meeting capsule beside the notch, or under the menu bar |
-| [Design system](DESIGN-SYSTEM.md) and [Brand](BRAND.md) | Current visual roles, symbol and asset exports |
-| [Native validation](NATIVE-UI-VALIDATION.md) | Manual platform and accessibility checks |
-| [Install release](INSTALL-UNSIGNED.md) | Notarized DMG install, optional checksum, updates, storage transition, and historical unnotarized builds |
-| [Changelog](../CHANGELOG.md) | Release index from v0.1 through v0.4.0 |
-| [Release notes (v0.4.0)](RELEASE-NOTES-v0.4.0.md) | Latest release notes and GitHub Release body |
-| [Release](RELEASE.md) | Versioning, packaging, Developer ID signing, notarization and publishing |
-| [Data and privacy](DATA-AND-PRIVACY.md) | Storage, export, retention and safe manual backups |
-| [Evidence handoff](evidence/HANDOFF.md) | Factual product and evidence handoff for `rasc-web` |
-| [Local assistant feasibility](LOCAL-MCP-FEASIBILITY.md) | Results of the isolated Swift stdio and local IPC spike |
-| [Third-party notices](THIRD_PARTY_NOTICES.md) | Dependency licenses/provenance |
-| [Contributing](../CONTRIBUTING.md) | Development and review |
+| [Install](INSTALL.md) | Download, checksum, permissions, updates, older builds |
+| [Data and privacy](DATA-AND-PRIVACY.md) | Where notes live, what uses the network, export and backup |
+| [Guide on rasc.app](https://rasc.app/guide/) | Shortcuts and everyday use |
 
-## Historical material
+## How it behaves
 
-[Release readiness](../RELEASE_READINESS.md) records an earlier beta, not current distribution requirements.
+| | |
+| --- | --- |
+| [Current product](CURRENT-PRODUCT.md) | Every implemented behavior, its limits and what is out of scope |
+| [Voice Capture and Dictate](VOICE-CAPTURE.md) | The speech model, inserting text, permissions, validation |
+| [Meetings](meetings/MEETING.md) | Call detection, live transcript, Moments, accuracy |
+| [Notch surface](meetings/NOTCH-SURFACE.md) | The recorder and meeting capsule, beside the notch or under the menu bar |
 
-[Product.md](Product.md) preserves the original product thesis. PRD, UX-Spec,
-ARCHITECTURE, HOME-SPEC, ONBOARDING-SPEC, PRODUCT-STATE and RASC-CONTEXT contain
-specification or milestone snapshots. They are reference material, not proof that
-all described behavior is current or shipped. Earlier private-beta access/pricing,
-old shortcut choices and Breathing Orb recommendations do not govern this revision.
+## Building it
 
-THOUGHT-COMPLETION and its test checklist explain the lifecycle's original design.
-APP-RELIABILITY and the Refine milestone documents record past validation; see [#48](https://github.com/rafaeltorresng/rasc/issues/48) for the active reliability track. PRIVATE-BETA,
-BETA-1-RELEASE-NOTES and RC-MANUAL-TEST describe earlier distribution work; do not
-reuse their acceptance records for a new artifact.
+| | |
+| --- | --- |
+| [Contributing](../CONTRIBUTING.md) | Build, test and send a change |
+| [Design system](DESIGN-SYSTEM.md) and [brand](BRAND.md) | Color, type, motion, the mark and its exports |
+| [Native validation](NATIVE-UI-VALIDATION.md) | What has to be checked by hand on a real Mac |
+| [Performance](performance/APP-PERFORMANCE.md) and [efficiency](performance/EVERYDAY-EFFICIENCY.md) | Measurements, with their conditions |
+| [Release runbook](RELEASE.md) and [release notes](releases/) | Signing, notarizing and publishing |
+| [Third-party notices](THIRD_PARTY_NOTICES.md) | Dependencies and their licenses |
+| [Evidence for rasc-web](evidence/HANDOFF.md) | The measurements behind the claims on the site |
 
-[PUBLISH-0.1.md](PUBLISH-0.1.md) documents the original v0.1.0 first-publication
-checklist; current publication follows [RELEASE.md](RELEASE.md)
-(`build-signed-release.sh`). [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md) is the historical
-ad-hoc updater runbook (0.2.4 and earlier). Earlier release notes (v0.2.2, v0.2.1,
-v0.2.0, v0.1.15 and before) are kept in `docs/RELEASE-NOTES-*.md`. Release notes before v0.1.11, [SPARKLE-UPDATES.md](SPARKLE-UPDATES.md)
-and [SPARKLE-LLC.md](SPARKLE-LLC.md) record past milestones, proofs and acceptance.
+## History
 
-[Evals](../Evals/README.md) and Scripts include historical research and engineering
-experiments. Generated output is not a current performance claim. Preserve the
-history, but distinguish it from current acceptance evidence.
+[archive/](archive/README.md) keeps the original specifications, plans, audits and earlier release
+work. [Evals](../Evals/README.md) and `Experiments` keep the research. They record what was thought
+or measured at the time, not how Rasc works today.

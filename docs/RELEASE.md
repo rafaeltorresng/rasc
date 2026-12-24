@@ -2,7 +2,7 @@
 
 > Latest release: [0.4.0, build 46](https://github.com/rafaeltorresng/rasc/releases/tag/v0.4.0) (2026-12-24), Developer ID signed and Apple-notarized. Releases since `0.2.5` are notarized; `0.2.4` and earlier were ad-hoc signed and unnotarized and remain untouched. Preserve published artifacts and verify each candidate independently.
 
-Published releases use the Developer ID + notarized Sparkle path, `Scripts/release/build-signed-release.sh` (see [Release artifact flow](#release-artifact-flow)). The older ad-hoc Library Load Constraint updater path in [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md) is historical. Background update checks (`SUEnableAutomaticChecks = true`) surface passively in Home, Settings, and the menu bar icon without interrupting typing or recording. See [installation](INSTALL-UNSIGNED.md) and the [changelog](../CHANGELOG.md).
+Published releases use the Developer ID + notarized Sparkle path, `Scripts/release/build-signed-release.sh` (see [Release artifact flow](#release-artifact-flow)). The older ad-hoc Library Load Constraint updater path in [SPARKLE-RELEASE.md](archive/SPARKLE-RELEASE.md) is historical. Background update checks (`SUEnableAutomaticChecks = true`) surface passively in Home, Settings, and the menu bar icon without interrupting typing or recording. See [installation](INSTALL.md) and the [changelog](../CHANGELOG.md).
 
 ## Current release configuration
 
@@ -102,9 +102,9 @@ contains:
 Staging appcast (`build/updater-rc/feed-v0.2.2-prep/appcast.xml`) preserves all
 entries `0.1.7`–`0.2.1` byte-identically and passed `verify-appcast.py --tamper` (`RESULT: PASS`).
 Earlier published artifacts (`v0.2.1`, `v0.2.0`, `v0.1.16`, `v0.1.15`, `v0.1.14`, `v0.1.13`) remain
-untouched; see [RELEASE-NOTES-v0.2.2.md](RELEASE-NOTES-v0.2.2.md),
-[RELEASE-NOTES-v0.2.1.md](RELEASE-NOTES-v0.2.1.md), and
-[RELEASE-NOTES-v0.2.0.md](RELEASE-NOTES-v0.2.0.md).
+untouched; see [v0.2.2 notes](releases/v0.2.2.md),
+[v0.2.1 notes](releases/v0.2.1.md), and
+[v0.2.0 notes](releases/v0.2.0.md).
 
 ### Historical published v0.2.1 / build 33 (ad-hoc)
 
@@ -139,8 +139,8 @@ The previous release was **v0.2.0 / build 32** (commit `570cb64`,
 Staging appcast (`build/updater-rc/feed-v0.2.0-prep/appcast.xml`) preserves all
 entries `0.1.7`–`0.1.16` byte-identically and passed `verify-appcast.py --tamper`.
 Earlier published artifacts (`v0.1.16`, `v0.1.15`, `v0.1.14`, `v0.1.13`) remain
-untouched; see [RELEASE-NOTES-v0.2.0.md](RELEASE-NOTES-v0.2.0.md) and
-[RELEASE-NOTES-v0.1.15.md](RELEASE-NOTES-v0.1.15.md).
+untouched; see [v0.2.0 notes](releases/v0.2.0.md) and
+[v0.1.15 notes](releases/v0.1.15.md).
 
 ### Historical published v0.1.15 / build 21 (2026-11-24)
 
@@ -154,10 +154,10 @@ untouched; see [RELEASE-NOTES-v0.2.0.md](RELEASE-NOTES-v0.2.0.md) and
 The release was built from merge commit `9a9b471` on `main` ([PR #96](https://github.com/rafaeltorresng/rasc/pull/96));
 tag `v0.1.15` pointed at the version-bump commit on top of that source (historically
 extending the `v0.1.14` feed; superseded by `v0.1.16` and `v0.2.0`). See
-[RELEASE-NOTES-v0.1.15.md](RELEASE-NOTES-v0.1.15.md).
+[v0.1.15 notes](releases/v0.1.15.md).
 Earlier published artifacts remain unchanged; see the archived
-[v0.1.14 notes](RELEASE-NOTES-v0.1.14.md) and
-[v0.1.13 notes](RELEASE-NOTES-v0.1.13.md).
+[v0.1.14 notes](releases/v0.1.14.md) and
+[v0.1.13 notes](releases/v0.1.13.md).
 
 ### Retained local RC (`0.1.16`, build `22`, commit `30c5c14`)
 
@@ -197,7 +197,7 @@ manifest records the consolidating commit. Build 25 is a packaging override.
 The checksum, read-only mount, embedded signatures and entitlements were verified
 on macOS 26.5.1. The preceding DMGs have been retained.
 Use the documented Open Anyway flow after verifying the checksum.
-[Install guide](INSTALL-UNSIGNED.md), [Independent checklist](NATIVE-UI-VALIDATION.md#independent-reliability-candidate-pass)
+[Install guide](INSTALL.md), [Independent checklist](NATIVE-UI-VALIDATION.md#independent-reliability-candidate-pass)
 
 ### Direct-distribution candidate (`0.1.16`, build `31`)
 
@@ -233,7 +233,7 @@ Developer ID signing and notarization were not performed.
 ## Prerequisites
 
 Published releases require these prerequisites (Developer ID signing and
-notarization). The ad-hoc updater path in [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md)
+notarization). The ad-hoc updater path in [SPARKLE-RELEASE.md](archive/SPARKLE-RELEASE.md)
 is historical (0.2.4 and earlier).
 
 1. Xcode with the Rasc project opened at least once so Swift packages resolve.
@@ -277,7 +277,7 @@ export RASC_NOTARY_PROFILE="RASC_NOTARY"
 
 This builds `Release` (`arm64`, `SWIFT_OPTIMIZATION_LEVEL=-Osize` and no test coverage data for the app and every Swift package via `RELEASE_BUILD_SETTINGS` in `common.sh`), injects the Sparkle Ed25519 public key from login keychain account `rasc-sparkle`, embeds `Sparkle.framework` without headers/module maps and thinned to the shipped architectures (as are loose `.dylib`s), signs inside-out (`VoiceModelDownloader.xpc`, Sparkle helpers, embedded `.dylib`s, signed resource `.bundle`s, and outer `Rasc.app` with `Rasc/Rasc.entitlements` and Apple Library Validation), notarizes and staples both `Rasc.app` and `Rasc-<version>.dmg` (LZMA-compressed `ULMO`), and runs `./Scripts/release/verify-release.sh` against both artifacts under `build/release/<version>/`.
 
-The lower-level step scripts (`archive.sh` → `export-app.sh` → `package-dmg.sh` / `build-distributable.sh`, and `build-updater-rc.sh` for ad-hoc LLC updater builds in [SPARKLE-RELEASE.md](SPARKLE-RELEASE.md)) also live in `Scripts/release/` and write artifacts to `build/`.
+The lower-level step scripts (`archive.sh` → `export-app.sh` → `package-dmg.sh` / `build-distributable.sh`, and `build-updater-rc.sh` for ad-hoc LLC updater builds in [SPARKLE-RELEASE.md](archive/SPARKLE-RELEASE.md)) also live in `Scripts/release/` and write artifacts to `build/`.
 
 ### 1. Run tests
 
@@ -499,7 +499,7 @@ launching on macOS 15. To check by hand:
 
 For each release, build from the intended source, run the applicable acceptance checks and retain the exact artifact, checksum and provenance. For a notarized build, calculate the final checksum after stapling, which changes the artifact. Do not rename historical binaries. A version/build pair in the project does not by itself prove a published artifact; confirm the GitHub Release, its assets and the checksum.
 
-[SPARKLE-RELEASE.md](SPARKLE-RELEASE.md) records the historical ad-hoc updater path (0.2.4 and earlier); [PUBLISH-0.1.md](PUBLISH-0.1.md) records the original v0.1.0 publication checklist. Verify any claimed signing or notarization on the machine that produces the DMG.
+[SPARKLE-RELEASE.md](archive/SPARKLE-RELEASE.md) records the historical ad-hoc updater path (0.2.4 and earlier); [PUBLISH-0.1.md](archive/PUBLISH-0.1.md) records the original v0.1.0 publication checklist. Verify any claimed signing or notarization on the machine that produces the DMG.
 
 ## Publishing a release (through a pull request)
 
@@ -534,7 +534,7 @@ the script refuses to touch an existing `build/release/<version>`.
 
 Then:
 
-1. Commit the version bump, `CHANGELOG.md` and `docs/RELEASE-NOTES-v<version>.md` on
+1. Commit the version bump, `CHANGELOG.md` and `docs/releases/v<version>.md` on
    `release/v<version>` (no placeholders or HTML comments left in the notes).
 2. `Scripts/release/publish.sh pr <version> <build>` re-verifies the artifacts, pushes the
    branch and opens the PR, using the release notes as its body.

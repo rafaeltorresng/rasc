@@ -6,8 +6,8 @@ import SwiftUI
 /// DEBUG-only renderer for eye-checking transient surfaces and meetings without a call,
 /// a microphone or the note database.
 ///
-/// `Rasc.app/Contents/MacOS/Rasc --ui-gallery <output dir> [meetings] [contrast]` writes one PNG per state and
-/// exits. `meetings` renders only the meeting window's moments; `contrast` renders with Increase Contrast.
+/// `Rasc.app/Contents/MacOS/Rasc --ui-gallery <output dir> [meetings|readme] [contrast]` writes one PNG per state and
+/// exits. `meetings` renders only the meeting window's moments; `readme` only the surfaces in the README; `contrast` renders with Increase Contrast.
 /// Every string is a fixture; nothing personal is read.
 enum UIGalleryCommandLine {
     static let launchArgument = "--ui-gallery"
@@ -24,6 +24,10 @@ enum UIGalleryCommandLine {
         Task { @MainActor in
             do {
                 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+                if options.contains("readme") {
+                    print("Rendered \(try await UIGallery.renderReadme(to: output)) images to \(output.path)")
+                    exit(0)
+                }
                 if options.contains("meetings") {
                     print("Rendered \(try await UIGallery.renderMoments(to: output)) images to \(output.path)")
                     exit(0)

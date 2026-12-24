@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build a Sparkle-enabled Rasc release candidate with the proven ad-hoc signing
-# approach (see docs/SPARKLE-LLC.md and docs/SPARKLE-RELEASE.md).
+# approach (see docs/archive/SPARKLE-LLC.md and docs/archive/SPARKLE-RELEASE.md).
 #
 # Keeps every existing release invariant:
 #   - Hardened Runtime for direct distribution
@@ -183,7 +183,7 @@ Updater RC ready:
   Archs:      ${RC_ARCHS}
   Feed:       ${RC_FEED_URL}
 
-Next steps (see docs/SPARKLE-RELEASE.md):
+Next steps (see docs/archive/SPARKLE-RELEASE.md):
   1. Record \"spctl --assess\" + DMG SHA-256; attach DMG + .sha256 to the test
      GitHub release (never a public one for RC artifacts).
   2. Generate appcast from keychain account: ./Scripts/release/generate-release-appcast.sh \\
@@ -191,7 +191,7 @@ Next steps (see docs/SPARKLE-RELEASE.md):
        --prefix https://github.com/rafaeltorresng/rasc/releases/download/v${RC_VERSION}/ \\
        --dmg ${DMG_PATH} \\
        --account ${SPARKLE_ACCOUNT}
-  3. Publish only after the clean-Mac test in docs/SPARKLE-RELEASE.md passes.
+  3. Publish only after the clean-Mac test in docs/archive/SPARKLE-RELEASE.md passes.
 
 Routine signing reads the login-keychain account '${SPARKLE_ACCOUNT}' — no
 raw private key is required. Read it out with:

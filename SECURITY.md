@@ -1,17 +1,20 @@
-# Reporting security or privacy issues
+# Security
 
-Please email **rafaeltorresng@gmail.com** with the subject **Rasc security report**.
-This is the maintainer's existing feedback address. Do not put private thoughts,
-credentials, databases or exploitable details in a public issue.
+## Report a problem
 
-Include the Rasc version/build, macOS version, a description and minimal synthetic
-reproduction steps. Redact personal information. The app's Send Feedback action
-can prepare an email, but review its contents before sending.
+Email **rafaeltorresng@gmail.com** with the subject **Rasc security report**. Please do not open a
+public issue for it.
 
-This project is maintained on a best-effort basis and does not promise a response
-SLA. Report suspected data loss, unintended network transmission, stale Refine
-acceptance or sandbox violations even if you are unsure of the cause.
+Include the Rasc and macOS versions, what happens, and the shortest steps that show it. Use invented
+text: do not send real notes, databases or credentials.
 
-Supported fixes target the current source revision. Packaged release support and
-signing/notarization status must be checked against the particular artifact's
-release notes; source availability alone does not certify a binary.
+Rasc is maintained by one person, so there is no promised response time. Lost notes, text or audio
+leaving the Mac, a Refine suggestion applied without being accepted, and sandbox or update problems
+come first. Report them even if you are not sure of the cause.
+
+## Supported versions
+
+Fixes go into the [latest release](https://github.com/rafaeltorresng/rasc/releases/latest). Releases
+since 0.2.5 are signed with a Developer ID and notarized by Apple, and each has a `.sha256` file.
+
+[Data and privacy](docs/DATA-AND-PRIVACY.md) describes what the app stores, asks for and sends.

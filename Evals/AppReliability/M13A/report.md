@@ -21,7 +21,7 @@ See `performance.json`. All thresholds passed in `AppReliabilityScaleTests` (10 
 
 ## Manual follow-up
 
-Run `docs/RC-MANUAL-TEST.md` on a signed Release build before external beta.
+Run `docs/archive/RC-MANUAL-TEST.md` on a signed Release build before external beta.
 
 ## Next milestone
 

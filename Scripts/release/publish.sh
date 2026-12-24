@@ -7,7 +7,7 @@
 # Expects the artifacts that build-signed-release.sh leaves behind:
 #   build/release/<version>/Rasc-<version>.dmg (+ .sha256)
 #   build/updater-rc/feed/appcast.xml and Rasc<build>-*.delta
-#   docs/RELEASE-NOTES-v<version>.md (GitHub Release body, no HTML comments)
+#   docs/releases/v<version>.md (GitHub Release body, no HTML comments)
 # Never pushes to main and never merges: the maintainer merges the PR.
 # The website (appcast, download facts) is published from rasc-web afterwards.
 set -euo pipefail
@@ -28,7 +28,7 @@ TAG="v${VERSION}"
 BRANCH="release/${TAG}"
 DMG="${BUILD_DIR}/release/${VERSION}/Rasc-${VERSION}.dmg"
 FEED="${BUILD_DIR}/updater-rc/feed"
-NOTES="${ROOT_DIR}/docs/RELEASE-NOTES-${TAG}.md"
+NOTES="${ROOT_DIR}/docs/releases/${TAG}.md"
 REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 
 cd "${ROOT_DIR}"

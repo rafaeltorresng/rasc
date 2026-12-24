@@ -1,0 +1,44 @@
+name: Something is wrong
+description: A crash, a wrong result, or something that does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please use invented text. Do not paste private notes, transcripts or databases.
+        For security or privacy problems, follow [SECURITY.md](https://github.com/rafaeltorresng/rasc/blob/main/SECURITY.md) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. Press ⌥\
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: rasc
+    attributes:
+      label: Rasc version
+      description: In Settings, or About Rasc.
+      placeholder: 0.4.0 (46)
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: macOS version and Mac
+      placeholder: macOS 26.5, MacBook Air M2
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: The app you were dictating into, the microphone, or a screenshot without private text.

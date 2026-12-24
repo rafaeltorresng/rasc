@@ -22,4 +22,4 @@ For a meaningful everyday comparison, record which workflow produced a *correct 
 
 ## Remaining hands-on checks
 
-Subjective shortcut comfort, natural personal code-switching, long thoughts during work, jobs with AirPods or other Bluetooth microphones, and real comparison against typing/Dictation still need a participant. Production release also requires real fullscreen, Spaces, separate display, VoiceOver, Reduce Motion, device-change and sleep checks under the shortlisted signing path. [Technical gates](INTEGRATION.md#go/no-go-gates)
+Subjective shortcut comfort, natural personal code-switching, long thoughts during work, jobs with AirPods or other Bluetooth microphones, and real comparison against typing/Dictation still need a participant. Production release also requires real fullscreen, Spaces, separate display, VoiceOver, Reduce Motion, device-change and sleep checks under the shortlisted signing path. [Technical gates](INTEGRATION.md#gono-go-gates)

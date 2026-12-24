@@ -1,40 +1,73 @@
 # Contributing to Rasc
 
-Rasc is a native scratchpad for unfinished thoughts. Preserve the small core loop:
-Invoke → Capture → optional Refine → Keep → return to work.
+Thank you for helping. Rasc is small on purpose: say it, hear it, hold it, find it, and get back to work.
 
-Discuss scope-changing proposals before implementing them. Do not introduce
-folders, tags, chat, agents, sync, backend dependencies or silent cloud inference.
-Prefer Apple frameworks and existing patterns over additional dependencies.
+**Welcome:** bug fixes, reliability, accessibility, native Mac craft, performance, clearer words.
 
-## Development
+**Out of scope:** folders, tags, chat, agents, sync, accounts, summaries, and anything that sends
+notes or audio off the Mac. Please [open an issue](https://github.com/rafaeltorresng/rasc/issues/new/choose)
+before you build a feature.
 
-Use Xcode 26.2+, the shared Rasc scheme, and Swift 6. Follow the build/test commands
-in [README](README.md), engineering invariants in [AGENTS](AGENTS.md), and the
-[current implementation guide](docs/CURRENT-PRODUCT.md).
+## Build
 
-For a pull request, describe the concrete problem, resulting behavior and relevant
-validation. Include before/after screenshots for visual changes, using synthetic
-thoughts. Report the macOS version, appearance and window size; disclose anything
-not verified. Persistence, search, lifecycle and Refine changes need meaningful
-regression tests (`xcodebuild ... test`, or `python3 Scripts/test-domain.py` for non-window suites). Changes involving focus or windows need native verification.
+You need Xcode 26.2 or later on Apple silicon. Open `Rasc.xcodeproj` and run the **Rasc** scheme, or:
 
-Keep SwiftUI presentation separate from sessions and persistence. Keep the existing
-brand symbol and app icon distinct from any UI state graphics. [Brand exports](docs/BRAND.md) must
-remain reproducible from the existing master.
+```sh
+xcodebuild -project Rasc.xcodeproj -scheme Rasc -configuration Debug \
+  -derivedDataPath .derivedData/Rasc CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
+```
 
-## User data and errors
+Packages are pinned in `Package.resolved`; Sparkle and ThinkingOrbsKit are in `Vendor`. Debug builds
+keep their notes in `~/Library/Application Support/Rasc/Development/`, apart from the installed app's.
 
-SQLite/GRDB is the source of truth. Never reset the database as error recovery.
-Preserve the original until a refinement is explicitly accepted. Never record
-thought text, credentials or clipboard contents in diagnostics or fixtures.
+The **RascMobile** scheme is an iPhone app in development. It is not released.
 
-Use synthetic fixtures in tests and screenshots. Historical evaluation material is
-not evidence of current model performance; see [evaluation provenance](Evals/README.md).
-Report sensitive problems privately through [SECURITY](SECURITY.md).
+## Test
 
-## Review
+```sh
+# Everything without a window: persistence, search, voice, meetings, Refine
+python3 Scripts/test-domain.py
+```
 
-Keep changes focused and explain platform tradeoffs. Be respectful and follow the
-[community conduct](CODE_OF_CONDUCT.md). No CLA is required; contributions use the
-repository's Apache License 2.0 (`LICENSE`).
+```sh
+# The full suite. Quit any running Rasc first
+xcodebuild -project Rasc.xcodeproj -scheme Rasc -configuration Debug \
+  -derivedDataPath .derivedData/Rasc -destination 'platform=macOS' \
+  CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test
+```
+
+Focus, VoiceOver, full-screen Spaces, Stage Manager and several displays need a person at a Mac:
+see [native validation](docs/NATIVE-UI-VALIDATION.md).
+
+## Where things are
+
+| | |
+| --- | --- |
+| `Rasc` | The app: `Features`, `Platform` (panels, shortcuts, insertion), `UI` |
+| `Packages/RascCore` | Notes, search and persistence, shared with the iPhone app |
+| `VoiceModelDownloader` | The sandboxed helper that downloads the speech model |
+| `RascTests` | App tests |
+| `docs` | [How each part behaves](docs/README.md) |
+| `Evals`, `Experiments` | Research and measurements, kept for the record |
+
+[AGENTS.md](AGENTS.md) has the product and engineering rules, for people and coding agents alike.
+
+## Send a change
+
+1. Branch from `main` and keep the change to one thing.
+2. Add a test when notes, search, voice, meetings or Refine behave differently.
+3. If people will notice the change, update the [changelog](CHANGELOG.md) and
+   [current product](docs/CURRENT-PRODUCT.md) with it.
+4. Use [Conventional Commits](https://www.conventionalcommits.org), such as `fix(voice): …`.
+5. In the pull request, say what was wrong, what happens now and how you checked it. Include
+   before and after images for visual changes, and say what you could not check.
+
+Two rules have no exceptions:
+
+- **Never lose a note.** Do not reset the database to recover from an error, and do not replace
+  text before the person accepts it.
+- **Never record what people write or say.** No notes, transcripts, clipboard contents or
+  credentials in logs, tests, images or issues. Invent the examples.
+
+There is no CLA. Contributions are under the [Apache License 2.0](LICENSE), and everyone follows the
+[code of conduct](CODE_OF_CONDUCT.md). Report security problems [in private](SECURITY.md).

@@ -98,7 +98,7 @@ See `docs/audits/2026-11-26-phase1/NATIVE-VALIDATION.md` for per-PR verification
 
 ## 5. Refine revalidation (existing evidence reviewed + re-run)
 
-- Existing `Evals/Refine/` (M12B/M12C, protected literals, language, uncertainty, selection, etc.) + `docs/REFINE-RELIABILITY.md` **reviewed**; **not re-run wholesale.**
+- Existing `Evals/Refine/` (M12B/M12C, protected literals, language, uncertainty, selection, etc.) + `docs/archive/REFINE-RELIABILITY.md` **reviewed**; **not re-run wholesale.**
 - **Re-run this round:** `RefineReliabilityTests`, `RefineUncertaintyLossGuardTests`, `FoundationModelsProviderContractTests`, `RefineLanguageContractTests`, `RefinementContractTests`, `RefinementSessionTests`, **live on-device smoke** (`RefineUncertaintyLossGuardLiveSmokeTests`, opt-in) — **all pass.**
 - **`SystemLanguageModel.default.availability == available`** on this Mac. **Refine not required for capture/Keep/retrieval.** Refine **preserves original; explicit accept; revision validation; protected literals; language; no cloud.** Refine quality not re-scored with new transcripts in Round4 (transcripts can be fed to Refine; not measured).
 - **Not claimed:** Refine + transcript combined WER; human semantic; long-note; per-locale depth this round.

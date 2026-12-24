@@ -1,7 +1,7 @@
 # Local MCP feasibility prototype
 
 This standalone Swift package contains synthetic fixtures for the
-[local MCP feasibility report](../../docs/LOCAL-MCP-FEASIBILITY.md). The Rasc
+[local MCP feasibility report](../../docs/archive/LOCAL-MCP-FEASIBILITY.md). The Rasc
 Xcode project, CI, updater, and release scripts do not build or embed this
 package. It does not read Rasc's database or use local client settings.
 
