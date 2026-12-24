@@ -71,6 +71,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let session: ScratchpadSession
     private let windowFrameStore: WindowFrameStore
     private let occlusionWindowsProvider: @MainActor () -> [PanelOcclusionWindow]
+    private let otherRascWindow: @MainActor (NSWindow) -> NSWindow?
     private var hostingController: NSHostingController<AnyView>?
     private var previousApplication: NSRunningApplication?
     private nonisolated(unsafe) var defaultObservers: [NSObjectProtocol] = []
@@ -122,6 +123,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         refinementProvider: any RefinementProvider = FoundationModelsRefinementProvider(),
         windowFrameStore: WindowFrameStore = .scratchpad(),
         occlusionWindowsProvider: @escaping @MainActor () -> [PanelOcclusionWindow] = PanelController.onScreenOcclusionWindows,
+        otherRascWindow: @escaping @MainActor (NSWindow) -> NSWindow? = PanelController.otherRascWindow(than:),
         includesVoiceCapture: @escaping @MainActor () -> Bool = { VoiceCapture.shared.enabled }
     ) {
         self.repository = repository
@@ -132,6 +134,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         )
         self.windowFrameStore = windowFrameStore
         self.occlusionWindowsProvider = occlusionWindowsProvider
+        self.otherRascWindow = otherRascWindow
         panel = ScratchpadPanel(
             contentRect: NSRect(origin: .zero, size: RascWindowMetrics.scratchpadDefault),
             styleMask: [.titled, .resizable, .fullSizeContentView, .nonactivatingPanel],
@@ -856,7 +859,7 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     /// The alert or window of Rasc's own that the user is in, such as a question on Quit or the Welcome Guide.
     /// Not an image preview, which is as high as the Scratchpad, nor a meeting: notes are taken beside it.
-    private var otherRascWindow: NSWindow? {
+    private static func otherRascWindow(than panel: NSWindow) -> NSWindow? {
         if let modal = NSApp.modalWindow { return modal === panel ? nil : modal }
         guard let key = NSApp.keyWindow, key !== panel, key.styleMask.contains(.titled), key.sheetParent !== panel,
               key.level.rawValue < NSWindow.Level.screenSaver.rawValue, key.identifier != MeetingWindowController.windowIdentifier
@@ -866,7 +869,8 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     private func updatePanelLevel(force: Bool = false) {
         guard force || panel.isVisible else { return }
-        let otherWindow = otherRascWindow
+        // Asked for, the Scratchpad opens in front of everything.
+        let otherWindow = force ? nil : otherRascWindow(panel)
         let appIsActive = NSApp.isActive
         let needsPriority = (homeIsVisible && appIsActive) ? false : systemInteractionNeedsPriority()
         let nextLevel = ScratchpadPanelLevelPolicy.level(

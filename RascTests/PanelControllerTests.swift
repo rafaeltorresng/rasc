@@ -255,6 +255,26 @@ struct PanelControllerTests {
         #expect(controller.panel.level == .screenSaver)
     }
 
+    /// The Welcome Guide or an alert must not open behind the Scratchpad, nor keep it behind once it is asked for.
+    @Test
+    func anotherRascWindowComesInFrontUntilTheScratchpadIsAskedFor() async throws {
+        let guide = NSWindow(contentRect: NSRect(x: 220, y: 220, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+        guide.isReleasedWhenClosed = false
+        defer { guide.orderOut(nil) }
+        let controller = try makeController(otherRascWindow: { _ in guide })
+        defer { controller.panel.orderOut(nil) }
+        #expect(controller.panel.level == .screenSaver)
+
+        controller.panel.orderFrontRegardless()
+        controller.noteHomeVisibility(false)
+        #expect(controller.panel.level == .normal)
+        #expect(guide.isVisible)
+        #expect(guide.orderedIndex < controller.panel.orderedIndex)
+
+        controller.panel.orderOut(nil)
+        #expect(try makeController(otherRascWindow: { _ in guide }).panel.level == .screenSaver)
+    }
+
     @Test
     func showWhileVisiblePreservesUnsavedTypingInsideAutosaveDebounce() async throws {
         let controller = try makeController()
@@ -680,6 +700,7 @@ struct PanelControllerTests {
         windowFrameStore: WindowFrameStore = WindowFrameStore(),
         refinementProvider: (any RefinementProvider)? = nil,
         occlusionWindowsProvider: @escaping @MainActor () -> [PanelOcclusionWindow] = { [] },
+        otherRascWindow: @escaping @MainActor (NSWindow) -> NSWindow? = { _ in nil },
         includesVoiceCapture: @escaping @MainActor () -> Bool = { false }
     ) throws -> PanelController {
         let databaseURL = FileManager.default.temporaryDirectory
@@ -690,6 +711,7 @@ struct PanelControllerTests {
             refinementProvider: refinementProvider ?? FoundationModelsRefinementProvider(),
             windowFrameStore: windowFrameStore,
             occlusionWindowsProvider: occlusionWindowsProvider,
+            otherRascWindow: otherRascWindow,
             includesVoiceCapture: includesVoiceCapture
         )
     }
