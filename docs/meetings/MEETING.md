@@ -1,6 +1,6 @@
 # Meetings
 
-Status: on `main`, not in a release yet.
+Status: released in 0.3.0.
 
 It needs the speech model from Settings → Voice, Microphone access, and System Audio Recording, which macOS asks for on the first start.
 
@@ -9,9 +9,33 @@ A meeting is a transcript, not a note. Rasc writes down what **You** (microphone
 ## Flow
 
 1. **Start.** When a call app or browser uses the microphone and plays sound for a few seconds, Rasc asks "Transcribe this call?". Each call is asked about once. Home → Meetings, the Command Palette and the menu bar start one at any time.
-2. **During.** From the question, it starts without a window. A small mark and an ink line sit beside the notch, or in a small capsule under the menu bar; a click opens the live transcript. Closing the window never stops the recording. **Pause** closes the microphone and this Mac's audio until you resume. **Notes for yourself**, in the margin, are saved with the meeting and never mixed into the transcript.
+2. **During.** From the question, it starts without a window. A small mark and an ink line sit beside the notch, or in a small capsule under the menu bar; a click opens the live transcript. Closing the window never stops the recording. **Pause** closes the microphone and this Mac's audio until you resume. **Notes for yourself**, in the margin, are saved with the meeting and never mixed into the transcript. A faint time beside each line says when it was first written; a click on it shows what was being said then.
 3. **End.** Stop, or answer "Did the call end?" when the call app lets go of the microphone and nobody has been heard for a while. That question is asked once. Unanswered, the meeting stops by itself only after the call app has let go of the microphone and ten minutes have passed in silence.
-4. **After.** The window shows the saved transcript: name it, Copy (⌘⇧C), Export, Find (⌘F). Keep moves it to Kept. It stays in Home → Meetings. A meeting without a word is not saved. Discard finishes writing what was heard first, so Undo brings all of it back.
+4. **After.** The window shows **Moments** (⌘1) when notes were written during the call, and otherwise the transcript (⌘2): name it, Copy (⌘⇧C), Export, Find (⌘F). A click on the time of a match shows it among the words around it. Keep moves it to Kept. It stays in Home → Meetings. A meeting without a word is not saved. Discard finishes writing what was heard first, so Undo brings all of it back.
+
+## Moments
+
+Each note written during the call, with the exact words said around it: from about 25 s before to 10 s after, starting with a paragraph or a sentence and ending with one. It is made only of the notes and the transcript, so it cannot state anything nobody said, and it uses no language model. Notes written over the same words share them, and no line is shown twice. Copy and Export put it between the notes and the transcript. Without notes from the call there is no Moments page.
+
+`MeetingNotes` keeps the times beside the text, never in it. They are stored in `meeting_note_times`, by line; without those rows the notes read the same.
+
+| What happens | The time of the line |
+|---|---|
+| Typing, dictating or pasting one line | When its first character arrived |
+| Pasting several lines at once | None, until something is typed in the line |
+| Editing, autocorrection, typing over a selected line | Stays |
+| Emptying a line and writing in it again | A new one |
+| Splitting a line; joining two | Both keep it; the earlier one |
+| Moving a line, or bringing it back with Undo | Goes with it |
+| Paused | The meeting time at which it was paused |
+| Before the meeting starts or after it ends | None |
+
+## Correcting a transcript
+
+The transcript is a record, so it cannot be written in. Two things can be done to a saved one, from the menu of a paragraph, and both can be undone until the window shows something else:
+
+- **Correct in This Transcript…** spells the selected word or phrase right everywhere in it, in one write. Only whole words count. One with a capital is taken as a name, so correcting "Mark" leaves "mark" alone. Rasc then offers to add the word to Custom Words.
+- **Remove Line** deletes a paragraph from the database and from search.
 
 ## Who said what
 
