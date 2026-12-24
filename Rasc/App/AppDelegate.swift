@@ -213,6 +213,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         VoiceCapture.shared.onRefreshGlobalModifiers = { [weak self] in
             self?.refreshGlobalModifierDispatcher()
         }
+        VoiceCapture.shared.onModelReady = { [weak self] in
+            VoiceReadyNotice.present(
+                for: .shared,
+                showsCapsule: self?.onboardingCoordinator.showsVoiceModel != true
+            )
+        }
         bootstrap.start()
 
         let forceResetOnboarding = ProcessInfo.processInfo.arguments.contains("-resetOnboarding")

@@ -180,14 +180,21 @@ can import that same directory through **Choose Model Folder…**.
   so the **Allow…** action appears only while this running app lacks permission. **Allow…**
   shows the macOS Accessibility prompt; choosing it again opens Accessibility Settings with
   instructions to enable Rasc.
-- Standard Rasc distributions do not bundle the 622 MiB speech model. When you
-  enable Voice Capture and choose **Download Speech Model**, an embedded
+- Standard Rasc distributions do not bundle the 652 MB speech model. It downloads
+  only after an explicit yes: **Start with Voice** in the Welcome Guide, which states the
+  size, or **Download** in Settings or the capsule. If the connection drops during a
+  download you approved, Rasc waits for the network and continues by itself, up to
+  six times in a row, while the app stays open. Other failures say why and offer **Retry**.
+  The download needs about 0.9 GB free, or 1.6 GB on a disk without APFS cloning.
+  When the model is ready, one capsule says so without taking focus. It waits for a
+  recording or a meeting to end. An embedded
   sandboxed XPC helper (`com.rafaeltorres.rasc.VoiceModelDownloader.xpc`,
   with only `app-sandbox` and `network.client` entitlements) downloads the
   pinned files with HTTP `Range` resume support into its own cache and hands
   read-only file handles back to Rasc. Direct-distribution builds of the main app
   run without App Sandbox and carry no network client for Voice Capture; Rasc
-  verifies every byte size and SHA-256 hash against
+  clones each file from the read-only handle (or copies it where cloning is not
+  possible), then verifies the byte size and SHA-256 hash of its own file against
   `VoiceModelManifest.json`, atomically installs into
   `~/Library/Application Support/Rasc/Direct/VoiceModels/<revision>/` (Release) or
   `~/Library/Application Support/Rasc/Development/VoiceModels/<revision>/` (Debug),

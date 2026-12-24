@@ -1457,40 +1457,24 @@ struct VoiceCaptureSettings: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-        case .downloading(let downloaded, let total):
+        case .downloading, .downloadFailed, .failed, .lowDiskSpace:
             VStack(alignment: .leading, spacing: 10) {
+                VoiceModelStatusView(capture: capture)
                 HStack(spacing: 8) {
-                    Text("Downloading Speech Model")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(palette.noteText(for: scheme))
-                    Spacer(minLength: 8)
-                    Text("\(formattedSize(downloaded)) of \(formattedSize(total))")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(palette.secondaryText(for: scheme))
-                        .monospacedDigit()
+                    if capture.isFetchingModel {
+                        Button("Cancel Download") { capture.cancelModelDownload() }
+                    } else {
+                        Button("Choose Model Folder…") { importModel() }
+                    }
                 }
-                ProgressView(value: Double(min(downloaded, max(total, 1))), total: Double(max(total, 1)))
-                    .accessibilityLabel("Downloading speech model")
-                    .accessibilityValue("\(formattedSize(downloaded)) of \(formattedSize(total))")
-                HStack {
-                    Spacer(minLength: 0)
-                    Button("Cancel Download") { capture.cancelModelDownload() }
-                        .buttonStyle(SettingsPillButtonStyle())
-                }
+                .buttonStyle(SettingsPillButtonStyle())
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-        case .importing:
-            modelProgress("Verifying…")
+        case .importing, .preparing:
+            VoiceModelStatusView(capture: capture)
                 .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-        case .preparing:
-            VStack(alignment: .leading, spacing: 6) {
-                modelProgress("Preparing…")
-                detail("The first preparation may take 20 seconds or more.")
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+                .padding(.vertical, 12)
         case .installed:
             VStack(alignment: .leading, spacing: 0) {
                 Button {
@@ -1546,43 +1530,11 @@ struct VoiceCaptureSettings: View {
                     }
                 }
             }
-        case .downloadFailed:
-            VStack(alignment: .leading, spacing: 10) {
-                detail("Rasc couldn’t finish downloading the speech model. Check your connection and try again.")
-                HStack(spacing: 8) {
-                    Button("Retry Download") { capture.downloadModel() }
-                        .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
-                    Button("Choose Model Folder…") { importModel() }
-                        .buttonStyle(SettingsPillButtonStyle())
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-        case .failed:
-            VStack(alignment: .leading, spacing: 10) {
-                detail("Rasc couldn’t prepare the speech model.")
-                HStack(spacing: 8) {
-                    Button("Check Model Again") { capture.checkSetup(prepare: true) }
-                        .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
-                    Button("Choose Model Folder…") { importModel() }
-                        .buttonStyle(SettingsPillButtonStyle())
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-        case .lowDiskSpace:
-            VStack(alignment: .leading, spacing: 10) {
-                detail("Free up disk space to install and prepare the speech model.")
-                Button("Check Model Again") { capture.checkSetup(prepare: true) }
-                    .buttonStyle(SettingsPillButtonStyle())
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
         }
     }
 
     private func formattedSize(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        VoiceModelSize.text(bytes)
     }
 
     private func modelProgress(_ text: String) -> some View {

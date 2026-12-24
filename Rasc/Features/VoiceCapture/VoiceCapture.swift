@@ -157,6 +157,8 @@ final class VoiceCapture: ObservableObject {
         case downloadFailed
         case failed
         case lowDiskSpace
+
+        var isProblem: Bool { self == .downloadFailed || self == .failed || self == .lowDiskSpace }
     }
 
     struct Speech: Sendable {
@@ -166,6 +168,8 @@ final class VoiceCapture: ObservableObject {
         var hasInstalledAssets: @Sendable () -> Bool = { false }
         var downloadSizeBytes: @Sendable () -> Int64 = { 652_304_885 }
         var download: @Sendable (@escaping DownloadProgress) async throws -> Void = { _ in }
+        /// Returns when a dropped download is worth trying again.
+        var waitForNetwork: @Sendable (_ attempt: Int) async -> Void = { _ in try? await Task.sleep(for: .seconds(86_400)) }
         var removeInstalled: @Sendable () throws -> Void = {}
         var prepare: @Sendable () async throws -> Void
         var warmIfNeeded: @Sendable () async -> Void = {}
@@ -192,6 +196,7 @@ final class VoiceCapture: ObservableObject {
                         hasInstalledAssets: { VoiceModelAssets.hasInstalledFolder() },
                         downloadSizeBytes: { VoiceModelAssets.totalManifestBytes() },
                         download: { try await VoiceModelAssets.installFromDownloader(progress: $0) },
+                        waitForNetwork: { await VoiceModelNetwork.waitUntilOnline(attempt: $0) },
                         removeInstalled: { try VoiceModelAssets.removeInstalled() },
                         prepare: { try await model.prepare() },
                         warmIfNeeded: { await model.warmIfNeeded() },
@@ -231,7 +236,13 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var enabled: Bool
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var activeIntent: VoiceCaptureIntent = .scratchpad
-    @Published private(set) var setup: Setup = .unchecked
+    @Published private(set) var setup: Setup = .unchecked {
+        didSet { if !setup.isProblem, modelProblem != nil { modelProblem = nil } }
+    }
+    /// The reason behind a failed `setup`, shown with Retry wherever the model is.
+    @Published private(set) var modelProblem: VoiceModelProblem?
+    /// Called once after a download, when the model can be used and nothing is being recorded.
+    var onModelReady: @MainActor () -> Void = {}
     /// A meeting needs the model until it ends.
     var isMeetingActive: @MainActor () -> Bool = { false }
     @Published private(set) var shortcutIsActive = false
@@ -301,6 +312,10 @@ final class VoiceCapture: ObservableObject {
     private var handlesShortcut = false
     private var setupTask: Task<Void, Never>?
     private var shouldDownloadAfterCheck = false
+    private var downloadResume: Task<Void, Never>?
+    private var downloadPace = VoiceDownloadPace()
+    private var owesReadyNotice = false
+    private var readyNotice: Task<Void, Never>?
     private var reprepareTask: Task<Void, Never>?
     private var pressure: DispatchSourceMemoryPressure?
     private var sleepObserver: (any NSObjectProtocol)?
@@ -563,6 +578,7 @@ final class VoiceCapture: ObservableObject {
             onRefreshGlobalModifiers?()
         } else {
             shouldDownloadAfterCheck = false
+            forgetDownload()
             setupTask?.cancel()
             setupTask = nil
             reprepareTask?.cancel()
@@ -855,6 +871,29 @@ final class VoiceCapture: ObservableObject {
         return total > 0 ? Int(min(downloaded, total) * 100 / total) : 0
     }
 
+    /// "274 of 652 MB · about 2 min left", while the model downloads.
+    var modelDownloadText: String? {
+        guard case .downloading(let downloaded, let total) = setup else { return nil }
+        let size = VoiceModelSize.progress(downloaded, of: total)
+        return modelDownloadTimeLeft.map { "\(size) · \($0)" } ?? size
+    }
+
+    private var modelDownloadTimeLeft: String? {
+        guard case .downloading(_, let total) = setup else { return nil }
+        return downloadPace.secondsLeft(of: total).map(VoiceDownloadPace.text)
+    }
+
+    /// One line for the menu bar while the model is on its way.
+    var modelMenuTitle: String? {
+        switch setup {
+        case .downloading:
+            "Speech model: \(modelDownloadPercent ?? 0)%" + (modelDownloadTimeLeft.map { ", \($0)" } ?? "")
+        case .preparing where owesReadyNotice: "Getting the speech model ready…"
+        case .downloadFailed where modelProblem == .connection: "Speech model: waiting for the internet"
+        default: nil
+        }
+    }
+
     /// Text that exists nowhere else yet: only an explicit button may discard it.
     private var holdsUnsavedText: Bool {
         switch phase {
@@ -1032,9 +1071,9 @@ final class VoiceCapture: ObservableObject {
         switch setup {
         case .installed:
             prepareModel()
-        case .missing, .downloadFailed, .lowDiskSpace:
+        case .missing:
             downloadModel()
-        case .failed:
+        case .downloadFailed, .failed, .lowDiskSpace:
             if speech.assetsAvailable() {
                 prepareModel()
             } else {
@@ -1076,22 +1115,29 @@ final class VoiceCapture: ObservableObject {
     var speechModelBytes: Int64 { speech.downloadSizeBytes() }
 
     func downloadModel(forMeeting: Bool = false) {
+        startDownload(forMeeting: forMeeting, attempt: 0, from: 0)
+    }
+
+    private func startDownload(forMeeting: Bool, attempt: Int, from start: Int64) {
         guard enabled || forMeeting, setupTask == nil, phase == .idle else { return }
-        let total = speech.downloadSizeBytes()
-        setup = .downloading(downloaded: 0, total: total)
+        forgetDownload()
+        setup = .downloading(downloaded: start, total: speech.downloadSizeBytes())
         setupTask = Task {
             do {
                 try await speech.download { [weak self] downloaded, totalBytes in
                     Task { @MainActor [weak self] in
                         guard let self, case .downloading = self.setup else { return }
+                        self.downloadPace.record(downloaded)
                         self.setup = .downloading(downloaded: downloaded, total: totalBytes)
                     }
                 }
                 try Task.checkCancellation()
                 setupTask = nil
                 canRemoveInstalledModel = speech.hasInstalledAssets()
+                owesReadyNotice = enabled
                 setup = .installed
                 prepareModel()
+                if setup == .installed { noticeReadyModel() }
             } catch is CancellationError {
                 guard !Task.isCancelled else { return }
                 setupTask = nil
@@ -1103,20 +1149,72 @@ final class VoiceCapture: ObservableObject {
             } catch {
                 guard !Task.isCancelled else { return }
                 setupTask = nil
-                let nsError = error as NSError
-                if (error as? VoiceModel.PreparationError) == .lowDiskSpace
-                    || (nsError.domain == NSCocoaErrorDomain && nsError.code == NSFileWriteOutOfSpaceError)
-                    || (nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(ENOSPC)) {
-                    setup = .lowDiskSpace
-                } else {
-                    setup = .downloadFailed
+                var reached = start
+                if case .downloading(let downloaded, _) = setup { reached = downloaded }
+                let next = reached > start ? 1 : attempt + 1
+                let problem = VoiceModelProblem(downloadError: error)
+                guard problem == .connection, next <= VoiceModelNetwork.maximumAttempts else {
+                    fail(problem == .connection ? .download : problem)
+                    return
                 }
+                fail(.connection)
+                resumeDownload(forMeeting: forMeeting, attempt: next, from: reached)
             }
         }
     }
 
+    /// The person already asked for this download, so a dropped connection does not need them again.
+    private func resumeDownload(forMeeting: Bool, attempt: Int, from start: Int64) {
+        let waitForNetwork = speech.waitForNetwork
+        downloadResume = Task { [weak self] in
+            await waitForNetwork(attempt)
+            while let self, !Task.isCancelled, self.phase != .idle || self.setupTask != nil {
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            guard !Task.isCancelled, let self, self.modelProblem == .connection else { return }
+            self.startDownload(forMeeting: forMeeting, attempt: attempt, from: start)
+        }
+    }
+
+    private func forgetDownload() {
+        downloadResume?.cancel()
+        downloadResume = nil
+        downloadPace = VoiceDownloadPace()
+        owesReadyNotice = false
+        readyNotice?.cancel()
+        readyNotice = nil
+    }
+
+    private func fail(_ problem: VoiceModelProblem) {
+        modelProblem = problem
+        setup = problem.setup
+    }
+
+    /// Waits out a recording or a meeting: news about the model is never worth interrupting one.
+    private func noticeReadyModel() {
+        guard owesReadyNotice, readyNotice == nil else { return }
+        readyNotice = Task { [weak self] in
+            while let self, !Task.isCancelled,
+                  self.phase != .idle || self.isMeetingActive() || self.presentWindows && NotchSurfaceController.shared.isVisible {
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.readyNotice = nil
+            guard self.owesReadyNotice else { return }
+            self.owesReadyNotice = false
+            self.onModelReady()
+        }
+    }
+
+    /// Downloading, or waiting for the connection to come back to go on.
+    var isFetchingModel: Bool {
+        if case .downloading = setup { return true }
+        return modelProblem == .connection
+    }
+
     func cancelModelDownload() {
-        guard case .downloading = setup else { return }
+        guard isFetchingModel else { return }
+        forgetDownload()
         setupTask?.cancel()
         setupTask = nil
         setup = .missing
@@ -1124,6 +1222,7 @@ final class VoiceCapture: ObservableObject {
 
     func removeInstalledModel() {
         guard !isMeetingActive(), enabled, phase == .idle, setupTask == nil, speech.hasInstalledAssets() else { return }
+        forgetDownload()
         let speech = self.speech
         setupTask = Task {
             await speech.release()
@@ -1146,6 +1245,7 @@ final class VoiceCapture: ObservableObject {
 
     func importModel(from folder: URL) {
         guard enabled, setupTask == nil, phase == .idle else { return }
+        forgetDownload()
         let install = Task.detached(priority: .userInitiated) { try VoiceModelAssets.install(from: folder) }
         setup = .importing
         setupTask = Task {
@@ -1161,7 +1261,7 @@ final class VoiceCapture: ObservableObject {
             } catch {
                 guard !Task.isCancelled else { return }
                 setupTask = nil
-                setup = .failed
+                fail(VoiceModelProblem(importError: error))
             }
         }
     }
@@ -1178,12 +1278,13 @@ final class VoiceCapture: ObservableObject {
                 try await speech.prepare()
                 try Task.checkCancellation()
                 setup = .installed
+                noticeReadyModel()
             } catch is CancellationError {
                 guard !Task.isCancelled else { return }
                 setup = .installed
             } catch {
                 guard !Task.isCancelled else { return }
-                setup = (error as? VoiceModel.PreparationError) == .lowDiskSpace ? .lowDiskSpace : .failed
+                fail(VoiceModelProblem(prepareError: error))
             }
             setupTask = nil
         }
@@ -1396,7 +1497,7 @@ final class VoiceCapture: ObservableObject {
             let available = await Task.detached(operation: speech.assetsAvailable).value
             guard owns(token) else { return }
             guard available else {
-                if case .downloading = setup { } else { setup = .missing }
+                if case .downloading = setup { } else if !setup.isProblem { setup = .missing }
                 transition(.issue(.speechModelNeeded))
                 return
             }

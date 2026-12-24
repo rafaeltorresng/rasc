@@ -1,5 +1,6 @@
 import RascCore
 import AppKit
+import Combine
 import KeyboardShortcuts
 
 @MainActor
@@ -38,6 +39,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private var meetingStatusItem: NSMenuItem?
     private var meetingShowItem: NSMenuItem?
     private var meetingPauseItem: NSMenuItem?
+    private var speechModelItem: NSMenuItem?
+    private var speechModelUpdates: AnyCancellable?
     private var accessibilityItem: NSMenuItem?
     private var lastDictationItem: NSMenuItem?
     private var meetingItem: NSMenuItem?
@@ -104,6 +107,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         noteRequiringItems.append(searchItem)
         menu.addItem(searchItem)
         if VoiceCapture.isSupported {
+            let speechModel = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+            speechModel.isEnabled = false
+            speechModel.isHidden = true
+            speechModelItem = speechModel
+            menu.addItem(speechModel)
             let accessibility = makeItem(title: "", action: #selector(allowVoiceAccessibility), keyEquivalent: "")
             accessibility.isHidden = true
             accessibilityItem = accessibility
@@ -310,6 +318,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         meetingItem?.isEnabled = commands.contains(.stop) || delegate?.menuBarNeedsStorageRecovery != true
     }
 
+    private func refreshSpeechModelItem() {
+        let title = VoiceCapture.shared.modelMenuTitle
+        speechModelItem?.title = title ?? ""
+        speechModelItem?.isHidden = title == nil
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
         KeyboardShortcuts.disable(.toggleScratchpad, .toggleHome)
         GlobalModifierDispatcher.shared.isSuspended = true
@@ -324,6 +338,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             updatesItem?.title = "Check for Updates…"
         }
         guard voiceItems.count == 3 else { return }
+        refreshSpeechModelItem()
+        speechModelUpdates = VoiceCapture.shared.$setup
+            .throttle(for: .seconds(1), scheduler: DispatchQueue.main, latest: true)
+            .sink { [weak self] _ in self?.refreshSpeechModelItem() }
         let capture = VoiceCapture.shared
         let phase = capture.phase
         capture.refreshAccessibilityStatus()
@@ -424,6 +442,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     func menuDidClose(_ menu: NSMenu) {
+        speechModelUpdates = nil
         KeyboardShortcuts.enable(.toggleScratchpad, .toggleHome)
         GlobalModifierDispatcher.shared.isSuspended = false
     }

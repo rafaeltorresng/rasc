@@ -318,8 +318,7 @@ struct MeetingModelView: View {
 
     private var message: String {
         switch capture.setup {
-        case .downloadFailed: MeetingCopy.modelFailed
-        case .lowDiskSpace: MeetingCopy.modelNoSpace
+        case .downloadFailed, .lowDiskSpace: capture.modelProblem?.message ?? MeetingCopy.modelFailed
         case .downloading: MeetingCopy.modelBody
         default: capture.hasSpeechModel ? MeetingCopy.modelReady : MeetingCopy.modelBody
         }

@@ -70,6 +70,8 @@ enum NotchSurfaceOwner: Int, CaseIterable, Sendable {
     case voice
     case callPrompt
     case meeting
+    /// News that can wait, such as the speech model being ready.
+    case notice
 }
 
 /// AppKit host for the shared notch surface used by Dictate, Voice to Scratchpad, and Meeting.

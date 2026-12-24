@@ -117,7 +117,6 @@ enum MeetingCopy {
     static let modelCancel = "Cancel"
     static let modelReady = "The speech model is ready."
     static let modelFailed = "The download didn't finish. Check your connection and try again."
-    static let modelNoSpace = "Free up disk space, then try again."
 
     static let endedBySleep = "Stopped when this Mac went to sleep"
     static let endedByLimit = "Stopped at the 4 hour limit"
@@ -172,7 +171,7 @@ enum MeetingCopy {
         discardCommand, discardQuestion, discardDetail, discardConfirm, discardKeep, discarded, undo,
         copyCallNote, callNote,
         notSavedTitle, retrySave, retrySaveFailed, openMicrophoneSettings,
-        modelTitle, modelBody, modelDownload, modelCancel, modelReady, modelFailed, modelNoSpace,
+        modelTitle, modelBody, modelDownload, modelCancel, modelReady, modelFailed,
         endedBySleep, endedByLimit, endedByCall, speechNotRead, noWords, discardUnsavedDetail,
         permissionMicrophone,
         permissionSystemAudio,
