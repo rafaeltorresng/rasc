@@ -120,7 +120,7 @@ These still need a physical desktop pass:
 3. **External Dictate.** From TextEdit, Chrome/Electron and a code editor, tap
    `⌥`, speak and confirm insertion at the caret with no focus change. Then
    switch apps mid-recording and confirm the text is copied, not inserted into
-   the newly focused app. Check Secure Input still refuses without copying.
+   the newly focused app. Check Secure Input still inserts and copies nothing, and offers **Text ready — Copy**.
 4. **Accessibility honesty.** With an isolated ad-hoc RC running alongside the
    distributed app, confirm **Allow…** appears only when `AXIsProcessTrusted()`
    is false for this build. If the macOS prompt is suppressed because an older

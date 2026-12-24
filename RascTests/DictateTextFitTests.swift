@@ -62,6 +62,31 @@ struct DictateTextFitTests {
         #expect(Self.fit("Espera...", "Ok ", cursor: nil) == "Espera...")
     }
 
+    @Test func aShortEntryInAOneLineFieldTakesNoClosingPeriod() {
+        func fit(_ text: String, _ field: String = "", isOneLine: Bool = true) -> String {
+            VoiceTextInsertion.textFittedToInsertionPoint(
+                text, in: field, location: field.utf16.count, length: 0, isOneLine: isOneLine, isOrdinaryWord: { _ in false }
+            )
+        }
+        #expect(fit("Relatório de vendas.") == "Relatório de vendas")
+        #expect(fit("Rafael.", "Nome ") == "Rafael")
+        // Prose, questions, a field that already holds sentences, and text areas keep theirs.
+        #expect(fit("Vamos subir isso hoje depois do almoço.") == "Vamos subir isso hoje depois do almoço.")
+        #expect(fit("Feito. Pode subir.") == "Feito. Pode subir.")
+        #expect(fit("Tudo bem?") == "Tudo bem?")
+        #expect(fit("Espera...") == "Espera...")
+        #expect(fit("Pode subir.", "Feito. ") == "Pode subir.")
+        #expect(fit("Relatório de vendas.", isOneLine: false) == "Relatório de vendas.")
+    }
+
+    @Test func aPasteRightAfterAnotherGetsASpaceOnlyWhenNothingHappenedBetween() {
+        let last = VoiceTextInsertion.LastPaste(pid: 7, lastCharacter: ".", activity: 40)
+        #expect(last.spacing("Next.", pid: 7, activity: 40) == " Next.")
+        #expect(last.spacing("Next.", pid: 7, activity: 41) == "Next.")
+        #expect(last.spacing("Next.", pid: 8, activity: 40) == "Next.")
+        #expect(VoiceTextInsertion.LastPaste(pid: 7, lastCharacter: "\n", activity: 40).spacing("Next.", pid: 7, activity: 40) == "Next.")
+    }
+
     @Test func replacingASelectionLooksPastIt() {
         let field = "Eu acho que XXX agora."
         let cursor = field.index(field.startIndex, offsetBy: 12)
