@@ -51,15 +51,16 @@ struct NoteSafetyTests {
     @Test func retryNeverReplacesTextThatCouldNotBeSaved() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
-        let other = try await fixture.repository.createScratch(content: "other")
         let session = fixture.session()
         session.text = "old"
         try await session.flush()
         let database = try await fixture.rejectingUpdates()
         defer { try? database.close() }
 
+        // The notes could not be read a moment ago, and the text typed since could not be saved either.
+        session.markLoadFailed()
         session.text = "old and an hour of writing"
-        await #expect(throws: (any Error).self) { _ = try await session.openNote(id: other.id) }
+        await #expect(throws: (any Error).self) { try await session.flush() }
         #expect(session.saveErrorMessage != nil)
         await session.retrySave()
         #expect(session.text == "old and an hour of writing")

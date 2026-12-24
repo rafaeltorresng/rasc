@@ -275,6 +275,12 @@ final class ScratchpadSession {
         saveErrorMessage = "Couldn't load local notes."
     }
 
+    /// From here on Retry saves: reading the stored text back would replace what could not be saved.
+    private func markSaveFailed() {
+        isLoadFailure = false
+        saveErrorMessage = "Couldn't save locally."
+    }
+
     func markStructuredContentUnavailable() {
         isLoadFailure = true
         saveErrorMessage = "Couldn't open this thought safely. It remains saved in Home."
@@ -536,7 +542,7 @@ final class ScratchpadSession {
             } catch is CancellationError {
                 return
             } catch {
-                self?.saveErrorMessage = "Couldn't save locally."
+                self?.markSaveFailed()
             }
         }
     }
@@ -585,7 +591,7 @@ final class ScratchpadSession {
             if let document { try await persistDocument(document) }
             else { try await persist(text) }
         } catch {
-            saveErrorMessage = "Couldn't save locally."
+            markSaveFailed()
             throw error
         }
     }
@@ -1166,7 +1172,7 @@ final class ScratchpadSession {
                 refinementPreview = nil
                 refinementTask = nil
                 surface = .editor
-                saveErrorMessage = "Couldn't save locally."
+                markSaveFailed()
                 return
             }
             guard isCurrent(draft), let noteID else {

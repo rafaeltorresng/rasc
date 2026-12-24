@@ -855,9 +855,12 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     /// The alert or window of Rasc's own that the user is in, such as a question on Quit or the Welcome Guide.
+    /// Not an image preview, which is as high as the Scratchpad, nor a meeting: notes are taken beside it.
     private var otherRascWindow: NSWindow? {
         if let modal = NSApp.modalWindow { return modal === panel ? nil : modal }
-        guard let key = NSApp.keyWindow, key !== panel, key.styleMask.contains(.titled), key.sheetParent !== panel else { return nil }
+        guard let key = NSApp.keyWindow, key !== panel, key.styleMask.contains(.titled), key.sheetParent !== panel,
+              key.level.rawValue < NSWindow.Level.screenSaver.rawValue, key.identifier != MeetingWindowController.windowIdentifier
+        else { return nil }
         return key
     }
 
