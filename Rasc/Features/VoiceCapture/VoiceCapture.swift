@@ -15,6 +15,16 @@ enum VoiceCaptureInterruptionReason: Equatable, Sendable {
     case timeLimit
     case inputSilence
     case hardwareInterrupted
+    case sleep
+
+    /// Said beside the result when the recording ended before the person ended it.
+    var note: String? {
+        switch self {
+        case .hardwareInterrupted: "microphone changed"
+        case .inputSilence: "microphone stopped"
+        case .none, .timeLimit, .sleep: nil
+        }
+    }
 }
 
 /// Tap-versus-hold rules for a Voice shortcut, kept free of events and
@@ -147,6 +157,26 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
+    enum MicrophoneNotice: Equatable {
+        /// Only digital silence so far. A quiet room is never that quiet.
+        case noSound(microphone: String?)
+        /// The microphone changed and the recording is moving to the current one.
+        case switching
+
+        static let deadAfterSeconds = 2.0
+        /// No sound at all for this long is said; the recording goes on until `givenUpAfter`. A headset
+        /// can fall silent for a moment, and macOS may take as long to say that it changed.
+        static let quietAfter: Duration = .seconds(1)
+        static let givenUpAfter: Duration = .seconds(4)
+
+        var title: String {
+            switch self {
+            case .noSound(let microphone): "No sound from \(microphone ?? "the microphone")"
+            case .switching: "Switching microphone…"
+            }
+        }
+    }
+
     enum Setup: Equatable {
         case unchecked
         case missing
@@ -157,6 +187,8 @@ final class VoiceCapture: ObservableObject {
         case downloadFailed
         case failed
         case lowDiskSpace
+
+        var isProblem: Bool { self == .downloadFailed || self == .failed || self == .lowDiskSpace }
     }
 
     struct Speech: Sendable {
@@ -166,10 +198,12 @@ final class VoiceCapture: ObservableObject {
         var hasInstalledAssets: @Sendable () -> Bool = { false }
         var downloadSizeBytes: @Sendable () -> Int64 = { 652_304_885 }
         var download: @Sendable (@escaping DownloadProgress) async throws -> Void = { _ in }
+        /// Returns when a dropped download is worth trying again.
+        var waitForNetwork: @Sendable (_ attempt: Int) async -> Void = { _ in try? await Task.sleep(for: .seconds(86_400)) }
         var removeInstalled: @Sendable () throws -> Void = {}
         var prepare: @Sendable () async throws -> Void
         var warmIfNeeded: @Sendable () async -> Void = {}
-        var transcribe: @Sendable (VoiceAudio, @escaping Ready) async throws -> String
+        var transcribe: @Sendable (VoiceAudio, @escaping Ready) async throws -> VoiceReading
         var release: @Sendable () async -> Void
         /// Live partial text while recording; display-only. `transcribe` still commits the batch text.
         var startLive: @Sendable (UUID) async -> Bool = { _ in false }
@@ -182,7 +216,7 @@ final class VoiceCapture: ObservableObject {
         /// Final decode of everything recorded so far, kept for Stop: raw text and 16 kHz samples covered.
         var decodeLive: @Sendable (UUID, MicBuffer) async -> (text: String, count: Int)? = { _, _ in nil }
         /// The kept decode when it covers at least that many samples of this recording; nil otherwise.
-        var commitLive: @Sendable (UUID, VoiceAudio, Int) async -> String? = { _, _, _ in nil }
+        var commitLive: @Sendable (UUID, VoiceAudio, Int) async -> VoiceReading? = { _, _, _ in nil }
 
         static func local() -> Self {
             // Keep Core ML ASR models unloaded at rest and release them 60s after
@@ -192,6 +226,7 @@ final class VoiceCapture: ObservableObject {
                         hasInstalledAssets: { VoiceModelAssets.hasInstalledFolder() },
                         downloadSizeBytes: { VoiceModelAssets.totalManifestBytes() },
                         download: { try await VoiceModelAssets.installFromDownloader(progress: $0) },
+                        waitForNetwork: { await VoiceModelNetwork.waitUntilOnline(attempt: $0) },
                         removeInstalled: { try VoiceModelAssets.removeInstalled() },
                         prepare: { try await model.prepare() },
                         warmIfNeeded: { await model.warmIfNeeded() },
@@ -215,10 +250,15 @@ final class VoiceCapture: ObservableObject {
         var stop: @Sendable (UUID) async -> Void
 
         static func microphone() -> Self {
-            let device = VoiceMicrophone(preferredInputUID: {
-                UserDefaults.standard.string(forKey: VoiceInputDevices.uidPreferenceKey)
+            Self.device(VoiceMicrophoneHost {
+                VoiceMicrophone(preferredInputUID: {
+                    UserDefaults.standard.string(forKey: VoiceInputDevices.uidPreferenceKey)
+                })
             })
-            return Self(
+        }
+
+        static func device(_ device: VoiceMicrophoneHost) -> Self {
+            Self(
                 authorization: { AVCaptureDevice.authorizationStatus(for: .audio) },
                 requestAccess: { await AVCaptureDevice.requestAccess(for: .audio) },
                 start: { id, changed in try await device.start(id: id, onRouteChange: changed) },
@@ -231,7 +271,13 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var enabled: Bool
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var activeIntent: VoiceCaptureIntent = .scratchpad
-    @Published private(set) var setup: Setup = .unchecked
+    @Published private(set) var setup: Setup = .unchecked {
+        didSet { if !setup.isProblem, modelProblem != nil { modelProblem = nil } }
+    }
+    /// The reason behind a failed `setup`, shown with Retry wherever the model is.
+    @Published private(set) var modelProblem: VoiceModelProblem?
+    /// Called once after a download, when the model can be used and nothing is being recorded.
+    var onModelReady: @MainActor () -> Void = {}
     /// A meeting needs the model until it ends.
     var isMeetingActive: @MainActor () -> Bool = { false }
     @Published private(set) var shortcutIsActive = false
@@ -262,6 +308,8 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var isEscapeCancelArmed = false
     @Published private(set) var interruptionReason: VoiceCaptureInterruptionReason = .none
     @Published private(set) var timeLimitWarningSeconds: Int?
+    /// Something about the microphone the person should know while still talking.
+    @Published private(set) var microphoneNotice: MicrophoneNotice?
     @Published private(set) var lastFallbackReason: VoiceTextInsertion.Reason?
     @Published private(set) var fallbackNeedsCopy = false
     /// Custom Words, loaded from the notes database. Empty means transcripts are not changed.
@@ -277,6 +325,7 @@ final class VoiceCapture: ObservableObject {
     private let input: Input
     private let speech: Speech
     private let modelTimeout: Duration
+    private let stopTail: VoiceStopTail
     private let cancelConfirmationThreshold: Duration
     private let escapeConfirmGuard: Duration
     private let cancelConfirmationTimeout: Duration
@@ -301,10 +350,15 @@ final class VoiceCapture: ObservableObject {
     private var handlesShortcut = false
     private var setupTask: Task<Void, Never>?
     private var shouldDownloadAfterCheck = false
+    private var downloadResume: Task<Void, Never>?
+    private var downloadPace = VoiceDownloadPace()
+    private var owesReadyNotice = false
+    private var readyNotice: Task<Void, Never>?
     private var reprepareTask: Task<Void, Never>?
     private var pressure: DispatchSourceMemoryPressure?
     private var sleepObserver: (any NSObjectProtocol)?
     private var wakeObserver: (any NSObjectProtocol)?
+    private var lockObservers: [(center: NotificationCenter, token: any NSObjectProtocol)] = []
     private var releasedForResourceConstraint = false
     private var operation: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
@@ -323,6 +377,10 @@ final class VoiceCapture: ObservableObject {
     private var retryAudio: VoiceAudio?
     private var pendingTranscript: String?
     private var pendingClipboardTranscript: String?
+    /// The held transcript was not saved in Rasc either.
+    private var heldTranscriptIsOnlyCopy = false
+    /// The screen locked during this recording: its text waits for the person instead of being inserted.
+    private var holdsNextDelivery = false
     private var initialPasteboardChangeCount = 0
     private var pendingConfirmedDelivery: (text: String, token: UUID)?
     private var capturedScratchID: UUID?
@@ -340,8 +398,11 @@ final class VoiceCapture: ObservableObject {
     private var confirmingCancelStartedAt: ContinuousClock.Instant?
     private var recordedAudioDuration: Duration = .zero
     private var legacyDefaultIntent: VoiceCaptureIntent?
+    private lazy var modelUpkeep = VoiceModelUpkeep(preferences: preferences)
     #if DEBUG
     private var debugDeliveryObserver: NSObjectProtocol?
+    /// Runs in place of drawing the capsule in tests.
+    var onShowStatus: (() -> Void)?
     #endif
 
     var modelDownloadSizeBytes: Int64 {
@@ -349,7 +410,7 @@ final class VoiceCapture: ObservableObject {
     }
 
     var canChangeEnabled: Bool {
-        setup != .importing && phase != .saving && phase != .opening && pendingTranscript == nil
+        setup != .importing && phase != .saving && phase != .opening && pendingTranscript == nil && !holdsUnsavedText
     }
 
     var hasUnsavedAudio: Bool {
@@ -370,7 +431,8 @@ final class VoiceCapture: ObservableObject {
         input: Input = .microphone(),
         presentWindows: Bool = true,
         speech: Speech = .local(),
-        modelTimeout: Duration = .seconds(35),
+        modelTimeout: Duration = .seconds(90),
+        stopTail: VoiceStopTail = VoiceStopTail(),
         cancelConfirmationThreshold: Duration = .seconds(30),
         escapeConfirmGuard: Duration = .milliseconds(400),
         cancelConfirmationTimeout: Duration = .seconds(6),
@@ -415,6 +477,7 @@ final class VoiceCapture: ObservableObject {
         self.presentWindows = presentWindows
         self.speech = speech
         self.modelTimeout = modelTimeout
+        self.stopTail = stopTail
         self.cancelConfirmationThreshold = cancelConfirmationThreshold
         self.escapeConfirmGuard = escapeConfirmGuard
         self.cancelConfirmationTimeout = cancelConfirmationTimeout
@@ -551,6 +614,13 @@ final class VoiceCapture: ObservableObject {
         }
         refreshShortcut()
         refreshModifierShortcut()
+        modelUpkeep.start { [weak self] in
+            // Turning Voice on, or downloading the model, prepares it anyway.
+            guard let self, self.enabled, self.setup != .missing else { return true }
+            guard self.setup == .installed, self.phase == .idle, !self.isMeetingActive() else { return false }
+            self.prepareModel()
+            return true
+        }
     }
 
     func setEnabled(_ value: Bool) {
@@ -563,6 +633,7 @@ final class VoiceCapture: ObservableObject {
             onRefreshGlobalModifiers?()
         } else {
             shouldDownloadAfterCheck = false
+            forgetDownload()
             setupTask?.cancel()
             setupTask = nil
             reprepareTask?.cancel()
@@ -574,6 +645,8 @@ final class VoiceCapture: ObservableObject {
             sleepObserver = nil
             if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
             wakeObserver = nil
+            for observer in lockObservers { observer.center.removeObserver(observer.token) }
+            lockObservers = []
             pressure?.cancel()
             pressure = nil
             modifierMonitor.stop()
@@ -740,23 +813,26 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    /// Adds what was typed or pasted: one entry, or a list separated by new lines or commas.
+    /// Adds what was typed or pasted: one entry, a list separated by new lines or commas, or another
+    /// app's export with a misspelling and its correction on each line.
     /// `message` is nil after a single successful add; `alias` applies to a single entry only.
     func addCustomWords(_ text: String, alias: String) async -> (added: Int, message: String?) {
-        let entries = text.split { $0.isNewline || $0 == "," }.map(String.init)
-            .filter { $0.contains { $0.isLetter || $0.isNumber } }
-        guard entries.count > 1 else {
-            let problem = await addCustomWord(term: entries.first ?? text, alias: alias)
+        let list = VoiceCustomWordList(text)
+        let entries = list.entries
+        guard entries.count > 1 || list.isPaired || list.leftOut > 0 else {
+            let problem = await addCustomWord(term: entries.first?.term ?? text, alias: alias)
             return (problem == nil ? 1 : 0, problem)
         }
         var added = 0, listed = 0, long = 0, over = 0
+        var everyday: [String] = []
         for entry in entries {
             guard let repository else { return (added, "Custom Words are available once your notes finish loading.") }
             do {
-                let word = try VoiceCustomWord.make(term: entry, alias: "", existing: customWords)
+                let word = try VoiceCustomWord.make(term: entry.term, alias: entry.alias, existing: customWords)
                 try await repository.addVoiceCustomWord(word)
                 applyCustomWords(customWords + [word])
                 added += 1
+                if let alias = word.alias, let note = VoiceCustomWord.everydayWordNote(alias: alias, term: word.term) { everyday.append(note) }
             } catch let problem as VoiceCustomWord.Problem {
                 switch problem {
                 case .duplicate: listed += 1
@@ -769,6 +845,12 @@ final class VoiceCapture: ObservableObject {
             }
         }
         var parts = ["Added \(added)."]
+        if list.isPaired, added > 0 { parts.append("The first column is how they sound.") }
+        if everyday.count == 1 { parts += everyday }
+        if everyday.count > 1 { parts.append("\(everyday.count) are everyday words. Every use of them will change.") }
+        if list.leftOut > 0 {
+            parts.append("\(list.leftOut) looked like a misspelling of the word beside \(list.leftOut == 1 ? "it" : "them") and \(list.leftOut == 1 ? "was" : "were") left out.")
+        }
         if listed > 0 { parts.append("\(listed) \(listed == 1 ? "was" : "were") already there.") }
         if long > 0 { parts.append("\(long) \(long == 1 ? "was" : "were") over \(VoiceCustomWord.maximumLength) characters.") }
         if over > 0 { parts.append("\(over) didn’t fit: the list holds \(VoiceCustomWord.maximumCount).") }
@@ -855,11 +937,34 @@ final class VoiceCapture: ObservableObject {
         return total > 0 ? Int(min(downloaded, total) * 100 / total) : 0
     }
 
+    /// "274 of 652 MB · about 2 min left", while the model downloads.
+    var modelDownloadText: String? {
+        guard case .downloading(let downloaded, let total) = setup else { return nil }
+        let size = VoiceModelSize.progress(downloaded, of: total)
+        return modelDownloadTimeLeft.map { "\(size) · \($0)" } ?? size
+    }
+
+    private var modelDownloadTimeLeft: String? {
+        guard case .downloading(_, let total) = setup else { return nil }
+        return downloadPace.secondsLeft(of: total).map(VoiceDownloadPace.text)
+    }
+
+    /// One line for the menu bar while the model is on its way.
+    var modelMenuTitle: String? {
+        switch setup {
+        case .downloading:
+            "Speech model: \(modelDownloadPercent ?? 0)%" + (modelDownloadTimeLeft.map { ", \($0)" } ?? "")
+        case .preparing where owesReadyNotice: "Getting the speech model ready…"
+        case .downloadFailed where modelProblem == .connection: "Speech model: waiting for the internet"
+        default: nil
+        }
+    }
+
     /// Text that exists nowhere else yet: only an explicit button may discard it.
     private var holdsUnsavedText: Bool {
         switch phase {
         case .issue(.persistence): pendingTranscript != nil
-        case .copiedFallback: fallbackNeedsCopy && !standaloneKeepsHistory
+        case .copiedFallback: fallbackNeedsCopy && heldTranscriptIsOnlyCopy
         default: false
         }
     }
@@ -1032,9 +1137,9 @@ final class VoiceCapture: ObservableObject {
         switch setup {
         case .installed:
             prepareModel()
-        case .missing, .downloadFailed, .lowDiskSpace:
+        case .missing:
             downloadModel()
-        case .failed:
+        case .downloadFailed, .failed, .lowDiskSpace:
             if speech.assetsAvailable() {
                 prepareModel()
             } else {
@@ -1076,22 +1181,29 @@ final class VoiceCapture: ObservableObject {
     var speechModelBytes: Int64 { speech.downloadSizeBytes() }
 
     func downloadModel(forMeeting: Bool = false) {
+        startDownload(forMeeting: forMeeting, attempt: 0, from: 0)
+    }
+
+    private func startDownload(forMeeting: Bool, attempt: Int, from start: Int64) {
         guard enabled || forMeeting, setupTask == nil, phase == .idle else { return }
-        let total = speech.downloadSizeBytes()
-        setup = .downloading(downloaded: 0, total: total)
+        forgetDownload()
+        setup = .downloading(downloaded: start, total: speech.downloadSizeBytes())
         setupTask = Task {
             do {
                 try await speech.download { [weak self] downloaded, totalBytes in
                     Task { @MainActor [weak self] in
                         guard let self, case .downloading = self.setup else { return }
+                        self.downloadPace.record(downloaded)
                         self.setup = .downloading(downloaded: downloaded, total: totalBytes)
                     }
                 }
                 try Task.checkCancellation()
                 setupTask = nil
                 canRemoveInstalledModel = speech.hasInstalledAssets()
+                owesReadyNotice = enabled
                 setup = .installed
                 prepareModel()
+                if setup == .installed { noticeReadyModel() }
             } catch is CancellationError {
                 guard !Task.isCancelled else { return }
                 setupTask = nil
@@ -1103,20 +1215,72 @@ final class VoiceCapture: ObservableObject {
             } catch {
                 guard !Task.isCancelled else { return }
                 setupTask = nil
-                let nsError = error as NSError
-                if (error as? VoiceModel.PreparationError) == .lowDiskSpace
-                    || (nsError.domain == NSCocoaErrorDomain && nsError.code == NSFileWriteOutOfSpaceError)
-                    || (nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(ENOSPC)) {
-                    setup = .lowDiskSpace
-                } else {
-                    setup = .downloadFailed
+                var reached = start
+                if case .downloading(let downloaded, _) = setup { reached = downloaded }
+                let next = reached > start ? 1 : attempt + 1
+                let problem = VoiceModelProblem(downloadError: error)
+                guard problem == .connection, next <= VoiceModelNetwork.maximumAttempts else {
+                    fail(problem == .connection ? .download : problem)
+                    return
                 }
+                fail(.connection)
+                resumeDownload(forMeeting: forMeeting, attempt: next, from: reached)
             }
         }
     }
 
+    /// The person already asked for this download, so a dropped connection does not need them again.
+    private func resumeDownload(forMeeting: Bool, attempt: Int, from start: Int64) {
+        let waitForNetwork = speech.waitForNetwork
+        downloadResume = Task { [weak self] in
+            await waitForNetwork(attempt)
+            while let self, !Task.isCancelled, self.phase != .idle || self.setupTask != nil {
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            guard !Task.isCancelled, let self, self.modelProblem == .connection else { return }
+            self.startDownload(forMeeting: forMeeting, attempt: attempt, from: start)
+        }
+    }
+
+    private func forgetDownload() {
+        downloadResume?.cancel()
+        downloadResume = nil
+        downloadPace = VoiceDownloadPace()
+        owesReadyNotice = false
+        readyNotice?.cancel()
+        readyNotice = nil
+    }
+
+    private func fail(_ problem: VoiceModelProblem) {
+        modelProblem = problem
+        setup = problem.setup
+    }
+
+    /// Waits out a recording or a meeting: news about the model is never worth interrupting one.
+    private func noticeReadyModel() {
+        guard owesReadyNotice, readyNotice == nil else { return }
+        readyNotice = Task { [weak self] in
+            while let self, !Task.isCancelled,
+                  self.phase != .idle || self.isMeetingActive() || self.presentWindows && NotchSurfaceController.shared.isVisible {
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.readyNotice = nil
+            guard self.owesReadyNotice else { return }
+            self.owesReadyNotice = false
+            self.onModelReady()
+        }
+    }
+
+    /// Downloading, or waiting for the connection to come back to go on.
+    var isFetchingModel: Bool {
+        if case .downloading = setup { return true }
+        return modelProblem == .connection
+    }
+
     func cancelModelDownload() {
-        guard case .downloading = setup else { return }
+        guard isFetchingModel else { return }
+        forgetDownload()
         setupTask?.cancel()
         setupTask = nil
         setup = .missing
@@ -1124,6 +1288,7 @@ final class VoiceCapture: ObservableObject {
 
     func removeInstalledModel() {
         guard !isMeetingActive(), enabled, phase == .idle, setupTask == nil, speech.hasInstalledAssets() else { return }
+        forgetDownload()
         let speech = self.speech
         setupTask = Task {
             await speech.release()
@@ -1146,6 +1311,7 @@ final class VoiceCapture: ObservableObject {
 
     func importModel(from folder: URL) {
         guard enabled, setupTask == nil, phase == .idle else { return }
+        forgetDownload()
         let install = Task.detached(priority: .userInitiated) { try VoiceModelAssets.install(from: folder) }
         setup = .importing
         setupTask = Task {
@@ -1161,7 +1327,7 @@ final class VoiceCapture: ObservableObject {
             } catch {
                 guard !Task.isCancelled else { return }
                 setupTask = nil
-                setup = .failed
+                fail(VoiceModelProblem(importError: error))
             }
         }
     }
@@ -1178,12 +1344,14 @@ final class VoiceCapture: ObservableObject {
                 try await speech.prepare()
                 try Task.checkCancellation()
                 setup = .installed
+                noticeReadyModel()
+                modelUpkeep.modelLoaded()
             } catch is CancellationError {
                 guard !Task.isCancelled else { return }
                 setup = .installed
             } catch {
                 guard !Task.isCancelled else { return }
-                setup = (error as? VoiceModel.PreparationError) == .lowDiskSpace ? .lowDiskSpace : .failed
+                fail(VoiceModelProblem(prepareError: error))
             }
             setupTask = nil
         }
@@ -1212,7 +1380,7 @@ final class VoiceCapture: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 if self.phase == .checking { self.cancel() }
-                else { self.interruptInput() }
+                else { self.interruptInput(.sleep) }
                 self.handleResourceConstraint()
             }
         }
@@ -1222,6 +1390,32 @@ final class VoiceCapture: ObservableObject {
             Task { @MainActor in
                 self?.scheduleReprepareAfterConstraint(delay: .milliseconds(1500))
             }
+        }
+        // The microphone never stays open behind a locked screen or another person's session.
+        let locks: [(NotificationCenter, Notification.Name)] = [
+            (DistributedNotificationCenter.default(), .init("com.apple.screenIsLocked")),
+            (NSWorkspace.shared.notificationCenter, NSWorkspace.sessionDidResignActiveNotification),
+        ]
+        lockObservers = locks.map { center, name in
+            (center, center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.handleSessionLocked() }
+            })
+        }
+    }
+
+    /// Closes the microphone and transcribes what was said. A dictation then waits as
+    /// "Text ready" instead of going to whatever has focus by then.
+    func handleSessionLocked() {
+        switch phase {
+        case .checking, .starting:
+            cancel()
+        case .listening:
+            holdsNextDelivery = true
+            finish(interruption: .none, quietIfSilent: true)
+        case .finishing, .waitingForModel, .transcribing:
+            holdsNextDelivery = true
+        default:
+            break
         }
     }
 
@@ -1364,6 +1558,13 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
+    private func showStatus() {
+        #if DEBUG
+        onShowStatus?()
+        #endif
+        if presentWindows { windows.showStatus() }
+    }
+
     private func begin() {
         guard repository != nil, setup != .importing else { return }
         refreshAccessibilityStatus()
@@ -1384,19 +1585,21 @@ final class VoiceCapture: ObservableObject {
         }
         activatedAt = .now
         if activeIntent == .dictate && isSecureFieldOrInputActive() {
-            if presentWindows { windows.showStatus() }
+            showStatus()
             transition(.issue(.secureInputBlocked))
             return
         }
-        if presentWindows { windows.showStatus() }
         transition(.checking)
         observeResources()
 
+        // The capsule takes 12–17 ms to build, and up to 200 the first time, so the
+        // microphone starts first and the capsule is drawn while it opens.
         operation = Task {
             let available = await Task.detached(operation: speech.assetsAvailable).value
             guard owns(token) else { return }
             guard available else {
-                if case .downloading = setup { } else { setup = .missing }
+                showStatus()
+                if case .downloading = setup { } else if !setup.isProblem { setup = .missing }
                 transition(.issue(.speechModelNeeded))
                 return
             }
@@ -1405,6 +1608,7 @@ final class VoiceCapture: ObservableObject {
             case .authorized: break
             case .notDetermined:
                 awaitingMicrophonePermission = true
+                showStatus()
                 let granted = await input.requestAccess()
                 guard owns(token) else { return }
                 if presentWindows { windows.restorePreviousApplicationAfterPermission() }
@@ -1422,18 +1626,21 @@ final class VoiceCapture: ObservableObject {
                     }
                 }
             default:
+                showStatus()
                 transition(.issue(.permission))
                 return
             }
             transition(.starting)
             let input = self.input
-            do {
-                let audio = try await input.start(token) { [weak self] in
-                    Task { @MainActor in
-                        guard self?.id == token else { return }
-                        self?.interruptInput()
-                    }
+            async let opening = input.start(token) { [weak self] in
+                Task { @MainActor in
+                    guard self?.id == token else { return }
+                    self?.interruptInput()
                 }
+            }
+            showStatus()
+            do {
+                let audio = try await opening
                 guard owns(token) else { await input.stop(token); return }
                 buffer = audio
                 monitor(audio, owner: token)
@@ -1443,6 +1650,7 @@ final class VoiceCapture: ObservableObject {
                 // were still running at Stop (Experiments/VoiceCapture/Round8).
                 let speech = self.speech
                 Task(priority: .userInitiated) { await speech.warmIfNeeded() }
+                if activeIntent == .dictate { await VoiceTextInsertion.warmTextFitting() }
             } catch {
                 if owns(token) {
                     await input.stop(token)
@@ -1491,12 +1699,25 @@ final class VoiceCapture: ObservableObject {
                     } else if timeLimitWarningSeconds != nil {
                         timeLimitWarningSeconds = nil
                     }
+                    let notice: MicrophoneNotice? = if state.isSwitching {
+                        .switching
+                    } else if state.deadSeconds >= MicrophoneNotice.deadAfterSeconds
+                        || state.last.map({ $0.duration(to: .now) > MicrophoneNotice.quietAfter }) == true {
+                        .noSound(microphone: audio.microphoneName)
+                    } else {
+                        nil
+                    }
+                    if notice != microphoneNotice {
+                        microphoneNotice = notice
+                        if let notice, presentWindows { windows.announce(notice) }
+                    }
                     if state.full {
                         finish(interruption: .timeLimit)
                         return
                     }
-                    if let last = state.last, last.duration(to: .now) > .milliseconds(850) {
-                        finish(interruption: .inputSilence)
+                    // Read again: the work above may have taken long on a busy Mac.
+                    if let last = audio.status().last, last.duration(to: .now) > MicrophoneNotice.givenUpAfter {
+                        finish(interruption: state.isSwitching ? .hardwareInterrupted : .inputSilence)
                         return
                     }
                 }
@@ -1505,8 +1726,25 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    /// Previews run at most every 500 ms; a slow decode only delays the next one.
-    /// 200 ms into a pause, the final decode runs in place of the next preview so Stop
+    /// Whether the recorder shows live words at all: its settings offer them everywhere but in the
+    /// minimal capsule. VoiceOver reads the same words, so it misses nothing when they are hidden.
+    private var showsLiveWords: Bool {
+        recorderShowsWords && (recorderPosition == .top || recorderStyle == .full)
+    }
+
+    /// With no speech heard since the last read, the next one waits this long. It still comes: speech
+    /// close to the noise of the room escapes `VoicePauseDetector`, but not always the model.
+    nonisolated static let idleReadInterval: Duration = .seconds(2)
+
+    /// The time between live reads. Hidden words need none, but a read also finishes the 15 s windows
+    /// of a long recording, which Stop would otherwise have to do; pauses usually see to that sooner.
+    nonisolated static func liveReadInterval(showsWords: Bool, isLowPower: Bool) -> Duration {
+        guard showsWords else { return .seconds(10) }
+        return isLowPower ? .milliseconds(1_500) : .milliseconds(500)
+    }
+
+    /// Previews run at most every `liveReadInterval`; a slow decode only delays the next one.
+    /// 450 ms into a pause, the final decode runs in place of the next preview so Stop
     /// can commit it without waiting; previews then rest until speech resumes.
     /// If a preview fails or falls far behind, previews stop silently and Stop still
     /// commits the batch text.
@@ -1521,11 +1759,20 @@ final class VoiceCapture: ObservableObject {
                 return
             }
             var spokenAt: ContinuousClock.Instant?
-            var nextPreview = ContinuousClock.now
+            /// 16 kHz samples recorded when the last read began.
+            var readTo = 0
+            // The first words are read at once when they are shown.
+            var lastRead = ContinuousClock.now
+            if self.showsLiveWords { lastRead = lastRead.advanced(by: .seconds(-2)) }
             while self.owns(token), self.phase == .listening {
                 let tick = ContinuousClock.now
                 let state = audio.pauseState()
                 let decoded = self.pauseDecodedSpeechEnd.flatMap { $0.token == token ? $0.speechEnd : nil }
+                let interval = Self.liveReadInterval(
+                    showsWords: self.showsLiveWords, isLowPower: ProcessInfo.processInfo.isLowPowerModeEnabled
+                )
+                // The last word needs the pause after it to be read whole.
+                let hasNewSpeech = state.speechEnd.map { $0 + VoicePauseReuse.decodeAfter > readTo } ?? false
                 let raw: String
                 if VoicePauseReuse.shouldDecode(state, decodedSpeechEnd: decoded), let end = state.speechEnd {
                     self.pauseDecodedSpeechEnd = (token, end)
@@ -1533,7 +1780,8 @@ final class VoiceCapture: ObservableObject {
                           tick.duration(to: .now) < .seconds(2)
                     else { break }
                     raw = result.text
-                } else if tick >= nextPreview, decoded == nil || decoded != state.speechEnd {
+                } else if decoded == nil || decoded != state.speechEnd,
+                          lastRead.duration(to: tick) >= (hasNewSpeech ? interval : max(interval, Self.idleReadInterval)) {
                     guard let text = await speech.previewLive(token, audio),
                           tick.duration(to: .now) < .seconds(2)
                     else { break }
@@ -1542,7 +1790,8 @@ final class VoiceCapture: ObservableObject {
                     do { try await Task.sleep(for: .milliseconds(40)) } catch { return }
                     continue
                 }
-                nextPreview = tick.advanced(by: .milliseconds(500))
+                lastRead = tick
+                readTo = state.analyzed
                 guard self.owns(token), self.phase == .listening else { return }
                 // Nothing is shown while a secure text field is active.
                 let text = self.isSecureFieldOrInputActive() ? "" : Self.partialTail(raw)
@@ -1586,9 +1835,9 @@ final class VoiceCapture: ObservableObject {
         return cleaned.isEmpty ? "" : "…" + cleaned
     }
 
-    private func interruptInput() {
+    private func interruptInput(_ reason: VoiceCaptureInterruptionReason = .hardwareInterrupted) {
         if phase == .listening || phase == .finishing {
-            finish(interruption: .hardwareInterrupted)
+            finish(interruption: reason)
         } else if phase == .starting, let token = id {
             operation?.cancel()
             meter?.cancel()
@@ -1607,12 +1856,14 @@ final class VoiceCapture: ObservableObject {
 
     private func finish(interruption: VoiceCaptureInterruptionReason, quietIfSilent: Bool = false) {
         let interrupted = interruption != .none
+        let stoppedAt = ContinuousClock.now
         guard phase == .listening || (interrupted && phase == .finishing),
               let token = id, let buffer else { return }
         if !interrupted {
             clearCancelConfirmation()
         }
         timeLimitWarningSeconds = nil
+        microphoneNotice = nil
         if let recordingStartedAt {
             recordedAudioDuration = max(recordedAudioDuration, recordingStartedAt.duration(to: .now))
         }
@@ -1631,30 +1882,38 @@ final class VoiceCapture: ObservableObject {
         // Decode what is recorded while the tail records; Stop keeps it only if the tail is silent.
         let tailDecode = plan == .decodeDuringTail ? Task { _ = await speech.decodeLive(token, buffer) } : nil
         operation = Task {
-            if !interrupted && plan != .skipTail {
-                do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+            while !interrupted, !stopTail.isOver(
+                buffer.status(), buffer.pauseState(), stoppedAt: stoppedAt, isRead: plan == .skipTail
+            ) {
+                do { try await Task.sleep(for: .milliseconds(8)) } catch { return }
             }
             await input.stop(token)
             guard owns(token) else { return }
             let audio = buffer.audio()
             self.buffer = nil
             recordedAudioDuration = max(recordedAudioDuration, .seconds(audio.activitySeconds))
-            guard audio.activitySeconds >= 0.07 else {
+            interruptionReason = interruption
+            // Only digital silence is settled here. Speech can be quieter than any fixed level,
+            // so whether words were said is for the model to tell.
+            guard audio.peak > MicBuffer.noSignal else {
                 stopLivePreview(endingSession: true)
-                clearCancelConfirmation()
-                if quietIfSilent && !interrupted {
-                    // A push-to-talk hold with nothing said is not worth an error.
-                    dismiss()
-                } else {
-                    transition(.issue(interrupted ? .microphone : .noSpeech))
-                }
+                nothingHeard(quietly: quietIfSilent)
                 return
             }
-            interruptionReason = interruption
             await tailDecode?.value
             guard owns(token) else { return }
             let reuse = plan == .ordinary ? nil : VoicePauseReuse.requiredCount(buffer.pauseState())
-            transcribe(audio, owner: token, reusingDecodeCovering: reuse)
+            transcribe(audio, owner: token, reusingDecodeCovering: reuse, quietIfSilent: quietIfSilent)
+        }
+    }
+
+    /// The recording holds no words. A push-to-talk hold with nothing said is not worth an error.
+    private func nothingHeard(quietly: Bool) {
+        clearCancelConfirmation()
+        switch interruptionReason {
+        case .none where quietly: dismiss()
+        case .none, .timeLimit, .sleep: transition(.issue(.noSpeech))
+        case .inputSilence, .hardwareInterrupted: transition(.issue(.microphone))
         }
     }
 
@@ -1664,7 +1923,9 @@ final class VoiceCapture: ObservableObject {
 
     /// `minimumCount`: commit the decode made at the pause when it covers at least that
     /// many 16 kHz samples; otherwise, or when nil, decode the recording as usual.
-    private func transcribe(_ audio: VoiceAudio, owner token: UUID, reusingDecodeCovering minimumCount: Int? = nil) {
+    private func transcribe(
+        _ audio: VoiceAudio, owner token: UUID, reusingDecodeCovering minimumCount: Int? = nil, quietIfSilent: Bool = false
+    ) {
         // `speech.transcribe` takes ownership of the live session for this recording.
         if liveSessionToken == token { liveSessionToken = nil }
         let attempt = UUID()
@@ -1684,30 +1945,30 @@ final class VoiceCapture: ObservableObject {
         armDeadline(modelTimeout, owner: token, attempt: attempt, issue: .modelTimeout)
         operation = Task {
             do {
-                let rawText: String
+                let reading: VoiceReading
                 if let minimumCount, let kept = await speech.commitLive(token, audio, minimumCount) {
-                    rawText = kept
+                    reading = kept
                 } else {
-                    rawText = try await speech.transcribe(audio) { [weak self] in
+                    reading = try await speech.transcribe(audio) { [weak self] in
                         await self?.didPrepareModel(owner: token, attempt: attempt, audioSeconds: audioSeconds)
                     }
                 }
                 guard owns(token), decodeID == attempt else { return }
                 clearDecodeTimers()
                 releaseAudio()
-                var text = VoiceTranscriptSanitizer.clean(rawText)
+                var text = VoiceTranscriptSanitizer.clean(reading.text)
                 if let glossary {
                     let isDictionaryWord = VoiceGlossary.dictionaryLookup(for: text)
                     let cleaned = text
                     text = await Task.detached(priority: .userInitiated) {
-                        glossary.correct(cleaned, isDictionaryWord: isDictionaryWord)
+                        glossary.correct(cleaned, heard: reading.words, isDictionaryWord: isDictionaryWord)
                     }.value
                     // Decode timers are already cleared; a cancel during correction drops the token.
                     guard owns(token) else { return }
                 }
+                text = VoiceAddresses.format(text)
                 guard text.contains(where: { $0.isLetter || $0.isNumber }) else {
-                    clearCancelConfirmation()
-                    transition(.issue(.noSpeech))
+                    nothingHeard(quietly: quietIfSilent)
                     return
                 }
                 pendingTranscript = text
@@ -1719,6 +1980,8 @@ final class VoiceCapture: ObservableObject {
                 }
                 await deliverTranscript(text, owner: token)
             } catch {
+                // A cancel before the reading took the live session over would keep the model loaded.
+                await speech.endLive(token)
                 guard owns(token), decodeID == attempt else { return }
                 clearCancelConfirmation()
                 let issue: Issue = switch error as? VoiceModel.PreparationError {
@@ -1755,7 +2018,8 @@ final class VoiceCapture: ObservableObject {
         canRetryAudio = retryAudio != nil
         transition(.issue(issue))
         audioExpiry = Task {
-            do { try await Task.sleep(for: .seconds(120)) } catch { return }
+            // A model that is slow to load, as after a macOS update, may need minutes before Retry works.
+            do { try await Task.sleep(for: issue == .modelTimeout ? .seconds(600) : .seconds(120)) } catch { return }
             if id == token { releaseAudio() }
         }
     }
@@ -1788,6 +2052,11 @@ final class VoiceCapture: ObservableObject {
         return owner is NSSecureTextField || NSStringFromClass(type(of: responder)) == "NSSecureTextView"
     }
 
+    /// Nothing was copied since the recording began.
+    private var isClipboardUntouched: Bool {
+        VoiceTextInsertion.isUntouched(pasteboard, since: initialPasteboardChangeCount)
+    }
+
     /// Deliver a finished transcript according to `activeIntent` and `dictationDelivery`.
     /// Delivers to whichever editable field is focused now; never steals focus or
     /// opens a Scratchpad window in `.dictate` mode.
@@ -1797,24 +2066,29 @@ final class VoiceCapture: ObservableObject {
         case .scratchpad:
             await saveAndOpenScratch(owner: token)
         case .dictate:
+            // The previous dictation may still be putting the clipboard back.
+            await VoiceTextInsertion.clipboardRestored()
+            guard owns(token) else { return }
             refreshAccessibilityStatus()
             pendingTranscript = nil
             lastFallbackReason = nil
+            if holdsNextDelivery {
+                holdPrivately(text, reason: .noTargetApplication)
+                return
+            }
             switch dictationDelivery {
             case .clipboard:
-                if pasteboard.changeCount != initialPasteboardChangeCount {
+                if !isClipboardUntouched {
                     holdClipboardTranscript(text, reason: .deliveryUnconfirmed)
                 } else {
                     VoiceTextInsertion.copy(text, to: pasteboard)
-                    transition(.copied)
-                    scheduleDeliveryDismiss(.copied, after: .milliseconds(1400))
+                    showDelivered(.copied)
                 }
             case .insertAtCursor:
                 let frontmostIsRasc = isCurrentAppFrontmost()
                 let app = frontmostIsRasc ? nil : currentTargetApplication()
                 if isSecureFieldOrInputActive() {
-                    canRetryAudio = false
-                    transition(.issue(.secureInputBlocked))
+                    holdPrivately(text, reason: .secureInput)
                     return
                 }
                 if insertInCurrentApp(text, NSApp.keyWindow, NSApp.keyWindow?.firstResponder) {
@@ -1823,7 +2097,7 @@ final class VoiceCapture: ObservableObject {
                     // Rasc is frontmost with no editable field in focus; never leak into a background app.
                     copyFallback(text, reason: .noFocusedTextField)
                 } else if let deliverExternalText {
-                    let clipboardUntouched = pasteboard.changeCount == initialPasteboardChangeCount
+                    let clipboardUntouched = isClipboardUntouched
                     guard let result = await deliverExternalText(
                         text,
                         app,
@@ -1838,7 +2112,7 @@ final class VoiceCapture: ObservableObject {
                     let result = insertText(text, app, stagingPasteboard)
                     guard applyLegacyExternalDeliveryResult(result, text: text, owner: token) else { return }
                 } else {
-                    let clipboardUntouched = pasteboard.changeCount == initialPasteboardChangeCount
+                    let clipboardUntouched = isClipboardUntouched
                     guard let result = await VoiceTextInsertion.deliver(
                         text,
                         target: app,
@@ -1863,18 +2137,15 @@ final class VoiceCapture: ObservableObject {
         guard owns(token) else { return false }
         switch result {
         case .inserted:
-            transition(.inserted)
-            scheduleDeliveryDismiss(.inserted, after: .milliseconds(1400))
+            showDelivered(.inserted)
             return true
         case .insertedAndCopied:
-            transition(.insertedAndCopied)
-            scheduleDeliveryDismiss(.insertedAndCopied, after: .milliseconds(1400))
+            showDelivered(.insertedAndCopied)
             return true
         case .copiedToClipboard(let reason):
-            if clipboardUntouched {
-                if pasteboard.changeCount == initialPasteboardChangeCount {
-                    VoiceTextInsertion.copy(text, to: pasteboard)
-                }
+            if clipboardUntouched, isClipboardUntouched { VoiceTextInsertion.copy(text, to: pasteboard) }
+            // Something may have been copied while the delivery was under way.
+            if clipboardUntouched, pasteboard.string(forType: .string) == text {
                 lastFallbackReason = reason
                 transition(.copiedFallback)
                 if reason == .noAccessibilityPermission && presentWindows {
@@ -1886,8 +2157,7 @@ final class VoiceCapture: ObservableObject {
             }
             return true
         case .blockedBySecureInput:
-            canRetryAudio = false
-            transition(.issue(.secureInputBlocked))
+            holdPrivately(text, reason: .secureInput)
             return false
         }
     }
@@ -1903,34 +2173,30 @@ final class VoiceCapture: ObservableObject {
             commitInsertion(text, owner: token)
             return true
         case .insertedAndCopied:
-            transition(.insertedAndCopied)
-            scheduleDeliveryDismiss(.insertedAndCopied, after: .milliseconds(1400))
+            showDelivered(.insertedAndCopied)
             return true
         case .copiedToClipboard(let reason):
             copyFallback(text, reason: reason)
             return true
         case .blockedBySecureInput:
-            canRetryAudio = false
-            transition(.issue(.secureInputBlocked))
+            holdPrivately(text, reason: .secureInput)
             return false
         }
     }
 
     private func commitInsertion(_ text: String, owner token: UUID) {
         guard owns(token) else { return }
-        if dictationAlsoCopiesToClipboard && pasteboard.changeCount == initialPasteboardChangeCount {
+        if dictationAlsoCopiesToClipboard && isClipboardUntouched {
             VoiceTextInsertion.copy(text, to: pasteboard)
-            transition(.insertedAndCopied)
-            scheduleDeliveryDismiss(.insertedAndCopied, after: .milliseconds(1400))
+            showDelivered(.insertedAndCopied)
         } else {
-            transition(.inserted)
-            scheduleDeliveryDismiss(.inserted, after: .milliseconds(1400))
+            showDelivered(.inserted)
         }
     }
 
     /// Keep the transcript on the clipboard while briefly explaining the fallback.
     private func copyFallback(_ text: String, reason: VoiceTextInsertion.Reason) {
-        guard pasteboard.changeCount == initialPasteboardChangeCount else {
+        guard isClipboardUntouched else {
             holdClipboardTranscript(text, reason: reason)
             return
         }
@@ -1943,16 +2209,23 @@ final class VoiceCapture: ObservableObject {
         scheduleDeliveryDismiss(.copiedFallback, after: .seconds(4))
     }
 
-    private func holdClipboardTranscript(_ text: String, reason: VoiceTextInsertion.Reason) {
+    private func holdClipboardTranscript(_ text: String, reason: VoiceTextInsertion.Reason, isOnlyCopy: Bool? = nil) {
         pendingClipboardTranscript = text
+        heldTranscriptIsOnlyCopy = isOnlyCopy ?? !standaloneKeepsHistory
         fallbackNeedsCopy = true
         lastFallbackReason = reason
         transition(.copiedFallback)
     }
 
+    /// Secure Input or a locked screen: nothing is inserted, copied or saved, and the words are
+    /// not shown. They wait in memory until the person copies or dismisses them.
+    private func holdPrivately(_ text: String, reason: VoiceTextInsertion.Reason) {
+        holdClipboardTranscript(text, reason: reason, isOnlyCopy: true)
+    }
+
     func copyPendingClipboardTranscript() {
         guard let text = pendingClipboardTranscript else { return }
-        VoiceTextInsertion.copy(text, to: pasteboard)
+        guard VoiceTextInsertion.copy(text, to: pasteboard) else { return }
         pendingClipboardTranscript = nil
         fallbackNeedsCopy = false
         transition(.copied)
@@ -1971,6 +2244,7 @@ final class VoiceCapture: ObservableObject {
             } catch {
                 // Standalone history must never block delivery of the transcript.
                 Self.logger.error("Standalone history save failed")
+                if let self, self.pendingClipboardTranscript == text { self.heldTranscriptIsOnlyCopy = true }
             }
         }
     }
@@ -1981,6 +2255,12 @@ final class VoiceCapture: ObservableObject {
             return systemFocused
         }
         return frontmost
+    }
+
+    /// A result that needs nothing more from the person, unless part of what was said may be missing.
+    private func showDelivered(_ phase: Phase) {
+        transition(phase)
+        scheduleDeliveryDismiss(phase, after: interruptionReason.note == nil ? .milliseconds(1400) : .seconds(4))
     }
 
     private func scheduleDeliveryDismiss(_ phase: Phase, after delay: Duration) {
@@ -2017,8 +2297,30 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    func flushForTermination() async -> Bool {
+    /// Leaves nothing that was said behind. A log out, restart or shutdown (`isSystemQuit`) is
+    /// refused only if saving fails: a capture in progress is finished within `finishLimit` first.
+    func flushForTermination(
+        isSystemQuit: Bool = false,
+        finishLimit: Duration = .seconds(10),
+        askAboutHeldText: @MainActor (_ isSystemQuit: Bool) -> VoiceQuit.Choice = VoiceQuit.ask
+    ) async -> Bool {
+        if isSystemQuit {
+            // The app it was meant for is quitting too, so the text is held rather than inserted.
+            handleSessionLocked()
+            if isConfirmingCancel { keepRecording() }
+            let deadline = ContinuousClock.now.advanced(by: finishLimit)
+            while isCaptureInFlight, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+        } else if phase == .transcribing || phase == .waitingForModel, !hasUnsavedAudio {
+            // Already transcribed and on its way to the other app.
+            await operation?.value
+        }
+        if phase == .copiedFallback, holdsUnsavedText {
+            return await settleHeldText(isSystemQuit: isSystemQuit, ask: askAboutHeldText)
+        }
         await standaloneHistoryTask?.value
+        await VoiceTextInsertion.clipboardRestored()
         if phase == .copied || phase == .inserted || phase == .insertedAndCopied || phase == .copiedFallback {
             return true
         }
@@ -2034,6 +2336,30 @@ final class VoiceCapture: ObservableObject {
         } catch {
             return false
         }
+    }
+
+    private var isCaptureInFlight: Bool {
+        switch phase {
+        case .checking, .starting, .listening, .finishing, .waitingForModel, .transcribing, .stopping: true
+        default: false
+        }
+    }
+
+    private func settleHeldText(isSystemQuit: Bool, ask: @MainActor (Bool) -> VoiceQuit.Choice) async -> Bool {
+        guard let text = pendingClipboardTranscript else { return true }
+        // Held only because the screen locked or the Mac is restarting: history is where it belongs.
+        let belongsInHistory = standaloneKeepsHistory && lastFallbackReason != .secureInput
+        guard (isSystemQuit && belongsInHistory) || ask(isSystemQuit) == .keep else { return true }
+        guard isSystemQuit else {
+            copyPendingClipboardTranscript()
+            return pendingClipboardTranscript == nil
+        }
+        guard let repository, (try? await repository.createScratch(
+            content: text, origin: belongsInHistory ? .dictation : .scratch
+        )) != nil else { return false }
+        // Something else may still refuse the quit, and Rasc goes on without this text.
+        dismiss()
+        return true
     }
 
     /// Unified entrypoint for Escape or `✕` button clicks during active capture.
@@ -2084,7 +2410,8 @@ final class VoiceCapture: ObservableObject {
         let heldDelivery = pendingConfirmedDelivery
         clearCancelConfirmation()
         if let heldDelivery, owns(heldDelivery.token) {
-            Task { [weak self] in
+            // Quit waits for `operation`, and so for this text to arrive.
+            operation = Task { [weak self] in
                 await self?.deliverTranscript(heldDelivery.text, owner: heldDelivery.token)
             }
         }
@@ -2210,6 +2537,8 @@ final class VoiceCapture: ObservableObject {
     }
 
     private func resetInput() {
+        if microphoneNotice != nil { microphoneNotice = nil }
+        holdsNextDelivery = false
         meter?.cancel()
         meter = nil
         stopLivePreview(endingSession: true)
@@ -2264,9 +2593,10 @@ final class VoiceCapture: ObservableObject {
         switch phase {
         case .checking, .starting, .listening, .finishing, .waitingForModel, .transcribing:
             shouldArm = true
-        case .copiedFallback, .ready, .copied, .inserted, .insertedAndCopied, .issue:
+        case .copiedFallback, .ready, .issue:
             settled = true
             shouldArm = !holdsUnsavedText
+        // A delivered text closes by itself: Escape belongs to the app it went to.
         default:
             shouldArm = false
         }

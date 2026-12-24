@@ -14,6 +14,8 @@ final class AppBootstrap {
     private var homeWindowController: HomeWindowController?
     private var loadTask: Task<PanelController?, Never>?
     private(set) var hasLoadFailure = false
+    /// Each time the notes open, also after an earlier attempt failed.
+    var onPanelReady: (@MainActor (PanelController) -> Void)?
     private let startedAt = ContinuousClock.now
 
     func start() {
@@ -30,6 +32,12 @@ final class AppBootstrap {
                     try await repository.backup(to: destinationURL)
                 }
                 Task.detached(priority: .utility) {
+                    // The rest of the launch check, once nobody is waiting for the first window.
+                    do {
+                        if try await repository.repairSearchIndexes() > 0 { AppDiagnostics.searchIndexRepaired() }
+                    } catch {
+                        AppDiagnostics.searchIndexRepairFailed()
+                    }
                     _ = try? await repository.purgeExpiredSoftDeletedNotes()
                 }
                 let controller = PanelController(repository: repository)
@@ -74,6 +82,7 @@ final class AppBootstrap {
                 let elapsed = ContinuousClock.now - startedAt
                 let durationMs = Int(elapsed.components.seconds * 1_000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
                 AppDiagnostics.bootstrapReady(durationMs: max(durationMs, 0))
+                onPanelReady?(controller)
                 return controller
             } catch {
                 loadTask = nil
@@ -104,7 +113,8 @@ final class AppBootstrap {
         case .alertSecondButtonReturn:
             revealDataFolder()
         default:
-            NSApp.terminate(nil)
+            // From the run loop: quitting waits for work on the main actor, which this task is holding.
+            NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
         }
     }
 
@@ -239,6 +249,8 @@ final class AppBootstrap {
             await panel.noteExport.exportThoughts(from: window, prepare: panel.prepareThoughtsForExport)
         }
     }
+
+    var keyHomeSession: HomeSession? { homeWindowController?.keySession }
 
     func toggleHome() async {
         if homeIsVisible {

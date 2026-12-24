@@ -58,8 +58,8 @@ struct CommandPaletteView: View {
             }
         }
         .onChange(of: session.commandPaletteQuery) { _, _ in
-            if session.filteredCommands.isEmpty {
-                RascAccessibility.announce("No matching commands")
+            if session.paletteHasNoMatches {
+                RascAccessibility.announce("No matching commands. \(session.selectedCommand().map(title) ?? "")")
             } else if let command = session.selectedCommand() {
                 RascAccessibility.announce(title(for: command))
             }
@@ -105,30 +105,22 @@ struct CommandPaletteView: View {
 
     private var commandList: some View {
         VStack(spacing: RascSurfaceLayout.listRowSpacing) {
-            if session.filteredCommands.isEmpty {
-                Text("No matching commands.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(palette.secondaryText(for: colorScheme))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityLabel("No matching commands")
-            } else {
-                ForEach(Array(session.filteredCommands.enumerated()), id: \.element.id) { index, command in
-                    Button {
-                        session.selectCommand(at: index)
-                        execute(command)
-                    } label: {
-                        commandRow(command, isSelected: index == session.selectedCommandIndex)
-                    }
-                    .buttonStyle(.plain)
-                    .id(command.id)
-                    .accessibilityLabel(title(for: command))
-                    .accessibilityHint(
-                        command == .discardNote && session.destructiveConfirmationRequested
-                            ? "Press Return again to discard this note"
-                            : command.accessibilityHint
-                    )
-                    .accessibilityAddTraits(index == session.selectedCommandIndex ? .isSelected : [])
+            ForEach(Array(session.filteredCommands.enumerated()), id: \.element.id) { index, command in
+                Button {
+                    session.selectCommand(at: index)
+                    execute(command)
+                } label: {
+                    commandRow(command, isSelected: index == session.selectedCommandIndex)
                 }
+                .buttonStyle(.plain)
+                .id(command.id)
+                .accessibilityLabel(title(for: command))
+                .accessibilityHint(
+                    command == .discardNote && session.destructiveConfirmationRequested
+                        ? "Press Return again to discard this note"
+                        : command.accessibilityHint
+                )
+                .accessibilityAddTraits(index == session.selectedCommandIndex ? .isSelected : [])
             }
         }
         .padding(.horizontal, RascSurfaceLayout.horizontalInset)
@@ -156,7 +148,7 @@ struct CommandPaletteView: View {
                 .frame(width: 18)
                 .accessibilityHidden(true)
 
-            Text(RascSearchMatch.highlighted(title(for: command), query: session.commandPaletteQuery, mark: matchMark, tokenStartOnly: false, underline: palette.preset == .custom))
+            Text(RascSearchMatch.highlighted(title(for: command), query: session.paletteHasNoMatches ? "" : session.commandPaletteQuery, mark: matchMark, tokenStartOnly: false, underline: palette.preset == .custom))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .font(.system(size: noteTextSize.points(RascSurfaceMetrics.searchTitleFontSize), weight: .medium))
@@ -173,7 +165,11 @@ struct CommandPaletteView: View {
                     .foregroundStyle(palette.destructiveText(for: colorScheme))
             } else {
                 let shortcutLabel = command.displayedShortcutLabel()
-                if !shortcutLabel.isEmpty {
+                if command.isInSettings {
+                    Text("Settings")
+                        .font(.system(size: RascSurfaceMetrics.searchTimestampFontSize))
+                        .foregroundStyle(palette.metadataText(for: colorScheme))
+                } else if !shortcutLabel.isEmpty {
                     Text(shortcutLabel)
                         .font(.system(size: RascSurfaceMetrics.searchTimestampFontSize, design: .monospaced))
                         .foregroundStyle(palette.metadataText(for: colorScheme))
@@ -187,18 +183,19 @@ struct CommandPaletteView: View {
     }
 
     private func title(for command: PaletteCommand) -> String {
-        guard command == .refine, let instruction = session.paletteRefineInstruction else { return command.title }
+        guard command == .refine, let instruction = session.paletteRefineInstruction else {
+            return PaletteCommand.title(command, typed: session.commandPaletteQuery)
+        }
         return PaletteCommand.refineTitle(for: instruction)
     }
 
     private func execute(_ command: PaletteCommand) {
-        guard command == .refine else {
+        guard command == .refine || PaletteCommand.whenNothingMatches.contains(command) else {
             session.closeCommandPalette()
             onExecute(command)
             return
         }
-        // Refine reads any typed instruction from the palette query, then
-        // closes the palette itself.
+        // These read the typed text from the palette query before it closes.
         onExecute(command)
         session.closeCommandPalette()
     }

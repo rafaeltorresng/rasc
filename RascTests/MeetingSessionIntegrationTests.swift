@@ -114,7 +114,7 @@ private actor FakeMeetingDecoder: MeetingTranscriptDecoding {
     func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment {
         earlierCounts.append(earlier.count)
         let text = try await transcribe(samples, track: track)
-        return MeetingDecodedSegment(text: text, earlier: earlier.isEmpty ? [] : revisions)
+        return MeetingDecodedSegment(text: VoiceReading(text), earlier: earlier.isEmpty ? [] : revisions.map { $0.map { VoiceReading($0) } })
     }
 
     func setRevisions(_ texts: [String?]) { revisions = texts }
@@ -141,6 +141,8 @@ private actor ScriptedDecoder: MeetingTranscriptDecoding {
     private var holdsAcquire: Bool
     private var waiting: CheckedContinuation<Void, Never>?
     private(set) var attempts = 0
+    private(set) var loads = 0
+    private var failingLoads = 0
     private var onDecode: @Sendable () -> Void = {}
 
     init(failing: Bool = false, holdsAcquire: Bool = false) {
@@ -153,8 +155,15 @@ private actor ScriptedDecoder: MeetingTranscriptDecoding {
     func setFailing(_ value: Bool) { failing = value }
     func setOnDecode(_ action: @escaping @Sendable () -> Void) { onDecode = action }
 
+    func failLoads(_ count: Int) { failingLoads = count }
+
     func acquire() async throws {
+        loads += 1
         if holdsAcquire { await withCheckedContinuation { waiting = $0 } }
+        if failingLoads > 0 {
+            failingLoads -= 1
+            throw Unreadable()
+        }
     }
 
     var isHolding: Bool { waiting != nil }
@@ -547,7 +556,9 @@ struct MeetingSessionIntegrationTests {
         // A headset was connected: the microphone was away from 1 s to 2.5 s.
         #expect(abs(clock.correction(for: chunk(.you, at: 2.5)) - 24_000) <= 1)
         #expect(clock.correction(for: chunk(.you, at: 3.5)) == 0)
-        #expect(clock.correction(for: chunk(.you, at: 9_000)) == 0)
+        // Away for eleven minutes, a headset left in its case: what follows keeps its real time.
+        #expect(abs(clock.correction(for: chunk(.you, at: 664.5)) - 660 * 16_000) <= 1)
+        #expect(clock.correction(for: chunk(.you, at: 90_000)) == 0)
     }
 
     @Test
@@ -833,7 +844,8 @@ struct MeetingSessionIntegrationTests {
         clock: TickBox = TickBox(),
         date: ClockBox = ClockBox(Date(timeIntervalSince1970: 1_750_000_000)),
         sleep: NotificationCenter = NotificationCenter(),
-        maxDurationSeconds: Int = MeetingUIConstants.maxDurationSeconds
+        maxDurationSeconds: Int = MeetingUIConstants.maxDurationSeconds,
+        youDeferralMs: Int = 0
     ) -> MeetingSession {
         MeetingSession(
             repository: repository,
@@ -841,7 +853,7 @@ struct MeetingSessionIntegrationTests {
             decoder: decoder,
             defaults: defaults,
             microphonePermissionProvider: { .authorized },
-            transcriberConfig: MeetingTranscriber.Config(youDeferralMs: 0),
+            transcriberConfig: MeetingTranscriber.Config(youDeferralMs: youDeferralMs),
             dictionaryLookupProvider: { _ in { _ in false } },
             drainInterval: .milliseconds(20),
             tickInterval: .milliseconds(20),
@@ -954,24 +966,188 @@ struct MeetingSessionIntegrationTests {
         #expect(try await repository.fetch(id: silentID) != nil)
     }
 
-    @Test
+    /// A meeting whose model is still loading, with the microphone open and one utterance heard.
     @MainActor
-    func sleepWhileStartingCancelsTheStart() async throws {
+    private func whileLoading(
+        saying words: Bool = true, sleep: NotificationCenter = NotificationCenter(), failingLoads: Int = 0,
+        _ body: (MeetingSession, FakeMeetingAudioCapture, ScriptedDecoder, NoteRepository) async throws -> Void
+    ) async throws {
         let (repository, cleanupRepo) = try makeIsolatedRepository()
         defer { cleanupRepo() }
         let (defaults, cleanup) = makeIsolatedDefaults()
         defer { cleanup() }
         let capture = FakeMeetingAudioCapture()
         let decoder = ScriptedDecoder(holdsAcquire: true)
-        let center = NotificationCenter()
-        let session = makeControlled(repository, defaults, capture: capture, decoder: decoder, sleep: center)
+        await decoder.failLoads(failingLoads)
+        let session = makeControlled(repository, defaults, capture: capture, decoder: decoder, sleep: sleep)
         session.requestStart()
         #expect(await waitUntil { await decoder.isHolding })
-        center.post(name: MeetingAudioCapture.sleepNotification, object: nil)
-        #expect(await waitUntil { session.endReason == .sleep })
-        await decoder.open()
-        #expect(await waitUntil { session.state == .idle })
-        #expect(capture.startCount == 0)
+        #expect(session.state == .recording)
+        #expect(capture.startCount == 1)
+        if words {
+            capture.enqueue(speech(.others))
+            #expect(await waitUntil { capture.pendingChunkCount == 0 })
+        }
+        #expect(await decoder.attempts == 0)
+        try await body(session, capture, decoder, repository)
+    }
+
+    @Test
+    @MainActor
+    func wordsSaidWhileTheModelLoadsAreInTheTranscript() async throws {
+        try await whileLoading { session, _, decoder, repository in
+            await decoder.open()
+            #expect(await waitUntil { session.transcriptLines.map(\.text) == ["Words."] })
+            let first = try #require(session.transcriptLines.first)
+            #expect(first.startMilliseconds < 500)
+            let noteID = try #require(session.activeNoteID)
+            #expect(try await repository.fetchMeetingSegments(noteID: noteID).map(\.text) == ["Words."])
+            _ = await session.stopAndWait()
+        }
+    }
+
+    @Test
+    @MainActor
+    func wordsHeardBeforeAPauseAreReadOnceTheModelHasLoaded() async throws {
+        try await whileLoading { session, capture, decoder, _ in
+            session.pause()
+            #expect(capture.stopCount == 1)
+            await decoder.open()
+            #expect(await waitUntil { session.transcriptLines.map(\.text) == ["Words."] })
+            #expect(session.isPaused)
+            _ = await session.stopAndWait()
+        }
+    }
+
+    @Test(arguments: [MeetingEndReason.stopped, .sleep])
+    @MainActor
+    func stoppingWhileTheModelLoadsClosesTheMicrophoneAtOnceAndKeepsTheWords(reason: MeetingEndReason) async throws {
+        let center = NotificationCenter()
+        try await whileLoading(sleep: center) { session, capture, decoder, repository in
+            if reason == .sleep {
+                center.post(name: MeetingAudioCapture.sleepNotification, object: nil)
+            } else {
+                session.stop()
+            }
+            #expect(await waitUntil { capture.stopCount == 1 && session.state == .finishing })
+            #expect(await decoder.isHolding)
+            await decoder.open()
+            #expect(await waitUntil { session.state == .saved })
+            #expect(session.endReason == reason)
+            #expect(session.transcriptLines.map(\.text) == ["Words."])
+            let noteID = try #require(session.activeNoteID)
+            #expect(try await repository.fetchMeetingSegments(noteID: noteID).count == 1)
+            #expect(capture.stopCount == 1)
+        }
+    }
+
+    @Test
+    @MainActor
+    func sleepWhileTheModelLoadsLeavesNothingWhenNobodySpoke() async throws {
+        let center = NotificationCenter()
+        try await whileLoading(saying: false, sleep: center) { session, capture, decoder, repository in
+            center.post(name: MeetingAudioCapture.sleepNotification, object: nil)
+            #expect(await waitUntil { capture.stopCount == 1 })
+            await decoder.open()
+            #expect(await waitUntil { session.state == .idle })
+            #expect(session.endReason == .sleep)
+            let meetings = try await repository.fetchAllNonDeleted(scope: .meetings)
+            #expect(meetings.isEmpty)
+        }
+    }
+
+    @Test
+    @MainActor
+    func discardWhileTheModelLoadsCanBeUndone() async throws {
+        try await whileLoading { session, capture, decoder, repository in
+            session.setOwnNotes("Mine")
+            session.discard()
+            #expect(await waitUntil { capture.stopCount == 1 })
+            await decoder.open()
+            #expect(await waitUntil { session.lastDiscardReceipt != nil && session.state == .idle })
+            let meetings = try await repository.fetchAllNonDeleted(scope: .meetings)
+            #expect(meetings.isEmpty)
+            let receipt = try #require(session.lastDiscardReceipt)
+            _ = try await repository.restoreDiscard(receipt)
+            let restored = try #require(try await repository.fetchAllNonDeleted(scope: .meetings).first)
+            #expect(try await repository.fetchMeetingSegments(noteID: restored.id).map(\.text) == ["Words."])
+            #expect(try await repository.fetchMeeting(noteID: restored.id)?.notes == "Mine")
+        }
+    }
+
+    @Test
+    @MainActor
+    func aModelThatFailsOnceIsTriedAgainAndLosesNothing() async throws {
+        try await whileLoading(failingLoads: 1) { session, _, decoder, _ in
+            await decoder.open()
+            #expect(await waitUntil { session.transcriptLines.map(\.text) == ["Words."] })
+            #expect(await decoder.loads == 2)
+            _ = await session.stopAndWait()
+        }
+    }
+
+    @Test(arguments: [false, true])
+    @MainActor
+    func aModelThatCannotLoadStopsListeningAndSaysSo(whileStopping: Bool) async throws {
+        try await whileLoading(failingLoads: 2) { session, capture, decoder, repository in
+            session.setOwnNotes("Mine")
+            if whileStopping {
+                session.stop()
+                #expect(await waitUntil { capture.stopCount == 1 })
+            }
+            await decoder.open()
+            #expect(await waitUntil { session.state == .failed("Couldn't load the local speech model.") })
+            _ = await session.stopAndWait()
+            #expect(session.state == .failed("Couldn't load the local speech model."))
+            #expect(capture.stopCount >= 1)
+            let meetings = try await repository.fetchAllNonDeleted(scope: .meetings)
+            #expect(meetings.isEmpty)
+            // What was typed goes to the next try.
+            #expect(session.ownNotes == "Mine")
+            #expect(await session.startAndWait())
+            #expect(await waitUntil {
+                guard let id = session.activeNoteID else { return false }
+                return (try? await repository.fetchMeeting(noteID: id))?.notes == "Mine"
+            })
+            _ = await session.stopAndWait()
+        }
+    }
+
+    @Test(arguments: [false, true])
+    @MainActor
+    func aSoftVoiceIsInTheTranscriptWithHeadphones(reachesTheRoom: Bool) async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        var metrics = capture.metricsSnapshot()
+        metrics.outputReachesTheRoom = reachesTheRoom
+        capture.setMetrics(metrics)
+        let session = makeControlled(repository, defaults, capture: capture, decoder: ScriptedDecoder())
+        #expect(await session.startAndWait())
+        capture.enqueue(MeetingAudioChunk(
+            track: .you, samples: silenceSamples(durationMs: 512) + toneSamples(durationMs: 1_200, amplitude: 0.0035) + silenceSamples(durationMs: 1_500),
+            startHostTimeNs: 0, sampleRate: 16_000
+        ))
+        _ = await session.stopAndWait()
+        #expect(session.transcriptLines.map(\.text) == (reachesTheRoom ? [] : ["Words."]))
+    }
+
+    @Test
+    @MainActor
+    func aRefusedMicrophoneNeverLoadsTheModel() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        capture.setStartError(.microphoneDenied)
+        let decoder = ScriptedDecoder()
+        let session = makeControlled(repository, defaults, capture: capture, decoder: decoder)
+        #expect(await session.startAndWait() == false)
+        #expect(session.state == .failed(MeetingAudioCaptureError.microphoneDenied.localizedDescription))
+        #expect(await decoder.loads == 0)
     }
 
     @Test
@@ -1153,7 +1329,7 @@ struct MeetingSessionIntegrationTests {
         session.setOwnNotes("Typed while starting")
         session.nameSpeaker(MeetingSpeakers.everyoneElse, as: "Sam")
         await decoder.open()
-        #expect(await waitUntil { session.state == .recording })
+        #expect(await waitUntil { session.activeNoteID != nil })
         let noteID = try #require(session.activeNoteID)
         #expect(await waitUntil { (try? await repository.fetchMeeting(noteID: noteID))?.notes == "Typed while starting" })
         #expect(await waitUntil {
@@ -1168,6 +1344,50 @@ struct MeetingSessionIntegrationTests {
         #expect(session.state == .saved)
         #expect(try await repository.fetchMeeting(noteID: noteID)?.notes == "Typed just before Stop")
         #expect(try await repository.fetch(id: noteID) != nil)
+    }
+
+    @Test
+    @MainActor
+    func eachNoteRemembersTheMeetingTimeWhichStandsStillWhilePaused() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let clock = TickBox()
+        let decoder = ScriptedDecoder(holdsAcquire: true)
+        let session = makeControlled(repository, defaults, capture: FakeMeetingAudioCapture(), decoder: decoder, clock: clock)
+        session.setOwnNotes("before")
+        session.requestStart()
+        // The meeting is already being heard while the speech model loads, so its time runs.
+        #expect(await waitUntil { await decoder.isHolding })
+        #expect(await waitUntil { session.state == .recording })
+        clock.advance(by: .seconds(60))
+        session.setOwnNotes("before\nfirst")
+        await decoder.open()
+        #expect(await waitUntil { session.activeNoteID != nil })
+        clock.advance(by: .seconds(30))
+        session.pause()
+        clock.advance(by: .seconds(600))
+        session.setOwnNotes("before\nfirst\npaused")
+        session.resume()
+        clock.advance(by: .seconds(10))
+        session.setOwnNotes("before\nfirst\npaused\nafter")
+        let times = session.writtenNotes.times
+        // Resuming waits for the microphone to open again, and the time stands still until then.
+        #expect(times[0] == nil)
+        #expect(times[1] == 60_000)
+        #expect(times[2] == 90_000)
+        #expect((90_000...100_000).contains(try #require(times[3])))
+        let noteID = try #require(session.activeNoteID)
+        #expect(await session.stopAndWait() != nil)
+        #expect(try await repository.fetchMeetingNotes(noteID: noteID) == session.writtenNotes)
+        // Written once the meeting is over.
+        session.setOwnNotes("before\nfirst\npaused\nafter\nlater")
+        #expect(session.writtenNotes.times == times + [nil])
+        // The next meeting starts with nothing.
+        #expect(await session.startAndWait())
+        #expect(session.writtenNotes == MeetingNotes())
+        _ = await session.stopAndWait()
     }
 
     @Test
@@ -1233,7 +1453,8 @@ struct MeetingSessionIntegrationTests {
         session.discard()
         _ = await session.stopAndWait()
         #expect(session.state == .idle)
-        #expect(try await repository.fetchAllNonDeleted(scope: .meetings).isEmpty)
+        let meetings = try await repository.fetchAllNonDeleted(scope: .meetings)
+        #expect(meetings.isEmpty)
         // The answer must not reach the next meeting.
         #expect(await session.startAndWait())
         session.setOwnNotes("Next")
@@ -1252,7 +1473,7 @@ struct MeetingSessionIntegrationTests {
         session.requestStart(callApp: "Zoom")
         #expect(session.state == .firstRunConsent)
         session.confirmFirstRunConsent()
-        #expect(await waitUntil { session.state == .recording })
+        #expect(await waitUntil { session.activeNoteID != nil })
         let noteID = try #require(session.activeNoteID)
         #expect(try await repository.fetchMeeting(noteID: noteID)?.callApp == "Zoom")
         _ = await session.stopAndWait()
@@ -1296,5 +1517,106 @@ struct MeetingSessionIntegrationTests {
         await session.drainAndProcessNow()
         #expect(session.captureWarning == nil)
         _ = await session.stopAndWait()
+    }
+
+    @Test
+    @MainActor
+    func notesFromAStartThatFailedCarryOverWithoutTheirTimes() async throws {
+        try await whileLoading(failingLoads: 2) { session, _, decoder, repository in
+            session.setOwnNotes("written early")
+            #expect(session.writtenNotes.times.first != .some(nil))
+            await decoder.open()
+            #expect(await waitUntil { if case .failed = session.state { true } else { false } })
+            #expect(await session.startAndWait())
+            #expect(session.writtenNotes == MeetingNotes(text: "written early"))
+            let noteID = try #require(session.activeNoteID)
+            _ = await session.stopAndWait()
+            #expect(try await repository.fetchMeetingNotes(noteID: noteID) == MeetingNotes(text: "written early"))
+            // They have their meeting now, so quitting makes no second copy.
+            #expect(await session.keepNotesWithoutAMeeting())
+            #expect(try await repository.fetchAllNonDeleted().count == 1)
+        }
+    }
+
+    @Test
+    @MainActor
+    func quittingKeepsNotesOfAMeetingThatNeverStarted() async throws {
+        try await whileLoading(failingLoads: 2) { session, _, decoder, repository in
+            session.setOwnNotes("ask about January")
+            await decoder.open()
+            #expect(await waitUntil { if case .failed = session.state { true } else { false } })
+            #expect(await session.keepNotesWithoutAMeeting())
+            #expect(await session.keepNotesWithoutAMeeting())
+            let kept = try await repository.fetchAllNonDeleted()
+            #expect(kept.map(\.content) == ["ask about January"])
+        }
+    }
+
+    /// Shutting down gives Rasc seconds, and the speech model may need more.
+    @Test
+    @MainActor
+    func shuttingDownWhileTheModelLoadsKeepsTheNotes() async throws {
+        try await whileLoading(saying: false) { session, _, decoder, repository in
+            session.setOwnNotes("Budget approved: 40k")
+            let stopping = Task { await session.stopAndWait() }
+            #expect(await waitUntil { session.state == .finishing })
+            #expect(await session.keepNotesWithoutAMeeting(cannotWait: true))
+            let kept = try await repository.fetchAllNonDeleted()
+            #expect(kept.map(\.content) == ["Budget approved: 40k"])
+            await decoder.open()
+            _ = await stopping.value
+        }
+    }
+
+    /// The last lines are judged after the microphone has closed, when it can no longer tell.
+    @Test
+    @MainActor
+    func headphonesStillCountForTheLastWordsBeforeStop() async throws {
+        #expect(MeetingAudioCapture().metricsSnapshot().outputReachesTheRoom == nil)
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        var metrics = capture.metricsSnapshot()
+        metrics.outputReachesTheRoom = false
+        capture.setMetrics(metrics)
+        let session = makeControlled(
+            repository, defaults, capture: capture,
+            decoder: FakeMeetingDecoder(others: ["They said this."], you: ["First thing.", "Soft reply."]), youDeferralMs: 2_000
+        )
+        #expect(await session.startAndWait())
+        // The others talk for three seconds, with a quiet reply over them.
+        capture.enqueue(MeetingAudioChunk(
+            track: .you,
+            samples: silenceSamples(durationMs: 1_024) + toneSamples(durationMs: 2_000) + silenceSamples(durationMs: 3_000)
+                + toneSamples(durationMs: 1_500, amplitude: 0.05, freqHz: 517) + silenceSamples(durationMs: 1_500),
+            startHostTimeNs: 1_000_000_000, sampleRate: 16_000
+        ))
+        capture.enqueue(MeetingAudioChunk(
+            track: .others,
+            samples: silenceSamples(durationMs: 5_000) + toneSamples(durationMs: 3_000, amplitude: 0.3, freqHz: 260) + silenceSamples(durationMs: 1_024),
+            startHostTimeNs: 1_000_000_000, sampleRate: 16_000
+        ))
+        let drains = capture.drainsSinceStart
+        #expect(await waitUntil { capture.pendingChunkCount == 0 && capture.drainsSinceStart > drains + 2 })
+        metrics.outputReachesTheRoom = nil
+        capture.setMetrics(metrics)
+        _ = await session.stopAndWait()
+        #expect(session.transcriptLines.filter { $0.speaker == .you }.map(\.text) == ["First thing.", "Soft reply."])
+    }
+
+    @Test
+    @MainActor
+    func stoppingWhilePausedShowsAtOnceThoughTheModelIsLoading() async throws {
+        try await whileLoading { session, _, decoder, _ in
+            session.pause()
+            session.stop()
+            #expect(await waitUntil { session.state == .finishing })
+            #expect(await decoder.isHolding)
+            await decoder.open()
+            #expect(await waitUntil { session.state == .saved })
+            #expect(session.transcriptLines.map(\.text) == ["Words."])
+        }
     }
 }

@@ -28,7 +28,8 @@ enum VoiceFallbackPresentation {
         case .insertionFailed: "Can't insert here — copied"
         case .deliveryUnconfirmed: "Check field — copied"
         case .noTargetApplication: "No target app — copied"
-        case .noAccessibilityPermission, .emptyText, .none: nil
+        case .targetNotResponding: "App not responding — copied"
+        case .noAccessibilityPermission, .emptyText, .secureInput, .none: nil
         }
         if let detail {
             return detail
@@ -84,7 +85,8 @@ enum VoiceHUDPresentation {
         fallbackNeedsCopy: Bool,
         accessibilitySetupGuidance: Bool,
         awaitingMicrophonePermission: Bool,
-        modelDownloadPercent: Int? = nil
+        modelDownloadPercent: Int? = nil,
+        microphoneNotice: VoiceCapture.MicrophoneNotice? = nil
     ) -> String {
         if showsConfirmation {
             return "Discard \(formattedDuration(confirmCancelDurationSeconds))?"
@@ -96,7 +98,7 @@ enum VoiceHUDPresentation {
         case .idle, .checking, .starting:
             return "Getting ready…"
         case .listening:
-            return intent == .dictate ? "Dictating" : "Listening"
+            return microphoneNotice?.title ?? (intent == .dictate ? "Dictating" : "Listening")
         case .finishing:
             return "Transcribing…"
         case .waitingForModel:
@@ -106,10 +108,13 @@ enum VoiceHUDPresentation {
         case .stopping:
             return "Cancelling…"
         case .ready:
+            if let note = interruptionReason.note { return "Saved — \(note)" }
             return reachedLimit ? "Saved (5 min limit)" : "Thought saved"
         case .copied:
+            if let note = interruptionReason.note { return "Copied — \(note)" }
             return reachedLimit ? "Copied (5 min limit)" : "Copied"
         case .inserted, .insertedAndCopied:
+            if let note = interruptionReason.note { return "Inserted — \(note)" }
             if reachedLimit {
                 return "Inserted (5 min limit)"
             }
@@ -513,7 +518,8 @@ final class VoiceCaptureWindows {
             intent: capture.activeIntent,
             elapsedSeconds: capture.recordingElapsedSeconds,
             inputLevelRMS: capture.inputLevel.rms,
-            livePartial: capture.recorderShowsWords ? capture.livePartial : "",
+            // On the notch a notice takes the place of the words, the only line it shows.
+            livePartial: capture.microphoneNotice?.title ?? (capture.recorderShowsWords ? capture.livePartial : ""),
             isSecureInput: VoiceTextInsertion.secureInputActive,
             timeLimitWarningSeconds: capture.timeLimitWarningSeconds,
             isConfirmingCancel: capture.isConfirmingCancel,
@@ -577,7 +583,7 @@ final class VoiceCaptureWindows {
 
     func announce(_ phase: VoiceCapture.Phase) {
         guard isStatusSurfaceVisible, let app = NSApp else { return }
-        let message: String
+        var message: String
         switch phase {
         case .checking where capture.awaitingMicrophonePermission:
             message = "Allow microphone access"
@@ -600,7 +606,7 @@ final class VoiceCaptureWindows {
         case .insertedAndCopied:
             message = "Inserted at cursor and copied."
         case .copiedFallback:
-            if VoiceFallbackPresentation.showsAccessibilityAction(
+            if !capture.fallbackNeedsCopy, VoiceFallbackPresentation.showsAccessibilityAction(
                 reason: capture.lastFallbackReason,
                 hasAccessibilityAccess: capture.hasAccessibilityAccess
             ) {
@@ -615,10 +621,25 @@ final class VoiceCaptureWindows {
         default:
             return
         }
+        switch phase {
+        case .ready, .copied, .inserted, .insertedAndCopied, .copiedFallback:
+            if let note = capture.interruptionReason.note { message += " The \(note), so the end may be missing." }
+        default:
+            break
+        }
         NSAccessibility.post(
             element: app,
             notification: .announcementRequested,
             userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.medium.rawValue]
+        )
+    }
+
+    func announce(_ notice: VoiceCapture.MicrophoneNotice) {
+        guard isStatusSurfaceVisible, let app = NSApp else { return }
+        NSAccessibility.post(
+            element: app,
+            notification: .announcementRequested,
+            userInfo: [.announcement: notice.title, .priority: NSAccessibilityPriorityLevel.high.rawValue]
         )
     }
 
@@ -686,6 +707,7 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
     /// Minimal shows only ink and time from start to transcript, until the pointer rests on it.
     private var isCollapsed: Bool {
         capture.recorderStyle == .minimal && isDrawnActive && !capture.awaitingMicrophonePermission && !isHovered
+            && capture.microphoneNotice == nil
     }
 
     private var showsConfirmation: Bool {
@@ -723,7 +745,7 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
     }
 
     private var surfaceAnimationKey: String {
-        "\(showsConfirmation)-\(capture.phase)-\(capture.fallbackNeedsCopy)-\(isCompact)-\(isHovered)-\(livePartial == nil)"
+        "\(showsConfirmation)-\(capture.phase)-\(capture.fallbackNeedsCopy)-\(isCompact)-\(isHovered)-\(livePartial == nil)-\(capture.microphoneNotice == nil)"
     }
 
     private var actionSlotTransition: AnyTransition { NotchSurfaceMotion.swap }
@@ -790,7 +812,8 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
     /// Partial text replaces the title only while listening and outside the discard prompt.
     private var livePartial: String? {
         guard capture.recorderShowsWords, capture.recorderStyle == .full,
-              capture.phase == .listening, !showsConfirmation, !capture.livePartial.isEmpty
+              capture.phase == .listening, !showsConfirmation, !capture.livePartial.isEmpty,
+              capture.microphoneNotice == nil
         else { return nil }
         return capture.livePartial
     }
@@ -990,7 +1013,8 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
             fallbackNeedsCopy: capture.fallbackNeedsCopy,
             accessibilitySetupGuidance: capture.accessibilitySetupGuidance,
             awaitingMicrophonePermission: capture.awaitingMicrophonePermission,
-            modelDownloadPercent: capture.modelDownloadPercent
+            modelDownloadPercent: capture.modelDownloadPercent,
+            microphoneNotice: capture.microphoneNotice
         )
     }
 
@@ -1103,6 +1127,11 @@ struct VoiceCaptureSettings: View {
                     if capture.enabled {
                         SettingsRowDivider()
                         microphoneRow
+                        SettingsRowDivider()
+                        SettingsRow(title: "Shortcuts", subtitle: shortcutSummary) {
+                            Button("Change Shortcuts…") { SettingsNavigation.revealKeyboardShortcuts() }
+                                .buttonStyle(SettingsPillButtonStyle())
+                        }
                     }
                 }
 
@@ -1111,35 +1140,10 @@ struct VoiceCaptureSettings: View {
 
                     if needsContextualAccessibilityPrompt { permissionsSection }
 
-                    SettingsSectionCard(title: "Voice to Scratchpad") {
-                        RascDrawnBadgeGlyph(kind: .inkLine)
-                            .accessibilityHidden(true)
-                    } content: {
-                        UnifiedShortcutRow(
-                            action: .voiceScratchpad,
-                            title: "Shortcut",
-                            subtitle: "Record directly into a new thought in Scratchpad. Tap to start and stop, or hold while you talk.",
-                            showsRestoreDefault: false
-                        )
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                    }
-
                     SettingsSectionCard(title: "Dictate") {
                         RascDrawnBadgeGlyph(kind: .voiceStroke)
                             .accessibilityHidden(true)
                     } content: {
-                        UnifiedShortcutRow(
-                            action: .voiceDictate,
-                            title: "Shortcut",
-                            subtitle: "Dictate where you’re typing without opening Rasc. Tap to start and stop, or hold while you talk.",
-                            showsRestoreDefault: false
-                        )
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-
-                        SettingsRowDivider()
-
                         SettingsRow(
                             title: "After dictating",
                             subtitle: capture.dictationDelivery.detail
@@ -1180,7 +1184,7 @@ struct VoiceCaptureSettings: View {
 
                         SettingsRow(
                             title: "Save a copy in Rasc",
-                            subtitle: "Save dictated text as unfinished thoughts in Rasc."
+                            subtitle: "Keep dictated text in Dictation History."
                         ) {
                             Toggle("Save a copy in Rasc", isOn: Binding(
                                 get: { capture.standaloneKeepsHistory },
@@ -1188,7 +1192,7 @@ struct VoiceCaptureSettings: View {
                             ))
                             .labelsHidden()
                             .toggleStyle(.switch)
-                            .accessibilityHint("Save dictated text as unfinished thoughts in Rasc.")
+                            .accessibilityHint("Keep dictated text in Dictation History.")
                         }
                     }
 
@@ -1350,6 +1354,13 @@ struct VoiceCaptureSettings: View {
         }
     }
 
+    /// The shortcuts are set in one place, the Shortcuts tab.
+    private var shortcutSummary: String {
+        [GlobalShortcutAction.voiceDictate, .voiceScratchpad].map { action in
+            "\(action.title): \(shortcutStore.trigger(for: action)?.displayString ?? "not set")"
+        }.joined(separator: "\n") + "\nTap to start and stop, or hold while you talk."
+    }
+
     private var showsStatusSection: Bool {
         capture.phase != .idle
     }
@@ -1457,40 +1468,24 @@ struct VoiceCaptureSettings: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-        case .downloading(let downloaded, let total):
+        case .downloading, .downloadFailed, .failed, .lowDiskSpace:
             VStack(alignment: .leading, spacing: 10) {
+                VoiceModelStatusView(capture: capture)
                 HStack(spacing: 8) {
-                    Text("Downloading Speech Model")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(palette.noteText(for: scheme))
-                    Spacer(minLength: 8)
-                    Text("\(formattedSize(downloaded)) of \(formattedSize(total))")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(palette.secondaryText(for: scheme))
-                        .monospacedDigit()
+                    if capture.isFetchingModel {
+                        Button("Cancel Download") { capture.cancelModelDownload() }
+                    } else {
+                        Button("Choose Model Folder…") { importModel() }
+                    }
                 }
-                ProgressView(value: Double(min(downloaded, max(total, 1))), total: Double(max(total, 1)))
-                    .accessibilityLabel("Downloading speech model")
-                    .accessibilityValue("\(formattedSize(downloaded)) of \(formattedSize(total))")
-                HStack {
-                    Spacer(minLength: 0)
-                    Button("Cancel Download") { capture.cancelModelDownload() }
-                        .buttonStyle(SettingsPillButtonStyle())
-                }
+                .buttonStyle(SettingsPillButtonStyle())
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-        case .importing:
-            modelProgress("Verifying…")
+        case .importing, .preparing:
+            VoiceModelStatusView(capture: capture)
                 .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-        case .preparing:
-            VStack(alignment: .leading, spacing: 6) {
-                modelProgress("Preparing…")
-                detail("The first preparation may take 20 seconds or more.")
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+                .padding(.vertical, 12)
         case .installed:
             VStack(alignment: .leading, spacing: 0) {
                 Button {
@@ -1546,43 +1541,11 @@ struct VoiceCaptureSettings: View {
                     }
                 }
             }
-        case .downloadFailed:
-            VStack(alignment: .leading, spacing: 10) {
-                detail("Rasc couldn’t finish downloading the speech model. Check your connection and try again.")
-                HStack(spacing: 8) {
-                    Button("Retry Download") { capture.downloadModel() }
-                        .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
-                    Button("Choose Model Folder…") { importModel() }
-                        .buttonStyle(SettingsPillButtonStyle())
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-        case .failed:
-            VStack(alignment: .leading, spacing: 10) {
-                detail("Rasc couldn’t prepare the speech model.")
-                HStack(spacing: 8) {
-                    Button("Check Model Again") { capture.checkSetup(prepare: true) }
-                        .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
-                    Button("Choose Model Folder…") { importModel() }
-                        .buttonStyle(SettingsPillButtonStyle())
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-        case .lowDiskSpace:
-            VStack(alignment: .leading, spacing: 10) {
-                detail("Free up disk space to install and prepare the speech model.")
-                Button("Check Model Again") { capture.checkSetup(prepare: true) }
-                    .buttonStyle(SettingsPillButtonStyle())
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
         }
     }
 
     private func formattedSize(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        VoiceModelSize.text(bytes)
     }
 
     private func modelProgress(_ text: String) -> some View {
@@ -1700,6 +1663,7 @@ struct VoiceCustomWordsSection: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 12.5))
 
+                if let note = VoiceCustomWord.everydayWordNote(alias: alias, term: term) { secondary(note) }
                 if let message { secondary(message) }
             }
             .padding(.horizontal, 14)
@@ -1727,6 +1691,9 @@ struct VoiceCustomWordsSection: View {
                 ForEach(shown) { word in
                     if editing == word.id {
                         editor(word)
+                        if let note = VoiceCustomWord.everydayWordNote(alias: editAlias, term: editTerm) {
+                            secondary(note).padding(.horizontal, 8).padding(.bottom, 6)
+                        }
                     } else {
                         row(word)
                     }

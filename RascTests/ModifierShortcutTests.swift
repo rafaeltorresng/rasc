@@ -137,20 +137,69 @@ struct ModifierShortcutTests {
         ModifierTapRecognizer(shortcut: shortcut, maximumTapDuration: .milliseconds(300), holdThreshold: .milliseconds(300))
     }
 
-    @Test func holdNeverBeginsBeforeTheTapLimit() {
-        // A slow tap released at 350 ms is still a tap, never a hold.
-        var recognizer = ModifierTapRecognizer(shortcut: .option, holdThreshold: .milliseconds(300))
-        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0))
-        #expect(recognizer.pendingHoldDeadline == at(400))
-        #expect(recognizer.process(.holdTimerElapsed, at: at(300)) == .none)
-        #expect(!recognizer.isHolding)
-        #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(350)) == .tap)
+    /// The recognizer as the Voice shortcuts use it.
+    private func makeVoiceRecognizer() -> ModifierTapRecognizer {
+        ModifierTapRecognizer(shortcut: .option, holdThreshold: ModifierTapRecognizer.quietHoldThreshold)
+    }
 
-        // The Voice hold threshold matches the tap limit.
-        #expect(VoiceShortcutHold.threshold >= ModifierTapRecognizer.defaultMaximumTapDuration)
-        var voice = ModifierTapRecognizer(shortcut: .option, holdThreshold: VoiceShortcutHold.threshold)
-        _ = voice.process(.modifierPressed(.option, otherModifiersDown: false), at: at(1_000))
-        #expect(voice.process(.modifierReleased(.option, otherModifiersDown: false), at: at(1_350)) == .tap)
+    @Test func aQuietKeyboardBeginsAHoldBeforeTheTapLimit() {
+        var recognizer = makeVoiceRecognizer()
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0))
+        #expect(recognizer.pendingHoldDeadline == at(250))
+        #expect(recognizer.process(.holdTimerElapsed, at: at(249)) == .none)
+        #expect(recognizer.process(.holdTimerElapsed, at: at(250)) == .holdBegan(pressedAt: at(0)))
+
+        // A release the timer has not reached yet is still a tap, up to the tap limit.
+        #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(300)) == .holdEnded)
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(1_000))
+        #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(1_350)) == .tap)
+
+        // A release before the tap limit leaves the capture recording, exactly like a tap.
+        #expect(VoiceShortcutHold.threshold == ModifierTapRecognizer.defaultMaximumTapDuration)
+    }
+
+    @Test func accentsTypedWithOptionNeverBeginAHold() {
+        // "ação" typed slowly: Option goes down 180 ms after a letter and the next key takes 390 ms.
+        var recognizer = makeVoiceRecognizer()
+        var now = 0
+        for _ in 0..<50 {
+            _ = recognizer.process(.otherKeyDown, at: at(now))
+            _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(now + 180))
+            #expect(recognizer.pendingHoldDeadline == at(now + 580))
+            #expect(recognizer.process(.holdTimerElapsed, at: at(now + 180 + 389)) == .none)
+            _ = recognizer.process(.otherKeyDown, at: at(now + 180 + 390))
+            #expect(recognizer.process(.holdTimerElapsed, at: at(now + 700)) == .none)
+            #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(now + 720)) == .none)
+            now += 1_000
+        }
+
+        // The key typed with Option counts as typing too.
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(now))
+        #expect(recognizer.pendingHoldDeadline == at(now + 400))
+        _ = recognizer.process(.reset, at: at(now + 10))
+
+        // After a pause in the writing the shorter threshold is back.
+        let rested = now - 1_000 + 570 + 2_000
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(rested - 1))
+        #expect(recognizer.pendingHoldDeadline == at(rested - 1 + 400))
+        _ = recognizer.process(.reset, at: at(rested))
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(rested))
+        #expect(recognizer.pendingHoldDeadline == at(rested + 250))
+    }
+
+    @Test func aDeferredHoldWaitsTheFullTapTime() {
+        var recognizer = makeVoiceRecognizer()
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0))
+        _ = recognizer.process(.deferHold, at: at(250))
+        #expect(recognizer.process(.holdTimerElapsed, at: at(250)) == .none)
+        #expect(recognizer.pendingHoldDeadline == at(400))
+        #expect(recognizer.process(.holdTimerElapsed, at: at(400)) == .holdBegan(pressedAt: at(0)))
+
+        // Without push-to-talk nothing is deferred into existence.
+        var taps = makeRecognizer()
+        _ = taps.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0))
+        _ = taps.process(.deferHold, at: at(10))
+        #expect(taps.pendingHoldDeadline == nil)
     }
 
     @Test func cleanHoldBeginsAtThresholdAndEndsOnRelease() {
@@ -459,6 +508,88 @@ struct ModifierShortcutTests {
         monitor.benchmarkProcess(try flags([]))
         #expect(holds.isEmpty)
         #expect(taps == 1)
+    }
+
+    /// Runs a press that is held until `.began`, and returns how long that took.
+    private func timeToHold(
+        pointer: @escaping () -> ModifierShortcutMonitor.Pointer = { .init(location: .zero) },
+        allowsQuietHold: @escaping () -> Bool = { true },
+        whilePressed: () -> Void = {}
+    ) async throws -> Duration? {
+        let monitor = ModifierShortcutMonitor(pointer: pointer)
+        var began: ContinuousClock.Instant?
+        var taps = 0
+        monitor.start(
+            bindings: [.option: { taps += 1 }],
+            holdBindings: [.option: { if case .began = $0 { began = .now } }],
+            allowsQuietHold: allowsQuietHold
+        )
+        defer { monitor.stop() }
+        func flags(_ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0,
+                windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
+                isARepeat: false, keyCode: 58
+            ))
+        }
+        let pressed = ContinuousClock.now
+        monitor.benchmarkProcess(try flags(.option))
+        whilePressed()
+        while began == nil, pressed.duration(to: .now) < .seconds(3) {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        monitor.benchmarkProcess(try flags([]))
+        #expect(taps == 0)
+        return began.map { pressed.duration(to: $0) }
+    }
+
+    /// The main thread was busy while the key was let go: the tap is as short as it really was.
+    @Test func aTapHandledLateIsStillATap() throws {
+        let monitor = ModifierShortcutMonitor(trustProvider: { false })
+        var taps = 0
+        monitor.start(bindings: [.option: { taps += 1 }])
+        defer { monitor.stop() }
+        func flags(_ flags: NSEvent.ModifierFlags, at timestamp: TimeInterval) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: timestamp,
+                windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
+                isARepeat: false, keyCode: 58
+            ))
+        }
+        let uptime = { ProcessInfo.processInfo.systemUptime }
+        let pressed = uptime()
+        monitor.benchmarkProcess(try flags(.option, at: pressed))
+        Thread.sleep(forTimeInterval: 0.6)
+        monitor.benchmarkProcess(try flags([], at: pressed + 0.1))
+        #expect(taps == 1)
+        // Both handled late, in order.
+        monitor.benchmarkProcess(try flags(.option, at: uptime() - 0.8))
+        monitor.benchmarkProcess(try flags([], at: uptime() - 0.7))
+        #expect(taps == 2)
+        // Really held that long: not a tap.
+        monitor.benchmarkProcess(try flags(.option, at: uptime()))
+        Thread.sleep(forTimeInterval: 0.6)
+        monitor.benchmarkProcess(try flags([], at: uptime()))
+        #expect(taps == 2)
+    }
+
+    @Test func pointerMovementAndARunningRecordingKeepTheLongerThreshold() async throws {
+        // Lower bounds only: a loaded machine can always be later.
+        let quiet = try #require(await timeToHold())
+        #expect(quiet >= .milliseconds(250))
+
+        var location = CGPoint.zero
+        let clicking = try #require(await timeToHold(
+            pointer: { .init(location: location) }, whilePressed: { location.x = 40 }
+        ))
+        #expect(clicking >= .milliseconds(400))
+
+        let recording = try #require(await timeToHold(allowsQuietHold: { false }))
+        #expect(recording >= .milliseconds(400))
+    }
+
+    @Test func optionPressedDuringADragIsNeitherATapNorAHold() async throws {
+        #expect(try await timeToHold(pointer: { .init(location: .zero, isPressed: true) }) == nil)
     }
 
     @Test func monitorRecreatesMonitorsWhenAccessibilityTrustTransitionsToGranted() {

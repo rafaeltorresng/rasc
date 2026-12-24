@@ -113,6 +113,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     private var meetingCallWatcher: MeetingCallWatcher?
     private var meetingObserver: MeetingStatusObserver?
     private let meetingRelaunchGate = MeetingRelaunchGate()
+    /// Between one call's transcript and the next, no meeting is active for a moment.
+    private var isStartingNextMeeting = false
+    private var meetingHoldsRelaunch: Bool {
+        isStartingNextMeeting || meetingSession.map { MeetingStatus($0).holdsRelaunch } == true
+    }
 #if RASC_SPARKLE
     private var updaterController: SPUStandardUpdaterController?
 #endif
@@ -213,6 +218,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         VoiceCapture.shared.onRefreshGlobalModifiers = { [weak self] in
             self?.refreshGlobalModifierDispatcher()
         }
+        VoiceCapture.shared.onModelReady = { [weak self] in
+            VoiceReadyNotice.present(
+                for: .shared,
+                showsCapsule: self?.onboardingCoordinator.showsVoiceModel != true
+            )
+        }
+        bootstrap.onPanelReady = { [weak self] panel in
+            guard let self, self.hasPreparedOnboarding else { return }
+            self.configureMeeting(on: panel)
+        }
         bootstrap.start()
 
         let forceResetOnboarding = ProcessInfo.processInfo.arguments.contains("-resetOnboarding")
@@ -227,6 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 bootstrap: bootstrap,
                 forceReset: forceResetOnboarding
             )
+            self.hasPreparedOnboarding = true
             if let panel = await bootstrap.awaitPanel() {
                 self.configureMeeting(on: panel)
             }
@@ -243,19 +259,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             #endif
         }
 
-        KeyboardShortcuts.onKeyDown(for: .toggleScratchpad) {
-            VoiceCapture.shared.noteExternalChordInput()
-        }
-        KeyboardShortcuts.onKeyUp(for: .toggleScratchpad) { [weak self] in
-            self?.triggerScratchpadShortcut()
-        }
-
-        KeyboardShortcuts.onKeyDown(for: .toggleHome) {
-            VoiceCapture.shared.noteExternalChordInput()
-        }
-        KeyboardShortcuts.onKeyUp(for: .toggleHome) { [weak self] in
-            self?.triggerHomeShortcut()
-        }
+        ChordPress.register(.toggleScratchpad) { [weak self] in self?.triggerScratchpadShortcut() }
+        ChordPress.register(.toggleHome) { [weak self] in self?.triggerHomeShortcut() }
 
         globalShortcutObserver = NotificationCenter.default.addObserver(
             forName: GlobalShortcutStore.didChange,
@@ -333,6 +338,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             }
         }, onHold: { action, event in
             VoiceCapture.shared.handleModifierHold(event, intent: action == .voiceDictate ? .dictate : .scratchpad)
+        }, allowsQuietHold: {
+            // Starting sooner saves the first word; finishing sooner could only cut a recording short.
+            VoiceCapture.shared.phase != .listening
         })
     }
 
@@ -446,7 +454,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         activeKeyScratchpadPanel?.startRefinement()
     }
 
+    private(set) lazy var noteMenu = NoteMenuState { [weak self] in
+        if let panel = self?.activeKeyScratchpadPanel { return .scratchpad(panel.scratchpadSession) }
+        if let home = self?.bootstrap.keyHomeSession { return .home(home) }
+        return .none
+    }
+
     func keepActiveNote() {
+        if let home = bootstrap.keyHomeSession { return home.request(.keep) }
         guard let panel = activeKeyScratchpadPanel else { return }
         Task { @MainActor in
             await panel.keepActiveNote()
@@ -461,6 +476,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     }
 
     func copyActiveNote() {
+        if let home = bootstrap.keyHomeSession { return home.request(.copy) }
         guard let panel = activeKeyScratchpadPanel else { return }
         Task { @MainActor in
             await panel.copyActiveNote()
@@ -480,6 +496,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     }
 
     func discardActiveNote() {
+        if let home = bootstrap.keyHomeSession { return home.request(.discard) }
         guard let panel = activeKeyScratchpadPanel else { return }
         Task { @MainActor in
             await panel.discardActiveNote()
@@ -493,14 +510,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if VoiceCapture.shared.hasUnsavedAudio {
+        let isSystemQuit = MeetingQuit.isSystemQuit(reason: MeetingQuit.currentReason)
+        if VoiceCapture.shared.hasUnsavedAudio, !isSystemQuit {
             let alert = NSAlert()
             alert.messageText = "Voice Capture is still in progress"
             alert.informativeText = "Finish or cancel the capture before quitting Rasc."
             alert.runModal()
             return .terminateCancel
         }
-        let isSystemQuit = MeetingQuit.isSystemQuit(reason: MeetingQuit.currentReason)
         let meetingDecision = MeetingQuit.decision(
             isMeetingActive: meetingSession?.state.isActive == true,
             isSystemQuit: isSystemQuit
@@ -511,7 +528,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         }
         Task { @MainActor [weak self] in
             let meetingSaved = await self?.saveMeetingForTermination(bounded: isSystemQuit) ?? true
-            let voiceFlushed = await VoiceCapture.shared.flushForTermination()
+            let voiceFlushed = await VoiceCapture.shared.flushForTermination(isSystemQuit: isSystemQuit)
             let didFlush = await self?.bootstrap.panelIfReady()?.flushForTermination() ?? true
             if didFlush && voiceFlushed && meetingSaved {
                 await self?.bootstrap.checkpointForTermination()
@@ -650,6 +667,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 _ = await meeting.stopAndWait()
             }
         }
+        if await !meeting.keepNotesWithoutAMeeting(cannotWait: bounded) { saved = false }
         if meeting.hasUnsavedLines, await !meeting.retrySaving(), meetingWindow?.model.didCopyUnsaved != true {
             saved = false
             // The alert that follows needs the lines in reach.
@@ -699,6 +717,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         return session
     }
 
+    /// Calls are not offered before the Welcome Guide has had its turn.
+    private var hasPreparedOnboarding = false
+
     private func configureMeeting(on panel: PanelController) {
         let session = ensureMeetingSession(for: panel)
         panel.scratchpadSession.meetingController = session
@@ -746,6 +767,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 self?.meetingCallWatcher?.accept()
                 self?.stopMeeting()
             }
+        case .next:
+            accept = { [weak self] in
+                guard let self, let session = self.meetingSession, let window = self.meetingWindow else { return }
+                self.meetingCallWatcher?.accept()
+                let callApp = self.meetingCallWatcher?.acceptedAppName
+                self.isStartingNextMeeting = true
+                session.stop(reason: .callEnded)
+                Task {
+                    _ = await session.stopAndWait()
+                    await window.startQuietly(session, callApp: callApp)
+                    self.isStartingNextMeeting = false
+                    self.meetingRelaunchGate.meetingChanged(isActive: self.meetingHoldsRelaunch)
+                }
+            }
         }
         let state = prompt.displayState
         surface.update(
@@ -779,7 +814,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         if let announcement = MeetingStatus.announcement(from: old, to: new) {
             RascAccessibility.announce(announcement)
         }
-        meetingRelaunchGate.meetingChanged(isActive: new.holdsRelaunch)
+        meetingRelaunchGate.meetingChanged(isActive: new.holdsRelaunch || isStartingNextMeeting)
     }
 }
 
@@ -792,7 +827,7 @@ extension AppDelegate: SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
         untilInvokingBlock installHandler: @escaping () -> Void
     ) -> Bool {
         meetingRelaunchGate.postpone(
-            isMeetingActive: meetingSession.map { MeetingStatus($0).holdsRelaunch } == true,
+            isMeetingActive: meetingHoldsRelaunch,
             relaunch: installHandler
         )
     }

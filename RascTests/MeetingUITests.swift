@@ -727,6 +727,238 @@ struct MeetingUITests {
         await model.open(noteID: id, find: "weekly")
         #expect(!model.isFinding)
     }
+
+    // MARK: - Moments
+
+    @Test
+    func copyPutsMomentsBetweenTheNotesAndTheTranscript() {
+        #expect(
+            MeetingCopyText.make(title: "Weekly", details: "Thu", notes: "budget", moments: "00:02 — budget\n\nOthers 00:01 — Yes", transcript: "Others 00:01 — Yes")
+                == "Weekly\nThu\n\nNotes\nbudget\n\nMoments\n00:02 — budget\n\nOthers 00:01 — Yes\n\nTranscript\nOthers 00:01 — Yes"
+        )
+    }
+
+    @Test
+    @MainActor
+    func aMeetingWithTimedNotesOpensOnMomentsAndOneWithoutDoesNot() async throws {
+        let (repository, cleanupRepository) = try makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let plain = try await savedMeeting(repository)
+        _ = try await repository.setMeetingNotes("budget", noteID: plain)
+        let timed = try await savedMeeting(repository)
+        _ = try await repository.setMeetingNotes(MeetingNotes(text: "budget", times: [0: 2_000]), noteID: timed)
+        let model = window(repository, defaults)
+
+        await model.open(noteID: plain)
+        #expect(!model.showsMoments)
+        #expect(model.copyText()?.contains("Moments") == false)
+        await model.open(noteID: timed)
+        #expect(model.showsMoments)
+        #expect(model.copyText()?.contains("Notes\nbudget\n\nMoments\n00:02 — budget\n\nOthers 00:01 — Budget is approved.") == true)
+        model.showsTranscript = true
+        #expect(!model.showsMoments)
+
+        // Editing the note after the call keeps its moment, and a line written then has none.
+        model.editNotes("budget: 40\nlater")
+        await model.saveNotes()
+        guard case let .saved(saved) = model.page else { Issue.record("Expected a saved transcript"); return }
+        #expect(saved.moments.map { $0.notes.map(\.text) } == [["budget: 40"]])
+        #expect(try await repository.fetchMeetingNotes(noteID: timed)?.times == [2_000, nil])
+        // A search that led here shows its words, not the moments.
+        await model.open(noteID: timed, find: "budget")
+        #expect(!model.showsMoments)
+    }
+
+    @Test
+    @MainActor
+    func copyingFromHomeIncludesTheMoments() async throws {
+        let (repository, cleanupRepository) = try makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let id = try await savedMeeting(repository, content: "Weekly")
+        _ = try await repository.setMeetingNotes(MeetingNotes(text: "budget", times: [0: 2_000]), noteID: id)
+        let text = try await HomeSession(repository: repository).documentForCopy(id: id).text
+        #expect(text.hasPrefix("Weekly\n\nNotes\nbudget\n\nMoments\n00:02 — budget"))
+        #expect(text.contains("\n\nTranscript\nOthers 00:01"))
+    }
+
+    @Test
+    @MainActor
+    func aTimeAndAMatchBothLeadIntoTheTranscript() async throws {
+        let (repository, cleanupRepository) = try makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let id = try await savedMeeting(repository)
+        _ = try await repository.setMeetingNotes(MeetingNotes(text: "budget", times: [0: 4_500]), noteID: id)
+        let model = window(repository, defaults)
+        await model.open(noteID: id)
+        guard case let .saved(saved) = model.page else { Issue.record("Expected a saved transcript"); return }
+
+        model.showsNotesTab = true
+        model.show(atMs: 4_500)
+        #expect(!model.showsMoments)
+        #expect(!model.showsNotesTab)
+        #expect(model.jump?.turn == saved.turns[1].id)
+        let first = model.jump
+        model.show(atMs: 4_500)
+        #expect(model.jump != first)
+        model.jumped()
+        #expect(model.jump == nil)
+
+        model.isFinding = true
+        model.findQuery = "budget"
+        #expect(!model.findShowsAll)
+        model.show(atMs: saved.turns[0].startMs)
+        #expect(model.findShowsAll)
+        #expect(model.findQuery == "budget")
+        #expect(model.jump?.turn == saved.turns[0].id)
+        // New words are looked for among all of it again.
+        model.findQuery = "great"
+        #expect(!model.findShowsAll)
+        model.showMoments()
+        #expect(model.showsMoments)
+    }
+
+    @Test
+    @MainActor
+    func aTimeInTheMarginLeadsIntoTheRunningTranscript() {
+        let session = StubMeetingSessionController(state: .recording, elapsedSeconds: 60, transcriptLines: [
+            .init(speaker: .others, startMilliseconds: 1_000, endMilliseconds: 3_000, text: "One."),
+            .init(speaker: .you, startMilliseconds: 40_000, endMilliseconds: 43_000, text: "Two."),
+        ])
+        session.setOwnNotes("budget")
+        #expect(session.writtenNotes.times == [60_000])
+        let (repository, cleanup) = try! makeIsolatedRepository()
+        defer { cleanup() }
+        let model = MeetingWindowModel(session: session, repository: repository)
+        model.show(atMs: 60_000)
+        #expect(model.jump?.turn == model.liveTurns[1].id)
+    }
+
+    // MARK: - Corrections
+
+    @Test
+    @MainActor
+    func correctingAndRemovingCanBeUndoneOneByOne() async throws {
+        let (repository, cleanupRepository) = try makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let id = try await savedMeeting(repository)
+        let model = window(repository, defaults)
+        await model.open(noteID: id)
+        let original = try await repository.fetchMeetingSegments(noteID: id)
+        func words() async throws -> [String] { try await repository.fetchMeetingSegments(noteID: id).map(\.text) }
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+
+        #expect(model.count(of: "Budget") == 1)
+        #expect(model.count(of: "Budg") == 0)
+        #expect(await model.correct("Budget", to: "Badger", undoManager: { undo.beginUndoGrouping(); return undo }()))
+        undo.endUndoGrouping()
+        #expect(model.lastEdit?.message == "Corrected.")
+        #expect(model.lastEdit?.word == nil)
+        #expect(try await words() == ["Badger is approved.", "Great."])
+        guard case let .saved(corrected) = model.page else { Issue.record("Expected a saved transcript"); return }
+        #expect(corrected.turns[0].text == "Badger is approved.")
+
+        #expect(await model.removeLine(corrected.turns[1], undoManager: { undo.beginUndoGrouping(); return undo }()))
+        undo.endUndoGrouping()
+        #expect(model.lastEdit?.message == MeetingCopy.lineRemoved)
+        #expect(try await words() == ["Badger is approved."])
+        #expect(undo.undoActionName == MeetingCopy.removeLineCommand)
+
+        // The button takes back the last one, and Edit > Undo then goes on with the one before.
+        await model.undoLastEdit()
+        #expect(try await words() == ["Badger is approved.", "Great."])
+        #expect(model.lastEdit == nil)
+        undo.undo()
+        try await waitUntil { try await words() == ["Budget is approved.", "Great."] }
+        #expect(try await repository.fetchMeetingSegments(noteID: id) == original)
+
+        #expect(await model.correct("nowhere", to: "somewhere") == false)
+        #expect(await model.correct("Great", to: "  ") == false)
+        #expect(model.lastEdit == nil)
+    }
+
+    @Test
+    @MainActor
+    func aCorrectedWordIsOfferedToCustomWordsOnce() async throws {
+        let (repository, cleanupRepository) = try makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let id = try await savedMeeting(repository)
+        let voice = VoiceCapture(preferences: defaults, supported: true, presentWindows: false)
+        voice.connect(repository: repository)
+        let model = window(repository, defaults, voice: voice)
+        await model.open(noteID: id)
+
+        #expect(await model.correct("Budget", to: "Badger"))
+        #expect(model.lastEdit?.word?.spelling == "Badger")
+        #expect(voice.customWords.isEmpty)
+        await model.teachCorrectedWord()
+        #expect(model.lastEdit?.message == MeetingCopy.addedToCustomWords)
+        #expect(model.lastEdit?.word == nil)
+        #expect(voice.customWords.map(\.term) == ["Badger"])
+        #expect(voice.customWords.map(\.alias) == ["Budget"])
+
+        await model.undoLastEdit()
+        #expect(await model.correct("Budget", to: "Badger"))
+        #expect(model.lastEdit?.word == nil)
+    }
+
+    @Test
+    @MainActor
+    func theMenuOfAParagraphOffersOnlyWhatItCanDo() {
+        let view = MeetingWordsTextView(usingTextLayoutManager: false)
+        view.isEditable = false
+        view.string = "Pandra is ready."
+        view.turn = MeetingTurn.preview(speaker: nil)
+        var asked: [String] = []
+        view.actions = MeetingLineActions(count: { asked.append($0); return $0 == "Pandra" ? 3 : 0 }, correct: { _, _ in true }, remove: { _ in })
+        func titles() -> [String] { view.lineItems().filter { !$0.isSeparatorItem }.map(\.title) }
+
+        #expect(titles() == [MeetingCopy.removeLineCommand])
+        // Part of a word stands for the whole word.
+        view.setSelectedRange(NSRange(location: 2, length: 3))
+        #expect(titles() == [MeetingCopy.correctCommand, MeetingCopy.removeLineCommand])
+        #expect(asked == ["Pandra"])
+        view.setSelectedRange(NSRange(location: 7, length: 2))
+        #expect(titles() == [MeetingCopy.removeLineCommand])
+    }
+
+    @Test
+    @MainActor
+    func eachTimedLineHasItsTimeBesideIt() {
+        let editor = MeetingNotesTextView(usingTextLayoutManager: false)
+        editor.textContainer?.widthTracksTextView = false
+        editor.setColors(text: .labelColor, caret: .labelColor, time: .secondaryLabelColor)
+        editor.setFrameSize(NSSize(width: 220, height: 300))
+        editor.string = "first note that is long enough to need a second row\n\npasted\nlast"
+        editor.show([65_000, nil, nil, 3_725_000])
+        editor.layoutSubtreeIfNeeded()
+        let buttons = editor.timeButtons
+        #expect(buttons.map(\.line) == [0, 3])
+        #expect(buttons.map(\.title) == ["1:05", "1:02:05"])
+        #expect(buttons[0].accessibilityLabel() == "Written at 1:05. Show in Transcript")
+        #expect(buttons[0].frame.minY < buttons[1].frame.minY)
+        // The words end before the times begin.
+        #expect((editor.textContainer?.size.width ?? 0) <= buttons.map(\.frame.minX).min() ?? 0)
+
+        editor.setSelectedRange(NSRange(location: 3, length: 0))
+        #expect(editor.timeAtSelection == 65_000)
+        editor.setSelectedRange(NSRange(location: (editor.string as NSString).range(of: "pasted").location, length: 0))
+        #expect(editor.timeAtSelection == nil)
+        var shown: [Int64] = []
+        editor.onShow = { shown.append($0) }
+        buttons[1].performClick(nil)
+        #expect(shown == [3_725_000])
+        editor.show([nil, nil, nil, nil])
+        #expect(editor.timeButtons.isEmpty)
+    }
 }
 
 @MainActor

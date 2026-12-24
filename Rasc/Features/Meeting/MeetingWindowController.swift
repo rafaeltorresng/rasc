@@ -9,6 +9,7 @@ import SwiftUI
 final class MeetingWindowController: NSObject, NSWindowDelegate {
     static let defaultSize = NSSize(width: 880, height: 640)
     static let minimumSize = NSSize(width: 400, height: 380)
+    static let windowIdentifier = NSUserInterfaceItemIdentifier("RascMeeting")
 
     let model: MeetingWindowModel
     private(set) var window: NSWindow?
@@ -103,6 +104,7 @@ final class MeetingWindowController: NSObject, NSWindowDelegate {
             defer: false
         )
         window.delegate = self
+        window.identifier = Self.windowIdentifier
         window.title = MeetingCopy.featureName
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true

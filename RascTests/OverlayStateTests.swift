@@ -96,6 +96,67 @@ struct OverlayStateTests {
     }
 
     @Test
+    func paletteOffersANextStepWithTheTypedTextWhenNothingMatches() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let session = ScratchpadSession(repository: fixture.repository, userDefaults: fixture.userDefaults)
+        session.text = "Ideia em andamento"
+
+        session.openCommandPalette()
+        session.commandPaletteQuery = "xyzzy"
+        #expect(session.paletteHasNoMatches)
+        #expect(session.filteredCommands == [.searchTypedText, .newScratchWithTypedText])
+        #expect(session.attemptSelectedCommandExecution() == .allowed)
+
+        session.commandPaletteQuery = "sett"
+        #expect(!session.paletteHasNoMatches)
+
+        // The open thought is saved before a new scratch takes its place.
+        try await session.startNewScratch(with: "xyzzy")
+        #expect(session.surface == .editor)
+        #expect(session.text == "xyzzy")
+        #expect(try await fixture.repository.fetchAllNonDeleted().map(\.content) == ["Ideia em andamento"])
+    }
+
+    @Test
+    func aScratchMadeFromTypedTextIsSavedWithoutTypingMore() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let session = ScratchpadSession(repository: fixture.repository, userDefaults: fixture.userDefaults)
+        try await session.startNewScratch(with: "xyzzy")
+        let deadline = ContinuousClock.now + .seconds(20)
+        while try await fixture.repository.fetchAllNonDeleted().isEmpty, .now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(try await fixture.repository.fetchAllNonDeleted().map(\.content) == ["xyzzy"])
+    }
+
+    @Test
+    func quickSearchStartsAScratchOnlyWhenThereIsNothingToOpen() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        _ = try await fixture.repository.createScratch(content: "Comprar pão")
+        let session = ScratchpadSession(repository: fixture.repository, userDefaults: fixture.userDefaults)
+        try await session.openSearch(query: "leite")
+        #expect(session.searchResults.isEmpty)
+
+        // Typed so fast that the list still shows the last search: the thought exists, so nothing is created.
+        session.searchQuery = "pão"
+        try await session.startNewScratchFromSearch()
+        #expect(session.surface == .search)
+        #expect(session.searchResults.count == 1)
+
+        session.searchQuery = "  leite "
+        try await session.startNewScratchFromSearch()
+        #expect(session.surface == .editor)
+        #expect(session.text == "leite")
+
+        try await session.openSearch(query: "   ")
+        try await session.startNewScratchFromSearch()
+        #expect(session.surface == .search)
+    }
+
+    @Test
     func openingCommandPaletteClosesSearch() async throws {
         let fixture = try makeFixture()
         defer { fixture.remove() }

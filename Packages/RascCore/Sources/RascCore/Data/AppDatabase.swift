@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import SQLite3
 
 public enum AppDatabaseError: LocalizedError, Equatable {
     case newerSchemaVersion([String])
@@ -28,11 +29,8 @@ public enum AppDatabase {
 
         let database = try DatabaseQueue(path: databaseURL.path, configuration: configuration)
         let migrator = self.migrator
+        try checkStructure(at: databaseURL)
         try database.read { db in
-            let check = try String.fetchOne(db, sql: "PRAGMA quick_check(1)") ?? "unknown"
-            guard check.lowercased() == "ok" else {
-                throw AppDatabaseError.integrityCheckFailed(check)
-            }
             if try db.tableExists("grdb_migrations") {
                 let applied = try migrator.appliedIdentifiers(db)
                 let unknown = applied.subtracting(migrator.migrations)
@@ -44,6 +42,50 @@ public enum AppDatabase {
 
         try migrator.migrate(database)
         return database
+    }
+
+    /// A second, read-only connection to an open database. Search runs here, so it neither
+    /// holds up a save nor can interrupt one.
+    static func openReader(at databaseURL: URL) throws -> DatabaseQueue {
+        var configuration = Configuration()
+        configuration.readonly = true
+        configuration.busyMode = .timeout(5.0)
+        return try DatabaseQueue(path: databaseURL.path, configuration: configuration)
+    }
+
+    /// Verifies every page, index and free page before anything can write to the file.
+    ///
+    /// From SQLite 3.44 (macOS 26) `quick_check` also reads each search index back word by word,
+    /// about nine tenths of the time, although an index holds nothing that the notes do not.
+    /// Without the FTS5 module this connection skips only that part, which
+    /// `damagedSearchIndexes(at:)` does later. On macOS 15 the check has always been this one.
+    private static func checkStructure(at databaseURL: URL) throws {
+        let connection = try openReader(at: databaseURL)
+        defer { try? connection.close() }
+        try connection.read { db in
+            guard sqlite3_create_module(db.sqliteConnection, "fts5", nil, nil) == SQLITE_OK else {
+                throw AppDatabaseError.integrityCheckFailed("unavailable")
+            }
+            let check = try String.fetchOne(db, sql: "PRAGMA quick_check(1)") ?? "unknown"
+            guard check.lowercased() == "ok" else {
+                throw AppDatabaseError.integrityCheckFailed(check)
+            }
+        }
+    }
+
+    /// The search indexes whose own contents are damaged.
+    static func damagedSearchIndexes(at databaseURL: URL) async throws -> [String] {
+        let connection = try openReader(at: databaseURL)
+        defer { try? connection.close() }
+        return try await connection.read { db in
+            let indexes = try String.fetchAll(
+                db, sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%'"
+            )
+            return try indexes.filter { index in
+                let check = try String.fetchOne(db, sql: "PRAGMA quick_check(\(index.quotedDatabaseIdentifier))")
+                return check.map { $0.lowercased() != "ok" } ?? false
+            }
+        }
     }
 
     static public func checkpointForTermination(_ database: DatabaseQueue) {
@@ -252,6 +294,17 @@ public enum AppDatabase {
                 table.tokenizer = .unicode61(diacritics: .remove)
                 table.prefixes = [2, 3, 4]
                 table.column("notes")
+            }
+        }
+
+        // Beside the notes, never in them: without these rows a meeting reads as it always did.
+        migrator.registerMigration("v15_meeting_note_times") { database in
+            try database.create(table: "meeting_note_times") { table in
+                table.column("note_id", .text).notNull()
+                    .references(Note.databaseTableName, onDelete: .cascade)
+                table.column("line", .integer).notNull()
+                table.column("time_ms", .integer).notNull()
+                table.primaryKey(["note_id", "line"])
             }
         }
 

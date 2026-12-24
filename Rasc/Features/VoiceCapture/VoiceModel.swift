@@ -140,12 +140,6 @@ enum VoiceModelAssets {
         let storage = try storage()
         try fm.createDirectory(at: storage, withIntermediateDirectories: true)
 
-        let capacity = (try? storage.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage)
-            ?? (try? storage.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity).map(Int64.init)
-        if let capacity, capacity < totalBytes * 2 + 200_000_000 {
-            throw VoiceModel.PreparationError.lowDiskSpace
-        }
-
         for url in try fm.contentsOfDirectory(at: storage, includingPropertiesForKeys: nil)
             where url.lastPathComponent.hasPrefix(".incoming-") {
             try? fm.removeItem(at: url)
@@ -157,6 +151,15 @@ enum VoiceModelAssets {
         let receiver = VoiceModelDownloadProgressReceiver(totalBytes: totalBytes, onProgress: progress)
         let box = DownloaderConnectionBox(serviceName: VoiceModelDownloaderConstants.serviceName, receiver: receiver)
         defer { box.connection.invalidate() }
+
+        // What an earlier attempt already fetched is on this disk, so it is not asked for twice.
+        let cached = await downloadedBytes(using: box.connection)
+        var clones = VoiceModelFile.supportsCloning(at: storage)
+        try VoiceModelFile.requireSpace(
+            toDownload: totalBytes - cached, toCopy: clones ? 0 : totalBytes,
+            available: VoiceModelFile.availableSpace(at: storage)
+        )
+        var remaining = totalBytes
 
         let entries = expected.sorted { $0.key < $1.key }
         do {
@@ -186,21 +189,18 @@ enum VoiceModelAssets {
 
                     let destination = staging.appending(path: path)
                     try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    fm.createFile(atPath: destination.path, contents: nil)
-                    let output = try FileHandle(forWritingTo: destination)
-                    defer { try? output.close() }
-
-                    var hash = SHA256()
-                    var writtenBytes = 0
-                    while let block = try handle.read(upToCount: 1 << 20), !block.isEmpty {
-                        try Task.checkCancellation()
-                        try output.write(contentsOf: block)
-                        hash.update(data: block)
-                        writtenBytes += block.count
+                    if clones { clones = VoiceModelFile.clone(handle, to: destination) }
+                    if !clones {
+                        let after = remaining - Int64(file.bytes)
+                        let cachedAfter = max(0, cached - (totalBytes - after))
+                        try VoiceModelFile.requireSpace(
+                            toDownload: after - cachedAfter, toCopy: remaining,
+                            available: VoiceModelFile.availableSpace(at: storage)
+                        )
+                        try VoiceModelFile.copy(handle, to: destination, bytes: file.bytes)
                     }
-                    guard writtenBytes == file.bytes else { throw Issue.invalid }
-                    let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
-                    guard digest == file.sha256 else { throw Issue.invalid }
+                    try VoiceModelFile.verify(destination, bytes: file.bytes, sha256: file.sha256)
+                    remaining -= Int64(file.bytes)
                 }
 
                 try Task.checkCancellation()
@@ -224,6 +224,19 @@ enum VoiceModelAssets {
         }
 
         await clearDownloaderCacheAsync(using: box.connection)
+    }
+
+    private static func downloadedBytes(using connection: NSXPCConnection) async -> Int64 {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Int64, Never>) in
+            let proxy = connection.remoteObjectProxyWithErrorHandler { _ in
+                continuation.resume(returning: 0)
+            } as? VoiceModelDownloaderProtocol
+            guard let proxy else {
+                continuation.resume(returning: 0)
+                return
+            }
+            proxy.downloadedBytes(revision: revision) { continuation.resume(returning: $0) }
+        }
     }
 
     private static func clearDownloaderCacheAsync(using connection: NSXPCConnection) async {
@@ -353,7 +366,7 @@ actor VoiceModel {
         let previews: AsrManager
         var engine = VoiceIncrementalTranscription()
         /// The final decode made at the latest pause, and the 16 kHz samples it covers.
-        var pause: (text: String, count: Int)?
+        var pause: (reading: VoiceReading, count: Int)?
     }
     private var live: LiveSession?
 
@@ -458,7 +471,7 @@ actor VoiceModel {
         throw PreparationError.unavailable
     }
 
-    func transcribe(_ audio: VoiceAudio, modelReady: @escaping @Sendable () async -> Void) async throws -> String {
+    func transcribe(_ audio: VoiceAudio, modelReady: @escaping @Sendable () async -> Void) async throws -> VoiceReading {
         // A canceled Core ML prediction may still be executing. Drain it before another starts.
         while let previous = prediction {
             await previous.finished()
@@ -487,7 +500,7 @@ actor VoiceModel {
                 do {
                     if session == nil { try await manager.initialize(models: models) }
                     let initialized = ContinuousClock.now
-                    var liveText: String?
+                    var liveText: VoiceReading?
                     var liveWindows = 0
                     if var engine = session?.engine {
                         liveWindows = engine.frozen.count
@@ -501,7 +514,7 @@ actor VoiceModel {
                             try await manager.initialize(models: models)
                         }
                     }
-                    let text: String = if let liveText {
+                    let text: VoiceReading = if let liveText {
                         liveText
                     } else {
                         try await VoiceRecordingTranscription.transcribe(samples, using: manager)
@@ -608,7 +621,7 @@ actor VoiceModel {
               let chunk = buffer.liveSamples(from: session.engine.samples.count)
         else { return nil }
         let predictionID = UUID()
-        let task = Task<String, Error> {
+        let task = Task<VoiceReading, Error> {
             var engine = session.engine
             do {
                 try await engine.append(chunk, decode: VoiceRecordingTranscription.decoder(session.windows))
@@ -630,13 +643,13 @@ actor VoiceModel {
         }
         prediction = (predictionID, { _ = await task.result })
         defer { finishPrediction(predictionID) }
-        guard let text = try? await task.value, let count = live?.pause?.count else { return nil }
-        return (text, count)
+        guard let reading = try? await task.value, let count = live?.pause?.count else { return nil }
+        return (reading.text, count)
     }
 
     /// Commits the decode made at the pause when it covers at least `minimumCount` samples
     /// of this recording, and ends the live session. Nil leaves the session for `transcribe`.
-    func commitLive(id: UUID, audio: VoiceAudio, minimumCount: Int) async -> String? {
+    func commitLive(id: UUID, audio: VoiceAudio, minimumCount: Int) async -> VoiceReading? {
         while let previous = prediction {
             await previous.finished()
             finishPrediction(previous.id)
@@ -656,7 +669,7 @@ actor VoiceModel {
             audioSeconds: audio.seconds,
             liveWindows: session.engine.frozen.count
         )
-        return pause.text
+        return pause.reading
     }
 
     /// Ends a live session without committing anything (cancel, memory pressure).
@@ -814,6 +827,8 @@ actor VoiceModel {
 
     private func expire(_ id: UUID) {
         guard expiryID == id, prediction == nil, !isHeldByMeeting else { return }
+        // Still recording, through a long silence: Stop would have to load it again.
+        guard live == nil else { return renewLease() }
         release()
     }
 
@@ -861,6 +876,24 @@ actor VoiceModel {
     }
 }
 
+extension VoiceReading {
+    init(_ result: ASRResult) {
+        self.init(result.text, words: Self.words(result.tokenTimings ?? []))
+    }
+
+    /// A word is as sure as its least sure piece; punctuation does not count.
+    static func words(_ tokens: [TokenTiming]) -> [Word] {
+        var words: [Word] = []
+        for token in tokens {
+            let isSpoken = token.token.contains { $0.isLetter || $0.isNumber }
+            if words.isEmpty || token.token.hasPrefix(" ") { words.append(Word(text: "", confidence: 1)) }
+            words[words.count - 1].text += token.token
+            if isSpoken { words[words.count - 1].confidence = min(words[words.count - 1].confidence, token.confidence) }
+        }
+        return words
+    }
+}
+
 enum VoiceRecordingTranscription {
     private static let sampleRate = 16_000
     private static let maximum = ASRConstants.maxModelSamples
@@ -873,7 +906,7 @@ enum VoiceRecordingTranscription {
     /// One stateless model call on 16 kHz samples. Tests substitute a fake decoder.
     typealias Decode = @Sendable ([Float]) async throws -> ASRResult
 
-    static func transcribe(_ samples: [Float], using manager: AsrManager) async throws -> String {
+    static func transcribe(_ samples: [Float], using manager: AsrManager) async throws -> VoiceReading {
         try await transcribe(samples, decode: decoder(manager))
     }
 
@@ -881,15 +914,14 @@ enum VoiceRecordingTranscription {
         { try await manager.transcribe($0, source: .microphone) }
     }
 
-    static func transcribe(_ samples: [Float], decode: Decode) async throws -> String {
+    static func transcribe(_ samples: [Float], decode: Decode) async throws -> VoiceReading {
         if samples.count <= maximum {
-            let text = try await decode(samples).text
-            return try await recoveringBlank(text, in: samples, decode: decode)
+            return try await recoveringBlank(VoiceReading(decode(samples)), in: samples, decode: decode)
         }
 
         // Decode contiguous single-model windows. The library's overlapping path
         // can discard or interleave independently decoded subword tokens at joins.
-        var components: [String] = []
+        var components: [VoiceReading] = []
         for range in windows(in: samples) {
             var text = try await window(range, in: samples, decode: decode)
             try await repairJoin(&components, &text, at: range.lowerBound, in: samples, decode: decode)
@@ -898,8 +930,8 @@ enum VoiceRecordingTranscription {
         return joined(components)
     }
 
-    static func joined(_ windows: [String]) -> String {
-        windows.filter { !$0.isEmpty }.joined(separator: " ")
+    static func joined(_ windows: [VoiceReading]) -> VoiceReading {
+        VoiceReading(windows.map(\.text).filter { !$0.isEmpty }.joined(separator: " "), words: windows.flatMap(\.words))
     }
 
     /// Each window is read on its own, so the model can close one with a period, or open the next with
@@ -907,10 +939,10 @@ enum VoiceRecordingTranscription {
     /// the audio around the cut is read once more, and only a reading that runs the same two words
     /// together changes the join. Words are never changed, only that period and that capital.
     static func repairJoin(
-        _ earlier: inout [String], _ text: inout String, at cut: Int, in samples: [Float], decode: Decode
+        _ earlier: inout [VoiceReading], _ text: inout VoiceReading, at cut: Int, in samples: [Float], decode: Decode
     ) async throws {
-        guard var before = earlier.last, let last = before.split(separator: " ").last,
-              let first = text.split(separator: " ").first, let initial = first.first
+        guard var before = earlier.last?.text, let last = before.split(separator: " ").last,
+              let first = text.text.split(separator: " ").first, let initial = first.first
         else { return }
         let closed = before.hasSuffix(".") && !before.hasSuffix("..")
         // "etc." and "p.m." keep their own period.
@@ -933,10 +965,10 @@ enum VoiceRecordingTranscription {
             if closed { before.removeLast() }
             // The capital goes only when this reading writes the same word without it.
             if words[index + 1].first?.isLowercase == true {
-                text = initial.lowercased() + text.drop(while: \.isWhitespace).dropFirst()
+                text.text = initial.lowercased() + text.text.drop(while: \.isWhitespace).dropFirst()
             }
         }
-        earlier[earlier.count - 1] = before
+        earlier[earlier.count - 1].text = before
     }
 
     /// Audio read on each side of a cut; both sides together stay within one model window.
@@ -963,8 +995,8 @@ enum VoiceRecordingTranscription {
 
     /// Gives each word to the utterance in which it starts; the last one takes the rest. `nil` where
     /// no word was heard.
-    static func split(_ tokens: [TokenTiming], into counts: [Int]) -> [String?] {
-        var texts = [String](repeating: "", count: counts.count + 1)
+    static func split(_ tokens: [TokenTiming], into counts: [Int]) -> [VoiceReading?] {
+        var parts = [[TokenTiming]](repeating: [], count: counts.count + 1)
         var index = 0
         var end = Double(counts.first ?? 0) / Double(sampleRate)
         for token in tokens {
@@ -972,15 +1004,17 @@ enum VoiceRecordingTranscription {
                 index += 1
                 if index < counts.count { end += Double(counts[index]) / Double(sampleRate) }
             }
-            texts[index] += token.token
+            parts[index].append(token)
         }
-        return texts.map { text in
-            text.contains(where: { $0.isLetter || $0.isNumber }) ? text.trimmingCharacters(in: .whitespaces) : nil
+        return parts.map { tokens in
+            let text = tokens.map(\.token).joined()
+            guard text.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
+            return VoiceReading(text.trimmingCharacters(in: .whitespaces), words: VoiceReading.words(tokens))
         }
     }
 
     /// One window of the multi-window path, with its gap-recovery retry.
-    static func window(_ range: Range<Int>, in samples: [Float], decode: Decode) async throws -> String {
+    static func window(_ range: Range<Int>, in samples: [Float], decode: Decode) async throws -> VoiceReading {
         try Task.checkCancellation()
         let result = try await decode(Array(samples[range]))
         return try await recoveringGap(in: samples, range: range, result: result, decode: decode)
@@ -991,17 +1025,17 @@ enum VoiceRecordingTranscription {
     /// single retry also invents confident wrong-language text, so a recovery is
     /// kept only when two different contexts agree on the same words.
     private static func recoveringBlank(
-        _ text: String, in samples: [Float], decode: Decode
-    ) async throws -> String {
-        guard !text.contains(where: { $0.isLetter || $0.isNumber }),
+        _ text: VoiceReading, in samples: [Float], decode: Decode
+    ) async throws -> VoiceReading {
+        guard !text.text.contains(where: { $0.isLetter || $0.isNumber }),
               samples.count + sampleRate <= maximum,
               signalFrames(in: samples) >= 3
         else { return text }
-        var agreed: (text: String, words: [Substring])?
+        var agreed: (text: VoiceReading, words: [Substring])?
         for padding in [sampleRate / 5, sampleRate] {
             try Task.checkCancellation()
-            let retry = try await decode([Float](repeating: 0, count: padding) + samples).text
-            let words = retry.lowercased().split { !$0.isLetter && !$0.isNumber }
+            let retry = VoiceReading(try await decode([Float](repeating: 0, count: padding) + samples))
+            let words = retry.text.lowercased().split { !$0.isLetter && !$0.isNumber }
             guard !words.isEmpty, agreed == nil || agreed?.words == words else { return text }
             agreed = agreed ?? (retry, words)
         }
@@ -1027,10 +1061,12 @@ enum VoiceRecordingTranscription {
         return windows
     }
 
-    /// Leave enough audio for the decoder's minimum window, including just
-    /// above the single-window threshold. Look for a pause near the limit.
+    /// A word alone in the last window is often misheard, so a cut leaves it this much company.
+    static let leastAfterCut = sampleRate * 3
+
+    /// Looks for a pause near the limit, also just above the single-window threshold.
     static func nextCut(in samples: [Float], from start: Int) -> Int {
-        let latest = min(start + maximum - frame, samples.count - sampleRate) / frame * frame
+        let latest = min(start + maximum - frame, samples.count - leastAfterCut) / frame * frame
         return quietCut(in: samples, from: latest - 50 * frame, through: latest)
     }
 
@@ -1060,12 +1096,12 @@ enum VoiceRecordingTranscription {
 
     private static func recoveringGap(
         in samples: [Float], range: Range<Int>, result: ASRResult, decode: Decode
-    ) async throws -> String {
-        guard range.count >= 4 * sampleRate else { return result.text }
+    ) async throws -> VoiceReading {
+        guard range.count >= 4 * sampleRate else { return VoiceReading(result) }
         var bestText = result.text
         var bestTokens = result.tokenTimings ?? []
         var bestUncovered = uncoveredFrames(in: samples[range], tokenStarts: bestTokens.map(\.startTime))
-        guard bestUncovered >= 10 else { return bestText }
+        guard bestUncovered >= 10 else { return VoiceReading(result) }
 
         func adoptIfBetter(candidateText: String, candidateTokens: [TokenTiming], starts: [Double]) -> Bool {
             let candidateUncovered = uncoveredFrames(in: samples[range], tokenStarts: starts)
@@ -1093,7 +1129,7 @@ enum VoiceRecordingTranscription {
                 candidateTokens: wholeTokens,
                 starts: wholeTokens.map(\.startTime)
             ), bestUncovered < 10 {
-                return bestText
+                return VoiceReading(bestText, words: VoiceReading.words(bestTokens))
             }
         }
 
@@ -1112,7 +1148,7 @@ enum VoiceRecordingTranscription {
         let retryStarts = leftTokens.map(\.startTime) + rightTokens.map { $0.startTime + offset }
         let retryText = [left.text, right.text].filter { !$0.isEmpty }.joined(separator: " ")
         _ = adoptIfBetter(candidateText: retryText, candidateTokens: leftTokens + rightTokens, starts: retryStarts)
-        return bestText
+        return VoiceReading(bestText, words: VoiceReading.words(bestTokens))
     }
 
     /// A retry replaces the current decode only when it emits at least as many
@@ -1187,8 +1223,8 @@ enum VoiceRecordingTranscription {
 /// batch text without re-decoding the whole recording on Stop.
 ///
 /// `VoiceRecordingTranscription.nextCut` picks a quiet frame inside
-/// `[latest - 50 frames, latest]`, where `latest = min(start + max - frame, count - 1 s)`.
-/// Once `count >= start + max - frame + 1 s`, that cut no longer depends on how much
+/// `[latest - 50 frames, latest]`, where `latest = min(start + max - frame, count - 3 s)`.
+/// Once `count >= start + max - frame + 3 s`, that cut no longer depends on how much
 /// more audio arrives, so the window and its gap-recovery retry are decoded and frozen
 /// while recording. On Stop only the rest is decoded, with the identical loop.
 /// Previews are display-only and never reach the committed text.
@@ -1200,12 +1236,12 @@ struct VoiceIncrementalTranscription {
 
     private(set) var samples: [Float] = []
     private(set) var start = 0
-    private(set) var frozen: [String] = []
+    private(set) var frozen: [VoiceReading] = []
 
     /// Appends 16 kHz audio and freezes every window whose cut can no longer move.
     mutating func append(_ chunk: [Float], decode: Decode) async throws {
         samples.append(contentsOf: chunk)
-        while samples.count >= start + Self.maximum - Self.frame + Self.sampleRate {
+        while samples.count >= start + Self.maximum - Self.frame + VoiceRecordingTranscription.leastAfterCut {
             let cut = VoiceRecordingTranscription.nextCut(in: samples, from: start)
             var text = try await VoiceRecordingTranscription.window(start..<cut, in: samples, decode: decode)
             try await VoiceRecordingTranscription.repairJoin(&frozen, &text, at: start, in: samples, decode: decode)
@@ -1216,17 +1252,23 @@ struct VoiceIncrementalTranscription {
 
     /// Frozen windows plus a plain decode of the current tail; no retries for previews.
     func preview(decode: Decode) async throws -> String {
-        let end = min(samples.count, start + Self.maximum)
-        var parts = frozen
-        if end - start >= Self.sampleRate {
-            parts.append(try await decode(Array(samples[start..<end])).text)
+        var parts = frozen.map(\.text)
+        var start = self.start
+        // Past the limit but not yet frozen: cut where it stands now, so live words keep up.
+        if samples.count - start > Self.maximum {
+            let cut = VoiceRecordingTranscription.nextCut(in: samples, from: start)
+            parts.append(try await decode(Array(samples[start..<cut])).text)
+            start = cut
+        }
+        if samples.count - start >= Self.sampleRate {
+            parts.append(try await decode(Array(samples[start...])).text)
         }
         return parts.filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     /// The text `VoiceRecordingTranscription.transcribe(final)` returns, or nil when the
     /// audio seen while recording is not an exact prefix of `final`.
-    mutating func finish(_ final: [Float], decode: Decode) async throws -> String? {
+    mutating func finish(_ final: [Float], decode: Decode) async throws -> VoiceReading? {
         guard Self.isPrefix(samples, of: final) else { return nil }
         samples = final
         // Nothing frozen: the batch path itself, with its short-clip blank retry.
@@ -1280,7 +1322,7 @@ enum VoiceTranscriptSanitizer {
             .replacingOccurrences(of: "\r", with: "\n")
 
         let lines = normalizedNewlines.split(separator: "\n", omittingEmptySubsequences: false).map { line in
-            removingStutters(from: removingPauseMarks(from: removingHesitations(from: String(line))))
+            VoiceRestarts.removing(from: removingStutters(from: removingPauseMarks(from: removingHesitations(from: String(line)))))
                 .replacingOccurrences(of: #"[ \t]{2,}"#, with: " ", options: .regularExpression)
                 .trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
         }

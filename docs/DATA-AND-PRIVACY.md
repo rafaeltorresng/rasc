@@ -19,8 +19,9 @@ the separate sandboxed `VoiceModelDownloader.xpc` helper.
   left untouched and are not imported automatically.
 - Notes contain a UUID, text, creation and update dates, optional discard and
   Kept dates, a note `origin` (`scratch` or `dictation`), and an image indicator.
-  Twelve ordered GRDB migrations (`v1`–`v12`) preserve earlier schemas. SQLite opens in
-  WAL mode (`synchronous = NORMAL`, 5 s busy timeout), verifies `PRAGMA quick_check(1)`,
+  Fifteen ordered GRDB migrations (`v1`–`v15`) preserve earlier schemas. SQLite opens in
+  WAL mode (`synchronous = NORMAL`, 5 s busy timeout), verifies `PRAGMA quick_check(1)`
+  over every page, table and index before anything is written,
   refuses to open unknown newer schema versions without deleting user data (offering
   Retry / Reveal Data Folder / Quit Rasc), and runs `PRAGMA wal_checkpoint(TRUNCATE)` on
   app termination. Mixed thoughts store ordered text and original image bytes, with a
@@ -28,6 +29,9 @@ the separate sandboxed `VoiceModelDownloader.xpc` helper.
 - FTS5 indexes note content with prefix matching and diacritic normalization.
   Discarded notes are filtered out of retrieval immediately; on app launch, soft-deleted
   notes older than 7 days and their `refinement_revisions` are permanently purged.
+  Search reads through a second, read-only connection. After launch, each FTS5 index is
+  checked (SQLite 3.44 or later) and, if damaged, built again from the notes, which are
+  only read.
 - Accepted refinements store both before and after text in `refinement_revisions`
   in the same transaction as the note update. There is no revision-browser UI.
 - Discard is a soft deletion. In-session Undo is capped at the 50 most recent discards;
@@ -42,17 +46,21 @@ the separate sandboxed `VoiceModelDownloader.xpc` helper.
 ## Voice Capture and Dictate
 
 Voice Capture is off by default. Rasc requests microphone permission when you
-explicitly start a recording. It activates the microphone only for that
-recording, including a short end buffer. It stops before transcription and
-releases the tap and engine. Rasc caps a recording at **5 minutes (300 seconds)** and
+explicitly start a recording, or when you press the permission button in the
+Welcome Guide. It activates the microphone only for a recording, including up to
+a second after Stop so that the last word is heard, and then releases the tap and
+engine. Speech is recognized on this Mac while you record and right after. Rasc caps a recording at **5 minutes (300 seconds)** and
 records microphone input only.
 
 Fluid Speech Pro transcribes on this Mac using Core ML. The main app has no
 network client for Voice Capture, no remote fallback and no speech or audio
-telemetry. When you opt in and choose **Download Speech Model**, an embedded
+telemetry. When you opt in with **Start with Voice** in the Welcome Guide or
+**Download** in Settings, an embedded
 sandboxed XPC helper (`com.rafaeltorres.rasc.VoiceModelDownloader.xpc`, holding
 only `app-sandbox` and `network.client` entitlements) fetches only the pinned
 model files into its own cache and passes read-only file handles back to Rasc.
+If the connection drops, Rasc watches for it to return, on this Mac only, and
+continues that same download.
 Rasc verifies every file against the built-in byte size and SHA-256 manifest
 before moving the pack into `~/Library/Application Support/Rasc/Direct/VoiceModels/<revision>/`
 (Release) or `~/Library/Application Support/Rasc/Development/VoiceModels/<revision>/` (Debug). After installation,
@@ -61,7 +69,7 @@ from Settings to reclaim storage. A manual **Choose Model Folder…** import pat
 also remains available. Model preparation can occur without microphone access.
 
 Audio stays in memory. After a recognition failure it can be retried for up to
-two minutes, or discarded immediately. Audio recovery ends when Rasc quits or
+two minutes (ten if the speech model timed out), or discarded immediately. Audio recovery ends when Rasc quits or
 crashes. For **Voice Capture**, Rasc saves the text as a regular unfinished thought
 (`origin = .scratch`) in SQLite and opens it in Scratchpad. For **Dictate**, Rasc
 requests Accessibility permission only when explicitly needed, writes to the focused
@@ -69,10 +77,15 @@ field via a verified `AXSelectedText` replacement (falling back to a verified
 `AXValue` range replacement), or pastes with a synthesized `⌘V` in Electron,
 Chromium and Gecko editors, web apps, and fields without AX text writes. For a
 paste, the transcript is staged on the clipboard as a transient item and the
-previous clipboard contents are restored about 300 ms later unless something else
-was copied in between (or you chose to keep a copy on the clipboard). Return and
+previous clipboard contents are restored once the app has read it, at least 300 ms later,
+unless something else was copied in between (or you chose to keep a copy on the clipboard).
+If no app reads it within 3 s, the transcript stays on the clipboard as an ordinary copy,
+or waits behind **Copy** when something else was copied during the recording. Return and
 Tab are never synthesized. Secure Input and `AXSecureTextField` targets are
-refused, and unverified delivery copies to the clipboard. If optional
+refused, and unverified delivery copies to the clipboard. When Secure Input is active as
+the text gets ready, or the screen locks or another user takes over during a dictation,
+Rasc inserts, copies and saves nothing by itself: the text waits in memory behind
+**Copy**, without its words being shown, until you copy or dismiss it. If optional
 local history saving is enabled, Dictate persists the note with `origin = .dictation`,
 shown in Home's **Dictation History** view unless intentionally Kept (which preserves
 `origin = .dictation` and moves it to **Thoughts**).
@@ -84,7 +97,7 @@ applied on-device to the final transcript text; nothing about them leaves the Ma
 
 ## Meetings
 
-While a meeting is being transcribed, Rasc uses the microphone and this Mac's audio. Audio stays in memory and is never saved or sent; the transcript, your own notes beside it, the names you give and the name of the call app are stored in the local database, unencrypted like your thoughts, and are part of its backups. Pausing closes both sources. No bot joins the call, so telling the others is up to you. To offer a transcript when a call starts, Rasc reads which call apps are using the microphone. That gives it no audio, no window titles and no addresses, and nothing about it is stored or logged. See [Meeting](meetings/MEETING.md).
+While a meeting is being transcribed, Rasc uses the microphone and this Mac's audio. Audio stays in memory and is never saved or sent; the transcript, your own notes beside it and when each line of them was written, the names you give and the name of the call app are stored in the local database, unencrypted like your thoughts, and are part of its backups. Pausing closes both sources. No bot joins the call, so telling the others is up to you. To offer a transcript when a call starts, Rasc reads which call apps are using the microphone. That gives it no audio, no window titles and no addresses, and nothing about it is stored or logged. See [Meeting](meetings/MEETING.md).
 
 ## Inbound integrations
 

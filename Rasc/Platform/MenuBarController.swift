@@ -1,5 +1,6 @@
 import RascCore
 import AppKit
+import Combine
 import KeyboardShortcuts
 
 @MainActor
@@ -38,12 +39,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private var meetingStatusItem: NSMenuItem?
     private var meetingShowItem: NSMenuItem?
     private var meetingPauseItem: NSMenuItem?
+    private var speechModelItem: NSMenuItem?
+    private var speechModelUpdates: AnyCancellable?
     private var accessibilityItem: NSMenuItem?
     private var lastDictationItem: NSMenuItem?
     private var meetingItem: NSMenuItem?
     private var noteRequiringItems: [NSMenuItem] = []
     private var storageRecoveryItem: NSMenuItem?
-    private var updatesItem: NSMenuItem?
+    private var checkForUpdatesItem: NSMenuItem?
+    /// First in the menu while the icon carries the update dot, so the dot leads somewhere.
+    private var availableUpdateItems: [NSMenuItem] = []
     private var baseIconImage: NSImage?
 
     private func configureMenu() {
@@ -61,6 +66,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.delegate = self
+
+        let updateItem = makeItem(title: "", action: #selector(checkForUpdates), keyEquivalent: "")
+        updateItem.image = Self.updateDot
+        availableUpdateItems = [updateItem, .separator()]
+        availableUpdateItems.forEach(menu.addItem)
 
         let recoveryItem = makeItem(
             title: "Retry Opening Notes…",
@@ -104,6 +114,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         noteRequiringItems.append(searchItem)
         menu.addItem(searchItem)
         if VoiceCapture.isSupported {
+            let speechModel = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+            speechModel.isEnabled = false
+            speechModel.isHidden = true
+            speechModelItem = speechModel
+            menu.addItem(speechModel)
             let accessibility = makeItem(title: "", action: #selector(allowVoiceAccessibility), keyEquivalent: "")
             accessibility.isHidden = true
             accessibilityItem = accessibility
@@ -148,7 +163,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             action: #selector(checkForUpdates),
             keyEquivalent: ""
         )
-        updatesItem = checkUpdatesItem
+        checkForUpdatesItem = checkUpdatesItem
         menu.addItem(checkUpdatesItem)
         menu.addItem(makeItem(
             title: "Send Feedback…",
@@ -172,6 +187,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         ))
 
         statusItem.menu = menu
+        refreshUpdateItems()
         applyInternalShortcuts()
         NotificationCenter.default.addObserver(
             self,
@@ -215,6 +231,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 self?.refreshStatusButtonAppearance()
+                self?.refreshUpdateItems()
                 self?.observeUpdaterBadge()
             }
         }
@@ -251,7 +268,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             return
         }
 
-        let badgeColor: NSColor = needsRecovery ? .systemRed : .systemOrange
+        let badgeColor: NSColor = needsRecovery ? .systemRed : Self.updateDotColor
         let size = baseImage.size
         let badged = NSImage(size: size, flipped: false) { rect in
             if let tinted = baseImage.copy() as? NSImage {
@@ -310,6 +327,34 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         meetingItem?.isEnabled = commands.contains(.stop) || delegate?.menuBarNeedsStorageRecovery != true
     }
 
+    private func refreshUpdateItems() {
+        let update = AppUpdaterState.shared.availableUpdate
+        if let update { availableUpdateItems.first?.title = "Update Rasc to \(update.displayVersion)…" }
+        availableUpdateItems.forEach { $0.isHidden = update == nil }
+        checkForUpdatesItem?.isHidden = update != nil
+    }
+
+    private static let updateDotColor = NSColor.systemOrange
+
+    /// The dot of the menu bar icon, repeated beside the item that clears it.
+    private static let updateDot: NSImage = {
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+            updateDotColor.setFill()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 4.5, dy: 4.5)).fill()
+            return true
+        }
+        image.isTemplate = false
+        return image
+    }()
+
+    var menu: NSMenu? { statusItem.menu }
+
+    private func refreshSpeechModelItem() {
+        let title = VoiceCapture.shared.modelMenuTitle
+        speechModelItem?.title = title ?? ""
+        speechModelItem?.isHidden = title == nil
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
         KeyboardShortcuts.disable(.toggleScratchpad, .toggleHome)
         GlobalModifierDispatcher.shared.isSuspended = true
@@ -318,12 +363,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         noteRequiringItems.forEach { $0.isEnabled = !needsRecovery }
         refreshMeetingItems()
         refreshStatusButtonAppearance()
-        if let available = AppUpdaterState.shared.availableUpdate {
-            updatesItem?.title = "Update to \(available.displayVersion)…"
-        } else {
-            updatesItem?.title = "Check for Updates…"
-        }
+        refreshUpdateItems()
         guard voiceItems.count == 3 else { return }
+        refreshSpeechModelItem()
+        speechModelUpdates = VoiceCapture.shared.$setup
+            .throttle(for: .seconds(1), scheduler: DispatchQueue.main, latest: true)
+            .sink { [weak self] _ in self?.refreshSpeechModelItem() }
         let capture = VoiceCapture.shared
         let phase = capture.phase
         capture.refreshAccessibilityStatus()
@@ -424,6 +469,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     func menuDidClose(_ menu: NSMenu) {
+        speechModelUpdates = nil
         KeyboardShortcuts.enable(.toggleScratchpad, .toggleHome)
         GlobalModifierDispatcher.shared.isSuspended = false
     }

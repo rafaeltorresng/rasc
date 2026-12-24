@@ -26,6 +26,17 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     case stopMeeting
     case keyboardShortcuts
     case settings
+    // Found by typing, so the open palette stays short.
+    case appearance
+    case voiceSettings
+    case launchAtLogin
+    case databaseBackup
+    case checkForUpdates
+    case welcomeGuide
+    case sendFeedback
+    // Offered with the typed text when nothing matches.
+    case searchTypedText
+    case newScratchWithTypedText
 
     var id: String { rawValue }
 
@@ -79,6 +90,116 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Keyboard Shortcuts"
         case .settings:
             "Settings"
+        case .appearance:
+            "Appearance"
+        case .voiceSettings:
+            "Voice"
+        case .launchAtLogin:
+            "Launch at Login"
+        case .databaseBackup:
+            "Database Backup"
+        case .checkForUpdates:
+            "Check for Updates…"
+        case .welcomeGuide:
+            "Welcome Guide"
+        case .sendFeedback:
+            "Send Feedback…"
+        case .searchTypedText:
+            "Search thoughts"
+        case .newScratchWithTypedText:
+            "New Scratch"
+        }
+    }
+
+    /// Says where a destination lives when its name alone does not.
+    var isInSettings: Bool {
+        switch self {
+        case .appearance, .voiceSettings, .launchAtLogin, .databaseBackup, .customWords, .keyboardShortcuts: true
+        default: false
+        }
+    }
+
+    /// The typed text, in the rows offered when nothing matches.
+    static func title(_ command: PaletteCommand, typed query: String) -> String {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return switch command {
+        case .searchTypedText: "Search thoughts for “\(text)”"
+        case .newScratchWithTypedText: "New Scratch with “\(text)”"
+        default: command.title
+        }
+    }
+
+    /// What people type for a command besides its name, in English and Portuguese. Never shown.
+    /// A query matches from the start of any word.
+    var searchTerms: [String] {
+        switch self {
+        case .keep:
+            ["save", "pin", "favorite", "bookmark", "guardar", "salvar", "manter", "favoritar"]
+        case .unkeep:
+            ["unpin", "unsave", "unfinished", "desafixar", "desmarcar"]
+        case .copyNote:
+            ["clipboard", "duplicate text", "copiar", "área de transferência"]
+        case .shareNote:
+            ["send to", "airdrop", "compartilhar", "enviar"]
+        case .exportThought:
+            ["save as file", "markdown", "text file", "exportar", "salvar arquivo", "baixar"]
+        case .exportThoughts:
+            ["save as files", "markdown", "text files", "exportar", "salvar arquivos", "baixar"]
+        case .discardNote:
+            ["delete", "remove", "trash", "throw away", "excluir", "apagar", "deletar", "remover", "lixeira", "descartar"]
+        case .newScratch:
+            ["new note", "new thought", "create", "add", "write", "nova nota", "novo", "criar", "escrever"]
+        case .findNote:
+            ["find note", "look up", "buscar nota", "procurar", "pesquisar", "encontrar"]
+        case .openHome:
+            ["all notes", "all thoughts", "kept", "library", "browse", "todas as notas", "início", "biblioteca"]
+        case .showOlderThanAWeek:
+            ["hidden", "old notes", "notas antigas"]
+        case .refine:
+            ["polish", "rewrite", "improve", "clean up", "fix grammar", "proofread", "correct", "translate",
+             "apple intelligence", "melhorar", "reescrever", "revisar", "corrigir gramática", "traduzir"]
+        case .voiceCapture:
+            ["record", "microphone", "mic", "speak", "talk", "transcribe", "gravar", "microfone", "falar", "voz", "transcrever"]
+        case .dictate:
+            ["dictation", "speech to text", "speak", "talk", "transcribe", "microphone", "mic",
+             "ditar", "ditado", "falar", "voz", "transcrever", "microfone"]
+        case .addToCustomWords:
+            ["vocabulary", "dictionary", "spelling", "teach", "vocabulário", "dicionário", "ensinar", "ortografia"]
+        case .customWords:
+            ["vocabulary", "dictionary", "glossary", "spelling", "names", "vocabulário", "dicionário", "palavras", "nomes"]
+        case .dictationHistory:
+            ["past dictations", "last dictation", "transcripts", "log", "histórico", "ditados"]
+        case .startMeeting:
+            ["call", "notetaker", "reunião", "chamada", "ligação"]
+        case .stopMeeting:
+            ["end call", "finish", "encerrar reunião", "parar", "terminar"]
+        case .showTranscript:
+            ["live", "call", "transcrição", "reunião"]
+        case .pauseMeeting:
+            ["hold", "mute", "pausar", "silenciar"]
+        case .resumeMeeting:
+            ["continue", "unmute", "retomar", "continuar"]
+        case .keyboardShortcuts:
+            ["hotkeys", "keys", "key bindings", "atalhos", "teclado", "teclas"]
+        case .settings:
+            ["preferences", "options", "configuration", "language", "configurações", "ajustes", "preferências", "opções", "idioma"]
+        case .appearance:
+            ["theme", "dark mode", "light mode", "colors", "font", "text size", "tema", "modo escuro", "modo claro",
+             "cores", "fonte", "tamanho do texto", "aparência"]
+        case .voiceSettings:
+            ["microphone", "mic", "speech model", "download model", "recorder", "microfone", "voz", "modelo de fala", "gravador"]
+        case .launchAtLogin:
+            ["startup", "start at login", "open at login", "autostart", "iniciar com o mac", "abrir ao iniciar"]
+        case .databaseBackup:
+            ["back up", "copy of everything", "storage", "fazer backup", "cópia de segurança", "armazenamento"]
+        case .checkForUpdates:
+            ["upgrade", "version", "new version", "atualizar", "atualização", "versão"]
+        case .welcomeGuide:
+            ["onboarding", "tutorial", "tour", "help", "how to", "getting started", "guia", "ajuda", "boas-vindas"]
+        case .sendFeedback:
+            ["bug", "report a problem", "contact", "support", "suggestion", "sugestão", "relatar problema", "contato", "suporte"]
+        case .searchTypedText, .newScratchWithTypedText:
+            []
         }
     }
 
@@ -132,6 +253,24 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "keyboard"
         case .settings:
             "gearshape"
+        case .appearance:
+            "circle.lefthalf.filled"
+        case .voiceSettings:
+            "waveform"
+        case .launchAtLogin:
+            "power"
+        case .databaseBackup:
+            "externaldrive"
+        case .checkForUpdates:
+            "arrow.triangle.2.circlepath"
+        case .welcomeGuide:
+            "questionmark.circle"
+        case .sendFeedback:
+            "envelope"
+        case .searchTypedText:
+            "magnifyingglass"
+        case .newScratchWithTypedText:
+            "square.and.pencil"
         }
     }
 
@@ -162,6 +301,9 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             ""
         case .settings:
             RascShortcutCatalog.settings.shortcut
+        case .appearance, .voiceSettings, .launchAtLogin, .databaseBackup, .checkForUpdates, .welcomeGuide,
+             .sendFeedback, .searchTypedText, .newScratchWithTypedText:
+            ""
         }
     }
 
@@ -239,6 +381,24 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Opens keyboard shortcut settings"
         case .settings:
             "Opens Rasc settings"
+        case .appearance:
+            "Opens theme and text size in Settings"
+        case .voiceSettings:
+            "Opens Voice in Settings"
+        case .launchAtLogin:
+            "Opens startup options in Settings"
+        case .databaseBackup:
+            "Opens backup in Settings"
+        case .checkForUpdates:
+            "Looks for a new version of Rasc"
+        case .welcomeGuide:
+            "Replays the first steps"
+        case .sendFeedback:
+            "Opens a way to write to the people who make Rasc"
+        case .searchTypedText:
+            "Searches your thoughts for what you typed"
+        case .newScratchWithTypedText:
+            "Starts a new scratch with what you typed. The current one stays saved"
         }
     }
 
@@ -321,26 +481,37 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         "Refine: \(instruction.text)"
     }
 
+    static var foundByTyping: [PaletteCommand] {
+        [.appearance] + (VoiceCapture.isSupported ? [.voiceSettings] : [])
+            + [.launchAtLogin, .databaseBackup, .checkForUpdates, .welcomeGuide, .sendFeedback]
+    }
+
+    static let whenNothingMatches: [PaletteCommand] = [.searchTypedText, .newScratchWithTypedText]
+
+    /// Names first, then what else people call things. Discard comes last unless it was named.
     @MainActor
     static func filtered(
         by query: String,
         in commands: [PaletteCommand]
     ) -> [PaletteCommand] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return commands }
+        let query = searchable(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !query.isEmpty else { return commands }
 
-        let normalizedQuery = trimmed.folding(
-            options: [.diacriticInsensitive, .caseInsensitive],
-            locale: .current
-        )
-
-        return commands.filter { command in
-            let alias = command == .findNote ? "Find Note" : ""
-            let haystack = "\(command.title) \(command.displayedShortcutLabel()) \(command.shortcutLabel) \(alias)".folding(
-                options: [.diacriticInsensitive, .caseInsensitive],
-                locale: .current
-            )
-            return haystack.contains(normalizedQuery)
+        let ranked = (commands + foundByTyping).compactMap { command -> (command: PaletteCommand, rank: Int)? in
+            let title = searchable(command.title)
+            if " \(title)".contains(" \(query)") { return (command, 0) }
+            if searchable("\(title) \(command.displayedShortcutLabel()) \(command.shortcutLabel)").contains(query) {
+                return (command, 1)
+            }
+            guard query.count > 1, command.searchTerms.contains(where: { " \(searchable($0))".contains(" \(query)") }) else {
+                return nil
+            }
+            return (command, command == .discardNote ? 3 : 2)
         }
+        return (0...3).flatMap { rank in ranked.filter { $0.rank == rank }.map(\.command) }
+    }
+
+    private static func searchable(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
     }
 }

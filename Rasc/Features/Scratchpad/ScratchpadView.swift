@@ -1596,6 +1596,7 @@ struct AddCustomWordView: View {
             if let alias = replacedAlias(spelling), alias.localizedCaseInsensitiveCompare(heard) != .orderedSame {
                 note("Replaces “\(alias)” as how it sounds.")
             }
+            if let everyday = VoiceCustomWord.everydayWordNote(alias: heard, term: spelling) { note(everyday) }
             if let problem { note(problem) }
             note("Return saves to Custom Words.")
         }

@@ -174,12 +174,12 @@ struct VoiceDeveloperVocabularyTests {
 
     @Test func vocabularyIsOnAndCarriesNoAliases() {
         #expect(VoiceDeveloperVocabulary.isEnabled)
-        #expect(VoiceDeveloperVocabulary.terms.count == 115)
+        #expect(VoiceDeveloperVocabulary.terms.count == 114)
         let keys = VoiceDeveloperVocabulary.terms.map { VoiceGlossary.letters($0) }
         #expect(Set(keys).count == keys.count)
         #expect(VoiceGlossary(words: Self.builtInWords(enabled: false)).isEmpty)
         let enabled = Self.builtInWords(enabled: true)
-        #expect(enabled.count == 115)
+        #expect(enabled.count == 114)
         #expect(enabled.allSatisfy { $0.alias == nil })
         #expect(enabled.contains { $0.term == "PostgreSQL" })
         #expect(enabled.contains { $0.term == "PR" })
@@ -188,13 +188,13 @@ struct VoiceDeveloperVocabularyTests {
     @Test func userTermWinsWhenTheVocabularyIsOn() {
         let user = VoiceCustomWord(id: UUID(), term: "Github", alias: "get hub", createdAt: Date())
         #expect(VoiceDeveloperVocabulary.merged(with: [user], enabled: false).map(\.term) == ["Github"])
-        #expect(VoiceDeveloperVocabulary.builtIn(excluding: [user]).count == 114)
+        #expect(VoiceDeveloperVocabulary.builtIn(excluding: [user]).count == 113)
         let enabled = VoiceDeveloperVocabulary.merged(with: [user], enabled: true)
         #expect(enabled.first?.term == "Github")
         #expect(enabled.first?.alias == "get hub")
         #expect(enabled.filter { VoiceGlossary.letters($0.term) == "github" }.count == 1)
         #expect(enabled.contains { $0.term == "PostgreSQL" })
-        #expect(enabled.count == 115)
+        #expect(enabled.count == 114)
     }
 
     @Test func joinsSplitProperNounsWithoutTouchingOrdinaryCase() async {

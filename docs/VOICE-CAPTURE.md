@@ -56,12 +56,17 @@ can import that same directory through **Choose Model Folder…**.
   remembers a press that started a capture. Released before 400 ms (the modifier tap
   limit) it was a tap and the capture keeps recording until the next press; held longer
   while `listening`, release finishes it. A release while still `checking`/`starting` is
-  treated as a tap, so a slow keypress on a cold start never cancels. A held capture with
-  no detected speech is dismissed without the No Speech issue. Chords
+  treated as a tap, so a slow keypress on a cold start never cancels. A held capture in
+  which the model finds no words is dismissed without the No Speech issue. Stop rejects a
+  recording by itself only when it is digital silence; anything louder goes to the model,
+  because speech near -60 dBFS is transcribed as well as louder speech. Chords
   use the `KeyboardShortcuts` key-up event. Modifier-only triggers cannot start on press
   (the modifier may belong to another shortcut), so `ModifierTapRecognizer` begins a hold
-  only after the modifier stays down 400 ms with no other key, modifier, click or scroll
-  (never before the tap limit, so every tap stays a tap); input during the hold interrupts
+  only after the modifier stays down with no other key, modifier, click or scroll: 250 ms
+  when no key was pressed in the last 2 s and the pointer has not moved since the press,
+  400 ms otherwise, because Option also types accents and picks up drags. While a recording
+  runs it is always 400 ms. A release before 400 ms is still a tap even if the hold had
+  begun, so a slow tap keeps recording; input during the hold interrupts
   it, discarding a capture younger than 1.5 s and otherwise finishing it (quietly if
   silent). While a hold is active the monitor polls `NSEvent.modifierFlags` every 250 ms
   and ends the hold if the release was missed. Esc during a modifier hold cancels through the usual
@@ -81,13 +86,16 @@ can import that same directory through **Choose Model Folder…**.
 - **Live text (Round 6 go, `Experiments/VoiceCapture/Round6/REPORT.md` §B).** When
   Listening starts, `VoiceModel.startLive` opens a session with two `AsrManager`s on the
   loaded model: `windows` makes exactly the calls the batch path would make, in order;
-  `previews` decodes only display text. Every ≤500 ms `VoiceCapture` calls `previewLive`,
-  which reads the new 16 kHz samples from `MicBuffer.liveSamples(from:)` (a partly filled
+  `previews` decodes only display text. Every ≤500 ms (1.5 s in Low Power Mode, 10 s when the
+  words are not shown, which only keeps long recordings quick to Stop) `VoiceCapture` calls `previewLive`,
+  or every 2 s while `VoicePauseDetector` hears nothing new: resting completely would hide the live
+  words of speech close to the room noise, which the detector misses and the model may not. It
+  reads the new 16 kHz samples from `MicBuffer.liveSamples(from:)` (a partly filled
   capture chunk is handed to the streaming resampler early; `AVAudioConverter` output is
   bit-identical for any block size, so the recording is unchanged) and feeds
   `VoiceIncrementalTranscription`. A window is frozen (decoded with its gap-recovery
-  retry) once its cut is final, `count ≥ start + 15 s − 1 frame + 1 s`; the preview is the
-  frozen windows plus a plain decode of the current tail. Ticks never overlap, so a slow
+  retry) once its cut is final, `count ≥ start + 15 s − 1 frame + 3 s`; the preview is the
+  frozen windows plus a plain decode of the current tail, cut provisionally once it passes 15 s. Ticks never overlap, so a slow
   decode coalesces into the next one. On Stop, `transcribe` checks that the audio seen
   live is a byte-exact prefix of the recording and decodes only the rest with the batch
   loop (with nothing frozen, it is the batch call itself, short-clip retry included);
@@ -120,7 +128,8 @@ can import that same directory through **Choose Model Folder…**.
   last window with its retries, short-clip retry) on a copy of the live engine, kept with
   the 16 kHz sample count it covers. The HUD shows that text, and previews rest until
   speech resumes. On Stop (`VoicePauseReuse.plan`): if that decode was made for the
-  current end of speech, the microphone stops without the 120 ms tail; if speech resumed
+  current end of speech, the microphone stops as soon as the sound from before Stop has
+  arrived (see *The end of the recording*); if speech resumed
   and paused 450 ms again before the next pause decode, the recording is decoded while
   the tail records; otherwise, and always after an interruption, the time limit or with
   an unreliable end, Stop is unchanged. The sealed recording's detector state then sets
@@ -138,12 +147,40 @@ can import that same directory through **Choose Model Folder…**.
   (pt-BR): 3 s with a 500 ms pause 192 → 25 ms, 800 ms 193 → 1 ms; 8 s 221 → 54 and
   201 → 1 ms; pauses under 450 ms are unchanged. Needs manual check: real microphone,
   macOS 15, energy.
+- **The end of the recording (`VoiceStopTail`).** macOS hands over sound at least 100 ms at a time
+  (the tap's documented range is 100 to 400 ms, whatever size is asked for), and later still from a
+  headset or on a busy Mac. A fixed wait after Stop could therefore close the microphone before the
+  last word had arrived. `MicBuffer.heardUntil` tracks when the newest sample reached the microphone
+  (the block's host time plus the device's `presentationLatency`), and Stop closes the microphone only
+  once sound up to 120 ms after Stop has arrived (up to Stop itself when the pause decode is reused)
+  and speech has been quiet for 200 ms, so a word still being said is finished. Speech that goes on is
+  cut 400 ms after Stop, and a microphone that sends nothing is given up after 1 s. An interruption
+  and the time limit do not wait. Simulated on 85 FLEURS sentence endings (EN/PT; clean, room noise,
+  faded) with the speech model, Stop from 150 ms before to 300 ms after the last word, 20 to 250 ms of
+  delay, idle and busy: last word lost or garbled **14.7% → 0.4%** (built-in microphone on an idle Mac
+  1.8% → 0.3%; 250 ms of delay on a busy Mac 47.8% → 0.4%). Pressing Stop 100 to 300 ms after the last
+  word on a built-in microphone waits about 230 ms instead of 120. Adding silence before decoding was
+  measured and rejected: no reliable gain, and it can invent words. Needs manual check: a real
+  Bluetooth headset, whose reported delay may be wrong.
+- **A word is never left alone after a cut.** A recording over 15 s is read in windows, and the last one
+  used to be as short as 1 s: a single word there was misheard or dropped ("tarde" became "Touch"). Every
+  cut now leaves at least 3 s. With 600 ms of pause before the last word, on 57 FLEURS clips it was kept in
+  44 → 54 at 15.3 s, 41 → 55 at 16 s, 53 → 54 at 16.6 s and 52 → 54 at 30.3 s; word errors overall did not rise.
+- **Slow or busy Macs (2026-12-24).** Speed changes when the text comes, not the text: in 94 real-time
+  recordings of 3 to 60 s under 10 setups (efficiency cores, competing load, CPU or GPU only, up to 2.5 s
+  added to every model call, main thread blocked again and again) the text at Stop was identical to an
+  unhurried decode, including where live reading had stopped. Stop→text was 0.2 to 0.4 s on an M3 Pro
+  and up to 1.4 s on busy efficiency cores. The rest is about the edges: a microphone that sends nothing
+  is said after 1 s and given up after 4 s (it was 850 ms, sooner than macOS may report a changed
+  headset); the model has 90 s to load, and a recording it could not read waits 10 minutes for Retry;
+  and a modifier tap is timed by when it happened, not by when Rasc got to it. Not
+  run on a real M1.
 - Audio capture allocates memory lazily in 5 s chunks up to the capture limit (`MicBuffer`), selects
   the active channel via `vDSP.maximumMagnitude` on multi-channel/USB interfaces, compacts
   short captures off the CoreAudio callback, resamples non-16 kHz streams through a reusable
   continuous `15 s` chunked `AVAudioConverter` loop inside `autoreleasepool` without
   resetting FIR filter state (`VoiceAudio.mono16k()`), guards audio-engine startup with a
-  5.5 s HAL watchdog, and applies a dynamic transcription timeout
+  5.5 s HAL watchdog (counted from the open microphone to its first frame), and applies a dynamic transcription timeout
   (`max(30, audioSeconds * 0.5 + 15)`).
 - Dictate (`VoiceTextInsertion`) wakes Electron accessibility trees (`AXManualAccessibility` /
   `AXEnhancedUserInterface`), refuses Secure Input (`IsSecureEventInputEnabled()` and
@@ -160,13 +197,18 @@ can import that same directory through **Choose Model Folder…**.
   `⌥⌘⌃⇧` to be released and confirms the target is still frontmost (otherwise it falls
   back to the clipboard). Clipboard handling: when **Also copy to clipboard** is on and
   the clipboard is unchanged since recording began, the transcript is placed there and
-  left there. Otherwise Rasc snapshots every pasteboard item and type, writes the
+  left there. Otherwise Rasc snapshots every pasteboard item and type, stages the
   transcript as one item marked `org.nspasteboard.TransientType` and
   `org.nspasteboard.AutoGeneratedType` (so clipboard managers skip it), posts `⌘V`,
-  waits 300 ms, and restores the snapshot only if the pasteboard `changeCount` still
+  and restores the snapshot only if the pasteboard `changeCount` still
   matches the staged write, so anything copied in the meantime is never overwritten;
-  the snapshot is also restored if `⌘V` cannot be posted. A paste is reported as
-  inserted without readback. An AX write that changes the field unexpectedly is not
+  the snapshot is also restored if `⌘V` cannot be posted. The staged text is a promise
+  (`NSPasteboardItemDataProvider`), so Rasc learns when the app reads it: only then is the paste
+  reported as inserted, at once, and the snapshot returns in the background at least 300 ms
+  after `⌘V` (the next paste waits for that). If nothing reads it in 3 s, the paste is
+  unconfirmed: with the clipboard unchanged since recording began the text stays there as an
+  ordinary copy, so a very late paste is still right; otherwise the snapshot returns and the HUD
+  holds the text. A clipboard manager that reads transient items counts as the reader. An AX write that changes the field unexpectedly is not
   followed by a paste (avoiding duplicates) and falls back to the clipboard. Fallbacks
   copy the transcript only if the clipboard is unchanged since recording began;
   otherwise the HUD holds it behind **Copy**. Focused elements are resolved from the
@@ -176,18 +218,28 @@ can import that same directory through **Choose Model Folder…**.
   is ready, not a target captured when recording began. The HUD distinguishes missing
   Accessibility, no focused field, no target app, unconfirmed delivery, and failed
   insertion.
+  Accessibility calls wait at most 0.5 s each, and after one that runs out of time nothing more
+  is asked of that app (`AccessibilityPatience`), so a hung app holds Rasc once rather than for
+  every question. A write that got no answer is never repeated by another route.
   Accessibility trust is re-read when Rasc becomes active, before capture, and before delivery,
   so the **Allow…** action appears only while this running app lacks permission. **Allow…**
   shows the macOS Accessibility prompt; choosing it again opens Accessibility Settings with
   instructions to enable Rasc.
-- Standard Rasc distributions do not bundle the 622 MiB speech model. When you
-  enable Voice Capture and choose **Download Speech Model**, an embedded
+- Standard Rasc distributions do not bundle the 652 MB speech model. It downloads
+  only after an explicit yes: **Start with Voice** in the Welcome Guide, which states the
+  size, or **Download** in Settings or the capsule. If the connection drops during a
+  download you approved, Rasc waits for the network and continues by itself, up to
+  six times in a row, while the app stays open. Other failures say why and offer **Retry**.
+  The download needs about 0.9 GB free, or 1.6 GB on a disk without APFS cloning.
+  When the model is ready, one capsule says so without taking focus. It waits for a
+  recording or a meeting to end. An embedded
   sandboxed XPC helper (`com.rafaeltorres.rasc.VoiceModelDownloader.xpc`,
   with only `app-sandbox` and `network.client` entitlements) downloads the
   pinned files with HTTP `Range` resume support into its own cache and hands
   read-only file handles back to Rasc. Direct-distribution builds of the main app
   run without App Sandbox and carry no network client for Voice Capture; Rasc
-  verifies every byte size and SHA-256 hash against
+  clones each file from the read-only handle (or copies it where cloning is not
+  possible), then verifies the byte size and SHA-256 hash of its own file against
   `VoiceModelManifest.json`, atomically installs into
   `~/Library/Application Support/Rasc/Direct/VoiceModels/<revision>/` (Release) or
   `~/Library/Application Support/Rasc/Development/VoiceModels/<revision>/` (Debug),
@@ -196,9 +248,8 @@ can import that same directory through **Choose Model Folder…**.
   Settings to reclaim storage, or import a local folder with **Choose Model Folder…**.
 - Rasc does not load the speech model at launch. It warms the model in parallel
   when the microphone opens, so a recording shares the in-progress load. The
-  microphone opens only when recording starts. A 120 ms end buffer preserves
-  speech near Finish; it is skipped only when the decode made at a reliable pause already
-  holds every word (above). Silence never triggers Finish. The socket-free inference
+  microphone opens only when recording starts. After Finish it
+  stays open until everything said before has arrived (*The end of the recording*, above). Silence never triggers Finish. The socket-free inference
   path loads one cleanly versioned Core ML pack with CPU + Neural Engine.
   Rasc releases the pack after 60 seconds idle, on sleep, under memory pressure,
   when removed, or when the feature is disabled, and loads it again on the next
@@ -206,6 +257,13 @@ can import that same directory through **Choose Model Folder…**.
   A load needed by an active capture is protected until that capture finishes. Core ML can still specialize the model again on
   a cache miss. If a load fails with low available disk space, the capsule
   offers a disk-space message and **Retry** for the same recording.
+- macOS keeps its prepared copy of the model per system build, so the first load after a
+  macOS update prepares it again. `VoiceModelUpkeep` does that load once per system version,
+  with Voice on, the model installed, no recording or meeting, 2 minutes without input, on
+  power, not in Low Power Mode and not hot. It opens no microphone, and the model is released
+  as after any recording. Any successful load counts, a recording's included.
+- The microphone starts before the capsule is drawn. Spelling and name checks used to fit a
+  dictation are warmed once it is open, not when the text is ready.
 - SQLite saves the transcript as an ordinary unfinished thought. The existing
   Scratchpad opening path flushes the previous thought and guards against
   concurrent edits before switching. If the switch must wait, the transcript
@@ -257,17 +315,31 @@ can import that same directory through **Choose Model Folder…**.
   anywhere. A short function word said twice in a row ("o o problema", "the the
   bug", "eu eu acho") keeps one copy; only words never doubled on purpose count,
   so "o que que é", "no no", "la la" and "that that" stay, as does any repeat
-  with punctuation between. "um", "hm", "eh", "hã", "ahn" and "hum" are also real words or
-  questions ("um carro", "um 5 Uhr", "I hum", "¿eh?", "hã?"), so they are
-  removed only when set off by punctuation, as in "Um, so…". Discourse and
+  with punctuation between. A phrase of two to four words begun twice in the
+  middle of a sentence ("Did you did you feed the dog", "a gente a gente vai")
+  keeps one copy too (`VoiceRestarts`): only an exact repeat with nothing but
+  spaces between and a word right after it. Repeats that belong to the sentence
+  stay ("step by step by the book", "quando eu vou eu vou de carro", "a friend of
+  a friend of mine"), as does anything with a number. "um", "hm", "eh", "hã",
+  "ahn" and "hum" are also real words or questions ("um carro", "um 5 Uhr",
+  "I hum", "¿eh?", "hã?"), so they are removed only when set off by punctuation, as in "Um, so…". Discourse and
   uncertainty words ("like", "so", "tipo", "bueno", "maybe", "talvez",
   "quizás"), hyphenated answers ("uh-huh", "mm-hmm"), quoted mentions and
   identifiers stay. Removal applies to Voice to Scratchpad and Dictate alike,
-  with no setting. Every other word stays verbatim. Refine is invoked
-  separately by the user. Recognition diagnostics
-  record timing only. For current metrics see:
+  with no setting. Every other word stays verbatim, apart from Custom Words and
+  dictated addresses below. Refine is invoked separately by the user.
+  Recognition diagnostics record timing only. For current metrics see:
   - Round 4 FLEURS (`5.354%` pooled WER, `69.90 ms` p50 warm): `Experiments/VoiceCapture/Round4/RESULTS.md`.
   - Historical engine comparisons, software timing endpoints and the final reliability follow-up have separate provenance. [Voice evidence](evidence/voice-competitive-web-data.json)
+- **Emails and web addresses** (`VoiceAddresses`) are the last text step. The model
+  already writes the dots of an address, so nothing starts without a complete
+  domain: "ana.silva arroba empresa.com" becomes `ana.silva@empresa.com`, and
+  "fieldbook.app slash new" (or "barra") becomes `fieldbook.app/new`. "arroba"
+  joins what is before it; "at" only when that can be nothing but a mailbox
+  ("priya.raman at northwind.io", "the username should be ops at northwind.io").
+  "Look at github.com", "contact us at example.com" and "an email to Maria at
+  booking.com" stay. Times, prices and phone numbers are never touched. When the
+  model hears "arroba" as a dot (`financeiro.padaria.com.br`), nothing can tell.
 - **Custom Words** (`VoiceGlossary`, Settings → Voice) run right after
   `VoiceTranscriptSanitizer.clean`, for Voice to Scratchpad and Dictate, only when
   the list is not empty. The pass is text-only and deterministic: no model,
@@ -279,17 +351,29 @@ can import that same directory through **Choose Model Folder…**.
   become a term of four letters or fewer, and a dictionary word is never recased
   when it already has the term's letters ("Merge" stays Merge; "Github" can still
   become GitHub); spans never cross punctuation or start or end on a stopword
-  ("I like" stays, not ILIKE). Casing of the saved term, surrounding
-  punctuation and possessives are kept. On the Round 6 set (271 clips, 43
-  terms plus 64 distractors) exact term recall rose from 41.2% to 69.3% (real
-  speech 40% → 83%), WER 10.01% → 9.03%, with one false insertion ("I like",
-  since guarded) in 144 term-free clips; about 10 ms per transcript.
+  ("I like" stays, not ILIKE). A capitalized name the dictionaries or the macOS word
+  list know ("Tailândia", "Justin") is protected the same way, unless it sounds the
+  same as the term ("Thomas" for Tomas); names are also checked in Spanish. Each word
+  carries the model's confidence (`VoiceReading`, the lowest of its tokens). Below 0.8
+  the model was guessing: a word no dictionary knows then needs only 0.7 similarity in
+  letters or sound, and a known name gives way to a term written almost the same (0.85:
+  "Everton" for Weverton, not "Justin" for Austin). An ordinary word still stays. An
+  exact "sounds like" always applies, so one that is an everyday word changes every use
+  of it, and Settings says so as it is typed. Words inside a written address are never
+  corrected. Meetings use the same corrector and confidence. Casing of the saved term,
+  surrounding punctuation and possessives are kept. On the Round 6 set (271 clips, 43
+  terms plus 64 distractors) exact term recall rose from 41.2% to 69.3% (real speech 40%
+  → 83%), WER 10.01% → 9.03%, with one false insertion ("I like", since guarded) in 144
+  term-free clips; about 10 ms per transcript.
   [Round 6](../Experiments/VoiceCapture/Round6/REPORT.md) Spellings far from the
   term (Voicek/Wojciech) need a "sounds like" entry. The list lives in the
   `voice_custom_words` table of the local notes database (migration
-  `v12_voice_custom_words`), never in preferences or logs.
+  `v12_voice_custom_words`), never in preferences or logs. A pasted list whose lines
+  hold two fields, mostly two spellings of one word (`Whisper Flow,Wispr Flow`, as other
+  apps export), or under a `wrong,right` header, is read as "sounds like" and word. When
+  only some lines look like that, the likely misspelling is left out and Settings says so.
 
-A built-in developer vocabulary (`VoiceDeveloperVocabulary`, 115 programming terms,
+A built-in developer vocabulary (`VoiceDeveloperVocabulary`, 114 programming terms,
 no aliases) runs in that same pass for Voice to Scratchpad and Dictate, on by
 default. Ordinary English words were removed. Built-in terms are matched more
 strictly than Custom Words: letters must be close on their own (no sound-alike
@@ -330,10 +414,57 @@ writes every dictation as a sentence, with a capital and a closing period.
 - Before a word or a digit later on the same line, the closing period is dropped
   and a space added when none is there. Before `. , ; : ! ?` the closing period
   is dropped.
-- At the start of a field or line, or after `. ! ?`, nothing changes. Fields that
-  do not expose their text get the transcript as before.
+- In a one-line field (`AXTextField`, `AXComboBox`) that holds no sentence yet, a single
+  phrase of up to six words loses its closing period, as in a search field: names, titles,
+  addresses and file names take none. Longer sentences keep it.
+- At the start of a field or line, or after `. ! ?`, nothing else changes. Fields that
+  do not expose their text get the transcript as before, with a space in front when it follows
+  the last paste into the same app and nothing was typed or clicked since (`LastPaste`, which
+  counts input events and never reads them). A shortcut with a letter counts as typing, so
+  there the space is not added.
 
 The clipboard copy and Dictation History keep the transcript unchanged.
+
+## When the microphone fails
+
+`VoiceMicrophoneHost` owns the microphone and never waits on macOS audio without a limit: 8 s to
+open it, 1.5 s to close it, including on cancel. Past the limit the hung `VoiceMicrophone`, which
+runs on its own queue, is replaced by a fresh one and closes as soon as macOS lets go of it. At
+Stop, what was captured is transcribed all the same. With two still hung, new recordings fail at
+once with **Microphone unavailable**.
+
+A microphone that has sent only digital silence for 2 s (hardware mute, a virtual device with no
+source) is named in the recorder: **No sound from <microphone>**. The first real sample clears it
+for the rest of the recording, so pauses and quiet rooms never show it. Recording goes on.
+
+When the microphone changes during a recording (a headset connects or runs out), the recording goes
+on with the current one: `VoiceMicrophone` opens it, converts it to the rate the recording started
+with, and appends to the same `MicBuffer` after 200 ms of silence. The recorder says **Switching
+microphone…** until it delivers; what is said in that moment is lost. After three changes, or 4 s
+without a new microphone, the recording ends and is transcribed.
+
+A recording the microphone ended says so beside its result (**Inserted — microphone changed**,
+**… microphone stopped**) and stays for 4 s.
+
+## When the text cannot be delivered
+
+Finished text waits as **Text ready — Copy** (`holdClipboardTranscript`) whenever copying it
+would replace something copied during the recording. Two cases always wait there, with
+nothing inserted, copied or saved to Dictation History, and without showing the words
+(`holdPrivately`):
+
+- Secure Input, or a secure text field, is active when the text is ready. Starting in a
+  secure field is still refused with **Secure field active**.
+- The screen locked or another user's session took over during the recording. The microphone
+  closes at once, what was said is transcribed, and a dictation waits. Voice to Scratchpad
+  saves its thought as usual.
+
+Text that exists nowhere else ignores Esc and the next shortcut and has no timer. Only
+**Copy** or the dismiss button ends it, and Voice cannot be turned off meanwhile. Quitting
+Rasc asks first: **Copy and quit** or **Quit**. A log out, restart or shutdown goes on, unless
+saving fails: a capture in progress is finished within 10 s and its text held instead of inserted; it is then
+saved to Dictation History when that is on and Secure Input did not cause the wait, and otherwise
+Rasc asks **Save and quit** or **Quit**, going on without saving after 30 s with no answer.
 
 ## Release gates
 

@@ -3,7 +3,7 @@ import RascCore
 import SwiftUI
 
 /// The meeting window: a transcript that writes itself, then stays, with a margin for the person's own notes.
-/// The transcript is never edited, so there is no Refine.
+/// The transcript is a record: words can be spelled right and lines removed, but not written, so there is no Refine.
 struct MeetingView: View {
     @Bindable var model: MeetingWindowModel
 
@@ -130,6 +130,7 @@ enum MeetingLayout {
     static let horizontal: CGFloat = 28
     static let readingWidth: CGFloat = 640
     static let speakerColumn: CGFloat = 74
+    static let columnGap: CGFloat = 14
     static let marginWidth: CGFloat = 256
     /// The window keeps the page below its traffic lights; this is the air under them.
     static let top: CGFloat = 12
@@ -167,7 +168,9 @@ struct MeetingLiveTranscriptView: View {
             MeetingSplit(model: model, width: width) {
                 transcript
             } margin: {
-                MeetingMarginView(text: Binding(get: { session.ownNotes }, set: { session.setOwnNotes($0) }))
+                MeetingMarginView(
+                    notes: session.writtenNotes, onEdit: { session.setOwnNotes($0) }, onShow: { model.show(atMs: $0) }
+                )
             }
             MeetingDock(model: model, width: width)
         }
@@ -189,6 +192,7 @@ struct MeetingLiveTranscriptView: View {
             // A page that touches the title bar would scroll its text under the traffic lights.
             MeetingTurnList(
                 turns: turns, width: width, speakers: session.speakers, followsLatest: true,
+                jump: model.jump, onJumped: { model.jumped() },
                 onRename: { turn, name, scope in Task { await model.rename(turn, to: name, scope: scope) } }
             )
             .padding(.top, 1)
@@ -471,17 +475,32 @@ struct MeetingSavedTranscriptView: View {
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
 
-    private var visibleTurns: [MeetingTurn] { model.isFinding ? saved.matching(model.findQuery) : saved.turns }
+    @Environment(\.undoManager) private var undoManager
+
+    private var showsMatches: Bool { model.isFinding && !model.findShowsAll }
+    private var visibleTurns: [MeetingTurn] { showsMatches ? saved.matching(model.findQuery) : saved.turns }
 
     var body: some View {
         VStack(spacing: 0) {
             header
             Rectangle().fill(palette.border(for: colorScheme).opacity(0.6)).frame(height: 1)
-            MeetingSplit(model: model, width: width) {
-                transcript
+            MeetingSplit(model: model, width: width, hasMoments: !saved.moments.isEmpty) {
+                Group {
+                    if model.showsMoments {
+                        MeetingMomentsView(
+                            moments: saved.moments, speakers: saved.speakers, width: width, actions: lineActions,
+                            onRename: rename, onShow: { model.show(atMs: $0) }
+                        )
+                    } else {
+                        transcript
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if model.lastEdit != nil || model.editFailed { MeetingEditBar(model: model) }
+                }
             } margin: {
                 MeetingMarginView(
-                    text: Binding(get: { model.notesDraft }, set: { model.editNotes($0) }),
+                    notes: model.draft, onEdit: { model.editNotes($0) }, onShow: { model.show(atMs: $0) },
                     error: model.notesError ? "Couldn't save your notes. Keep this window open and try again." : nil
                 )
             }
@@ -493,7 +512,7 @@ struct MeetingSavedTranscriptView: View {
     private var transcript: some View {
         if saved.segments.isEmpty, saved.olderNotes == nil {
             centered(speechWasNotRead ? MeetingCopy.speechNotRead : MeetingCopy.nothingSaved)
-        } else if visibleTurns.isEmpty, model.isFinding {
+        } else if visibleTurns.isEmpty, showsMatches {
             centered("No matches.")
         } else {
             VStack(spacing: 0) {
@@ -506,15 +525,40 @@ struct MeetingSavedTranscriptView: View {
                         .padding(.horizontal, width.horizontalPadding)
                         .padding(.top, 8)
                 }
+                if showsMatches, !RascSearchMatch.queryWords(model.findQuery).isEmpty {
+                    Text(MeetingCopy.matches(visibleTurns.count))
+                        .font(.system(size: 12))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.metadataText(for: colorScheme))
+                        .frame(maxWidth: MeetingLayout.readingWidth, alignment: .leading)
+                        .padding(.horizontal, width.horizontalPadding)
+                        .padding(.top, 14)
+                        .frame(maxWidth: .infinity)
+                }
                 MeetingTurnList(
                     turns: visibleTurns, width: width, speakers: saved.speakers,
-                    olderNotes: model.isFinding ? nil : saved.olderNotes,
+                    olderNotes: showsMatches ? nil : saved.olderNotes,
                     query: model.isFinding ? model.findQuery : "",
                     offersSingleLines: true,
-                    onRename: { turn, name, scope in Task { await model.rename(turn, to: name, scope: scope) } }
+                    actions: lineActions,
+                    jump: model.jump, onJumped: { model.jumped() },
+                    onShow: showsMatches ? { model.show(atMs: $0) } : nil,
+                    onRename: rename
                 )
             }
         }
+    }
+
+    private func rename(_ turn: MeetingTurn, _ name: String, _ scope: MeetingSpeakerScope) {
+        Task { await model.rename(turn, to: name, scope: scope) }
+    }
+
+    private var lineActions: MeetingLineActions {
+        MeetingLineActions(
+            count: { model.count(of: $0) },
+            correct: { await model.correct($0, to: $1, undoManager: undoManager) },
+            remove: { turn in Task { await model.removeLine(turn, undoManager: undoManager) } }
+        )
     }
 
     private func centered(_ text: String) -> some View {
@@ -592,6 +636,11 @@ struct MeetingSavedTranscriptView: View {
             if model.isFinding {
                 ThoughtSearchField(text: $model.findQuery, prompt: "Find in transcript…", isFocused: $searchIsFocused)
                     .onExitCommand { endSearch() }
+                if model.findShowsAll {
+                    Button(MeetingCopy.allMatches) { model.findShowsAll = false }
+                        .buttonStyle(MeetingButtonStyle(isOn: true))
+                        .help("Show only the matches again")
+                }
                 Button("Done") { endSearch() }.buttonStyle(MeetingButtonStyle())
             } else {
                 Button(didCopy ? MeetingCopy.transcriptCopied : MeetingCopy.transcriptCopy) { copy() }
@@ -808,9 +857,16 @@ struct MeetingTurnList: View {
     var query = ""
     /// Whether one paragraph can be given to someone on its own.
     var offersSingleLines = false
+    var actions: MeetingLineActions?
+    var jump: MeetingJump?
+    var onJumped: () -> Void = {}
+    /// Shows a paragraph among the ones around it, when they are not already here.
+    var onShow: ((Int64) -> Void)?
     var onRename: ((MeetingTurn, String, MeetingSpeakerScope) -> Void)?
 
     @State private var tracker = MeetingTranscriptScrollTracker()
+    /// The paragraph just jumped to, marked for a moment so the eye finds it.
+    @State private var found: MeetingTurn.ID?
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -843,8 +899,15 @@ struct MeetingTurnList: View {
                     ForEach(turns) { turn in
                         MeetingTurnRow(
                             turn: turn, speakers: speakers, query: query,
-                            offersSingleLines: offersSingleLines, onRename: onRename
+                            offersSingleLines: offersSingleLines, actions: actions, onRename: onRename, onShow: onShow
                         )
+                        .background {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(palette.subtleFill(for: colorScheme))
+                                .padding(.horizontal, -10)
+                                .padding(.vertical, -8)
+                                .opacity(found == turn.id ? 1 : 0)
+                        }
                     }
                     // The air under the last line is part of the bottom, so following it shows all of it.
                     Color.clear.frame(height: 17).id(Self.bottomID)
@@ -866,6 +929,7 @@ struct MeetingTurnList: View {
             } action: { old, new in
                 if tracker.moved(from: old, to: new), followsLatest { scrollToLatest(proxy) }
             }
+            .task(id: jump) { await show(jump, proxy) }
             .overlay(alignment: .bottom) {
                 if followsLatest, !tracker.isFollowingBottom {
                     Button(MeetingCopy.transcriptJumpToLatest) {
@@ -880,6 +944,25 @@ struct MeetingTurnList: View {
         }
     }
 
+    private func show(_ jump: MeetingJump?, _ proxy: ScrollViewProxy) async {
+        guard let jump, let turn = turns.first(where: { $0.id == jump.turn }) else { return }
+        // New words must not pull the page back down.
+        if turn.id != turns.last?.id { tracker.isFollowingBottom = false }
+        found = turn.id
+        let anchor = UnitPoint(x: 0.5, y: 0.3)
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { proxy.scrollTo(turn.id, anchor: anchor) }
+        let time = MeetingHeaderFormatting.transcriptTimestamp(milliseconds: Int(turn.startMs))
+        RascAccessibility.announce("\(MeetingCopy.transcriptTitle), \(time). \(turn.text)")
+        // Paragraphs never shown before are measured on the way, which moves the ones after them.
+        try? await Task.sleep(for: .milliseconds(260))
+        guard !Task.isCancelled else { return }
+        proxy.scrollTo(turn.id, anchor: anchor)
+        try? await Task.sleep(for: .seconds(1.8))
+        guard !Task.isCancelled else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.4)) { found = nil }
+        onJumped()
+    }
+
     private func scrollToLatest(_ proxy: ScrollViewProxy) {
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
             proxy.scrollTo(Self.bottomID, anchor: .bottom)
@@ -887,12 +970,14 @@ struct MeetingTurnList: View {
     }
 }
 
-private struct MeetingTurnRow: View {
+struct MeetingTurnRow: View {
     let turn: MeetingTurn
     let speakers: MeetingSpeakers
     let query: String
     let offersSingleLines: Bool
+    var actions: MeetingLineActions?
     let onRename: ((MeetingTurn, String, MeetingSpeakerScope) -> Void)?
+    var onShow: ((Int64) -> Void)?
 
     @State private var isNaming = false
     @State private var isHovered = false
@@ -918,29 +1003,39 @@ private struct MeetingTurnRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 14) {
+        HStack(alignment: .firstTextBaseline, spacing: MeetingLayout.columnGap) {
             VStack(alignment: .leading, spacing: 3) {
                 speaker
                 HStack(spacing: 4) {
-                    Text(time)
-                        .font(.system(size: 11))
-                        .monospacedDigit()
-                        .foregroundStyle(palette.metadataText(for: colorScheme))
+                    if let onShow {
+                        MeetingTimeLink(timeMs: turn.startMs, onShow: onShow)
+                    } else {
+                        Text(time)
+                            .font(.system(size: 11))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.metadataText(for: colorScheme))
+                            .accessibilityHidden(true)
+                    }
                     // Beside the time, so names of any length start on the same edge.
                     if let number = turn.speaker, number > 0, speakers.names[number] != nil {
                         RascInkSpeakerMark(number: number, ink: palette.secondaryText(for: colorScheme))
                     }
                 }
-                .accessibilityHidden(true)
             }
             .frame(width: MeetingLayout.speakerColumn, alignment: .leading)
-            words
-            .font(.system(size: 14.5))
-            .lineSpacing(4.5)
-            .textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel("\(name), \(time). \(turn.text) \(turn.saying)")
+            if let actions {
+                MeetingWordsView(turn: turn, label: "\(name), \(time)", query: query, actions: actions)
+                    .alignmentGuide(.firstTextBaseline) { _ in MeetingWordsView.firstBaseline }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                words
+                    .font(.system(size: MeetingWordsView.fontSize))
+                    .lineSpacing(MeetingWordsView.lineSpacing)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityLabel("\(name), \(time). \(turn.text) \(turn.saying)")
+            }
         }
         .accessibilityElement(children: .contain)
     }

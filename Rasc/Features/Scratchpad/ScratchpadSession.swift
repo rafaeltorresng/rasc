@@ -204,6 +204,7 @@ final class ScratchpadSession {
     private(set) var editorIdentity = 0
     private var autosaveTask: Task<Void, Never>?
     private var searchTask: Task<Void, Never>?
+    private var searchPace = SearchPace()
     private var refinementTask: Task<Void, Never>?
     private var acceptanceTask: Task<Void, Error>?
     private var messageTask: Task<Void, Never>?
@@ -272,6 +273,12 @@ final class ScratchpadSession {
     func markLoadFailed() {
         isLoadFailure = true
         saveErrorMessage = "Couldn't load local notes."
+    }
+
+    /// From here on Retry saves: reading the stored text back would replace what could not be saved.
+    private func markSaveFailed() {
+        isLoadFailure = false
+        saveErrorMessage = "Couldn't save locally."
     }
 
     func markStructuredContentUnavailable() {
@@ -535,7 +542,7 @@ final class ScratchpadSession {
             } catch is CancellationError {
                 return
             } catch {
-                self?.saveErrorMessage = "Couldn't save locally."
+                self?.markSaveFailed()
             }
         }
     }
@@ -584,20 +591,27 @@ final class ScratchpadSession {
             if let document { try await persistDocument(document) }
             else { try await persist(text) }
         } catch {
-            saveErrorMessage = "Couldn't save locally."
+            markSaveFailed()
             throw error
         }
     }
 
-    func startNewScratch() async throws {
+    func startNewScratch(with newText: String = "") async throws {
         dismissTransientSurfaces(except: nil)
         editorSelection = nil
         editorHasMultipleSelections = false
-        try await flush()
+        // What is typed while the last words are being saved belongs to this thought too.
+        var saved: Int
+        repeat {
+            saved = contentRevision
+            try await flush()
+        } while contentRevision != saved
         resetSearchState()
         resetCommandPaletteState()
         clearDisplayedIdentity()
-        text = ""
+        text = newText
+        // The editor asks for a save only when someone types in it.
+        if !newText.isEmpty { scheduleAutosave() }
         requestEditorFocus()
     }
 
@@ -626,12 +640,13 @@ final class ScratchpadSession {
         searchTask?.cancel()
         let query = searchQuery
         searchErrorMessage = nil
+        let delay = searchPace.delay()
 
         searchTask = Task { [weak self] in
             guard let self else { return }
 
             do {
-                try await Task.sleep(for: .milliseconds(75))
+                if let delay { try await Task.sleep(for: delay) }
                 guard !Task.isCancelled,
                       surface == .search,
                       searchQuery == query
@@ -673,6 +688,16 @@ final class ScratchpadSession {
 
     private func searchScope(for query: String) -> NoteBrowseScope {
         query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .thoughts : .all
+    }
+
+    /// Starts a scratch with what was searched for, once the search is sure there is nothing to open.
+    func startNewScratchFromSearch() async throws {
+        let query = searchQuery
+        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard surface == .search, !typed.isEmpty else { return }
+        try await refreshSearch()
+        guard surface == .search, searchQuery == query, searchResults.isEmpty else { return }
+        try await startNewScratch(with: typed)
     }
 
     func moveSearchSelection(by offset: Int) {
@@ -1146,7 +1171,8 @@ final class ScratchpadSession {
                 activeRefinementRequest = nil
                 refinementPreview = nil
                 refinementTask = nil
-                saveErrorMessage = "Couldn't save locally."
+                surface = .editor
+                markSaveFailed()
                 return
             }
             guard isCurrent(draft), let noteID else {
@@ -1366,8 +1392,8 @@ final class ScratchpadSession {
             } else {
                 // No suspension before this write. A published identity has a non-nil
                 // noteID, so this branch cannot clear an id that another save already exposed.
+                // The stored id stays: at a quit it may name a thought this session never opened.
                 guard sessionEpoch == epoch else { return }
-                activeNoteStore.noteID = nil
             }
             isLoadFailure = false
             saveErrorMessage = nil
@@ -1627,11 +1653,14 @@ final class ScratchpadSession {
         PaletteCommand.refineInstruction(in: commandPaletteQuery)
     }
 
+    var paletteHasNoMatches: Bool { filteredCommands == PaletteCommand.whenNothingMatches }
+
     private func refreshPaletteCommands() {
         let available = paletteCommandsForCurrentState()
         filteredCommands = paletteRefineInstruction != nil && available.contains(.refine)
             ? [.refine]
             : PaletteCommand.filtered(by: commandPaletteQuery, in: available)
+        if filteredCommands.isEmpty { filteredCommands = PaletteCommand.whenNothingMatches }
         if !filteredCommands.indices.contains(selectedCommandIndex) {
             selectedCommandIndex = 0
         }

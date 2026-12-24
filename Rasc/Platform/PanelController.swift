@@ -20,9 +20,10 @@ enum ScratchpadPanelLevelPolicy {
         homeIsVisible: Bool,
         appIsActive: Bool,
         menuIsTracking: Bool,
-        systemInteractionNeedsPriority: Bool = false
+        systemInteractionNeedsPriority: Bool = false,
+        otherRascWindowIsKey: Bool = false
     ) -> NSWindow.Level {
-        if systemInteractionNeedsPriority || (homeIsVisible && appIsActive) {
+        if systemInteractionNeedsPriority || otherRascWindowIsKey || (homeIsVisible && appIsActive) {
             return .normal
         }
         if menuIsTracking {
@@ -55,6 +56,8 @@ enum ScratchpadPanelLevelPolicy {
 }
 
 private struct PanelKeySnapshot: Sendable {
+    var keyCode: UInt16
+    var isRepeat: Bool
     var isCommandW: Bool
     var shortcut: InternalShortcut?
 }
@@ -68,11 +71,13 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let session: ScratchpadSession
     private let windowFrameStore: WindowFrameStore
     private let occlusionWindowsProvider: @MainActor () -> [PanelOcclusionWindow]
+    private let otherRascWindow: @MainActor (NSWindow) -> NSWindow?
     private var hostingController: NSHostingController<AnyView>?
     private var previousApplication: NSRunningApplication?
     private nonisolated(unsafe) var defaultObservers: [NSObjectProtocol] = []
     private nonisolated(unsafe) var workspaceObservers: [NSObjectProtocol] = []
     private nonisolated(unsafe) var keyMonitor: Any?
+    private var heldKeyFilter = HeldKeyFilter()
     private var homeIsVisible = false
     private var menuIsTracking = false
     private nonisolated(unsafe) var occlusionTimer: Timer?
@@ -118,6 +123,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         refinementProvider: any RefinementProvider = FoundationModelsRefinementProvider(),
         windowFrameStore: WindowFrameStore = .scratchpad(),
         occlusionWindowsProvider: @escaping @MainActor () -> [PanelOcclusionWindow] = PanelController.onScreenOcclusionWindows,
+        otherRascWindow: @escaping @MainActor (NSWindow) -> NSWindow? = PanelController.otherRascWindow(than:),
         includesVoiceCapture: @escaping @MainActor () -> Bool = { VoiceCapture.shared.enabled }
     ) {
         self.repository = repository
@@ -128,6 +134,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         )
         self.windowFrameStore = windowFrameStore
         self.occlusionWindowsProvider = occlusionWindowsProvider
+        self.otherRascWindow = otherRascWindow
         panel = ScratchpadPanel(
             contentRect: NSRect(origin: .zero, size: RascWindowMetrics.scratchpadDefault),
             styleMask: [.titled, .resizable, .fullSizeContentView, .nonactivatingPanel],
@@ -267,9 +274,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         presentPanel()
     }
 
-    func startNewScratch() async {
+    func startNewScratch(with text: String = "") async {
         do {
-            try await session.startNewScratch()
+            try await session.startNewScratch(with: text)
         } catch {
             if session.saveErrorMessage == nil {
                 session.markLoadFailed()
@@ -437,7 +444,8 @@ final class PanelController: NSObject, NSWindowDelegate {
             presentPanel()
             return false
         } catch {
-            session.markLoadFailed()
+            // Retry reloads after a failed load, which would replace text that could not be saved.
+            if session.saveErrorMessage == nil { session.markLoadFailed() }
             presentPanel()
             return false
         }
@@ -694,6 +702,8 @@ final class PanelController: NSObject, NSWindowDelegate {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             let snapshot = PanelKeySnapshot(
+                keyCode: event.keyCode,
+                isRepeat: event.isARepeat,
                 isCommandW: flags == .command && event.charactersIgnoringModifiers?.lowercased() == "w",
                 shortcut: InternalShortcut(event: event)
             )
@@ -745,6 +755,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func handleKeySnapshot(_ snapshot: PanelKeySnapshot) -> Bool {
+        if heldKeyFilter.drops(keyCode: snapshot.keyCode, isRepeat: snapshot.isRepeat) { return true }
         guard panel.isKeyWindow else { return false }
         if snapshot.isCommandW {
             Task { await hide() }
@@ -811,6 +822,17 @@ final class PanelController: NSObject, NSWindowDelegate {
         )
         defaultObservers.append(
             center.addObserver(
+                forName: NSWindow.didBecomeKeyNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.updatePanelLevel()
+                }
+            }
+        )
+        defaultObservers.append(
+            center.addObserver(
                 forName: NSMenu.didBeginTrackingNotification,
                 object: nil,
                 queue: .main
@@ -835,18 +857,33 @@ final class PanelController: NSObject, NSWindowDelegate {
         )
     }
 
+    /// The alert or window of Rasc's own that the user is in, such as a question on Quit or the Welcome Guide.
+    /// Not an image preview, which is as high as the Scratchpad, nor a meeting: notes are taken beside it.
+    private static func otherRascWindow(than panel: NSWindow) -> NSWindow? {
+        if let modal = NSApp.modalWindow { return modal === panel ? nil : modal }
+        guard let key = NSApp.keyWindow, key !== panel, key.styleMask.contains(.titled), key.sheetParent !== panel,
+              key.level.rawValue < NSWindow.Level.screenSaver.rawValue, key.identifier != MeetingWindowController.windowIdentifier
+        else { return nil }
+        return key
+    }
+
     private func updatePanelLevel(force: Bool = false) {
         guard force || panel.isVisible else { return }
+        // Asked for, the Scratchpad opens in front of everything.
+        let otherWindow = force ? nil : otherRascWindow(panel)
         let appIsActive = NSApp.isActive
         let needsPriority = (homeIsVisible && appIsActive) ? false : systemInteractionNeedsPriority()
         let nextLevel = ScratchpadPanelLevelPolicy.level(
             homeIsVisible: homeIsVisible,
             appIsActive: appIsActive,
             menuIsTracking: menuIsTracking,
-            systemInteractionNeedsPriority: needsPriority
+            systemInteractionNeedsPriority: needsPriority,
+            otherRascWindowIsKey: otherWindow != nil
         )
         if panel.level != nextLevel {
             panel.level = nextLevel
+            // A window comes to the front of the level it moves to.
+            if nextLevel == .normal { otherWindow?.orderFront(nil) }
         }
     }
 
@@ -876,7 +913,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     private func startOcclusionMonitoring() {
         guard occlusionTimer == nil else { return }
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
-            Task { @MainActor in
+            // At once: a task would wait for an alert that is running on the main actor.
+            MainActor.assumeIsolated {
                 self?.updatePanelLevel()
             }
         }
@@ -1091,6 +1129,26 @@ final class PanelController: NSObject, NSWindowDelegate {
         case .settings:
             session.closeCommandPalette()
             onOpenSettings?()
+        case .appearance:
+            SettingsNavigation.revealGeneral(SettingsNavigation.appearanceID)
+        case .launchAtLogin:
+            SettingsNavigation.revealGeneral(SettingsNavigation.startupID)
+        case .databaseBackup:
+            SettingsNavigation.revealGeneral(SettingsNavigation.storageID)
+        case .voiceSettings:
+            SettingsNavigation.revealVoiceCapture()
+        case .checkForUpdates:
+            AppUpdaterState.shared.checkForUpdates()
+        case .welcomeGuide:
+            NotificationCenter.default.post(name: OnboardingCoordinator.replayNotification, object: nil)
+        case .sendFeedback:
+            BetaFeedback.open()
+        case .searchTypedText:
+            let typed = session.commandPaletteQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            Task { await openSearch(query: typed) }
+        case .newScratchWithTypedText:
+            let typed = session.commandPaletteQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            Task { await startNewScratch(with: typed) }
         }
     }
 }

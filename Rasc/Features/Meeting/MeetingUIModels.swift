@@ -56,6 +56,10 @@ enum MeetingCopy {
     static let callEndedDetail = "Rasc is still transcribing"
     static let callEndedAccept = "Stop"
     static let callEndedDecline = "Keep Going"
+    static let nextCallTitle = "Is this a new call?"
+    static let nextCallDetail = "Still transcribing"
+    static let nextCallAccept = "New Transcript"
+    static let nextCallDecline = "Same Call"
     static let callOfferSetting = "Offer to transcribe calls"
     static let callOfferSettingDetail =
         "Rasc asks when a call app or browser is using your microphone. It hears nothing until you say yes."
@@ -94,6 +98,25 @@ enum MeetingCopy {
     static let showMargin = "Show notes"
     static let hideMargin = "Hide notes"
 
+    static let momentsTitle = "Moments"
+    static let showInTranscript = "Show in Transcript"
+    static let noWordsAround = "Nobody was speaking."
+    static let allMatches = "All Matches"
+
+    static let correctCommand = "Correct in This Transcript…"
+    static let removeLineCommand = "Remove Line"
+    static let correctAction = "Correct Transcript"
+    static let lineRemoved = "Line removed."
+    static let addToCustomWords = "Add to Custom Words"
+    static let addedToCustomWords = "Added to Custom Words."
+    static let changeFailed = "Couldn't change this transcript. Try again."
+
+    static func corrected(_ count: Int) -> String { count == 1 ? "Corrected." : "\(count) corrected." }
+
+    static func matches(_ count: Int) -> String {
+        "\(count == 1 ? "1 match" : "\(count) matches"). Click a time to see it in the transcript."
+    }
+
     static let discardCommand = "Discard Meeting"
     static let discardQuestion = "Discard this meeting?"
     static let discardDetail = "The transcript and your notes are removed."
@@ -117,7 +140,6 @@ enum MeetingCopy {
     static let modelCancel = "Cancel"
     static let modelReady = "The speech model is ready."
     static let modelFailed = "The download didn't finish. Check your connection and try again."
-    static let modelNoSpace = "Free up disk space, then try again."
 
     static let endedBySleep = "Stopped when this Mac went to sleep"
     static let endedByLimit = "Stopped at the 4 hour limit"
@@ -169,10 +191,12 @@ enum MeetingCopy {
         microphoneSilentWarning,
         paused, pauseButtonTitle, resumeButtonTitle, pauseCommand, resumeCommand, showTranscriptCommand,
         marginTitle, marginPlaceholder, marginTab, showMargin, hideMargin,
+        momentsTitle, showInTranscript, noWordsAround, allMatches,
+        correctCommand, removeLineCommand, correctAction, lineRemoved, addToCustomWords, addedToCustomWords, changeFailed,
         discardCommand, discardQuestion, discardDetail, discardConfirm, discardKeep, discarded, undo,
         copyCallNote, callNote,
         notSavedTitle, retrySave, retrySaveFailed, openMicrophoneSettings,
-        modelTitle, modelBody, modelDownload, modelCancel, modelReady, modelFailed, modelNoSpace,
+        modelTitle, modelBody, modelDownload, modelCancel, modelReady, modelFailed,
         endedBySleep, endedByLimit, endedByCall, speechNotRead, noWords, discardUnsavedDetail,
         permissionMicrophone,
         permissionSystemAudio,
@@ -186,6 +210,7 @@ enum MeetingCopy {
         nothingHeard,
         callStartedTitle, callStartedAccept, callStartedDecline,
         callEndedTitle, callEndedDetail, callEndedAccept, callEndedDecline,
+        nextCallTitle, nextCallDetail, nextCallAccept, nextCallDecline,
         callOfferSetting, callOfferSettingDetail,
         nothingSaved,
         returnToLive,
@@ -418,6 +443,8 @@ protocol MeetingSessionControlling: AnyObject {
     var isPaused: Bool { get }
     /// What the person typed about this meeting. Theirs alone, saved as they type.
     var ownNotes: String { get }
+    /// The same, with when each line was first written.
+    var writtenNotes: MeetingNotes { get }
     var speakers: MeetingSpeakers { get }
     /// Lines on screen that the database has refused.
     var hasUnsavedLines: Bool { get }
@@ -473,7 +500,8 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     private(set) var remainingWarningMinutes: Int?
     private(set) var activeNoteID: UUID?
     private(set) var isPaused: Bool
-    private(set) var ownNotes: String
+    private(set) var writtenNotes: MeetingNotes
+    var ownNotes: String { writtenNotes.text }
     private(set) var speakers: MeetingSpeakers
     private(set) var captureWarning: MeetingCaptureWarning?
     private(set) var hasUnsavedLines: Bool
@@ -504,6 +532,7 @@ final class StubMeetingSessionController: MeetingSessionControlling {
         activeNoteID: UUID? = nil,
         isPaused: Bool = false,
         ownNotes: String = "",
+        noteTimes: [Int: Int64] = [:],
         speakers: MeetingSpeakers = .init(),
         captureWarning: MeetingCaptureWarning? = nil,
         hasUnsavedLines: Bool = false,
@@ -524,7 +553,7 @@ final class StubMeetingSessionController: MeetingSessionControlling {
         self.remainingWarningMinutes = remainingWarningMinutes
         self.activeNoteID = activeNoteID
         self.isPaused = isPaused
-        self.ownNotes = ownNotes
+        self.writtenNotes = MeetingNotes(text: ownNotes, times: noteTimes)
         self.speakers = speakers
         self.entersPreparingBeforeRecording = entersPreparingBeforeRecording
     }
@@ -585,7 +614,9 @@ final class StubMeetingSessionController: MeetingSessionControlling {
 
     func resume() { isPaused = false }
 
-    func setOwnNotes(_ text: String) { ownNotes = text }
+    func setOwnNotes(_ text: String) {
+        writtenNotes.edit(to: text, atMs: state == .recording ? Int64(elapsedSeconds) * 1_000 : nil)
+    }
 
     func nameSpeaker(_ speaker: Int, as name: String) {
         speakers.names[speaker] = MeetingSpeakers.normalizedName(name)
@@ -647,7 +678,7 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     func reset() {
         elapsedSeconds = 0
         isPaused = false
-        ownNotes = ""
+        writtenNotes = MeetingNotes()
         speakers = .init()
         levels = .silent
         transcriptLines = []
@@ -666,7 +697,7 @@ final class StubMeetingSessionController: MeetingSessionControlling {
         activeNoteID = UUID()
         elapsedSeconds = 0
         isPaused = false
-        ownNotes = ""
+        writtenNotes = MeetingNotes()
         speakers = .init()
         isSystemAudioDenied = permissionStatus.isSystemAudioDenied
         remainingWarningMinutes = nil

@@ -22,6 +22,9 @@ public actor NoteRepository {
     static public let maxDiscardReceipts = 50
 
     private let database: DatabaseQueue
+    /// Internal so that tests can keep it busy.
+    let reader: DatabaseQueue
+    private let databaseURL: URL
     private var discardReceipts: [UUID: NoteDiscardReceipt] = [:]
     private var discardReceiptOrder: [UUID] = []
     // Retain at most one decoded note; the revision is checked in SQLite on every write.
@@ -86,10 +89,13 @@ public actor NoteRepository {
 
     public init(databaseURL: URL) throws {
         database = try AppDatabase.open(at: databaseURL)
+        reader = try AppDatabase.openReader(at: databaseURL)
+        self.databaseURL = databaseURL
     }
 
     #if DEBUG
     nonisolated public func closeForTesting() throws {
+        try reader.close()
         try database.close()
     }
 
@@ -365,15 +371,14 @@ public actor NoteRepository {
             let segmentsByNote = try Self.fetchMeetingSegmentsByNoteID(for: meetingIDs, in: db)
             let speakersByNote = try Self.fetchMeetingSpeakers(for: meetingIDs, in: db)
             return try entries.map { entry in
-                let notes = entry.note.origin == .meeting
-                    ? try String.fetchOne(db, sql: "SELECT notes FROM meetings WHERE note_id = ?", arguments: [entry.note.id])
-                    : nil
+                let notes = entry.note.origin == .meeting ? try Self.fetchMeetingNotes(noteID: entry.note.id, in: db) : nil
                 return NoteExportSnapshot(
                     note: entry.note,
                     documentRevision: entry.revision,
                     meetingSegments: segmentsByNote[entry.note.id] ?? [],
                     meetingSpeakers: speakersByNote[entry.note.id] ?? .init(),
-                    meetingNotes: notes ?? ""
+                    meetingNotes: notes?.text ?? "",
+                    meetingMoments: notes.map { MeetingMoments.moments(for: $0, in: segmentsByNote[entry.note.id] ?? []) } ?? []
                 )
             }
         }
@@ -532,11 +537,25 @@ public actor NoteRepository {
         }
     }
 
-    public func search(_ query: String, limit: Int, scope: NoteBrowseScope = .all) throws -> [Note] {
+    /// Completes the launch check with the part that needs no waiting for: a damaged search index
+    /// is built again from the notes, which are only read.
+    /// Returns the number of indexes rebuilt.
+    @discardableResult
+    public nonisolated func repairSearchIndexes() async throws -> Int {
+        let damaged = try await AppDatabase.damagedSearchIndexes(at: databaseURL)
+        for index in damaged {
+            let name = index.quotedDatabaseIdentifier
+            try await database.write { try $0.execute(sql: "INSERT INTO \(name)(\(name)) VALUES('rebuild')") }
+        }
+        return damaged.count
+    }
+
+    /// Runs beside saves on its own connection. Cancelling the task stops the query.
+    public nonisolated func search(_ query: String, limit: Int, scope: NoteBrowseScope = .all) async throws -> [Note] {
         let normalizedQuery = query.precomposedStringWithCanonicalMapping
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalizedQuery.isEmpty else {
-            return try recent(limit: limit, scope: scope)
+            return try await recent(limit: limit, scope: scope)
         }
         guard limit > 0,
               let pattern = FTS5Pattern(matchingAllPrefixesIn: normalizedQuery)
@@ -545,7 +564,36 @@ public actor NoteRepository {
         }
 
         let scopeClause = Self.scopeSQLCondition(scope)
-        return try database.read { database in
+        // One letter matches almost everything, so ranking says nothing and costs the most.
+        if normalizedQuery.count == 1 {
+            return try await reader.read { database in
+                try Note.fetchAll(
+                    database,
+                    sql: """
+                        SELECT notes.* FROM notes INDEXED BY notes_active_updated
+                        WHERE notes.deleted_at IS NULL
+                          \(scopeClause)
+                          AND (
+                            notes.rowid IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)
+                            OR notes.origin = 'meeting' AND (
+                              EXISTS (
+                                SELECT 1 FROM meetings WHERE meetings.note_id = notes.id AND meetings.rowid IN
+                                  (SELECT rowid FROM meeting_own_notes_fts WHERE meeting_own_notes_fts MATCH ?)
+                              )
+                              OR EXISTS (
+                                SELECT 1 FROM meeting_segments ms WHERE ms.note_id = notes.id AND ms.id IN
+                                  (SELECT rowid FROM meeting_segments_fts WHERE meeting_segments_fts MATCH ?)
+                              )
+                            )
+                          )
+                        ORDER BY notes.updated_at DESC, notes.rowid DESC
+                        LIMIT ?
+                        """,
+                    arguments: [pattern, pattern, pattern, limit]
+                )
+            }
+        }
+        return try await reader.read { database in
             // Execute both FTS5 queries directly so SQLite always evaluates bm25() on the
             // driving virtual table cursor, then merge and deduplicate within this snapshot.
             let noteRows = try Row.fetchAll(
@@ -695,7 +743,7 @@ public actor NoteRepository {
     /// Returns the best matching transcript excerpt per meeting note for `query`,
     /// omitting notes whose own text already matches it.
     /// Intended for batch enrichment of search results without N+1 queries.
-    public func searchMeetingSnippets(for noteIDs: [UUID], matching query: String) throws -> [UUID: String] {
+    public nonisolated func searchMeetingSnippets(for noteIDs: [UUID], matching query: String) async throws -> [UUID: String] {
         guard !noteIDs.isEmpty else { return [:] }
         let normalizedQuery = query.precomposedStringWithCanonicalMapping
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -705,7 +753,7 @@ public actor NoteRepository {
             return [:]
         }
 
-        return try database.read { database in
+        return try await reader.read { database in
             var result: [UUID: String] = [:]
             for chunkStart in stride(from: 0, to: noteIDs.count, by: 500) {
                 let chunk = Array(noteIDs[chunkStart..<min(chunkStart + 500, noteIDs.count)])
@@ -714,7 +762,7 @@ public actor NoteRepository {
                 var arguments: [any DatabaseValueConvertible] = [pattern]
                 arguments.append(contentsOf: chunk)
                 arguments.append(pattern)
-                let rows = try Row.fetchAll(
+                let rows = try Row.fetchCursor(
                     database,
                     sql: """
                         SELECT ms.*
@@ -729,15 +777,15 @@ public actor NoteRepository {
                         """,
                     arguments: StatementArguments(arguments)
                 )
-                for row in rows {
-                    let segment = try MeetingSegment(row: row)
-                    if result[segment.noteID] == nil {
-                        result[segment.noteID] = MeetingTranscriptFormatter.searchSnippet(
-                            for: segment,
-                            matching: normalizedQuery,
-                            speakers: speakers[segment.noteID] ?? .init()
-                        )
-                    }
+                // Best passage first; a long meeting can have thousands more that are not needed.
+                while let row = try rows.next() {
+                    let noteID: UUID = row["note_id"]
+                    guard result[noteID] == nil else { continue }
+                    result[noteID] = MeetingTranscriptFormatter.searchSnippet(
+                        for: try MeetingSegment(row: row),
+                        matching: normalizedQuery,
+                        speakers: speakers[noteID] ?? .init()
+                    )
                 }
                 let ownNotes = try Row.fetchAll(
                     database,
@@ -840,7 +888,9 @@ public actor NoteRepository {
             }
             return receipts
         }
-        for receipt in receipts { recordDiscardReceipt(receipt) }
+        // A batch is restored whole or not at all.
+        let limit = max(Self.maxDiscardReceipts, receipts.count)
+        for receipt in receipts { recordDiscardReceipt(receipt, limit: limit) }
         return receipts
     }
 
@@ -1067,11 +1117,74 @@ public actor NoteRepository {
         }
     }
 
-    /// Saves what the person typed about a meeting. Returns false when it is missing or discarded.
+    /// Saves what the person typed about a meeting, with when each line was written. Returns false when it is
+    /// missing or discarded.
+    @discardableResult
+    public func setMeetingNotes(_ notes: MeetingNotes, noteID: UUID) throws -> Bool {
+        try updateMeetingNote(noteID) { try Self.writeMeetingNotes(notes, noteID: noteID, in: $0) }
+    }
+
+    /// The same for text whose times are not known: lines already there keep theirs, new ones get none.
     @discardableResult
     public func setMeetingNotes(_ text: String, noteID: UUID) throws -> Bool {
         try updateMeetingNote(noteID) { database in
-            try database.execute(sql: "UPDATE meetings SET notes = ? WHERE note_id = ?", arguments: [text, noteID])
+            var notes = try Self.fetchMeetingNotes(noteID: noteID, in: database) ?? .init()
+            notes.edit(to: text, atMs: nil)
+            try Self.writeMeetingNotes(notes, noteID: noteID, in: database)
+        }
+    }
+
+    public func fetchMeetingNotes(noteID: UUID) throws -> MeetingNotes? {
+        try database.read { try Self.fetchMeetingNotes(noteID: noteID, in: $0) }
+    }
+
+    private nonisolated static func writeMeetingNotes(_ notes: MeetingNotes, noteID: UUID, in database: Database) throws {
+        try database.execute(sql: "UPDATE meetings SET notes = ? WHERE note_id = ?", arguments: [notes.text, noteID])
+        try database.execute(sql: "DELETE FROM meeting_note_times WHERE note_id = ?", arguments: [noteID])
+        for (line, time) in notes.timeByLine {
+            try database.execute(
+                sql: "INSERT INTO meeting_note_times (note_id, line, time_ms) VALUES (?, ?, ?)", arguments: [noteID, line, time]
+            )
+        }
+    }
+
+    private nonisolated static func fetchMeetingNotes(noteID: UUID, in database: Database) throws -> MeetingNotes? {
+        guard let text = try String.fetchOne(
+            database, sql: "SELECT notes FROM meetings WHERE note_id = ?", arguments: [noteID]
+        ) else { return nil }
+        let rows = try Row.fetchAll(
+            database, sql: "SELECT line, time_ms FROM meeting_note_times WHERE note_id = ?", arguments: [noteID]
+        )
+        return MeetingNotes(text: text, times: Dictionary(uniqueKeysWithValues: rows.map { ($0["line"], $0["time_ms"]) }))
+    }
+
+    /// Corrects or removes saved lines, or takes that back, in one write: all of it or, when a line is no longer
+    /// what the change expects, none of it.
+    @discardableResult
+    public func applyMeetingChange(_ change: MeetingTranscriptChange) throws -> Bool {
+        do {
+            return try updateMeetingNote(change.noteID) { database in
+                let after = Dictionary(uniqueKeysWithValues: change.after.compactMap { line in line.id.map { ($0, line) } })
+                for line in change.before {
+                    guard let id = line.id else { throw PersistenceError.staleContent }
+                    if let changed = after[id] {
+                        try database.execute(
+                            sql: "UPDATE meeting_segments SET text = ? WHERE id = ? AND note_id = ? AND text = ?",
+                            arguments: [changed.text, id, change.noteID, line.text]
+                        )
+                    } else {
+                        try database.execute(
+                            sql: "DELETE FROM meeting_segments WHERE id = ? AND note_id = ? AND text = ?",
+                            arguments: [id, change.noteID, line.text]
+                        )
+                    }
+                    guard database.changesCount > 0 else { throw PersistenceError.staleContent }
+                }
+                let known = Set(change.before.compactMap(\.id))
+                for var line in change.after where line.id.map(known.contains) != true { try line.insert(database) }
+            }
+        } catch PersistenceError.staleContent {
+            return false
         }
     }
 
@@ -1392,11 +1505,11 @@ public actor NoteRepository {
         AppDatabase.checkpointForTermination(database)
     }
 
-    private func recordDiscardReceipt(_ receipt: NoteDiscardReceipt) {
+    private func recordDiscardReceipt(_ receipt: NoteDiscardReceipt, limit: Int = maxDiscardReceipts) {
         discardReceipts[receipt.noteID] = receipt
         discardReceiptOrder.removeAll { $0 == receipt.noteID }
         discardReceiptOrder.append(receipt.noteID)
-        while discardReceiptOrder.count > Self.maxDiscardReceipts {
+        while discardReceiptOrder.count > limit {
             let evicted = discardReceiptOrder.removeFirst()
             discardReceipts.removeValue(forKey: evicted)
         }

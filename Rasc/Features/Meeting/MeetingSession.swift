@@ -31,7 +31,7 @@ struct SharedVoiceModelMeetingDecoder: MeetingTranscriptDecoding {
     }
 
     func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String {
-        try await speech.transcribeMeetingSegment(samples, []).text
+        try await speech.transcribeMeetingSegment(samples, []).text.text
     }
 
     func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment {
@@ -49,8 +49,8 @@ struct SharedVoiceModelMeetingDecoder: MeetingTranscriptDecoding {
 struct MeetingTrackClock {
     private var expected: [MeetingAudioTrack: Double] = [:]
     private var origin: Double?
-    /// Below this it is jitter; above the other limit the clock itself cannot be right.
-    private static let smallestGap = 0.05, largestGap = 600.0
+    /// Below this it is jitter; above the other limit, longer than any meeting, the clock itself cannot be right.
+    private static let smallestGap = 0.05, largestGap = Double(MeetingUIConstants.maxDurationSeconds)
     private static let smallestLead = 0.08
     private static let pauseRMS: Float = 0.003
 
@@ -140,7 +140,8 @@ final class MeetingSession: MeetingSessionControlling {
     /// Lets the meeting `discard()` threw away be brought back.
     private(set) var lastDiscardReceipt: NoteDiscardReceipt?
     private(set) var isPaused = false
-    private(set) var ownNotes = ""
+    private(set) var writtenNotes = MeetingNotes()
+    private(set) var ownNotes: String { get { writtenNotes.text } set { writtenNotes = MeetingNotes(text: newValue) } }
     private(set) var speakers = MeetingSpeakers()
     private var captureWarningRaisedAtNs: UInt64 = 0
 
@@ -205,7 +206,6 @@ final class MeetingSession: MeetingSessionControlling {
     @ObservationIgnored private var notesDebounce: Task<Void, Never>?
     /// Changes whenever the microphone is closed or reopened, so a late capture knows it is not wanted.
     @ObservationIgnored private var captureGeneration = 0
-    @ObservationIgnored private var discardedToken: UUID?
     /// Discard was confirmed: what was heard is still written first, so Undo brings all of it back.
     @ObservationIgnored private var discardWhenStopped = false
     @ObservationIgnored private var isAwaitingSave = false
@@ -221,6 +221,9 @@ final class MeetingSession: MeetingSessionControlling {
     @ObservationIgnored private var isStopping = false
     @ObservationIgnored private var wasVoiceRecording = false
     @ObservationIgnored private var trackClock = MeetingTrackClock()
+    /// False while the speech model loads: what is heard meanwhile waits in the transcriber.
+    @ObservationIgnored private var canReadSpeech = false
+    @ObservationIgnored private var outputReachesTheRoom = true
 
     init(
         repository: NoteRepository,
@@ -357,7 +360,7 @@ final class MeetingSession: MeetingSessionControlling {
     }
 
     func setOwnNotes(_ text: String) {
-        ownNotes = text
+        writtenNotes.edit(to: text, atMs: state == .recording ? Int64(currentElapsedMs()) : nil)
         notesDebounce?.cancel()
         notesDebounce = Task { @MainActor [weak self] in
             do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
@@ -370,6 +373,18 @@ final class MeetingSession: MeetingSessionControlling {
         notesDebounce?.cancel()
         notesDebounce = nil
         await saveOwnNotes()
+    }
+
+    /// Notes typed for a meeting that never got as far as a note become a thought when Rasc quits.
+    /// `cannotWait`: the Mac is shutting down, so also while the speech model is still loading.
+    /// False when they could not be saved.
+    func keepNotesWithoutAMeeting(cannotWait: Bool = false) async -> Bool {
+        guard activeNoteID == nil, cannotWait || !state.isActive,
+              !ownNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return true }
+        guard (try? await repository.createScratch(content: ownNotes)) != nil else { return false }
+        ownNotes = ""
+        onNotesMutated?()
+        return true
     }
 
     func nameSpeaker(_ speaker: Int, as name: String) {
@@ -390,7 +405,6 @@ final class MeetingSession: MeetingSessionControlling {
             return
         }
         guard stopTask == nil, state.isActive || isAwaitingSave else { return }
-        discardedToken = activeSessionToken
         activeSessionToken = nil
         captureGeneration += 1
         cancelLoops()
@@ -567,7 +581,8 @@ final class MeetingSession: MeetingSessionControlling {
         let token = UUID()
         activeSessionToken = token
         // Notes typed for a meeting that never got as far as a note carry over to this one.
-        if activeNoteID != nil { ownNotes = "" }
+        // Their times do not: they belong to what was being said then.
+        writtenNotes = MeetingNotes(text: activeNoteID == nil ? writtenNotes.text : "")
         elapsedSeconds = 0
         levels = .silent
         transcriptLines = []
@@ -597,6 +612,8 @@ final class MeetingSession: MeetingSessionControlling {
         restartMicrophoneCheck(atMs: 0)
         wasVoiceRecording = false
         trackClock = MeetingTrackClock()
+        canReadSpeech = false
+        outputReachesTheRoom = true
         observeSleep()
         refreshPermissions()
         state = .preparing
@@ -683,11 +700,11 @@ final class MeetingSession: MeetingSessionControlling {
 
     private func saveOwnNotes() async {
         guard let noteID = activeNoteID, ownNotes != savedNotes else { return }
-        let text = ownNotes
+        let notes = writtenNotes
         do {
-            _ = try await repository.setMeetingNotes(text, noteID: noteID)
+            _ = try await repository.setMeetingNotes(notes, noteID: noteID)
             guard activeNoteID == noteID else { return }
-            savedNotes = text
+            savedNotes = notes.text
             notesNotSaved = false
         } catch {
             Self.logger.error("meeting notes save failed")
@@ -786,97 +803,90 @@ final class MeetingSession: MeetingSessionControlling {
             return
         }
 
-        do {
-            try await transcriber.start()
-        } catch {
-            guard activeSessionToken == token, !isStopping else {
-                await transcriber.stop(nowMs: 0)
-                return
-            }
-            Self.logger.error("meeting ASR start failed")
-            failStart(message: Self.friendlyModelError(error))
-            return
-        }
-
-        guard activeSessionToken == token, !isStopping else {
-            await transcriber.stop(nowMs: 0)
-            return
-        }
-
         captureGeneration += 1
         let capture = makeWiredCapture(token: token, generation: captureGeneration)
-
         do {
             try await capture.start(aecEnabled: true)
         } catch {
-            await transcriber.stop(nowMs: 0)
             guard activeSessionToken == token, !isStopping else { return }
             Self.logger.error("meeting audio capture start failed")
             refreshPermissions()
             failStart(message: error.localizedDescription)
             return
         }
-
         guard activeSessionToken == token, !isStopping else {
             capture.stop()
-            await transcriber.stop(nowMs: 0)
             return
         }
 
+        // From here on every word is heard. The model can take seconds to load, so it loads meanwhile.
         let startedAt = nowProvider()
+        activeCapture = capture
+        activeTranscriber = transcriber
+        activeStartedAt = startedAt
+        activeStartClock = clockProvider()
+        state = .recording
+        Self.logger.info("meeting session started")
+        syncNotchSurface()
+        startLoops(token: token)
+
+        // Stopping or discarding does not cut the load short: what was heard until then is still read.
+        do {
+            try await loadModel(for: transcriber)
+        } catch {
+            guard activeSessionToken == token else { return }
+            Self.logger.error("meeting ASR start failed")
+            failStart(message: Self.friendlyModelError(error))
+            return
+        }
+
         let note: Note
         do {
             (note, _) = try await repository.createMeetingNote(startedAt: startedAt, initialText: "", callApp: callApp)
         } catch {
-            capture.stop()
-            await transcriber.stop(nowMs: 0)
-            guard activeSessionToken == token, !isStopping else { return }
+            // Nothing can be kept, so nothing is read: this lets go of the model and the sound.
+            await transcriber.handleSystemSleep()
+            guard activeSessionToken == token else { return }
             Self.logger.error("meeting note create failed")
             failStart(message: "Couldn't save a new transcript on this Mac.")
             return
         }
 
-        guard activeSessionToken == token, !isStopping else {
-            capture.stop()
-            await transcriber.stop(nowMs: 0)
-            if !ownNotes.isEmpty { _ = try? await repository.setMeetingNotes(ownNotes, noteID: note.id) }
-            if discardedToken == token || discardWhenStopped {
-                await discardNote(note.id, endedAt: nowProvider())
-            } else if await !discardIfEmpty(noteID: note.id) {
-                _ = try? await repository.finalizeMeeting(noteID: note.id, endedAt: nowProvider())
-            }
-            return
-        }
-
-        activeCapture = capture
-        activeTranscriber = transcriber
-        activeStartedAt = startedAt
-        activeStartClock = clockProvider()
         activeNoteID = note.id
         await saveOwnNotes()
         for (speaker, name) in speakers.names {
             await saveSpeakerName(speaker, as: name, noteID: note.id)
         }
-
+        canReadSpeech = true
+        processInBackground()
         onNotesMutated?()
 
-        guard activeSessionToken == token, !isStopping else {
-            return
-        }
-
-        if listensToMemoryPressure {
+        if listensToMemoryPressure, !isStopping {
             installMemoryPressureObserver(for: transcriber, token: token)
         }
+    }
 
-        state = .recording
-        Self.logger.info("meeting session started")
-        syncNotchSurface()
-        startLoops(token: token)
+    /// A load that fails for no known reason is tried once more, since people are already talking.
+    private func loadModel(for transcriber: MeetingTranscriber) async throws {
+        do {
+            try await transcriber.load()
+        } catch where !(error is VoiceModel.PreparationError) {
+            Self.logger.warning("meeting ASR load failed; trying again")
+            try await transcriber.load()
+        }
     }
 
     private func performStop() async -> MeetingPostCallInfo? {
         cancelLoops()
         removeSleepObserver()
+
+        // The microphone closes now, also when the model is still loading. What it heard stays in `capture`.
+        activeCapture?.stop()
+        if activeCapture != nil || isPaused, startTask != nil {
+            state = .finishing
+            levels = .silent
+            syncNotchSurface()
+        }
 
         if let startTask {
             await startTask.value
@@ -896,7 +906,8 @@ final class MeetingSession: MeetingSessionControlling {
             remainingWarningMinutes = nil
             activeSessionToken = nil
             isPaused = false
-            if state.isActive {
+            if discardWhenStopped { ownNotes = "" }
+            if state.isActive || discardWhenStopped {
                 state = .idle
             }
             return nil
@@ -912,16 +923,13 @@ final class MeetingSession: MeetingSessionControlling {
 
         await drainChain?.value
 
-        // 1. Stop capture first so no new audio arrives (drainToOutputRing(finish: true) runs inside).
-        capture?.stop()
-
-        // 2. Push any trailing resampled audio into the transcriber before flushing.
+        // Push the last audio into the transcriber before flushing.
         if let capture, let transcriber {
             await serializedDrainCycle(capture: capture, transcriber: transcriber)
         }
         await waitForProcessing()
 
-        // 3. Flush trailing speech, persist every remaining segment, and release the ASR model.
+        // Flush trailing speech, persist every remaining segment, and release the ASR model.
         if let transcriber {
             _ = await transcriber.stop(nowMs: nowMs)
             endedWithFailedTranscription = await transcriber.metrics.failedSegments > 0
@@ -944,7 +952,7 @@ final class MeetingSession: MeetingSessionControlling {
             return nil
         }
 
-        // 4. Finalize duration in SQLite and build post-call metadata from persisted segments.
+        // Finalize duration in SQLite and build post-call metadata from persisted segments.
         var finalizedDuration = elapsedSeconds
         if let noteID {
             if let finalized = try? await repository.finalizeMeeting(noteID: noteID, endedAt: endedAt),
@@ -1075,7 +1083,9 @@ final class MeetingSession: MeetingSessionControlling {
     }
 
     private func failStart(message: String) {
-        cancelMemoryPressureObserver()
+        cancelLoops()
+        activeCapture?.stop()
+        isPaused = false
         removeSleepObserver()
         activeSessionToken = nil
         activeCapture = nil
@@ -1235,6 +1245,10 @@ final class MeetingSession: MeetingSessionControlling {
         let mutesYou = voiceRecording || wasVoiceRecording
         wasVoiceRecording = voiceRecording
         checkMicrophone(chunks, systemRMS: metrics.systemRMS)
+        if let reachesTheRoom = metrics.outputReachesTheRoom, reachesTheRoom != outputReachesTheRoom {
+            outputReachesTheRoom = reachesTheRoom
+            await transcriber.outputChanged(reachesTheRoom: outputReachesTheRoom)
+        }
         trackClock.start(with: chunks)
         for chunk in chunks {
             let speaker: MeetingSpeaker = chunk.track == .you ? .you : .others
@@ -1261,7 +1275,7 @@ final class MeetingSession: MeetingSessionControlling {
     /// Decoding can wait behind Dictate or a model being loaded; listening never waits for it, or the
     /// sound of those seconds would be lost.
     private func processInBackground() {
-        guard processingTask == nil, let transcriber = activeTranscriber else { return }
+        guard canReadSpeech, processingTask == nil, let transcriber = activeTranscriber else { return }
         processingTask = Task { @MainActor [weak self] in
             guard let self else { return }
             _ = await transcriber.processReady(nowMs: self.currentElapsedMs())

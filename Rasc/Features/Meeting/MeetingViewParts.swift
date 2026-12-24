@@ -4,10 +4,12 @@ import SwiftUI
 
 // MARK: - Margin
 
-/// The transcript is the page. The margin sits beside it, or takes its place when the window is narrow.
+/// The transcript is the page, or the moments made from it. The margin sits beside it, or takes its place when
+/// the window is narrow.
 struct MeetingSplit<Main: View, Margin: View>: View {
     let model: MeetingWindowModel
     let width: MeetingWidth
+    var hasMoments = false
     @ViewBuilder let main: Main
     @ViewBuilder let margin: Margin
 
@@ -17,7 +19,10 @@ struct MeetingSplit<Main: View, Margin: View>: View {
     var body: some View {
         if width.fitsMargin {
             HStack(spacing: 0) {
-                main.frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 0) {
+                    if hasMoments { tabs }
+                    main.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
                 if !model.isMarginCollapsed {
                     Rectangle().fill(palette.border(for: colorScheme).opacity(0.6)).frame(width: 1)
                     margin.frame(width: MeetingLayout.marginWidth)
@@ -37,19 +42,34 @@ struct MeetingSplit<Main: View, Margin: View>: View {
 
     private var tabs: some View {
         HStack(spacing: 2) {
-            tab(MeetingCopy.transcriptTitle, showsNotes: false)
-            tab(MeetingCopy.marginTab, showsNotes: true)
+            if hasMoments {
+                tab(MeetingCopy.momentsTitle, isSelected: !showsNotes && model.showsMoments) {
+                    model.showMoments()
+                }
+                .keyboardShortcut("1", modifiers: .command)
+                .help("Your notes, with what was said around them (⌘1)")
+            }
+            tab(MeetingCopy.transcriptTitle, isSelected: !showsNotes && !model.showsMoments) {
+                model.showsNotesTab = false
+                model.showsTranscript = true
+            }
+            .keyboardShortcut("2", modifiers: .command)
+            .help(hasMoments ? "The whole transcript (⌘2)" : "The whole transcript")
+            if !width.fitsMargin {
+                tab(MeetingCopy.marginTab, isSelected: showsNotes) { model.showsNotesTab = true }
+                    .help("Your notes (⌥⌘N)")
+            }
         }
         .padding(2)
         .background(palette.subtleFill(for: colorScheme), in: Capsule(style: .continuous))
         .padding(.top, MeetingLayout.top)
         .padding(.bottom, 2)
-        .help("Switch between the transcript and your notes (⌥⌘N)")
     }
 
-    private func tab(_ title: String, showsNotes: Bool) -> some View {
-        let isSelected = model.showsNotesTab == showsNotes
-        return Button { model.showsNotesTab = showsNotes } label: {
+    private var showsNotes: Bool { model.showsNotesTab && !width.fitsMargin }
+
+    private func tab(_ title: String, isSelected: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             Text(title)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(isSelected ? palette.noteText(for: colorScheme) : palette.secondaryText(for: colorScheme))
@@ -67,7 +87,10 @@ struct MeetingSplit<Main: View, Margin: View>: View {
 
 /// A plain column to write in, lighter than what was said.
 struct MeetingMarginView: View {
-    @Binding var text: String
+    let notes: MeetingNotes
+    let onEdit: (String) -> Void
+    /// Shows what was being said when a line was written.
+    let onShow: (Int64) -> Void
     var error: String?
 
     @Environment(\.rascPalette) private var palette
@@ -80,14 +103,9 @@ struct MeetingMarginView: View {
                 .foregroundStyle(palette.secondaryText(for: colorScheme))
                 .padding(.horizontal, 5)
                 .accessibilityAddTraits(.isHeader)
-            TextEditor(text: $text)
-                .font(.system(size: 13.5))
-                .lineSpacing(4)
-                .foregroundStyle(palette.secondaryText(for: colorScheme))
-                .scrollContentBackground(.hidden)
-                .scrollIndicators(.automatic)
+            MeetingNotesEditor(notes: notes, onEdit: onEdit, onShow: onShow)
                 .overlay(alignment: .topLeading) {
-                    if text.isEmpty {
+                    if notes.text.isEmpty {
                         Text(MeetingCopy.marginPlaceholder)
                             .font(.system(size: 13.5))
                             .foregroundStyle(palette.metadataText(for: colorScheme))
@@ -97,7 +115,6 @@ struct MeetingMarginView: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .accessibilityLabel(MeetingCopy.marginTitle)
             if let error {
                 Text(error)
                     .font(.system(size: 11.5, weight: .medium))
@@ -318,8 +335,7 @@ struct MeetingModelView: View {
 
     private var message: String {
         switch capture.setup {
-        case .downloadFailed: MeetingCopy.modelFailed
-        case .lowDiskSpace: MeetingCopy.modelNoSpace
+        case .downloadFailed, .lowDiskSpace: capture.modelProblem?.message ?? MeetingCopy.modelFailed
         case .downloading: MeetingCopy.modelBody
         default: capture.hasSpeechModel ? MeetingCopy.modelReady : MeetingCopy.modelBody
         }

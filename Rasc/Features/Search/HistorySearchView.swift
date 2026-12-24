@@ -49,7 +49,13 @@ struct HistorySearchInputField: View {
         case .moveDown:
             session.moveSearchSelection(by: 1)
         case .execute:
-            Task { await openSelectedResultSafely(in: session) }
+            Task {
+                if session.searchResults.isEmpty {
+                    await startScratchSafely(in: session)
+                } else {
+                    await openSelectedResultSafely(in: session)
+                }
+            }
         case .alternate:
             Task { await copySelectedResultSafely(in: session) }
         case .close:
@@ -100,6 +106,16 @@ struct HistorySearchView: View {
             meetingInfo = loaded
             transcriptSnippets = snippets
         }
+        .onChange(of: session.searchResults.map(\.id)) { _, _ in
+            if session.searchResults.isEmpty {
+                let emptyLabel = session.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? "No thoughts yet."
+                    : "No matching thoughts. Press Return to start a new scratch with what you typed."
+                RascAccessibility.announce(emptyLabel)
+            } else if session.searchResults.indices.contains(session.selectedSearchIndex) {
+                RascAccessibility.announce(HomeMeetingPresentation.title(for: session.searchResults[session.selectedSearchIndex]))
+            }
+        }
         .onExitCommand {
             session.closeSearch()
         }
@@ -114,7 +130,10 @@ struct HistorySearchView: View {
             return .handled
         }
         .onKeyPress(.return, phases: .down) { press in
-            guard !session.searchResults.isEmpty else { return .ignored }
+            guard !session.searchResults.isEmpty else {
+                Task { await startScratchSafely(in: session) }
+                return .handled
+            }
             if press.modifiers.contains(.command) {
                 Task { await copySelectedResultSafely(in: session) }
             } else {
@@ -140,7 +159,10 @@ struct HistorySearchView: View {
                 if session.searchQuery.isEmpty {
                     quietStateLabel("No previous thoughts.")
                 } else {
-                    quietStateLabel("No thoughts found.")
+                    VStack(alignment: .leading, spacing: 10) {
+                        quietStateLabel("No thoughts found.")
+                        newScratchRow
+                    }
                 }
             } else {
                 resultList
@@ -154,6 +176,29 @@ struct HistorySearchView: View {
             .font(.system(size: 11.5, weight: .medium))
             .foregroundStyle(palette.metadataText(for: colorScheme))
             .accessibilityAddTraits(.isHeader)
+    }
+
+    private var newScratchRow: some View {
+        let title = PaletteCommand.title(.newScratchWithTypedText, typed: session.searchQuery)
+        return Button {
+            Task { await startScratchSafely(in: session) }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: PaletteCommand.newScratchWithTypedText.systemImageName)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .frame(width: 18)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.system(size: noteTextSize.points(RascSurfaceMetrics.searchTitleFontSize), weight: .medium))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                RascKeyboardActionHint(shortcut: "↵", title: "Create")
+            }
+            .foregroundStyle(palette.noteText(for: colorScheme))
+            .rascTransientListRow(isSelected: true, minHeight: RascSurfaceLayout.commandRowMinHeight)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     private func quietStateLabel(_ text: String) -> some View {
@@ -194,16 +239,6 @@ struct HistorySearchView: View {
                 let note = session.searchResults[index]
                 proxy.scrollTo(note.id)
                 RascAccessibility.announce(HomeMeetingPresentation.title(for: note))
-            }
-            .onChange(of: session.searchResults.map(\.id)) { _, _ in
-                if session.searchResults.isEmpty {
-                    let emptyLabel = session.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        ? "No thoughts yet."
-                        : "No matching thoughts."
-                    RascAccessibility.announce(emptyLabel)
-                } else if session.searchResults.indices.contains(session.selectedSearchIndex) {
-                    RascAccessibility.announce(HomeMeetingPresentation.title(for: session.searchResults[session.selectedSearchIndex]))
-                }
             }
         }
     }
@@ -317,6 +352,16 @@ private func copySelectedResultSafely(in session: ScratchpadSession) async {
         try await session.copySelectedSearchResult()
         RascAccessibility.announce("Copied")
     } catch {
+        NSSound.beep()
+    }
+}
+
+@MainActor
+private func startScratchSafely(in session: ScratchpadSession) async {
+    do {
+        try await session.startNewScratchFromSearch()
+    } catch {
+        // A failed save keeps the current thought and says so in the Scratchpad.
         NSSound.beep()
     }
 }

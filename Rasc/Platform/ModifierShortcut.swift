@@ -66,10 +66,15 @@ enum ModifierShortcut: String, CaseIterable, Codable, Sendable, Identifiable {
 /// with no other input begins a hold, and its release ends it. Releasing before
 /// the threshold is still a tap. Any other key, modifier or pointer input
 /// interrupts a hold, because the modifier is then part of another shortcut.
-/// A hold never begins before `maximumTapDuration`, so every release that
-/// qualifies as a tap stays a tap.
+///
+/// `holdThreshold` applies on a quiet keyboard. Option also types accents, and in
+/// the middle of typing many people take longer than that to reach the letter, so
+/// within `typingPause` of a key a hold waits for `maximumTapDuration` instead.
 struct ModifierTapRecognizer: Equatable {
     static let defaultMaximumTapDuration: Duration = .milliseconds(400)
+    static let quietHoldThreshold: Duration = .milliseconds(250)
+    /// The usual boundary between bursts of writing.
+    static let typingPause: Duration = .seconds(2)
 
     enum Input: Equatable {
         case modifierPressed(ModifierShortcut, otherModifiersDown: Bool)
@@ -78,6 +83,8 @@ struct ModifierTapRecognizer: Equatable {
         case otherInput
         case escapeKeyDown
         case holdTimerElapsed
+        /// The press may still belong to something else: wait the full tap time.
+        case deferHold
         /// Clears state after focus, sleep or session changes. A hold survives
         /// only while its modifier is still physically down; otherwise its
         /// release was missed and the hold ends.
@@ -100,6 +107,8 @@ struct ModifierTapRecognizer: Equatable {
     private(set) var candidateStartedAt: ContinuousClock.Instant?
     private(set) var interfered = false
     private(set) var isHolding = false
+    private var lastKeyDownAt: ContinuousClock.Instant?
+    private var candidateHoldThreshold: Duration?
 
     init(
         shortcut: ModifierShortcut? = nil,
@@ -108,14 +117,14 @@ struct ModifierTapRecognizer: Equatable {
     ) {
         self.shortcut = shortcut
         self.maximumTapDuration = maximumTapDuration
-        self.holdThreshold = holdThreshold.map { max($0, maximumTapDuration) }
+        self.holdThreshold = holdThreshold
     }
 
     /// When the configured modifier is down cleanly and a hold could still
     /// begin, the instant at which it should.
     var pendingHoldDeadline: ContinuousClock.Instant? {
-        guard let holdThreshold, let candidateStartedAt, !interfered, !isHolding else { return nil }
-        return candidateStartedAt.advanced(by: holdThreshold)
+        guard let candidateHoldThreshold, let candidateStartedAt, !interfered, !isHolding else { return nil }
+        return candidateStartedAt.advanced(by: candidateHoldThreshold)
     }
 
     /// Returns true only for a clean press and release of the configured
@@ -138,6 +147,8 @@ struct ModifierTapRecognizer: Equatable {
             }
             candidateStartedAt = now
             interfered = otherModifiersDown
+            candidateHoldThreshold = holdThreshold
+            if let lastKeyDownAt, lastKeyDownAt.duration(to: now) < Self.typingPause { deferHold() }
             return .none
 
         case let .modifierReleased(modifier, otherModifiersDown):
@@ -147,19 +158,24 @@ struct ModifierTapRecognizer: Equatable {
                 return .holdEnded
             }
             // A release before the hold began is a tap, even if a busy main
-            // thread delayed the hold timer slightly past the threshold.
-            let elapsed = started.duration(to: now)
+            // thread delayed the hold timer past the threshold.
+            // It may be dated before the press, if that one was handled late.
+            let elapsed = max(.zero, started.duration(to: now))
             let isCleanTap = !interfered
                 && !otherModifiersDown
-                && elapsed >= .zero
                 && elapsed <= maximumTapDuration
             clear()
             return isCleanTap ? .tap : .none
 
-        case .otherKeyDown, .otherInput:
+        case .otherKeyDown:
+            lastKeyDownAt = now
+            return interfere()
+
+        case .otherInput:
             return interfere()
 
         case .escapeKeyDown:
+            lastKeyDownAt = now
             if isHolding {
                 isHolding = false
                 interfered = true
@@ -175,6 +191,10 @@ struct ModifierTapRecognizer: Equatable {
             isHolding = true
             return .holdBegan(pressedAt: started)
 
+        case .deferHold:
+            deferHold()
+            return .none
+
         case let .resync(modifierDown):
             if isHolding && modifierDown { return .none }
             let wasHolding = isHolding
@@ -185,6 +205,10 @@ struct ModifierTapRecognizer: Equatable {
             clear()
             return .none
         }
+    }
+
+    private mutating func deferHold() {
+        candidateHoldThreshold = candidateHoldThreshold.map { max($0, maximumTapDuration) }
     }
 
     private mutating func interfere() -> Output {
@@ -199,6 +223,7 @@ struct ModifierTapRecognizer: Equatable {
 
     private mutating func clear() {
         candidateStartedAt = nil
+        candidateHoldThreshold = nil
         interfered = false
         isHolding = false
     }
@@ -273,10 +298,24 @@ final class ModifierShortcutMonitor {
     private var holdPoll: Task<Void, Never>?
     private var lastFlags: NSEvent.ModifierFlags = []
     private let trustProvider: () -> Bool
+    private let pointer: () -> Pointer
+    private var pressPointer: Pointer?
+    private var allowsQuietHold: () -> Bool = { true }
     private var startedWithTrust = false
 
-    init(trustProvider: @escaping () -> Bool = { AXIsProcessTrusted() }) {
+    struct Pointer: Equatable {
+        var location: CGPoint
+        var isPressed = false
+    }
+
+    init(
+        trustProvider: @escaping () -> Bool = { AXIsProcessTrusted() },
+        pointer: @escaping () -> Pointer = {
+            Pointer(location: NSEvent.mouseLocation, isPressed: NSEvent.pressedMouseButtons != 0)
+        }
+    ) {
         self.trustProvider = trustProvider
+        self.pointer = pointer
     }
 
     var isSuspended = false {
@@ -311,17 +350,20 @@ final class ModifierShortcutMonitor {
 
     /// `holdBindings` opt a modifier into push-to-talk: held past
     /// `holdThreshold` it reports `.began`, then `.ended` on release. A quick
-    /// tap still calls the tap binding.
+    /// tap still calls the tap binding. While `allowsQuietHold` is false, or when
+    /// the pointer moved since the press (⌥-click), a hold waits the full tap time.
     func start(
         bindings: [ModifierShortcut: () -> Void],
         holdBindings: [ModifierShortcut: (ModifierHoldEvent) -> Void] = [:],
-        holdThreshold: Duration = VoiceShortcutHold.threshold
+        holdThreshold: Duration = ModifierTapRecognizer.quietHoldThreshold,
+        allowsQuietHold: @escaping () -> Bool = { true }
     ) {
         guard !bindings.isEmpty else {
             stop()
             return
         }
         let holdBindings = holdBindings.filter { bindings[$0.key] != nil }
+        self.allowsQuietHold = allowsQuietHold
         let currentlyTrusted = trustProvider()
         // Recreate the global monitor whenever Accessibility trust flips so
         // pre-grant dead global monitors begin receiving external events live.
@@ -481,7 +523,11 @@ final class ModifierShortcutMonitor {
         for (key, recognizer) in recognizers where holdTimers[key] == nil {
             guard let deadline = recognizer.pendingHoldDeadline else { continue }
             holdTimers[key] = Task { [weak self] in
-                do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+                do {
+                    try await Task.sleep(until: deadline, clock: .continuous)
+                    // Woken late, the release may be waiting to be handled: a tap must not become a hold.
+                    if deadline.duration(to: .now) > .milliseconds(80) { try await Task.sleep(for: .milliseconds(40)) }
+                } catch { return }
                 self?.holdTimerFired(for: key)
             }
         }
@@ -489,9 +535,13 @@ final class ModifierShortcutMonitor {
 
     private func holdTimerFired(for key: ModifierShortcut) {
         holdTimers[key] = nil
-        guard !isSuspended, let output = recognizers[key]?.process(.holdTimerElapsed) else { return }
+        guard !isSuspended else { return }
+        if pointer() != pressPointer || !allowsQuietHold() {
+            _ = recognizers[key]?.process(.deferHold)
+        }
+        guard let output = recognizers[key]?.process(.holdTimerElapsed) else { return }
         dispatch(output, for: key)
-        syncHoldTimers() // re-arms if the timer woke before the deadline
+        syncHoldTimers() // re-arms if the timer woke before the deadline or the hold was deferred
         syncScrollMonitors()
     }
 
@@ -573,13 +623,16 @@ final class ModifierShortcutMonitor {
             let pressed = next.subtracting(lastFlags)
             let released = lastFlags.subtracting(next)
             lastFlags = next
+            if !pressed.isEmpty { pressPointer = pointer() }
             for modifier in ModifierShortcut.allCases {
                 if pressed.contains(modifier.flag) {
                     let others = !next.subtracting(modifier.flag).isEmpty
                     deliver(.modifierPressed(modifier, otherModifiersDown: others))
+                    // Pressed during a drag, the modifier belongs to the drag (⌥ copies).
+                    if pressPointer?.isPressed == true { deliver(.otherInput) }
                 }
                 if released.contains(modifier.flag) {
-                    deliver(.modifierReleased(modifier, otherModifiersDown: !next.isEmpty))
+                    deliver(.modifierReleased(modifier, otherModifiersDown: !next.isEmpty), at: .now - Self.delay(of: event))
                 }
             }
         case .keyDown:
@@ -595,6 +648,12 @@ final class ModifierShortcutMonitor {
         }
         syncHoldTimers()
         syncScrollMonitors()
+    }
+
+    /// How late an event is handled. A busy main thread must not turn a tap into something longer.
+    static func delay(of event: NSEvent, now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Duration {
+        let delay = now - event.timestamp
+        return delay > 0 && delay < 10 ? .seconds(delay) : .zero
     }
 
     private func relevantFlags(_ event: NSEvent) -> NSEvent.ModifierFlags {

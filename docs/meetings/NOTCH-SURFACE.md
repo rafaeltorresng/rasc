@@ -33,7 +33,7 @@ Minimal style leaves out the live words. Pointing at the surface still opens its
 
 ## Who owns it
 
-`NotchSurfaceController` keeps one state per owner: `voice`, `callPrompt` and `meeting`, in that order. Voice outranks the others while it records. The meeting keeps updating underneath and returns when voice is done.
+`NotchSurfaceController` keeps one state per owner: `voice`, `callPrompt`, `meeting` and `notice` (the speech model is ready), in that order. Voice outranks the others while it records. The meeting keeps updating underneath and returns when voice is done.
 
 ## Geometry (`NotchSurfaceGeometry.swift`)
 

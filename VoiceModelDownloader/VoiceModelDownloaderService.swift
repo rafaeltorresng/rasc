@@ -33,7 +33,8 @@ final class VoiceModelDownloaderService: NSObject, VoiceModelDownloaderProtocol,
         let config = URLSessionConfiguration.ephemeral
         config.waitsForConnectivity = false
         config.timeoutIntervalForRequest = 30
-        config.timeoutIntervalForResource = 1800
+        // Per file, and the largest is 613 MB: half an hour was too short below about 2.7 Mbit/s.
+        config.timeoutIntervalForResource = 86_400
         return URLSession(configuration: config, delegate: self, delegateQueue: nil)
     }()
 
@@ -130,6 +131,17 @@ final class VoiceModelDownloaderService: NSObject, VoiceModelDownloaderProtocol,
         } catch {
             reply(nil, error as NSError)
         }
+    }
+
+    func downloadedBytes(revision: String, reply: @escaping @Sendable (Int64) -> Void) {
+        guard Self.isValidRevision(revision), let folder = try? Self.cacheDirectory(revision: revision),
+              let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey]) else {
+            reply(0)
+            return
+        }
+        reply(files.reduce(0) { sum, item in
+            sum + Int64((try? (item as? URL)?.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        })
     }
 
     func cancelDownload() {

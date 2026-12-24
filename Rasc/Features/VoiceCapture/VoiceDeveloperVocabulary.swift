@@ -22,12 +22,12 @@ enum VoiceDeveloperVocabulary {
     /// Measured in Experiments/VoiceCapture/Round7. Turn off if a false insertion shows up.
     static let isEnabled = true
 
-    /// Usual written forms. 115 terms a person would dictate in a prompt.
+    /// Usual written forms. 114 terms a person would dictate in a prompt.
     static let terms: [String] = [
         // Git and review
         "PR", "pull request", "merge request", "merge", "branch", "commit", "rebase",
         "Git", "GitHub", "GitLab", "Bitbucket",
-        "checkout", "upstream", "diff", "squash", "submodule", "worktree",
+        "upstream", "diff", "squash", "submodule", "worktree",
         // Shipping
         "deploy", "staging", "feature flag",
         "pipeline", "artifact", "semver", ".gitignore",

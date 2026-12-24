@@ -441,7 +441,7 @@ enum EfficiencyBenchmarkCommandLine {
                             let (samples, rate) = try readMonoFloat(at: wavURL)
                             let audio = VoiceAudio(samples: samples, rate: rate, peak: 0.9, activitySeconds: Double(samples.count) / rate)
                             let tV = ContinuousClock.now
-                            let transcript = try await voiceModel.transcribe(audio, modelReady: {})
+                            let transcript = try await voiceModel.transcribe(audio, modelReady: {}).text
                             if sub == 1 {
                                 VoiceTextInsertion.copy(transcript, to: soakPasteboard)
                             }
@@ -709,7 +709,7 @@ enum EfficiencyBenchmarkCommandLine {
                     activitySeconds: Double(samples.count) / rate
                 )
                 let t0 = ContinuousClock.now
-                let transcript = try await benchModel.transcribe(audio, modelReady: {})
+                let transcript = try await benchModel.transcribe(audio, modelReady: {}).text
                 let elapsedMs = ms(t0.duration(to: .now))
                 if idx % 2 == 0 {
                     // Voice to Scratchpad persistence flow
@@ -857,7 +857,7 @@ enum EfficiencyBenchmarkCommandLine {
                         let (samples, rate) = try readMonoFloat(at: fixturesDir.appending(path: entry.audio))
                         let audio = VoiceAudio(samples: samples, rate: rate, peak: 0.9, activitySeconds: Double(samples.count) / rate)
                         let tV = ContinuousClock.now
-                        let text = try await enduranceModel.transcribe(audio, modelReady: {})
+                        let text = try await enduranceModel.transcribe(audio, modelReady: {}).text
                         _ = try await panel.repository.createScratch(content: text)
                         recordOp(phase: "workday_endurance_loop", op: "endurance_voice", iteration: iter, durationMs: ms(tV.duration(to: .now)))
                     }

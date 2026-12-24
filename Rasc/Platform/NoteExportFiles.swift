@@ -61,6 +61,7 @@ enum NoteExportFiles {
         meetingSegments: [MeetingSegment] = [],
         meetingSpeakers: MeetingSpeakers = .init(),
         meetingNotes: String = "",
+        meetingMoments: [MeetingMoment] = [],
         to destination: URL
     ) throws {
         guard !document.hasImages else { throw NoteExportError.invalidOutput }
@@ -71,7 +72,8 @@ enum NoteExportFiles {
             to: document.text,
             segments: meetingSegments,
             speakers: meetingSpeakers,
-            notes: meetingNotes
+            notes: meetingNotes,
+            moments: meetingMoments
         )
         try Data(markdown.utf8).write(to: destination, options: .atomic)
         applyDates(note, to: destination)
@@ -113,6 +115,7 @@ enum NoteExportFiles {
                 meetingSegments: snapshot.meetingSegments,
                 meetingSpeakers: snapshot.meetingSpeakers,
                 meetingNotes: snapshot.meetingNotes,
+                meetingMoments: snapshot.meetingMoments,
                 to: markdown,
                 in: staging
             )
@@ -164,6 +167,7 @@ enum NoteExportFiles {
         meetingSegments: [MeetingSegment] = [],
         meetingSpeakers: MeetingSpeakers = .init(),
         meetingNotes: String = "",
+        meetingMoments: [MeetingMoment] = [],
         to markdown: URL,
         in folder: URL
     ) throws -> [Manifest.Part]? {
@@ -172,7 +176,8 @@ enum NoteExportFiles {
                 to: document.text,
                 segments: meetingSegments,
                 speakers: meetingSpeakers,
-                notes: meetingNotes
+                notes: meetingNotes,
+                moments: meetingMoments
             )
             try Data(text.utf8).write(to: markdown)
             return nil
@@ -202,7 +207,7 @@ enum NoteExportFiles {
             guard hasOrderedImages(rendered.data, expected: images) else { throw NoteExportError.invalidOutput }
         }
         let section = MeetingTranscriptFormatter.markdownSection(
-            for: meetingSegments, speakers: meetingSpeakers, notes: meetingNotes
+            for: meetingSegments, speakers: meetingSpeakers, notes: meetingNotes, moments: meetingMoments
         )
         if !section.isEmpty {
             let renderedText = String(decoding: rendered.data, as: UTF8.self)

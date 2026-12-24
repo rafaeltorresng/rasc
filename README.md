@@ -79,7 +79,7 @@ macOS 15+ on Apple silicon · Refine needs macOS 26+ with Apple Intelligence.
 
 ## Workflow & Shortcuts
 
-On first launch, choose **Get started** to run the short guided setup (or skip from a later step):
+On first launch, choose **Start with Voice** or **Just notes** to run the short guided setup (or skip from a later step):
 
 1. Press `⌥\` anywhere to open the Scratchpad and type a thought.
 2. Press `Esc` to hide it; press `⌥\` again to pick up the same draft.

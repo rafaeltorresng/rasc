@@ -7,6 +7,14 @@ import Observation
 final class HomeSession {
     enum NavigationDirection: Equatable { case left, right, up, down }
 
+    enum NoteAction: Equatable { case keep, copy, discard }
+
+    /// An action asked for outside the list, such as the Edit menu. The view runs it with its own feedback.
+    struct ActionRequest: Equatable {
+        let id: Int
+        let action: NoteAction
+    }
+
     enum BrowseView: String, CaseIterable, Identifiable, Equatable, Sendable {
         case thoughts
         case dictationHistory
@@ -71,6 +79,7 @@ final class HomeSession {
 
     private(set) var showsHistoryHint = false
     private(set) var focusSearchRequestID: Int = 0
+    private(set) var actionRequest: ActionRequest?
     /// Thoughts never Kept and older than a week, after dismissal and the visible cap.
     private(set) var returnNotes: [Note] = []
     private(set) var returnSectionHidden = false
@@ -82,6 +91,7 @@ final class HomeSession {
     private let calendar: Calendar
     private let clock: @MainActor () -> Date
     private var reloadTask: Task<Void, Never>?
+    private var searchPace = SearchPace()
     private var discardBannerDismissTask: Task<Void, Never>?
     private var now: Date
 
@@ -212,12 +222,13 @@ final class HomeSession {
     func scheduleReload() {
         reloadTask?.cancel()
         let query = searchQuery
+        let delay = searchPace.delay()
 
         reloadTask = Task { [weak self] in
             guard let self else { return }
 
             do {
-                try await Task.sleep(for: .milliseconds(75))
+                if let delay { try await Task.sleep(for: delay) }
                 guard !Task.isCancelled, searchQuery == query else { return }
                 await performReload()
             } catch is CancellationError {
@@ -359,6 +370,7 @@ final class HomeSession {
             await reloadImmediately()
             return []
         }
+        selectNeighbor(ofDiscarded: ids)
         lastDiscardBatch = receipts
         lastDiscard = nil
         scheduleDiscardBannerDismiss()
@@ -367,7 +379,8 @@ final class HomeSession {
             let registration = DiscardUndoRegistration(manager: undoManager, actionName: actionName) { [weak self] in
                 Task { await self?.undoDiscardBatch(receipts) }
             }
-            for receipt in receipts { recordDiscardUndoRegistration(id: receipt.id, registration) }
+            let limit = max(Self.maxDiscardUndoRegistrations, receipts.count)
+            for receipt in receipts { recordDiscardUndoRegistration(id: receipt.id, registration, limit: limit) }
             registration.register()
         }
         clearSelection()
@@ -419,10 +432,33 @@ final class HomeSession {
         return displayedNotes.first { $0.id == selectedNoteID }
     }
 
+    /// Copy and Discard follow a multiple selection; Keep takes one thought.
+    func canPerform(_ action: NoteAction) -> Bool {
+        if selectedCount > 0 { return action != .keep }
+        guard let note = selectedNote() else { return false }
+        guard action == .keep else { return true }
+        return !note.isKept && HomeMeetingPresentation.canKeep(note, info: meetingInfo[note.id])
+    }
+
+    func request(_ action: NoteAction) {
+        guard canPerform(action) else { return }
+        actionRequest = ActionRequest(id: (actionRequest?.id ?? 0) + 1, action: action)
+    }
+
+    /// The thought that takes the place of discarded ones, so the keyboard stays where it was.
+    private func selectNeighbor(ofDiscarded ids: Set<UUID>) {
+        guard let selectedNoteID, ids.contains(selectedNoteID) else { return }
+        let notes = displayedNotes
+        guard let index = notes.firstIndex(where: { $0.id == selectedNoteID }) else { return }
+        self.selectedNoteID = (notes[index...].first { !ids.contains($0.id) }
+            ?? notes[..<index].last { !ids.contains($0.id) })?.id
+    }
+
     func discardNote(id: UUID, undoManager: UndoManager? = nil) async throws {
         let isMeeting = meetingInfo[id] != nil
         let receipt = try await repository.delete(id: id)
         if let receipt {
+            selectNeighbor(ofDiscarded: [id])
             lastDiscard = receipt
             lastDiscardBatch = []
             scheduleDiscardBannerDismiss()
@@ -493,13 +529,18 @@ final class HomeSession {
             return try await repository.fetchDocument(id: id)
         }
         let segments = try await repository.fetchMeetingSegments(noteID: id)
-        let notes = try await repository.fetchMeeting(noteID: id)?.notes.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let written = try await repository.fetchMeetingNotes(noteID: id) ?? .init()
+        let notes = written.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !segments.isEmpty || !notes.isEmpty else { return document }
         let title = document.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let transcript = MeetingTranscriptFormatter.plainText(
-            for: segments, speakers: try await repository.fetchMeetingSpeakers(noteID: id)
+        let speakers = try await repository.fetchMeetingSpeakers(noteID: id)
+        let transcript = MeetingTranscriptFormatter.plainText(for: segments, speakers: speakers)
+        let moments = MeetingTranscriptFormatter.plainText(
+            for: MeetingMoments.moments(for: written, in: segments), speakers: speakers
         )
-        let body = notes.isEmpty ? [transcript] : ["Notes\n\(notes)", transcript.isEmpty ? "" : "Transcript\n\(transcript)"]
+        let body = notes.isEmpty ? [transcript] : [
+            "Notes\n\(notes)", moments.isEmpty ? "" : "Moments\n\(moments)", transcript.isEmpty ? "" : "Transcript\n\(transcript)",
+        ]
         return NoteDocument(parts: [.text(([title] + body).filter { !$0.isEmpty }.joined(separator: "\n\n"))])
     }
 
@@ -696,11 +737,11 @@ final class HomeSession {
         selectedNoteID = notes.first?.id
     }
 
-    private func recordDiscardUndoRegistration(id: UUID, _ registration: DiscardUndoRegistration) {
+    private func recordDiscardUndoRegistration(id: UUID, _ registration: DiscardUndoRegistration, limit: Int = maxDiscardUndoRegistrations) {
         discardUndoRegistrations[id] = registration
         discardUndoOrder.removeAll { $0 == id }
         discardUndoOrder.append(id)
-        while discardUndoOrder.count > Self.maxDiscardUndoRegistrations {
+        while discardUndoOrder.count > limit {
             let evicted = discardUndoOrder.removeFirst()
             discardUndoRegistrations.removeValue(forKey: evicted)?.invalidate()
         }

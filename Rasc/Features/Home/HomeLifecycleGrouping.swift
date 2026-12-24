@@ -29,6 +29,23 @@ struct HomeBrowseGroup: Identifiable, Equatable, Sendable {
     }
 }
 
+/// One Home section with everything its row needs to draw. SwiftUI can redraw a row after
+/// the list got shorter, so a row must never look up its neighbor by position.
+struct HomeListSection: Identifiable, Equatable, Sendable {
+    let group: HomeBrowseGroup
+    let followsKept: Bool
+
+    var id: String { group.id }
+
+    static func sections(for groups: [HomeBrowseGroup]) -> [HomeListSection] {
+        var previous: HomeBrowseGroup.Kind?
+        return groups.map { group in
+            defer { previous = group.kind }
+            return HomeListSection(group: group, followsKept: previous == .kept && group.kind != .kept)
+        }
+    }
+}
+
 enum HomeLifecycleGrouping {
     static let keptSectionLimit = 12
 
