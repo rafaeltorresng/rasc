@@ -577,7 +577,8 @@ struct HomeView: View {
 
     private var chronologicalList: some View {
         VStack(alignment: .leading, spacing: HomeLayout.temporalGroupSpacing) {
-            ForEach(Array(session.visibleBrowseGroups.enumerated()), id: \.element.id) { index, group in
+            ForEach(HomeListSection.sections(for: session.visibleBrowseGroups)) { section in
+                let group = section.group
                 VStack(alignment: .leading, spacing: HomeLayout.temporalLabelSpacing) {
                     sectionTitle(for: group)
 
@@ -600,7 +601,7 @@ struct HomeView: View {
                         .padding(.top, 4)
                     }
                 }
-                .padding(.top, sectionTopInset(for: group, at: index))
+                .padding(.top, section.followsKept ? HomeLayout.keptToTemporalExtraSpacing : 0)
             }
         }
         .animation(RascMotion.bodyContentAnimation(reduceMotion: reduceMotion), value: session.browseGroups.map(\.id))
@@ -861,15 +862,6 @@ struct HomeView: View {
             }
         }
         .accessibilityAddTraits(.isHeader)
-    }
-
-    private func sectionTopInset(for group: HomeBrowseGroup, at index: Int) -> CGFloat {
-        guard index > 0 else { return 0 }
-        let previous = session.browseGroups[index - 1]
-        if isKeptSection(previous), !isKeptSection(group) {
-            return HomeLayout.keptToTemporalExtraSpacing
-        }
-        return 0
     }
 }
 

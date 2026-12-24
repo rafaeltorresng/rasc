@@ -4,6 +4,8 @@ All notable releases of Rasc are documented here and in `docs/RELEASE-NOTES-*.md
 
 ## [Unreleased]
 
+- **Home no longer quits when you switch tabs.** Moving between Thoughts, Dictation History and Meetings could close Rasc if one list had fewer sections than the other. No notes were affected.
+
 ## [0.3.2] (build 45) — 2026-12-23
 
 - Developer ID signed and Apple-notarized (`Rasc-0.3.2.dmg`, `7.20 MiB`, `19.83 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
