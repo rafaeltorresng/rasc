@@ -4,11 +4,6 @@ import SQLite3
 import Testing
 @testable import RascCore
 
-private actor Counter {
-    private(set) var value = 0
-    func add() { value += 1 }
-}
-
 struct SearchAndLaunchCheckTests {
     private func withDatabase(_ body: (URL) async throws -> Void) async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "SearchAndLaunchCheckTests-\(UUID())")
@@ -89,36 +84,34 @@ struct SearchAndLaunchCheckTests {
         }
     }
 
-    @Test func aRunningSearchHoldsUpNoSaveAndStopsWhenCancelled() async throws {
+    @Test func aBusySearchHoldsUpNoSaveAndACancelledOneNeverRuns() async throws {
         try await withDatabase { url in
-            let text = (0..<60).map { "word\($0) deploy" }.joined(separator: " ")
-            _ = try seed(url, notes: Array(repeating: text, count: 4_000))
+            _ = try seed(url, notes: ["alpha"])
             let repository = try NoteRepository(databaseURL: url)
             defer { try? repository.closeForTesting() }
 
-            // Once the first of twenty searches has answered, the rest are waiting in line.
-            let finished = Counter()
-            let searches = (0..<20).map { _ in
-                Task {
-                    _ = try await repository.search("wo", limit: 13)
-                    await finished.add()
+            // Stands for a search that takes as long as the test needs.
+            let end = DispatchSemaphore(value: 0)
+            let (running, isRunning) = AsyncStream.makeStream(of: Void.self)
+            let busy = Task {
+                try await repository.reader.read { _ in
+                    isRunning.finish()
+                    return end.wait(timeout: .now() + 60) == .success
                 }
             }
-            while await finished.value == 0 { try await Task.sleep(for: .milliseconds(1)) }
-            let note = try await repository.createScratch(content: "saved")
-            #expect(await finished.value < 20)
+            for await _ in running {}
 
-            let stopping = ContinuousClock.now
-            for search in searches { search.cancel() }
-            var cancelled = 0
-            for search in searches {
-                do { try await search.value } catch is CancellationError { cancelled += 1 }
-            }
-            #expect(cancelled >= 1)
-            #expect(stopping.duration(to: .now) < .seconds(20))
+            let note = try await repository.createScratch(content: "saved")
+            #expect(try await repository.fetch(id: note.id)?.content == "saved")
+
+            let waiting = Task { try await repository.search("alpha", limit: 5) }
+            waiting.cancel()
+            end.signal()
+            // False when the save had to wait for the search.
+            #expect(try await busy.value)
+            await #expect(throws: CancellationError.self) { try await waiting.value }
 
             // Neither connection is left interrupted.
-            #expect(try await repository.fetch(id: note.id)?.content == "saved")
             #expect(try await repository.search("saved", limit: 5).map(\.id) == [note.id])
         }
     }

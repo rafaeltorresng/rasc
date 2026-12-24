@@ -22,7 +22,8 @@ public actor NoteRepository {
     static public let maxDiscardReceipts = 50
 
     private let database: DatabaseQueue
-    private let reader: DatabaseQueue
+    /// Internal so that tests can keep it busy.
+    let reader: DatabaseQueue
     private let databaseURL: URL
     private var discardReceipts: [UUID: NoteDiscardReceipt] = [:]
     private var discardReceiptOrder: [UUID] = []
