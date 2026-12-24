@@ -64,25 +64,7 @@ struct RascApp: App {
             }
 
             CommandGroup(after: .pasteboard) {
-                Button("Keep") {
-                    appDelegate.keepActiveNote()
-                }
-                .keyboardShortcut(
-                    shortcuts.shortcut(for: .keep).keyEquivalent,
-                    modifiers: shortcuts.shortcut(for: .keep).eventModifiers
-                )
-
-                Button("Copy Note") {
-                    appDelegate.copyActiveNote()
-                }
-
-                Button("Share…") {
-                    appDelegate.shareActiveNote()
-                }
-
-                Button("Discard Note") {
-                    appDelegate.discardActiveNote()
-                }
+                NoteMenuItems(appDelegate: appDelegate, menu: appDelegate.noteMenu, shortcuts: shortcuts)
             }
 
             CommandGroup(after: .appInfo) {
@@ -98,5 +80,37 @@ struct RascApp: App {
                 .keyboardShortcut(",")
             }
         }
+    }
+}
+
+private struct NoteMenuItems: View {
+    let appDelegate: AppDelegate
+    @ObservedObject var menu: NoteMenuState
+    @ObservedObject var shortcuts: InternalShortcutStore
+
+    var body: some View {
+        Button("Keep") {
+            appDelegate.keepActiveNote()
+        }
+        .keyboardShortcut(
+            shortcuts.shortcut(for: .keep).keyEquivalent,
+            modifiers: shortcuts.shortcut(for: .keep).eventModifiers
+        )
+        .disabled(!menu.actions.keep)
+
+        Button("Copy Note") {
+            appDelegate.copyActiveNote()
+        }
+        .disabled(!menu.actions.copy)
+
+        Button("Share…") {
+            appDelegate.shareActiveNote()
+        }
+        .disabled(!menu.actions.share)
+
+        Button("Discard Note") {
+            appDelegate.discardActiveNote()
+        }
+        .disabled(!menu.actions.discard)
     }
 }

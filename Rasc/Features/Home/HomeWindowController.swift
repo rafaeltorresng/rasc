@@ -47,6 +47,8 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
     }
 
     var isKeyWindow: Bool { window?.isKeyWindow == true }
+    /// Home's list when Home is in front.
+    var keySession: HomeSession? { isKeyWindow ? session : nil }
     func showDictationHistory() {
         session?.browseView = .dictationHistory
     }
@@ -313,7 +315,13 @@ private final class HomeWindow: NSWindow {
         homeSession?.selectAllVisible()
     }
 
+    /// ⌘C in the list copies the selected thought. Text fields keep their own Copy.
+    @objc func copy(_ sender: Any?) {
+        homeSession?.request(.copy)
+    }
+
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(copy(_:)) { return homeSession?.canPerform(.copy) == true }
         if item.action == #selector(selectAll(_:)), !(firstResponder is NSText) {
             return homeSession?.displayedNotes.isEmpty == false
         }

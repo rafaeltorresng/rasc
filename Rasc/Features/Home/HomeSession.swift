@@ -7,6 +7,14 @@ import Observation
 final class HomeSession {
     enum NavigationDirection: Equatable { case left, right, up, down }
 
+    enum NoteAction: Equatable { case keep, copy, discard }
+
+    /// An action asked for outside the list, such as the Edit menu. The view runs it with its own feedback.
+    struct ActionRequest: Equatable {
+        let id: Int
+        let action: NoteAction
+    }
+
     enum BrowseView: String, CaseIterable, Identifiable, Equatable, Sendable {
         case thoughts
         case dictationHistory
@@ -71,6 +79,7 @@ final class HomeSession {
 
     private(set) var showsHistoryHint = false
     private(set) var focusSearchRequestID: Int = 0
+    private(set) var actionRequest: ActionRequest?
     /// Thoughts never Kept and older than a week, after dismissal and the visible cap.
     private(set) var returnNotes: [Note] = []
     private(set) var returnSectionHidden = false
@@ -359,6 +368,7 @@ final class HomeSession {
             await reloadImmediately()
             return []
         }
+        selectNeighbor(ofDiscarded: ids)
         lastDiscardBatch = receipts
         lastDiscard = nil
         scheduleDiscardBannerDismiss()
@@ -419,10 +429,33 @@ final class HomeSession {
         return displayedNotes.first { $0.id == selectedNoteID }
     }
 
+    /// Copy and Discard follow a multiple selection; Keep takes one thought.
+    func canPerform(_ action: NoteAction) -> Bool {
+        if selectedCount > 0 { return action != .keep }
+        guard let note = selectedNote() else { return false }
+        guard action == .keep else { return true }
+        return !note.isKept && HomeMeetingPresentation.canKeep(note, info: meetingInfo[note.id])
+    }
+
+    func request(_ action: NoteAction) {
+        guard canPerform(action) else { return }
+        actionRequest = ActionRequest(id: (actionRequest?.id ?? 0) + 1, action: action)
+    }
+
+    /// The thought that takes the place of discarded ones, so the keyboard stays where it was.
+    private func selectNeighbor(ofDiscarded ids: Set<UUID>) {
+        guard let selectedNoteID, ids.contains(selectedNoteID) else { return }
+        let notes = displayedNotes
+        guard let index = notes.firstIndex(where: { $0.id == selectedNoteID }) else { return }
+        self.selectedNoteID = (notes[index...].first { !ids.contains($0.id) }
+            ?? notes[..<index].last { !ids.contains($0.id) })?.id
+    }
+
     func discardNote(id: UUID, undoManager: UndoManager? = nil) async throws {
         let isMeeting = meetingInfo[id] != nil
         let receipt = try await repository.delete(id: id)
         if let receipt {
+            selectNeighbor(ofDiscarded: [id])
             lastDiscard = receipt
             lastDiscardBatch = []
             scheduleDiscardBannerDismiss()
