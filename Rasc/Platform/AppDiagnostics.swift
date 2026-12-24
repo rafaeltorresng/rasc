@@ -20,6 +20,14 @@ enum AppDiagnostics {
         lifecycle.error("bootstrap_failed")
     }
 
+    static func searchIndexRepaired() {
+        lifecycle.notice("search_index_rebuilt")
+    }
+
+    static func searchIndexRepairFailed() {
+        lifecycle.error("search_index_rebuild_failed")
+    }
+
     static func panelPresentStarted(surface: String) {
         window.debug("panel_present_started surface=\(surface, privacy: .public)")
     }

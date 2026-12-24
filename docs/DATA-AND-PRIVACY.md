@@ -20,7 +20,8 @@ the separate sandboxed `VoiceModelDownloader.xpc` helper.
 - Notes contain a UUID, text, creation and update dates, optional discard and
   Kept dates, a note `origin` (`scratch` or `dictation`), and an image indicator.
   Twelve ordered GRDB migrations (`v1`–`v12`) preserve earlier schemas. SQLite opens in
-  WAL mode (`synchronous = NORMAL`, 5 s busy timeout), verifies `PRAGMA quick_check(1)`,
+  WAL mode (`synchronous = NORMAL`, 5 s busy timeout), verifies `PRAGMA quick_check(1)`
+  over every page, table and index before anything is written,
   refuses to open unknown newer schema versions without deleting user data (offering
   Retry / Reveal Data Folder / Quit Rasc), and runs `PRAGMA wal_checkpoint(TRUNCATE)` on
   app termination. Mixed thoughts store ordered text and original image bytes, with a
@@ -28,6 +29,9 @@ the separate sandboxed `VoiceModelDownloader.xpc` helper.
 - FTS5 indexes note content with prefix matching and diacritic normalization.
   Discarded notes are filtered out of retrieval immediately; on app launch, soft-deleted
   notes older than 7 days and their `refinement_revisions` are permanently purged.
+  After launch, each FTS5 index is
+  checked (SQLite 3.44 or later) and, if damaged, built again from the notes, which are
+  only read.
 - Accepted refinements store both before and after text in `refinement_revisions`
   in the same transaction as the note update. There is no revision-browser UI.
 - Discard is a soft deletion. In-session Undo is capped at the 50 most recent discards;

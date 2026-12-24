@@ -22,6 +22,7 @@ public actor NoteRepository {
     static public let maxDiscardReceipts = 50
 
     private let database: DatabaseQueue
+    private let databaseURL: URL
     private var discardReceipts: [UUID: NoteDiscardReceipt] = [:]
     private var discardReceiptOrder: [UUID] = []
     // Retain at most one decoded note; the revision is checked in SQLite on every write.
@@ -86,6 +87,7 @@ public actor NoteRepository {
 
     public init(databaseURL: URL) throws {
         database = try AppDatabase.open(at: databaseURL)
+        self.databaseURL = databaseURL
     }
 
     #if DEBUG
@@ -530,6 +532,19 @@ public actor NoteRepository {
             }
             return try request.fetchAll(database)
         }
+    }
+
+    /// Completes the launch check with the part that needs no waiting for: a damaged search index
+    /// is built again from the notes, which are only read.
+    /// Returns the number of indexes rebuilt.
+    @discardableResult
+    public nonisolated func repairSearchIndexes() async throws -> Int {
+        let damaged = try await AppDatabase.damagedSearchIndexes(at: databaseURL)
+        for index in damaged {
+            let name = index.quotedDatabaseIdentifier
+            try await database.write { try $0.execute(sql: "INSERT INTO \(name)(\(name)) VALUES('rebuild')") }
+        }
+        return damaged.count
     }
 
     public func search(_ query: String, limit: Int, scope: NoteBrowseScope = .all) throws -> [Note] {
