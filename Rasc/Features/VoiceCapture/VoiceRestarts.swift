@@ -86,6 +86,9 @@ enum VoiceRestarts {
             // "a friend of a friend of mine", "the day after the day after tomorrow".
             if phrase.contains(where: nesting.contains) { return true }
             if determiners.contains(first), prepositions.contains(last) { return true }
+            // "She said he said he was coming", "those who want to eat it eat it all": the subject or object is
+            // part of both halves.
+            if phrase.count == 2, !openers.contains(first), openers.contains(last) { return true }
             // "face to face to", "as well as well known".
             if first == "as" || (last == "to" && pairs.contains(first)) { return true }
         }
@@ -177,6 +180,8 @@ enum VoiceRestarts {
     private static let fixed: Set<String> = [
         "thank you", "que sí", "que no", "é sim", "que sim", "que o", "que a", "que os", "que as",
         "de lo", "de la", "de los", "de las",
+        // "Those who can do it do it well", "um por um por favor", "uma a uma a lista foi lida".
+        "do it", "did it", "um por", "uma por", "um a", "uma a", "una por", "una a", "uno por", "uno a",
     ]
     private static let givers = set("give gives gave giving show shows showed send sends sent tell tells told ask asked buy bought teach taught")
     private static let conjunctions = set("""

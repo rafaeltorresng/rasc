@@ -36,6 +36,15 @@ struct VoiceRestartsTests {
 
     @Test(arguments: [
         "We went step by step by the book.",
+        "She said he said he was coming.",
+        "I know you know you did it.",
+        "Those who can do it do it well.",
+        "The kids who want to eat it eat it all.",
+        "If you want to do it do it now.",
+        "Ela disse ele disse ele vem.",
+        "Analise um por um por favor.",
+        "Uma a uma a lista foi lida.",
+        "Una por una por favor.",
         "It gets more and more and more expensive.",
         "And more and more people are leaving.",
         "He is a friend of a friend of mine.",

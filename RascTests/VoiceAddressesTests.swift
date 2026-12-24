@@ -9,6 +9,9 @@ struct VoiceAddressesTests {
         ("My email is anna.silva at empresa.com.", "My email is anna.silva@empresa.com."),
         ("contact Priya Raman at Priya.raman at northwind.io for anything", "contact Priya Raman at priya.raman@northwind.io for anything"),
         ("The username should be ops at northwind.io.", "The username should be ops@northwind.io."),
+        ("My email is rafael at northwind.io.", "My email is rafael@northwind.io."),
+        ("The email is rafael at gmail.com.", "The email is rafael@gmail.com."),
+        ("Our address is hello at northwind.io.", "Our address is hello@northwind.io."),
         ("email me at fooddrive at eastsidehelps dot org.", "email me at fooddrive@eastsidehelps.org."),
         ("my email is d.remirez at example.com.", "my email is d.remirez@example.com."),
         ("You can reach me at rafa92 at gmail.com.", "You can reach me at rafa92@gmail.com."),
@@ -35,6 +38,11 @@ struct VoiceAddressesTests {
 
     @Test(arguments: [
         "Look at github.com tomorrow.",
+        "The username is taken at github.com already.",
+        "The login is slow at github.com today.",
+        "My email is full at outlook.com again.",
+        "The email address field at github.com is broken.",
+        "The username policy at northwind.io changed.",
         "Meet me at example.com headquarters.",
         "Contact us at example.com for details.",
         "Contact support at example.com for details.",

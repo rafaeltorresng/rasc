@@ -84,12 +84,17 @@ enum VoiceAddresses {
         guard let previous = words.last, before.last == " " else { return false }
         if name.contains(where: \.isNumber), name.count > 3, freeMail.contains(host.lowercased()) { return true }
         guard isAboutMail else { return false }
+        let isKnown = roles.contains(name) || greetings.contains(name) || freeMail.contains(host.lowercased())
         switch previous {
         // "Email me at ops at northwind.io".
         case "at": return true
-        // "The username should be ops at northwind.io", not "the login page is down at northwind.io".
-        case "is", "be": return words.suffix(4).contains(where: addressNouns.contains) && !name.hasSuffix("ing") && !name.hasSuffix("ed")
-        case "address", "username": return true
+        // "My email is rafael at northwind.io" and "the username should be ops at northwind.io", not "the login
+        // page is down at northwind.io" or "the login is slow at github.com".
+        case "is", "be":
+            guard words.suffix(4).contains(where: addressNouns.contains), !name.hasSuffix("ing"), !name.hasSuffix("ed") else { return false }
+            let isSomeones = words.suffix(4).contains(where: owners.contains) && words.suffix(3).contains(where: mailNouns.contains)
+            return isSomeones || isKnown
+        case "address", "username": return isKnown
         // "Write to billing at northwind.io", not "to Maria at booking.com" or "to confirm at booking.com".
         case "to": return roles.contains(name)
         default: return false
@@ -118,6 +123,10 @@ enum VoiceAddresses {
         "ops", "support", "sales", "info", "billing", "admin", "careers", "jobs", "legal", "finance", "accounts", "office", "security", "privacy",
         "feedback", "orders", "newsletter",
     ]
+    /// Mailboxes too, but "I wrote to help at the event" is a sentence.
+    private static let greetings: Set<String> = ["hello", "hi", "hey", "contact", "help", "team", "press", "marketing"]
+    private static let owners: Set<String> = ["my", "your", "his", "her", "our", "their"]
+    private static let mailNouns: Set<String> = ["email", "e-mail", "mail", "address"]
     private static let freeMail: Set<String> = [
         "gmail.com", "hotmail.com", "outlook.com", "yahoo.com", "yahoo.com.br", "icloud.com", "live.com", "proton.me", "uol.com.br", "bol.com.br",
     ]
@@ -127,6 +136,8 @@ enum VoiceAddresses {
         "a", "an", "the", "one", "all", "not", "now", "today", "tomorrow", "available", "live", "hosted", "based", "found", "shown", "hidden",
         "work", "home", "noon", "midnight", "night", "lunch", "school", "once", "least", "first", "last", "a.m", "p.m",
         "broken", "wrong", "free", "valid", "invalid", "open", "public", "private", "right", "correct", "different", "new", "unique", "optional", "safe",
+        "full", "empty", "late", "slow", "taken", "active", "inactive", "visible", "missing", "fine", "good", "bad", "ready", "gone", "stuck", "dead",
+        "old", "same", "unavailable", "secure", "offline", "online", "still", "already", "always", "only", "also", "never", "probably", "currently",
         "o", "os", "as", "um", "uma", "el", "la", "los", "las", "uno", "una", "no", "na", "nos", "nas", "e", "y", "de", "do", "da", "que", "com", "con", "em", "en",
         "e-mail", "email", "e-mails", "emails", "address", "addresses", "endereço", "endereços", "domínio", "correo", "dirección", "direcciones",
         // A handle, not a mailbox: "segue arroba rasc.app", "no Instagram é arroba rasc.app".
