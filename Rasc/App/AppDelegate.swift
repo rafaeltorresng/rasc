@@ -224,6 +224,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 showsCapsule: self?.onboardingCoordinator.showsVoiceModel != true
             )
         }
+        bootstrap.onPanelReady = { [weak self] panel in
+            guard let self, self.hasPreparedOnboarding else { return }
+            self.configureMeeting(on: panel)
+        }
         bootstrap.start()
 
         let forceResetOnboarding = ProcessInfo.processInfo.arguments.contains("-resetOnboarding")
@@ -238,6 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 bootstrap: bootstrap,
                 forceReset: forceResetOnboarding
             )
+            self.hasPreparedOnboarding = true
             if let panel = await bootstrap.awaitPanel() {
                 self.configureMeeting(on: panel)
             }
@@ -662,7 +667,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 _ = await meeting.stopAndWait()
             }
         }
-        if await !meeting.keepNotesWithoutAMeeting() { saved = false }
+        if await !meeting.keepNotesWithoutAMeeting(cannotWait: bounded) { saved = false }
         if meeting.hasUnsavedLines, await !meeting.retrySaving(), meetingWindow?.model.didCopyUnsaved != true {
             saved = false
             // The alert that follows needs the lines in reach.
@@ -711,6 +716,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         }
         return session
     }
+
+    /// Calls are not offered before the Welcome Guide has had its turn.
+    private var hasPreparedOnboarding = false
 
     private func configureMeeting(on panel: PanelController) {
         let session = ensureMeetingSession(for: panel)

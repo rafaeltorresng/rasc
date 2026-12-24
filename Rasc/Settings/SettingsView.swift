@@ -261,7 +261,7 @@ struct SettingsView: View {
                 if themeStore.isCustomized || selectedTheme != .system {
                     Button("Restore Default Theme") {
                         themeStore.reset()
-                        customDraft = .standard
+                        customDraft = themeStore.custom
                         selectMode(.system)
                     }
                     .buttonStyle(SettingsHeaderButtonStyle())

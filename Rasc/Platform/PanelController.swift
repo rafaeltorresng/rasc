@@ -20,9 +20,10 @@ enum ScratchpadPanelLevelPolicy {
         homeIsVisible: Bool,
         appIsActive: Bool,
         menuIsTracking: Bool,
-        systemInteractionNeedsPriority: Bool = false
+        systemInteractionNeedsPriority: Bool = false,
+        otherRascWindowIsKey: Bool = false
     ) -> NSWindow.Level {
-        if systemInteractionNeedsPriority || (homeIsVisible && appIsActive) {
+        if systemInteractionNeedsPriority || otherRascWindowIsKey || (homeIsVisible && appIsActive) {
             return .normal
         }
         if menuIsTracking {
@@ -440,7 +441,8 @@ final class PanelController: NSObject, NSWindowDelegate {
             presentPanel()
             return false
         } catch {
-            session.markLoadFailed()
+            // Retry reloads after a failed load, which would replace text that could not be saved.
+            if session.saveErrorMessage == nil { session.markLoadFailed() }
             presentPanel()
             return false
         }
@@ -817,6 +819,17 @@ final class PanelController: NSObject, NSWindowDelegate {
         )
         defaultObservers.append(
             center.addObserver(
+                forName: NSWindow.didBecomeKeyNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.updatePanelLevel()
+                }
+            }
+        )
+        defaultObservers.append(
+            center.addObserver(
                 forName: NSMenu.didBeginTrackingNotification,
                 object: nil,
                 queue: .main
@@ -841,18 +854,29 @@ final class PanelController: NSObject, NSWindowDelegate {
         )
     }
 
+    /// The alert or window of Rasc's own that the user is in, such as a question on Quit or the Welcome Guide.
+    private var otherRascWindow: NSWindow? {
+        if let modal = NSApp.modalWindow { return modal === panel ? nil : modal }
+        guard let key = NSApp.keyWindow, key !== panel, key.styleMask.contains(.titled), key.sheetParent !== panel else { return nil }
+        return key
+    }
+
     private func updatePanelLevel(force: Bool = false) {
         guard force || panel.isVisible else { return }
+        let otherWindow = otherRascWindow
         let appIsActive = NSApp.isActive
         let needsPriority = (homeIsVisible && appIsActive) ? false : systemInteractionNeedsPriority()
         let nextLevel = ScratchpadPanelLevelPolicy.level(
             homeIsVisible: homeIsVisible,
             appIsActive: appIsActive,
             menuIsTracking: menuIsTracking,
-            systemInteractionNeedsPriority: needsPriority
+            systemInteractionNeedsPriority: needsPriority,
+            otherRascWindowIsKey: otherWindow != nil
         )
         if panel.level != nextLevel {
             panel.level = nextLevel
+            // A window comes to the front of the level it moves to.
+            if nextLevel == .normal { otherWindow?.orderFront(nil) }
         }
     }
 
@@ -882,7 +906,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     private func startOcclusionMonitoring() {
         guard occlusionTimer == nil else { return }
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
-            Task { @MainActor in
+            // At once: a task would wait for an alert that is running on the main actor.
+            MainActor.assumeIsolated {
                 self?.updatePanelLevel()
             }
         }

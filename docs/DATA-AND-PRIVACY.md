@@ -19,7 +19,7 @@ the separate sandboxed `VoiceModelDownloader.xpc` helper.
   left untouched and are not imported automatically.
 - Notes contain a UUID, text, creation and update dates, optional discard and
   Kept dates, a note `origin` (`scratch` or `dictation`), and an image indicator.
-  Twelve ordered GRDB migrations (`v1`–`v12`) preserve earlier schemas. SQLite opens in
+  Fifteen ordered GRDB migrations (`v1`–`v15`) preserve earlier schemas. SQLite opens in
   WAL mode (`synchronous = NORMAL`, 5 s busy timeout), verifies `PRAGMA quick_check(1)`
   over every page, table and index before anything is written,
   refuses to open unknown newer schema versions without deleting user data (offering
@@ -46,9 +46,10 @@ the separate sandboxed `VoiceModelDownloader.xpc` helper.
 ## Voice Capture and Dictate
 
 Voice Capture is off by default. Rasc requests microphone permission when you
-explicitly start a recording. It activates the microphone only for that
-recording, including a short end buffer. It stops before transcription and
-releases the tap and engine. Rasc caps a recording at **5 minutes (300 seconds)** and
+explicitly start a recording, or when you press the permission button in the
+Welcome Guide. It activates the microphone only for a recording, including up to
+a second after Stop so that the last word is heard, and then releases the tap and
+engine. Speech is recognized on this Mac while you record and right after. Rasc caps a recording at **5 minutes (300 seconds)** and
 records microphone input only.
 
 Fluid Speech Pro transcribes on this Mac using Core ML. The main app has no
@@ -68,7 +69,7 @@ from Settings to reclaim storage. A manual **Choose Model Folder…** import pat
 also remains available. Model preparation can occur without microphone access.
 
 Audio stays in memory. After a recognition failure it can be retried for up to
-two minutes, or discarded immediately. Audio recovery ends when Rasc quits or
+two minutes (ten if the speech model timed out), or discarded immediately. Audio recovery ends when Rasc quits or
 crashes. For **Voice Capture**, Rasc saves the text as a regular unfinished thought
 (`origin = .scratch`) in SQLite and opens it in Scratchpad. For **Dictate**, Rasc
 requests Accessibility permission only when explicitly needed, writes to the focused

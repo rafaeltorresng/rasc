@@ -82,6 +82,15 @@ struct ScratchpadPanelLevelPolicyTests {
                 systemInteractionNeedsPriority: true
             ) == .normal
         )
+        // An alert or window of Rasc's own must not open behind the Scratchpad.
+        #expect(
+            ScratchpadPanelLevelPolicy.level(
+                homeIsVisible: false,
+                appIsActive: true,
+                menuIsTracking: false,
+                otherRascWindowIsKey: true
+            ) == .normal
+        )
     }
 
     @Test

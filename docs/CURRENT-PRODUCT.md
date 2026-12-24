@@ -148,7 +148,7 @@ default**); a saved device that is disconnected falls back to the system default
   Scratchpad and choosing **Add to Custom Words…** (context menu or Command Palette) asks
   how to spell it, saves the selection as how it sounds, and corrects it in the note
   (undoable). The Command Palette also opens **Custom Words** and **Dictation History**.
-- **Developer vocabulary (both modes):** A built-in list of 115 programming terms (PR,
+- **Developer vocabulary (both modes):** A built-in list of 114 programming terms (PR,
   pull request, merge, branch, commit, deploy, rebase, Git, API, PostgreSQL, and the rest)
   goes through that same on-device pass, with stricter
   matching. Ordinary English words were removed. It is not stored, not shown in Settings, and has no guessed
@@ -279,8 +279,8 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 
 ## Known limitations and scope boundaries
 
-- **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are Developer ID signed and Apple-notarized with Hardened Runtime (since `0.2.5`; the latest release is `0.3.2`, build 45). Sparkle checks `https://rasc.app/appcast.xml` passively in the background and installs only after explicit confirmation (`Check for Updates…` is also available).
-- **Dictate & Voice Capture:** Requires macOS 15+ on Apple silicon and the opt-in `622.09 MiB` (`~650 MB`) offline speech model. Recordings have a `300 s` (5-minute) cap. Dictate delivers to the field focused when the transcript is ready, which may differ from the one focused when recording began. Paste deliveries are not read back, so a target that ignores `⌘V` receives nothing while the HUD reports Inserted.
+- **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are Developer ID signed and Apple-notarized with Hardened Runtime (since `0.2.5`; the latest release is `0.3.2`, build 45). Sparkle checks `https://rasc.app/appcast.xml` passively in the background and installs only after explicit confirmation. A new version puts a dot on the menu bar icon, **Update Rasc to …** first in its menu, and a button in Home and Settings; `Check for Updates…` is there otherwise.
+- **Dictate & Voice Capture:** Requires macOS 15+ on Apple silicon and the opt-in `622.09 MiB` (`~650 MB`) offline speech model. Recordings have a `300 s` (5-minute) cap. Dictate delivers to the field focused when the transcript is ready, which may differ from the one focused when recording began. A paste counts as inserted once something reads it from the clipboard, which is not proof that the target put it in the field.
 - **Refine:** Requires macOS 26+ on a compatible Mac with Apple Intelligence enabled; may still alter a detail or decline an edit, which is why acceptance is always explicit.
 - **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Custom Words correct only the final transcript text; there is no acoustic vocabulary boosting or pronunciation training.
 - **iPhone:** The RascMobile target in this repository is in development and is not released. It is not part of the Mac download, and there is no App Store, TestFlight, or downloadable iPhone build. The source currently implements a local capture loop: a blank scratch, autosave, Keep, Discard with Undo, Thoughts, search, and Markdown export of one thought, in a SQLite file on the phone. Sync and voice are not implemented yet.
@@ -296,7 +296,7 @@ remain tracked in the [manual checklist](NATIVE-UI-VALIDATION.md).
 
 No notes, clipboard contents or credentials belong in diagnostics. Streaming `16 kHz`
 audio resampling (`VoiceAudio.mono16k()` in `VoiceMicrophone.swift`), fail-closed SQLite
-WAL + `v12_voice_custom_words`, and Developer ID + notarized Sparkle distribution
+WAL + `v15_meeting_note_times`, and Developer ID + notarized Sparkle distribution
 (`Scripts/release/build-signed-release.sh`) are current on
 `main` (earlier `0.1.16` build 22/31 records remain historical provenance in
 [RELEASE.md](RELEASE.md)).
