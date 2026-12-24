@@ -375,6 +375,17 @@ final class MeetingSession: MeetingSessionControlling {
         await saveOwnNotes()
     }
 
+    /// Notes typed for a meeting that never got as far as a note become a thought when Rasc quits.
+    /// False when they could not be saved.
+    func keepNotesWithoutAMeeting() async -> Bool {
+        guard activeNoteID == nil, !state.isActive,
+              !ownNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return true }
+        guard (try? await repository.createScratch(content: ownNotes)) != nil else { return false }
+        ownNotes = ""
+        onNotesMutated?()
+        return true
+    }
+
     func nameSpeaker(_ speaker: Int, as name: String) {
         speakers.names[speaker] = MeetingSpeakers.normalizedName(name)
         guard let noteID = activeNoteID else { return }
@@ -569,7 +580,8 @@ final class MeetingSession: MeetingSessionControlling {
         let token = UUID()
         activeSessionToken = token
         // Notes typed for a meeting that never got as far as a note carry over to this one.
-        if activeNoteID != nil { ownNotes = "" }
+        // Their times do not: they belong to what was being said then.
+        writtenNotes = MeetingNotes(text: activeNoteID == nil ? writtenNotes.text : "")
         elapsedSeconds = 0
         levels = .silent
         transcriptLines = []
@@ -869,7 +881,7 @@ final class MeetingSession: MeetingSessionControlling {
 
         // The microphone closes now, also when the model is still loading. What it heard stays in `capture`.
         activeCapture?.stop()
-        if activeCapture != nil, startTask != nil {
+        if activeCapture != nil || isPaused, startTask != nil {
             state = .finishing
             levels = .silent
             syncNotchSurface()

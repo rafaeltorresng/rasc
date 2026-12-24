@@ -113,6 +113,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     private var meetingCallWatcher: MeetingCallWatcher?
     private var meetingObserver: MeetingStatusObserver?
     private let meetingRelaunchGate = MeetingRelaunchGate()
+    /// Between one call's transcript and the next, no meeting is active for a moment.
+    private var isStartingNextMeeting = false
+    private var meetingHoldsRelaunch: Bool {
+        isStartingNextMeeting || meetingSession.map { MeetingStatus($0).holdsRelaunch } == true
+    }
 #if RASC_SPARKLE
     private var updaterController: SPUStandardUpdaterController?
 #endif
@@ -657,6 +662,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 _ = await meeting.stopAndWait()
             }
         }
+        if await !meeting.keepNotesWithoutAMeeting() { saved = false }
         if meeting.hasUnsavedLines, await !meeting.retrySaving(), meetingWindow?.model.didCopyUnsaved != true {
             saved = false
             // The alert that follows needs the lines in reach.
@@ -758,10 +764,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 guard let self, let session = self.meetingSession, let window = self.meetingWindow else { return }
                 self.meetingCallWatcher?.accept()
                 let callApp = self.meetingCallWatcher?.acceptedAppName
+                self.isStartingNextMeeting = true
                 session.stop(reason: .callEnded)
                 Task {
                     _ = await session.stopAndWait()
                     await window.startQuietly(session, callApp: callApp)
+                    self.isStartingNextMeeting = false
+                    self.meetingRelaunchGate.meetingChanged(isActive: self.meetingHoldsRelaunch)
                 }
             }
         }
@@ -797,7 +806,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         if let announcement = MeetingStatus.announcement(from: old, to: new) {
             RascAccessibility.announce(announcement)
         }
-        meetingRelaunchGate.meetingChanged(isActive: new.holdsRelaunch)
+        meetingRelaunchGate.meetingChanged(isActive: new.holdsRelaunch || isStartingNextMeeting)
     }
 }
 
@@ -810,7 +819,7 @@ extension AppDelegate: SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
         untilInvokingBlock installHandler: @escaping () -> Void
     ) -> Bool {
         meetingRelaunchGate.postpone(
-            isMeetingActive: meetingSession.map { MeetingStatus($0).holdsRelaunch } == true,
+            isMeetingActive: meetingHoldsRelaunch,
             relaunch: installHandler
         )
     }

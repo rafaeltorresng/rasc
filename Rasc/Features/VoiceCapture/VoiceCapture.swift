@@ -2231,6 +2231,7 @@ final class VoiceCapture: ObservableObject {
             } catch {
                 // Standalone history must never block delivery of the transcript.
                 Self.logger.error("Standalone history save failed")
+                if let self, self.pendingClipboardTranscript == text { self.heldTranscriptIsOnlyCopy = true }
             }
         }
     }
@@ -2343,7 +2344,8 @@ final class VoiceCapture: ObservableObject {
         guard let repository, (try? await repository.createScratch(
             content: text, origin: belongsInHistory ? .dictation : .scratch
         )) != nil else { return false }
-        pendingClipboardTranscript = nil
+        // Something else may still refuse the quit, and Rasc goes on without this text.
+        dismiss()
         return true
     }
 
@@ -2395,7 +2397,8 @@ final class VoiceCapture: ObservableObject {
         let heldDelivery = pendingConfirmedDelivery
         clearCancelConfirmation()
         if let heldDelivery, owns(heldDelivery.token) {
-            Task { [weak self] in
+            // Quit waits for `operation`, and so for this text to arrive.
+            operation = Task { [weak self] in
                 await self?.deliverTranscript(heldDelivery.text, owner: heldDelivery.token)
             }
         }

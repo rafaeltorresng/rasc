@@ -33,8 +33,9 @@ enum VoiceRestarts {
             words.removeSubrange(kept..<end)
             index += 1
         }
+        // Together, because a repeat inside a kept phrase is found after the one around it, and may enclose it.
         var result = line
-        for range in removals.reversed() { result.removeSubrange(range) }
+        result.removeSubranges(RangeSet(removals))
         return result
     }
 

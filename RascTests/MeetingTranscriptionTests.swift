@@ -402,6 +402,29 @@ struct MeetingTranscriptionTests {
         #expect(guardState.evaluateAcoustic(segment: alone).shouldDrop)
     }
 
+    /// Loading the model can take over a minute, and what was heard meanwhile is judged only then.
+    @Test(arguments: [true, false])
+    func anEchoIsStillRecognizedAfterALongWait(isKnownToWait: Bool) {
+        var guardState = MeetingEchoGuard()
+        let others = Self.speechLikeWave(durationMs: 3_000, amplitude: 0.4, seed: 7, baseFrequency: 240)
+        let echo = MeetingSpeechSegment(track: .you, startMs: 1_000, endMs: 4_000, samples: Self.delayedAttenuatedEcho(
+            from: others, delayMs: 80, gain: 0.4, noiseAmplitude: 0.002, seed: 8
+        ))
+        guardState.recordOthersAudio(others, startMs: 1_000)
+        if isKnownToWait { guardState.oldestWaitingMs = echo.startMs }
+        for second in 4..<124 {
+            guardState.recordOthersAudio(Self.noiseWave(durationMs: 1_000, amplitude: 0.05, seed: UInt64(second)), startMs: second * 1_000)
+        }
+        #expect(guardState.evaluateAcoustic(segment: echo).shouldDrop == isKnownToWait)
+
+        // Judged or not, its loudness is not taken for the person's: the same echo again still goes.
+        guardState.oldestWaitingMs = nil
+        guardState.recordOthersAudio(others, startMs: 130_000)
+        #expect(guardState.referenceCapacity == guardState.config.maxReferenceSamples)
+        let again = MeetingSpeechSegment(track: .you, startMs: 130_000, endMs: 133_000, samples: echo.samples)
+        #expect(guardState.evaluateAcoustic(segment: again).shouldDrop)
+    }
+
     /// The margins around a short answer are full of a loud echo, which must not make the answer one.
     @Test
     func anAnswerInAShortPauseOfALoudEchoIsKept() throws {

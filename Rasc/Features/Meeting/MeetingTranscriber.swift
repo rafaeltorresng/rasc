@@ -87,7 +87,9 @@ actor MeetingTranscriber {
     private var hasHeardEcho = false
 
     private var othersQueue: [MeetingSpeechSegment] = []
-    private var youQueue: [MeetingSpeechSegment] = []
+    private var youQueue: [MeetingSpeechSegment] = [] {
+        didSet { echoGuard.oldestWaitingMs = youQueue.first?.startMs }
+    }
     private var isStarted = false
     private var metricsState = MeetingTranscriptionMetrics()
     /// Utterances in a row that could not be read, each after its second try.

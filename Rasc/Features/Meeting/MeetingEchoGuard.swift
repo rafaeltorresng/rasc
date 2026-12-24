@@ -94,6 +94,8 @@ struct MeetingEchoGuard: Sendable {
 
         var decimationFactor: Int { max(1, sampleRate / correlationSampleRate) }
         var maxReferenceSamples: Int { sampleRate * maxReferenceSeconds }
+        /// While speech waits to be read, as when the model is loading (38 MB).
+        var maxWaitingReferenceSamples: Int { max(maxReferenceSamples, sampleRate * 600) }
         var maxLagSamples: Int { sampleRate * maxLagMs / 1_000 }
         var minOverlapSamples: Int { sampleRate * minOverlapMs / 1_000 }
     }
@@ -120,7 +122,7 @@ struct MeetingEchoGuard: Sendable {
     /// Fixed-capacity circular buffer storing recent `Others` 16 kHz mono samples.
     /// Allocates once; writes and pruning perform zero heap allocations.
     private struct ReferenceRing: Sendable {
-        let capacity: Int
+        private(set) var capacity: Int
         private var storage: [Float]
         private(set) var startSample: Int64 = 0
         private(set) var endSample: Int64 = 0
@@ -130,6 +132,18 @@ struct MeetingEchoGuard: Sendable {
         init(capacity: Int) {
             self.capacity = max(1, capacity)
             self.storage = [Float](repeating: 0, count: self.capacity)
+        }
+
+        /// Keeps the newest audio that fits.
+        mutating func resize(to newCapacity: Int) {
+            guard newCapacity != capacity, newCapacity > 0 else { return }
+            let end = endSample
+            let kept = readSlice(from: max(startSample, end - Int64(newCapacity)), to: end)
+            capacity = newCapacity
+            storage = []
+            startSample = 0
+            endSample = 0
+            if let kept { write(kept.samples, startSample: kept.startSample) }
         }
 
         mutating func write(_ samples: [Float], startSample newStart: Int64) {
@@ -264,6 +278,8 @@ struct MeetingEchoGuard: Sendable {
 
     let config: Config
     private var referenceRing: ReferenceRing
+    /// When the oldest `You` speech that has not been read yet began, `nil` when none waits.
+    var oldestWaitingMs: Int?
     private var othersTextHistory: [OthersTextEntry] = []
     private var cleanYouRMSHistory: [Float] = []
     private var latestKnownTimeMs = 0
@@ -294,10 +310,25 @@ struct MeetingEchoGuard: Sendable {
     mutating func recordOthersAudio(_ samples: [Float], startMs: Int) {
         guard !samples.isEmpty, startMs >= 0 else { return }
         let startSample = Int64((Double(startMs) * Double(config.sampleRate) / 1_000.0).rounded())
+        makeRoom(until: startSample + Int64(samples.count))
         referenceRing.write(samples, startSample: startSample)
         let endMs = startMs + Int((Double(samples.count) * 1_000.0 / Double(config.sampleRate)).rounded())
         if endMs > latestKnownTimeMs {
             latestKnownTimeMs = endMs
+        }
+    }
+
+    /// The reference reaches back to the oldest speech still waiting to be compared with it.
+    private mutating func makeRoom(until endSample: Int64) {
+        var needed = 0
+        if let oldestWaitingMs {
+            let start = Int64(Double(oldestWaitingMs) * Double(config.sampleRate) / 1_000.0) - Int64(config.maxLagSamples)
+            needed = Int(clamping: endSample - max(0, start))
+        }
+        if needed <= config.maxReferenceSamples {
+            referenceRing.resize(to: config.maxReferenceSamples)
+        } else if needed > referenceRing.capacity {
+            referenceRing.resize(to: min(max(needed, referenceRing.capacity * 2), config.maxWaitingReferenceSamples))
         }
     }
 
@@ -334,6 +365,8 @@ struct MeetingEchoGuard: Sendable {
 
         let isUsualLevel = userCleanRMS.map { youRMS >= $0 * config.bargeInRMSFactor } ?? false
         guard let ref = referenceRing.readSlice(from: refStartReq, to: youEndSample) else {
+            // What the others said then is no longer known, so this says nothing about how loud the person is.
+            if referenceRing.count > 0, youEndSample <= referenceRing.startSample { return .keep }
             // No overlapping `Others` audio -> treat as clean `You` speech.
             recordCleanYouRMSIfSpeech(youRMS)
             return isUsualLevel ? .ownVoice : .keep
@@ -619,7 +652,7 @@ struct MeetingEchoGuard: Sendable {
     }
 
     private mutating func pruneTextHistory() {
-        let cutoff = latestKnownTimeMs - config.textHistoryWindowMs
+        let cutoff = min(latestKnownTimeMs, oldestWaitingMs ?? .max) - config.textHistoryWindowMs
         guard cutoff > 0 else { return }
         othersTextHistory.removeAll { $0.endMs < cutoff }
     }

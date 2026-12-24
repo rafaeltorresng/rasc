@@ -119,6 +119,19 @@ struct OverlayStateTests {
     }
 
     @Test
+    func aScratchMadeFromTypedTextIsSavedWithoutTypingMore() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let session = ScratchpadSession(repository: fixture.repository, userDefaults: fixture.userDefaults)
+        try await session.startNewScratch(with: "xyzzy")
+        let deadline = ContinuousClock.now + .seconds(20)
+        while try await fixture.repository.fetchAllNonDeleted().isEmpty, .now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(try await fixture.repository.fetchAllNonDeleted().map(\.content) == ["xyzzy"])
+    }
+
+    @Test
     func quickSearchStartsAScratchOnlyWhenThereIsNothingToOpen() async throws {
         let fixture = try makeFixture()
         defer { fixture.remove() }

@@ -3324,6 +3324,68 @@ struct VoiceCaptureTests {
         #expect(try await fixture.repository.fetchAllNonDeleted().map(\.content) == ["Talvez não fazer o deploy ainda."])
     }
 
+    /// The quit may still be refused by something else, and the next dictation must work.
+    @Test func heldTextSavedForARestartLeavesTheRecorderFree() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let capture = try await heldDictation(fixture, on: pasteboard)
+        #expect(await capture.flushForTermination(isSystemQuit: true, askAboutHeldText: { _ in .keep }))
+        #expect(capture.phase == .idle)
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.cancel()
+        try await wait { capture.phase == .idle }
+    }
+
+    /// Kept at the question about a long recording, the text is still on its way when Rasc quits.
+    @Test func quittingWaitsForTextKeptAtTheQuestion() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let probe = SpeechGate()
+        let delivery = DecodeGate()
+        nonisolated(unsafe) var delivered = false
+        let capture = fixture.capture(
+            presentWindows: false,
+            speech: .init(
+                assetsAvailable: { true },
+                prepare: {},
+                transcribe: { _, ready in
+                    await ready()
+                    return VoiceReading(try await probe.waitResult("Confirmado."))
+                },
+                release: {}
+            ),
+            cancelConfirmationThreshold: .milliseconds(25),
+            cancelConfirmationTimeout: .seconds(60),
+            pasteboard: pasteboard,
+            deliverExternalText: { _, _, _, _, _ in
+                _ = await delivery.wait()
+                delivered = true
+                return .inserted
+            }
+        )
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        try await Task.sleep(for: .milliseconds(40))
+        capture.finish()
+        try await wait { capture.phase == .transcribing }
+        capture.requestCancel()
+        #expect(capture.isConfirmingCancel)
+        await probe.finish(with: "Confirmado.")
+        try await Task.sleep(for: .milliseconds(100))
+        capture.keepRecording()
+        let quit = Task { await capture.flushForTermination() }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!delivered)
+        await delivery.release()
+        #expect(await quit.value)
+        #expect(delivered)
+    }
+
     /// A restart during a dictation finishes it without inserting anywhere; history, when on, keeps it.
     @Test func aRestartFinishesTheRecordingInsteadOfBeingRefused() async throws {
         let fixture = try Fixture()

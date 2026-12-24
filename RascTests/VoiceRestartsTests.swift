@@ -88,4 +88,40 @@ struct VoiceRestartsTests {
     func stays(input: String) {
         #expect(VoiceTranscriptSanitizer.clean(input) == input)
     }
+
+    /// A repeat inside a phrase that is itself said twice.
+    @Test(arguments: [
+        ("And I'm I'm and I'm I'm going to the store now.", "And I'm going to the store now."),
+        ("I mean I'm I'm I mean I'm I'm not sure about it.", "I mean I'm not sure about it."),
+        ("And I'm I'm and I'm I'm in", "And I'm in"),
+    ])
+    func nestedRepeatsKeepOneCopy(input: String, expected: String) {
+        #expect(VoiceRestarts.removing(from: input) == expected)
+    }
+
+    /// Whatever is said twice, only whole words go, and those left are in the order they were said.
+    @Test func noCombinationOfRepeatsDamagesAWord() {
+        let vocabulary = ["I'm", "and", "I", "did", "you", "the", "my", "para", "o", "eu", "não", "é", "vou", "store", "então", "New", "2"]
+        var seed: UInt64 = 42
+        func next(_ bound: Int) -> Int {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Int((seed >> 33) % UInt64(bound))
+        }
+        for _ in 0..<20_000 {
+            var said: [String] = []
+            while said.count < 4 + next(8) {
+                let phrase = (0...next(3)).map { _ in vocabulary[next(vocabulary.count)] }
+                for _ in 0...next(3) { said += phrase }
+            }
+            let line = said.joined(separator: " ")
+            var left = said[...]
+            for word in VoiceRestarts.removing(from: line).split(separator: " ") {
+                guard let place = left.firstIndex(of: String(word)) else {
+                    Issue.record("\(line)")
+                    return
+                }
+                left = left[(place + 1)...]
+            }
+        }
+    }
 }

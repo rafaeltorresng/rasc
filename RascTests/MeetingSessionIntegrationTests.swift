@@ -1515,4 +1515,51 @@ struct MeetingSessionIntegrationTests {
         #expect(session.captureWarning == nil)
         _ = await session.stopAndWait()
     }
+
+    @Test
+    @MainActor
+    func notesFromAStartThatFailedCarryOverWithoutTheirTimes() async throws {
+        try await whileLoading(failingLoads: 2) { session, _, decoder, repository in
+            session.setOwnNotes("written early")
+            #expect(session.writtenNotes.times.first != .some(nil))
+            await decoder.open()
+            #expect(await waitUntil { if case .failed = session.state { true } else { false } })
+            #expect(await session.startAndWait())
+            #expect(session.writtenNotes == MeetingNotes(text: "written early"))
+            let noteID = try #require(session.activeNoteID)
+            _ = await session.stopAndWait()
+            #expect(try await repository.fetchMeetingNotes(noteID: noteID) == MeetingNotes(text: "written early"))
+            // They have their meeting now, so quitting makes no second copy.
+            #expect(await session.keepNotesWithoutAMeeting())
+            #expect(try await repository.fetchAllNonDeleted().count == 1)
+        }
+    }
+
+    @Test
+    @MainActor
+    func quittingKeepsNotesOfAMeetingThatNeverStarted() async throws {
+        try await whileLoading(failingLoads: 2) { session, _, decoder, repository in
+            session.setOwnNotes("ask about January")
+            await decoder.open()
+            #expect(await waitUntil { if case .failed = session.state { true } else { false } })
+            #expect(await session.keepNotesWithoutAMeeting())
+            #expect(await session.keepNotesWithoutAMeeting())
+            let kept = try await repository.fetchAllNonDeleted()
+            #expect(kept.map(\.content) == ["ask about January"])
+        }
+    }
+
+    @Test
+    @MainActor
+    func stoppingWhilePausedShowsAtOnceThoughTheModelIsLoading() async throws {
+        try await whileLoading { session, _, decoder, _ in
+            session.pause()
+            session.stop()
+            #expect(await waitUntil { session.state == .finishing })
+            #expect(await decoder.isHolding)
+            await decoder.open()
+            #expect(await waitUntil { session.state == .saved })
+            #expect(session.transcriptLines.map(\.text) == ["Words."])
+        }
+    }
 }

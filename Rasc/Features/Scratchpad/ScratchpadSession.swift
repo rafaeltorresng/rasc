@@ -599,6 +599,8 @@ final class ScratchpadSession {
         resetCommandPaletteState()
         clearDisplayedIdentity()
         text = newText
+        // The editor asks for a save only when someone types in it.
+        if !newText.isEmpty { scheduleAutosave() }
         requestEditorFocus()
     }
 
