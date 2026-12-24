@@ -7,7 +7,7 @@
   </p>
   <p>
     <a href="https://rasc.app">Website</a> ·
-    <a href="https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.2">Download v0.3.2</a> ·
+    <a href="https://github.com/rafaeltorresng/rasc/releases/tag/v0.4.0">Download v0.4.0</a> ·
     <a href="docs/DATA-AND-PRIVACY.md">Privacy</a> ·
     <a href="CHANGELOG.md">Changelog</a> ·
     <a href="CONTRIBUTING.md">Contributing</a>
@@ -26,9 +26,9 @@ Most notes apps ask you to organize before you even know what you think. Most vo
 
 - **Instant scratchpad (`⌥\`):** Opens above any app (including fullscreen Spaces) and saves locally as you type. `Esc` hides it without discarding; `⇧⌘K` moves it into **Thoughts** and clears the slate.
 - **100% local speech (`25 languages`):** Optional on-device voice capture (`Fluid Speech Pro` via Core ML) powers both **Voice to Scratchpad** and **Dictate** (inserts directly into the focused text field of any app, with non-destructive clipboard fallback). Tap to toggle or hold for push-to-talk, see live preview text in the HUD, pick your microphone, and add **Custom Words** in Settings. Up to 5 minutes per recording; the model is released on sleep and under memory pressure.
-- **Meetings:** Rasc asks when a call starts, then writes down what you and the others say, on your Mac, with your own notes in the margin. No bot joins, no audio is saved, and there is no summary: a meeting is a transcript you can search, copy and export. See [Meetings](docs/meetings/MEETING.md).
+- **Meetings:** Rasc asks when a call starts, then writes down what you and the others say, on your Mac, with your own notes in the margin. No bot joins, no audio is saved, and there is no summary: a meeting is a transcript you can search, correct, copy and export, and **Moments** shows each note you wrote with the exact words said around it. See [Meetings](docs/meetings/MEETING.md).
 - **Conservative on-device Refine (`⌘J`):** Optional editing powered by Apple's on-device Foundation Models, including one-off instructions in the Command Palette (`refine shorter`, `refine in English`). Proposals open in a word-level diff (**Suggested**, **Changes**, **Original**) and never overwrite your words without explicit approval.
-- **Built to stay invisible:** `18 MB` in memory at rest, `19.83 MiB` app bundle (`8 MB` / `7.20 MiB` DMG), local SQLite storage. No account, no cloud sync, no telemetry.
+- **Built to stay invisible:** `19 MB` in memory at rest, `15.86 MiB` app bundle (`6 MB` / `5.84 MiB` DMG), local SQLite storage. No account, no cloud sync, no telemetry.
 - **Works with the rest of macOS:** Shortcuts and Spotlight actions (**New Thought**, **Open Scratchpad**, **Search Thoughts**, **Start Voice to Scratchpad**), `rasc://` links, and a **New Rasc Thought from Selection** Services item. Inbound and local only.
 - **Deliberately scoped:** No folders, tags, chat UI, background agents, or workspace sprawl.
 
@@ -57,10 +57,10 @@ Most notes apps ask you to organize before you even know what you think. Most vo
 
 ## Install
 
-The latest published build is **[Rasc 0.3.2 (build 45)](https://github.com/rafaeltorresng/rasc/releases/tag/v0.3.2)** — Developer ID signed and Apple-notarized (`8 MB` / `7.20 MiB` Apple silicon DMG, Hardened Runtime without App Sandbox).
+The latest published build is **[Rasc 0.4.0 (build 46)](https://github.com/rafaeltorresng/rasc/releases/tag/v0.4.0)** — Developer ID signed and Apple-notarized (`6 MB` / `5.84 MiB` Apple silicon DMG, Hardened Runtime without App Sandbox).
 
-1. Download [`Rasc-0.3.2.dmg`](https://github.com/rafaeltorresng/rasc/releases/download/v0.3.2/Rasc-0.3.2.dmg) ([`.sha256`](https://github.com/rafaeltorresng/rasc/releases/download/v0.3.2/Rasc-0.3.2.dmg.sha256)).
-2. Optionally verify it with `shasum -a 256 -c Rasc-0.3.2.dmg.sha256`, open the DMG, drag **Rasc** to Applications, and launch normally. macOS shows its standard first-launch confirmation for apps downloaded from the internet; choose **Open**. See the [install guide](docs/INSTALL-UNSIGNED.md).
+1. Download [`Rasc-0.4.0.dmg`](https://github.com/rafaeltorresng/rasc/releases/download/v0.4.0/Rasc-0.4.0.dmg) ([`.sha256`](https://github.com/rafaeltorresng/rasc/releases/download/v0.4.0/Rasc-0.4.0.dmg.sha256)).
+2. Optionally verify it with `shasum -a 256 -c Rasc-0.4.0.dmg.sha256`, open the DMG, drag **Rasc** to Applications, and launch normally. macOS shows its standard first-launch confirmation for apps downloaded from the internet; choose **Open**. See the [install guide](docs/INSTALL-UNSIGNED.md).
 3. Passive update checks run in the background via Sparkle and install only when you explicitly confirm.
 
 ### Requirements
