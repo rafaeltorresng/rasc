@@ -1010,7 +1010,7 @@ struct OnboardingView: View {
                 .padding(.bottom, -4)
 
             VStack(spacing: 6) {
-                Text(completionTitle)
+                Text(coordinator.completionTitle)
                     .font(.system(size: 24, weight: .medium))
                     .tracking(-0.4)
                     .foregroundStyle(palette.noteText(for: colorScheme))
@@ -1023,7 +1023,7 @@ struct OnboardingView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if voiceIsPending {
+            if coordinator.voiceIsPending {
                 VStack(alignment: .leading, spacing: 9) {
                     Text(voiceCapture.setup.isProblem ? "Voice isn’t ready" : "Voice is on its way")
                         .font(.system(size: 12.5, weight: .semibold))
@@ -1157,15 +1157,6 @@ struct OnboardingView: View {
         voiceCapture.enabled && voiceCapture.setup == .installed
     }
 
-    private var voiceIsPending: Bool {
-        voiceCapture.enabled && voiceCapture.setup != .installed && voiceCapture.setup != .unchecked
-    }
-
-    /// Never claims more than is true: notes work from the first second, Voice needs its model.
-    private var completionTitle: String {
-        voiceIsPending ? "Your notes are ready." : "You’re ready."
-    }
-
     private func completionCommandRow(
         title: String,
         detail: String,
@@ -1256,7 +1247,7 @@ struct OnboardingView: View {
         case .dictatePractice:
             message = "Speak naturally, in 25 languages."
         case .completion:
-            message = completionTitle
+            message = coordinator.completionTitle
         case .finished:
             return
         }

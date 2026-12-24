@@ -88,6 +88,15 @@ final class OnboardingCoordinator {
         isActive && [.voiceSetup, .dictatePractice, .completion].contains(presentedStep)
     }
 
+    var voiceIsPending: Bool {
+        voiceCapture.enabled && voiceCapture.setup != .installed && voiceCapture.setup != .unchecked
+    }
+
+    /// Never claims more than is true: notes work from the first second, Voice needs its model.
+    var completionTitle: String {
+        voiceIsPending ? "Your notes are ready." : "You’re ready."
+    }
+
     var voiceSetupState: VoiceCapture.Setup {
         voiceCapture.setup
     }

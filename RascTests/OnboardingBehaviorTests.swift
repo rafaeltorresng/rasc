@@ -277,6 +277,7 @@ struct OnboardingBehaviorTests {
             for _ in 0..<6000 where capture.modelProblem == nil { try await Task.sleep(for: .milliseconds(10)) }
             #expect(downloads.get() == .authorized)
             #expect(capture.modelProblem == .download)
+            #expect(coordinator.completionTitle == "Your notes are ready.")
             #expect(coordinator.showsVoiceStepInFlow)
         } else {
             coordinator.startWithNotes()
@@ -285,6 +286,7 @@ struct OnboardingBehaviorTests {
             #expect(!capture.enabled)
             #expect(!store.voiceOptedIn)
             #expect(!coordinator.showsVoiceStepInFlow)
+            #expect(coordinator.completionTitle == "You’re ready.")
         }
         #expect(coordinator.presentedStep == .capturePractice)
         #expect(!coordinator.showsVoiceModel)
