@@ -148,14 +148,14 @@ protocol MeetingTranscriptDecoding: Sendable {
 
 extension MeetingTranscriptDecoding {
     func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment {
-        MeetingDecodedSegment(text: try await transcribe(samples, track: track))
+        MeetingDecodedSegment(text: VoiceReading(try await transcribe(samples, track: track)))
     }
 }
 
 /// The words of one utterance, and a better reading of the ones before it (`nil` keeps what they had).
 struct MeetingDecodedSegment: Equatable, Sendable {
-    let text: String
-    var earlier: [String?] = []
+    let text: VoiceReading
+    var earlier: [VoiceReading?] = []
 }
 
 /// Aggregate numeric telemetry for a meeting transcription session.

@@ -364,14 +364,14 @@ enum UIGallery {
 
         let capture = try await makeCapture(installed: true)
         try save("words-empty", CGSize(width: 550, height: 220)) { VoiceCustomWordsSection(capture: capture).padding(16) }
-        for (term, alias) in [("Kubeflow", ""), ("Okafor", "o caffer"), ("Claude", "cloud"), ("C++", "see plus plus")] {
+        for (term, alias) in [("Kubeflow", ""), ("Okafor", "o caffer"), ("Joule", "jewel"), ("C++", "see plus plus")] {
             _ = await capture.addCustomWord(term: term, alias: alias)
         }
         try save("words-few", CGSize(width: 550, height: 400)) { VoiceCustomWordsSection(capture: capture).padding(16) }
-        if capture.customWords.count > 1 {
+        if capture.customWords.count > 2 {
             try save("words-editing", CGSize(width: 550, height: 460)) {
                 VoiceCustomWordsSection(
-                    capture: capture, editing: capture.customWords[1],
+                    capture: capture, editing: capture.customWords[2],
                     removed: VoiceCustomWord(id: UUID(), term: "Zelle", alias: nil, createdAt: Date()), message: "Added 18. 2 were already there."
                 ).padding(16)
             }
@@ -381,7 +381,7 @@ enum UIGallery {
         )
         try save("words-many", CGSize(width: 550, height: 860)) { VoiceCustomWordsSection(capture: capture).padding(16) }
         try save("words-popover", CGSize(width: 260, height: 160)) {
-            AddCustomWordView(heard: "cloud", replacedAlias: { _ in "clod" }, onSave: { _ in nil }, onCancel: {})
+            AddCustomWordView(heard: "jewel", replacedAlias: { _ in "jool" }, onSave: { _ in nil }, onCancel: {})
         }
         try save("settings-voice-installed", CGSize(width: 550, height: 1_900)) { VoiceCaptureSettings(capture: capture).padding(16) }
 

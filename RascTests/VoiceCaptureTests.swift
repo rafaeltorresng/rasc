@@ -55,6 +55,33 @@ struct VoiceCaptureTests {
         #expect(try await fixture.repository.fetchAllNonDeleted().isEmpty)
     }
 
+    @Test func aTranscriptIsCleanedCorrectedWhereDoubtedAndItsAddressesJoined() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let said = "Did you did you ask Shoakim to write to ana.silva arroba empresa.com? Shoakim knows."
+        let capture = fixture.capture(speech: .init(
+            assetsAvailable: { true }, prepare: {},
+            transcribe: { _, ready in
+                await ready()
+                let words = said.split(separator: " ").enumerated().map { index, word in
+                    VoiceReading.Word(text: String(word), confidence: index == 5 ? 0.4 : 0.95)
+                }
+                return VoiceReading(said, words: words)
+            },
+            release: {}
+        ), pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        #expect(await capture.addCustomWord(term: "Joaquim", alias: "") == nil)
+        capture.activate()
+        try await wait {
+            if capture.phase == .listening { capture.finish() }
+            return pasteboard.string(forType: .string) != nil
+        }
+        #expect(pasteboard.string(forType: .string) == "Did you ask Joaquim to write to ana.silva@empresa.com? Shoakim knows.")
+    }
+
     @Test func customWordsCorrectTranscriptsAfterFillerRemovalOnlyOnceSaved() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -436,7 +463,7 @@ struct VoiceCaptureTests {
         let attempts = ModelReadinessProbe()
         let capture = fixture.capture(speech: .init(
             assetsAvailable: { true }, prepare: {}, transcribe: { _, ready in
-                if await attempts.nextAttempt() == 1 { return await stale.wait() }
+                if await attempts.nextAttempt() == 1 { return VoiceReading(await stale.wait()) }
                 await ready()
                 return "Recovered from the same recording."
             }, release: {}
@@ -1116,7 +1143,7 @@ struct VoiceCaptureTests {
                 prepare: {},
                 transcribe: { _, ready in
                     await ready()
-                    return try await probe.waitResult("Confirmado com segurança.")
+                    return VoiceReading(try await probe.waitResult("Confirmado com segurança."))
                 },
                 release: {}
             ),
@@ -1163,7 +1190,7 @@ struct VoiceCaptureTests {
                 prepare: {},
                 transcribe: { _, ready in
                     await ready()
-                    return try await probe.waitResult("Texto descartado.")
+                    return VoiceReading(try await probe.waitResult("Texto descartado."))
                 },
                 release: {}
             ),
@@ -2770,6 +2797,29 @@ struct VoiceCaptureTests {
         #expect(VoiceCustomWordsSection.listed(capture.customWords, matching: "kube").map(\.term) == ["Kubeflow"])
     }
 
+    @Test func aPastedExportNeverSavesTheMisspelling() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture()
+        let result = await capture.addCustomWords("Whisper Flow,Wispr Flow\nO'Caffer,Okafor", alias: "")
+        #expect(result.added == 2)
+        #expect(result.message == "Added 2. The first column is how they sound.")
+        let stored = try await fixture.repository.voiceCustomWords()
+        #expect(stored.map(\.term) == ["Wispr Flow", "Okafor"])
+        #expect(stored.map(\.alias) == ["Whisper Flow", "O'Caffer"])
+    }
+
+    @Test func aPastedExportSaysWhichWordsWillAlwaysChange() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture()
+        let result = await capture.addCustomWords("wrong,right\njewel,Joule\nO'Caffer,Okafor", alias: "")
+        #expect(result.message == "Added 2. The first column is how they sound. “jewel” is an everyday word. Every use of it will change.")
+        let unclear = await capture.addCustomWords("Whisper Flow, Wispr Flow", alias: "")
+        #expect(unclear.added == 1)
+        #expect(unclear.message == "Added 1. 1 looked like a misspelling of the word beside it and was left out.")
+    }
+
     @Test func symbolsKeepEntriesApart() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -2918,7 +2968,7 @@ struct VoiceCaptureTests {
                 presentWindows: presentWindows,
                 speech: speech ?? .init(assetsAvailable: { true }, prepare: {}, transcribe: { audio, ready in
                     await ready()
-                    return try await decode(audio)
+                    return VoiceReading(try await decode(audio))
                 }, release: {}),
                 modelTimeout: modelTimeout,
                 cancelConfirmationThreshold: cancelConfirmationThreshold,

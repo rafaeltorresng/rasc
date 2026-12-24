@@ -497,7 +497,7 @@ struct HomeSnapshotTests {
                 prepare: {},
                 transcribe: { _, ready in
                     await ready()
-                    return try await gate.wait()
+                    return VoiceReading(try await gate.wait())
                 },
                 release: {}
             )

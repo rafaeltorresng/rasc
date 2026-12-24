@@ -257,17 +257,31 @@ can import that same directory through **Choose Model Folder…**.
   anywhere. A short function word said twice in a row ("o o problema", "the the
   bug", "eu eu acho") keeps one copy; only words never doubled on purpose count,
   so "o que que é", "no no", "la la" and "that that" stay, as does any repeat
-  with punctuation between. "um", "hm", "eh", "hã", "ahn" and "hum" are also real words or
-  questions ("um carro", "um 5 Uhr", "I hum", "¿eh?", "hã?"), so they are
-  removed only when set off by punctuation, as in "Um, so…". Discourse and
+  with punctuation between. A phrase of two to four words begun twice in the
+  middle of a sentence ("Did you did you feed the dog", "a gente a gente vai")
+  keeps one copy too (`VoiceRestarts`): only an exact repeat with nothing but
+  spaces between and a word right after it. Repeats that belong to the sentence
+  stay ("step by step by the book", "quando eu vou eu vou de carro", "a friend of
+  a friend of mine"), as does anything with a number. "um", "hm", "eh", "hã",
+  "ahn" and "hum" are also real words or questions ("um carro", "um 5 Uhr",
+  "I hum", "¿eh?", "hã?"), so they are removed only when set off by punctuation, as in "Um, so…". Discourse and
   uncertainty words ("like", "so", "tipo", "bueno", "maybe", "talvez",
   "quizás"), hyphenated answers ("uh-huh", "mm-hmm"), quoted mentions and
   identifiers stay. Removal applies to Voice to Scratchpad and Dictate alike,
-  with no setting. Every other word stays verbatim. Refine is invoked
-  separately by the user. Recognition diagnostics
-  record timing only. For current metrics see:
+  with no setting. Every other word stays verbatim, apart from Custom Words and
+  dictated addresses below. Refine is invoked separately by the user.
+  Recognition diagnostics record timing only. For current metrics see:
   - Round 4 FLEURS (`5.354%` pooled WER, `69.90 ms` p50 warm): `Experiments/VoiceCapture/Round4/RESULTS.md`.
   - Historical engine comparisons, software timing endpoints and the final reliability follow-up have separate provenance. [Voice evidence](evidence/voice-competitive-web-data.json)
+- **Emails and web addresses** (`VoiceAddresses`) are the last text step. The model
+  already writes the dots of an address, so nothing starts without a complete
+  domain: "ana.silva arroba empresa.com" becomes `ana.silva@empresa.com`, and
+  "fieldbook.app slash new" (or "barra") becomes `fieldbook.app/new`. "arroba"
+  joins what is before it; "at" only when that can be nothing but a mailbox
+  ("priya.raman at northwind.io", "the username should be ops at northwind.io").
+  "Look at github.com", "contact us at example.com" and "an email to Maria at
+  booking.com" stay. Times, prices and phone numbers are never touched. When the
+  model hears "arroba" as a dot (`financeiro.padaria.com.br`), nothing can tell.
 - **Custom Words** (`VoiceGlossary`, Settings → Voice) run right after
   `VoiceTranscriptSanitizer.clean`, for Voice to Scratchpad and Dictate, only when
   the list is not empty. The pass is text-only and deterministic: no model,
@@ -279,15 +293,27 @@ can import that same directory through **Choose Model Folder…**.
   become a term of four letters or fewer, and a dictionary word is never recased
   when it already has the term's letters ("Merge" stays Merge; "Github" can still
   become GitHub); spans never cross punctuation or start or end on a stopword
-  ("I like" stays, not ILIKE). Casing of the saved term, surrounding
-  punctuation and possessives are kept. On the Round 6 set (271 clips, 43
-  terms plus 64 distractors) exact term recall rose from 41.2% to 69.3% (real
-  speech 40% → 83%), WER 10.01% → 9.03%, with one false insertion ("I like",
-  since guarded) in 144 term-free clips; about 10 ms per transcript.
+  ("I like" stays, not ILIKE). A capitalized name the dictionaries or the macOS word
+  list know ("Tailândia", "Justin") is protected the same way, unless it sounds the
+  same as the term ("Thomas" for Tomas); names are also checked in Spanish. Each word
+  carries the model's confidence (`VoiceReading`, the lowest of its tokens). Below 0.8
+  the model was guessing: a word no dictionary knows then needs only 0.7 similarity in
+  letters or sound, and a known name gives way to a term written almost the same (0.85:
+  "Everton" for Weverton, not "Justin" for Austin). An ordinary word still stays. An
+  exact "sounds like" always applies, so one that is an everyday word changes every use
+  of it, and Settings says so as it is typed. Words inside a written address are never
+  corrected. Meetings use the same corrector and confidence. Casing of the saved term,
+  surrounding punctuation and possessives are kept. On the Round 6 set (271 clips, 43
+  terms plus 64 distractors) exact term recall rose from 41.2% to 69.3% (real speech 40%
+  → 83%), WER 10.01% → 9.03%, with one false insertion ("I like", since guarded) in 144
+  term-free clips; about 10 ms per transcript.
   [Round 6](../Experiments/VoiceCapture/Round6/REPORT.md) Spellings far from the
   term (Voicek/Wojciech) need a "sounds like" entry. The list lives in the
   `voice_custom_words` table of the local notes database (migration
-  `v12_voice_custom_words`), never in preferences or logs.
+  `v12_voice_custom_words`), never in preferences or logs. A pasted list whose lines
+  hold two fields, mostly two spellings of one word (`Whisper Flow,Wispr Flow`, as other
+  apps export), or under a `wrong,right` header, is read as "sounds like" and word. When
+  only some lines look like that, the likely misspelling is left out and Settings says so.
 
 A built-in developer vocabulary (`VoiceDeveloperVocabulary`, 115 programming terms,
 no aliases) runs in that same pass for Voice to Scratchpad and Dictate, on by

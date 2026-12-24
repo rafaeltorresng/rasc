@@ -194,6 +194,108 @@ struct VoiceGlossaryTests {
         #expect(corrected("Hoje a Rafaela falou.", words: [Self.word("Rafael", alias: "Rafaela")]) == "Hoje a Rafael falou.")
     }
 
+    // MARK: - Names and doubt
+
+    /// Found by running 2,200 place and first names through the Round 6 list.
+    @Test func realNamesAndPlacesAreNotCustomWords() async {
+        let words = ["Tailwind", "Marcus", "Austin", "Dagny", "Prisma", "Bruna", "Chidi", "Priya", "Tomas"].map { Self.word($0) }
+        let check: @MainActor (String) -> String = { text in
+            VoiceGlossary(words: words).correct(text, isDictionaryWord: VoiceGlossary.dictionaryLookup(for: text))
+        }
+        for sentence in [
+            "Fui para Tailândia.", "Fui para Marrocos.", "I went to Thailand.", "Ask Justin about it.", "Danny is here.",
+            "Fui para Samoa.", "Fui para Brunei.", "Fui para Irã.",
+            "Marruecos y Tailandia están lejos.",
+        ] {
+            #expect(await check(sentence) == sentence)
+        }
+        // The same name in another spelling is still the person on the list, and an unknown word a misheard term.
+        #expect(await check("Ask Thomas about it.") == "Ask Tomas about it.")
+        #expect(await check("It uses Telwind classes.") == "It uses Tailwind classes.")
+    }
+
+    @Test func aLooseMatchNeedsAWordTheModelDoubted() async {
+        let words = ["Joaquim", "Tailwind", "Marcus", "Austin", "Weverton"].map { Self.word($0) }
+        let check: @MainActor (String, Float) -> String = { text, confidence in
+            let heard = text.split(separator: " ").map { VoiceReading.Word(text: String($0), confidence: confidence) }
+            return VoiceGlossary(words: words).correct(text, heard: heard, isDictionaryWord: VoiceGlossary.dictionaryLookup(for: text))
+        }
+        #expect(await check("Shoakim asked about it.", 0.4) == "Joaquim asked about it.")
+        #expect(await check("Shoakim asked about it.", 0.95) == "Shoakim asked about it.")
+        // Neither a doubtful ordinary word nor a doubtful name gives way to something loosely alike.
+        for sentence in ["Fui para Tailândia.", "Fui para Marrocos.", "Ask Justin about it."] {
+            #expect(await check(sentence, 0.4) == sentence)
+        }
+        #expect(await check("O Everton aprovou.", 0.4) == "O Weverton aprovou.")
+        #expect(await check("O Everton aprovou.", 0.95) == "O Everton aprovou.")
+        #expect(await check("Fui de tailleur, amanhã volto.", 0.4) == "Fui de tailleur, amanhã volto.")
+    }
+
+    @Test func confidenceFollowsItsWordThroughTheCleanup() {
+        let glossary = VoiceGlossary(words: [Self.word("Joaquim")])
+        let heard = [("Uh,", 0.2), ("I", 0.9), ("I", 0.9), ("asked", 0.9), ("Shoakim.", 0.3), ("Shoakim", 0.95), ("left.", 0.9)]
+            .map { VoiceReading.Word(text: $0.0, confidence: Float($0.1)) }
+        let cleaned = VoiceTranscriptSanitizer.clean("Uh, I I asked Shoakim. Shoakim left.")
+        #expect(cleaned == "I asked Shoakim. Shoakim left.")
+        let known: Set<String> = ["i", "asked", "left"]
+        #expect(glossary.correct(cleaned, heard: heard) { known.contains($0) } == "I asked Joaquim. Shoakim left.")
+        // Without confidence nothing counts as doubtful.
+        #expect(glossary.correct(cleaned) { known.contains($0) } == cleaned)
+    }
+
+    @Test func aSoundsLikeAppliesHoweverSureTheModelWas() {
+        let glossary = VoiceGlossary(words: [Self.word("Joule", alias: "jewel")])
+        for confidence: Float in [0.2, 1] {
+            #expect(glossary.correct("Ask jewel.", heard: [.init(text: "Ask", confidence: 1), .init(text: "jewel.", confidence: confidence)]) { _ in true }
+                == "Ask Joule.")
+        }
+    }
+
+    @Test func prepositionsAreNotPartOfATerm() {
+        let glossary = VoiceGlossary(words: [Self.word("Prisma")], builtIn: [Self.word("commit"), Self.word("Vercel")])
+        for sentence in ["Fui para Samoa.", "Falei com Mitch.", "Fui com it."] {
+            #expect(glossary.correct(sentence) { ["fui", "para", "falei", "com", "it"].contains($0) } == sentence)
+        }
+    }
+
+    @Test func anEverydaySoundsLikeIsAnnounced() async {
+        #expect(await VoiceCustomWord.everydayWordNote(alias: " jewel ", term: "Joule") == "“jewel” is an everyday word. Every use of it will change.")
+        for (alias, term) in [("", "Joule"), ("jool", "Joule"), ("jewel", "Jewel"), ("get hub", "GitHub"), ("j", "Jay")] {
+            #expect(await VoiceCustomWord.everydayWordNote(alias: alias, term: term) == nil)
+        }
+    }
+
+    // MARK: - Pasted lists
+
+    private static func listed(_ text: String) -> [String] {
+        VoiceCustomWordList(text).entries.map { $0.alias.isEmpty ? $0.term : "\($0.alias) → \($0.term)" }
+    }
+
+    @Test func anExportWithTwoColumnsTeachesHowTheWordsSound() {
+        #expect(Self.listed("Whisper Flow,Wispr Flow\n\"O'Caffer\",\"Okafor\"\nk8s,Kubernetes\n") == ["Whisper Flow → Wispr Flow", "O'Caffer → Okafor", "k8s → Kubernetes"])
+        // Spreadsheets paste tabs; a header names the columns; a line may hold a word alone.
+        #expect(Self.listed("wrong\tright\nbtw\tby the way\nZelle") == ["btw → by the way", "Zelle"])
+        #expect(Self.listed("Smith and Suns,\"Smith, Sons\"\nOcafor,Okafor") == ["Smith and Suns → Smith, Sons", "Ocafor → Okafor"])
+    }
+
+    @Test func aPlainListStaysAList() {
+        #expect(Self.listed("Github, Zelle") == ["Github", "Zelle"])
+        #expect(Self.listed("Okafor, Zelle\nTailwind, Nginx") == ["Okafor", "Zelle", "Tailwind", "Nginx"])
+        #expect(Self.listed("Daniel, Daniela\nBruno, Bruna") == ["Daniel", "Daniela", "Bruno", "Bruna"])
+        #expect(Self.listed("C, C++, C#") == ["C", "C++", "C#"])
+        #expect(Self.listed("GitHub, GitLab") == ["GitHub", "GitLab"])
+        #expect(!VoiceCustomWordList("Okafor, Zelle\nTailwind, Nginx").isPaired)
+    }
+
+    @Test func aMisspellingInAnUnclearTableIsLeftOut() {
+        let list = VoiceCustomWordList("Ana, Pedro\nOcafor, Okafor\nLoggi, Omie")
+        #expect(!list.isPaired)
+        #expect(list.leftOut == 1)
+        #expect(list.entries.map(\.term) == ["Ana", "Pedro", "Okafor", "Loggi", "Omie"])
+        // One line could be a list of two or a pair, so only the likely misspelling is dropped.
+        #expect(Self.listed("Whisper Flow, Wispr Flow") == ["Wispr Flow"])
+    }
+
     // MARK: - Entries
 
     @Test func entriesAreTrimmedValidatedAndLimited() throws {

@@ -1700,6 +1700,7 @@ struct VoiceCustomWordsSection: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 12.5))
 
+                if let note = VoiceCustomWord.everydayWordNote(alias: alias, term: term) { secondary(note) }
                 if let message { secondary(message) }
             }
             .padding(.horizontal, 14)
@@ -1727,6 +1728,9 @@ struct VoiceCustomWordsSection: View {
                 ForEach(shown) { word in
                     if editing == word.id {
                         editor(word)
+                        if let note = VoiceCustomWord.everydayWordNote(alias: editAlias, term: editTerm) {
+                            secondary(note).padding(.horizontal, 8).padding(.bottom, 6)
+                        }
                     } else {
                         row(word)
                     }

@@ -15,7 +15,7 @@ struct VoiceModelMeetingDecoder: MeetingTranscriptDecoding {
     }
 
     func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String {
-        try await model.transcribeMeetingSegment(samples).text
+        try await model.transcribeMeetingSegment(samples).text.text
     }
 
     func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment {
@@ -399,7 +399,7 @@ actor MeetingTranscriber {
     }
 
     /// Weighs the new reading of earlier lines against the ones before it, then remembers the new line.
-    private func revise(with readings: [String?], adding segment: MeetingSpeechSegment, text: String) async {
+    private func revise(with readings: [VoiceReading?], adding segment: MeetingSpeechSegment, text: String) async {
         var heard = conversation[segment.track] ?? []
         for (index, reading) in readings.enumerated() where heard.indices.contains(index) {
             guard let reading else { continue }
@@ -561,12 +561,13 @@ actor MeetingTranscriber {
     /// Applies the exact Voice Capture cleanup pipeline: filler/artifact removal via
     /// `VoiceTranscriptSanitizer.clean`, followed by `VoiceGlossary` (Custom Words + optional
     /// `VoiceDeveloperVocabulary`).
-    func cleanTranscript(_ raw: String) async -> String {
-        let sanitized = VoiceTranscriptSanitizer.clean(raw)
-        guard !sanitized.isEmpty, let glossary else { return sanitized }
+    func cleanTranscript(_ raw: VoiceReading) async -> String {
+        let sanitized = VoiceTranscriptSanitizer.clean(raw.text)
+        guard !sanitized.isEmpty else { return sanitized }
+        guard let glossary else { return VoiceAddresses.format(sanitized) }
         let lookup = await dictionaryLookupProvider(sanitized)
         return await Task.detached(priority: .userInitiated) {
-            glossary.correct(sanitized, isDictionaryWord: lookup)
+            VoiceAddresses.format(glossary.correct(sanitized, heard: raw.words, isDictionaryWord: lookup))
         }.value
     }
 
