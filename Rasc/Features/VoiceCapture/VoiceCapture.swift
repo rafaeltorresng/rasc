@@ -336,6 +336,8 @@ final class VoiceCapture: ObservableObject {
     private let accessibilityPrompt: @Sendable () -> Void
     private let accessibilitySettingsOpener: @MainActor @Sendable () -> Void
     private let issueDismissDelay: Duration
+    /// How long a recording Rasc could not read stays in memory for Retry.
+    private let retryWindow: Duration
     private let escapeReleaseDelay: Duration
     private let pasteboard: NSPasteboard
     private let insertText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result)?
@@ -444,6 +446,7 @@ final class VoiceCapture: ObservableObject {
             ModifierShortcutAccess.openSettings()
         },
         issueDismissDelay: Duration = .seconds(4),
+        retryWindow: Duration = .seconds(120),
         escapeReleaseDelay: Duration = .seconds(4),
         pasteboard: NSPasteboard = .general,
         insertText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result)? = nil,
@@ -486,6 +489,7 @@ final class VoiceCapture: ObservableObject {
         self.accessibilityTrusted = accessibilityTrusted
         self.accessibilityPrompt = accessibilityPrompt
         self.issueDismissDelay = issueDismissDelay
+        self.retryWindow = retryWindow
         self.escapeReleaseDelay = escapeReleaseDelay
         self.accessibilitySettingsOpener = accessibilitySettingsOpener
         self.pasteboard = pasteboard
@@ -2021,8 +2025,11 @@ final class VoiceCapture: ObservableObject {
         transition(.issue(issue))
         audioExpiry = Task {
             // A model that is slow to load, as after a macOS update, may need minutes before Retry works.
-            do { try await Task.sleep(for: issue == .modelTimeout ? .seconds(600) : .seconds(120)) } catch { return }
-            if id == token { releaseAudio() }
+            do { try await Task.sleep(for: issue == .modelTimeout ? retryWindow * 5 : retryWindow) } catch { return }
+            guard id == token else { return }
+            releaseAudio()
+            // With the recording gone there is nothing left to retry, so the error leaves too.
+            if case .issue = phase { dismiss() }
         }
     }
 

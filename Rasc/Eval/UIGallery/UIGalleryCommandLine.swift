@@ -79,7 +79,7 @@ enum UIGallery {
             ("transcribing", .transcribing(elapsedSeconds: 12, statusLabel: "Transcribing…")),
             ("done", .confirmation(label: "Inserted")),
             ("error", .error(message: "Microphone access needed", actionTitle: "Settings")),
-            ("discard", .error(message: "Discard 0:42?", actionTitle: "Discard ↵", secondaryTitle: "Keep")),
+            ("discard", .error(message: "Discard 0:42?", actionTitle: "Discard Esc", secondaryTitle: "Keep")),
             ("meeting", .meetingCompact(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0.7, isMutedOrSilentWarning: false)),
             ("meeting-alert", .meetingCompact(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0, isMutedOrSilentWarning: true)),
             ("call-started", MeetingCallWatcher.Prompt.started(CallApp(name: "Zoom")).displayState),

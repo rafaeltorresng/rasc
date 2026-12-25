@@ -2841,6 +2841,28 @@ struct VoiceCaptureTests {
         #expect(capture.canRetryAudio)
     }
 
+    @Test func errorLeavesOnceItsRecordingIsGone() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(
+            retryWindow: .milliseconds(300),
+            decode: { _ in throw VoiceModel.PreparationError.unavailable }
+        )
+        capture.activate()
+        try await wait {
+            if capture.phase == .listening { capture.finish() }
+            return capture.phase == .issue(.modelUnavailable)
+        }
+        #expect(capture.canRetryAudio)
+        try await wait { capture.phase == .idle }
+        #expect(!capture.canRetryAudio)
+    }
+
+    @Test func aWindowOfFastSpeechFitsUnderTheTokenLimit() {
+        // The library's 150 cut the end off 15 s of fast speech (170 to 196 tokens, read by `say`).
+        #expect(VoiceRecordingTranscription.maximumTokensPerWindow >= 188 * 3)
+    }
+
     @Test func heldTranscriptSurvivesTheNextShortcutAndEscape() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -3621,6 +3643,7 @@ struct VoiceCaptureTests {
             escapeConfirmGuard: Duration = .milliseconds(400),
             cancelConfirmationTimeout: Duration = .seconds(6),
             issueDismissDelay: Duration = .seconds(60),
+            retryWindow: Duration = .seconds(120),
             escapeReleaseDelay: Duration = .seconds(60),
             accessibilityTrusted: Bool = false,
             pasteboard: NSPasteboard = .general,
@@ -3659,6 +3682,7 @@ struct VoiceCaptureTests {
                 cancelConfirmationTimeout: cancelConfirmationTimeout,
                 accessibilityTrusted: resolvedAccessibilityTrusted,
                 issueDismissDelay: issueDismissDelay,
+                retryWindow: retryWindow,
                 escapeReleaseDelay: escapeReleaseDelay,
                 pasteboard: pasteboard,
                 insertText: resolvedInsertText,

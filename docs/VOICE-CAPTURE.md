@@ -177,9 +177,10 @@ can import that same directory through **Choose Model Folder…**.
   run on a real M1.
 - Audio capture allocates memory lazily in 5 s chunks up to the capture limit (`MicBuffer`), selects
   the active channel via `vDSP.maximumMagnitude` on multi-channel/USB interfaces, compacts
-  short captures off the CoreAudio callback, resamples non-16 kHz streams through a reusable
-  continuous `15 s` chunked `AVAudioConverter` loop inside `autoreleasepool` without
-  resetting FIR filter state (`VoiceAudio.mono16k()`), guards audio-engine startup with a
+  short captures off the CoreAudio callback, resamples non-16 kHz streams while recording, one
+  5 s chunk at a time (audio that still needs it at Stop goes through a continuous `15 s` chunked
+  `AVAudioConverter` loop inside `autoreleasepool` without
+  resetting FIR filter state, `VoiceAudio.mono16k()`), guards audio-engine startup with a
   5.5 s HAL watchdog (counted from the open microphone to its first frame), and applies a dynamic transcription timeout
   (`max(30, audioSeconds * 0.5 + 15)`).
 - Dictate (`VoiceTextInsertion`) wakes Electron accessibility trees (`AXManualAccessibility` /
@@ -281,7 +282,8 @@ can import that same directory through **Choose Model Folder…**.
   This is an egress-denied inference test, with microphone and full-app
   latency measured separately in the earlier study. Path and configuration
   affect Core ML's device-specific cache. [Apple Core ML lifecycle](https://developer.apple.com/videos/play/wwdc2023/10049/)
-- Audio up to 15 s uses one Fluid Speech Pro window. Longer audio decodes in contiguous
+- Audio up to 15 s uses one Fluid Speech Pro window, of up to 600 tokens (the library stops at 150,
+  which cut the end off fast speech). Longer audio decodes in contiguous
   windows chosen near pauses, in recording order. A bounded retry can recover a gap
   that contains audio energy. The retry adjusts gain only for wide level differences
   and is accepted only when it accounts for more audio and retains most earlier token IDs.
@@ -341,8 +343,8 @@ can import that same directory through **Choose Model Folder…**.
   booking.com" stay. Times, prices and phone numbers are never touched. When the
   model hears "arroba" as a dot (`financeiro.padaria.com.br`), nothing can tell.
 - **Custom Words** (`VoiceGlossary`, Settings → Voice) run right after
-  `VoiceTranscriptSanitizer.clean`, for Voice to Scratchpad and Dictate, only when
-  the list is not empty. The pass is text-only and deterministic: no model,
+  `VoiceTranscriptSanitizer.clean`, for Voice to Scratchpad and Dictate, together with
+  the built-in developer vocabulary (`VoiceDeveloperVocabulary`), so the pass runs even with an empty list. The pass is text-only and deterministic: no model,
   audio or network. A span of one to a few words becomes a saved term (or its
   optional "sounds like" spelling) when its letters match closely (≥ 0.75
   similarity), or a coarse phonetic key matches. Guards keep it conservative:

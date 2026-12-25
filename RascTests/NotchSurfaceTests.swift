@@ -349,7 +349,7 @@ struct NotchSurfaceStateTests {
         #expect(map(.issue(.secureInputBlocked)) ==
             .error(message: "Secure field active", actionTitle: nil))
         #expect(map(.listening, confirmingCancel: true) ==
-            .error(message: "Discard 0:42?", actionTitle: "Discard ↵", secondaryTitle: "Resume"))
+            .error(message: "Discard 0:42?", actionTitle: "Discard Esc", secondaryTitle: "Resume"))
 
         let states: [NotchSurfaceDisplayState] = [
             map(.listening, intent: .dictate),

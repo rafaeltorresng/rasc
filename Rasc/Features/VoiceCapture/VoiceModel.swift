@@ -495,7 +495,7 @@ actor VoiceModel {
                 try Task.checkCancellation()
                 let session = takeLive()
                 await session?.previews.cleanup()
-                var manager = session?.windows ?? AsrManager()
+                var manager = session?.windows ?? VoiceRecordingTranscription.makeManager()
                 let start = ContinuousClock.now
                 do {
                     if session == nil { try await manager.initialize(models: models) }
@@ -510,7 +510,7 @@ actor VoiceModel {
                             // decode all of it on a fresh manager, exactly as without previews.
                             liveWindows = 0
                             await manager.cleanup()
-                            manager = AsrManager()
+                            manager = VoiceRecordingTranscription.makeManager()
                             try await manager.initialize(models: models)
                         }
                     }
@@ -560,8 +560,8 @@ actor VoiceModel {
     func startLive(id: UUID) async -> Bool {
         await endLiveAfterPrediction()
         guard let models = try? await preparedModel() else { return false }
-        let windows = AsrManager()
-        let previews = AsrManager()
+        let windows = VoiceRecordingTranscription.makeManager()
+        let previews = VoiceRecordingTranscription.makeManager()
         do {
             try await windows.initialize(models: models)
             try await previews.initialize(models: models)
@@ -711,7 +711,7 @@ actor VoiceModel {
             let loaded = try await preparedModel()
             guard isHeldByMeeting else { return }
             if meetingManager == nil {
-                let manager = AsrManager()
+                let manager = VoiceRecordingTranscription.makeManager()
                 try await manager.initialize(models: loaded)
                 guard isHeldByMeeting else {
                     await manager.cleanup()
@@ -749,7 +749,7 @@ actor VoiceModel {
                 manager = existing
                 ownsTransientManager = false
             } else {
-                let created = AsrManager()
+                let created = VoiceRecordingTranscription.makeManager()
                 try await created.initialize(models: loaded)
                 if isHeldByMeeting {
                     meetingManager = created
@@ -905,6 +905,15 @@ enum VoiceRecordingTranscription {
 
     /// One stateless model call on 16 kHz samples. Tests substitute a fake decoder.
     typealias Decode = @Sendable ([Float]) async throws -> ASRResult
+
+    /// The library stops a window at 150 tokens, sized for 11 s of audio, and drops the rest without
+    /// saying so. Rasc's windows hold 15 s, where fast speech reaches 170 to 200. The decoder still
+    /// moves on after 10 tokens in one frame, so it cannot run away.
+    static let maximumTokensPerWindow = 600
+
+    static func makeManager() -> AsrManager {
+        AsrManager(config: ASRConfig(tdtConfig: TdtConfig(maxTokensPerChunk: maximumTokensPerWindow)))
+    }
 
     static func transcribe(_ samples: [Float], using manager: AsrManager) async throws -> VoiceReading {
         try await transcribe(samples, decode: decoder(manager))

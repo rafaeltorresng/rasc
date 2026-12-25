@@ -40,7 +40,7 @@ public enum RefineUncertaintyLossGuard {
     /// Explicit possibility markers. A hedge reworded within the same clause
     /// (e.g. `maybe` -> `perhaps`, `talvez` -> `quem sabe`) still qualifies the claim.
     private static let hedges = [
-        "maybe", "perhaps", "possibly", "might", "could", "i think", "it seems",
+        "maybe", "perhaps", "possibly", "might", "may", "could", "i think", "it seems",
         "i guess", "not sure", "seems",
         "talvez", "acho que", "pode ser", "é possível", "possivelmente", "quem sabe",
         "não sei se", "será que", "acredito que", "suponho que", "hipótese",

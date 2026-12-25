@@ -12,6 +12,8 @@ public enum RefineProtectedLiteralClass: String, Codable, Equatable, Sendable, C
     case money
     case percentage
     case time
+    case date
+    case decimal
 }
 
 public enum RefineProtectedLiteralViolationReason: String, Codable, Equatable, Sendable {
@@ -75,7 +77,9 @@ public enum RefineProtectedLiteralValidator {
         appendNonOverlapping(matches(in: text, pattern: #"@[A-Za-z0-9_]{1,32}"#, literalClass: .handle), to: &located)
         appendNonOverlapping(codeLikeMatches(in: text), to: &located)
         appendNonOverlapping(identifierMatches(in: text), to: &located)
-        appendNonOverlapping(matches(in: text, pattern: #"(?<![A-Za-z0-9_.,])[-+]?\d+(?![A-Za-z0-9_.,])"#, literalClass: .integer), to: &located)
+        // "1." or "1)" opening a line numbers a list; it is layout, not a value.
+        appendNonOverlapping(excludedMatches(in: text, pattern: #"(?m)^[ \t]*\d+[.)](?=\s)"#), to: &located)
+        appendNonOverlapping(matches(in: text, pattern: #"(?<![A-Za-z0-9_])(?<!\d[.,])[-+]?\d+(?![A-Za-z0-9_])(?![.,]\d)"#, literalClass: .integer), to: &located)
 
         var seen = Set<String>()
         return located
@@ -175,7 +179,7 @@ public enum RefineProtectedLiteralValidator {
             #"(?<![A-Za-z0-9])(?:[01]?\d|2[0-3]):[0-5]\d(?![A-Za-z0-9])"#,
             #"(?<![A-Za-z0-9])(?:[01]?\d|2[0-3])h(?:[0-5]\d)?(?![A-Za-z0-9])"#,
             #"(?<![A-Za-z0-9_])\d+(?:[.,]\d+)?\s?%"#,
-            #"(?<![A-Za-z0-9_])\d+[.,]\d+(?:[.,]\d+)*(?![A-Za-z0-9_])"#,
+            #"(?<![A-Za-z0-9_])(?<!\d[.,])\d+[.,]\d+(?:[.,]\d+)*(?![A-Za-z0-9_])"#,
         ]
         return patterns.flatMap { excludedMatches(in: text, pattern: $0) }
     }

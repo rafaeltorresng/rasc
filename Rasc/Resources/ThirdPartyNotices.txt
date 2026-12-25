@@ -181,12 +181,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 Voice Capture
 
-Fluid Speech Pro and its INT8 Core ML conversion by FluidVoice Labs, derived from
-NVIDIA Parakeet TDT 0.6B v3. Both models are licensed under CC BY 4.0. Rasc
+Fluid Speech Pro by FluidVoice and its INT8 Core ML conversion by FluidVoice Labs,
+built on NVIDIA Parakeet TDT 0.6B v3 and Moondream Parakeet Ultra. All three
+models are licensed under CC BY 4.0. Rasc
 repackages the selected compiled components and tokenizer without modifying them.
 https://huggingface.co/FluidVoice-Labs/fluid-speech-pro
 https://huggingface.co/FluidVoice-Labs/fluid-speech-pro-coreml/tree/3b9d38a93d606f84011e5a0a669b7ea146375a22
 https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+https://huggingface.co/moondream/parakeet-ultra
 https://creativecommons.org/licenses/by/4.0/
 
 FluidAudio, FluidVoice maintainer fork, revision 386f7195670b77f2954c7ee143ec63fcb50b6c3b.

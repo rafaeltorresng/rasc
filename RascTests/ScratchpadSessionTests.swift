@@ -519,6 +519,34 @@ struct ScratchpadSessionTests {
     }
 
     @Test
+    func typingWithoutAPauseIsStillSaved() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let session = ScratchpadSession(
+            repository: fixture.repository,
+            userDefaults: fixture.userDefaults
+        )
+        // A key every 50 ms never leaves the 200 ms of quiet that a save normally waits for.
+        let deadline = ContinuousClock.now + .seconds(20)
+        while fixture.userDefaults.string(forKey: "activeNoteID") == nil, ContinuousClock.now < deadline {
+            session.text += "a"
+            session.scheduleAutosave()
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(try await fixture.repository.fetchMostRecent()?.content.isEmpty == false)
+
+        session.text += " end"
+        session.scheduleAutosave()
+        let final = session.text
+        var saved: String?
+        while saved != final, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+            saved = try await fixture.repository.fetchMostRecent()?.content
+        }
+        #expect(saved == final)
+    }
+
+    @Test
     func explicitFlushWinsOverAPendingAutosaveSnapshot() async throws {
         let fixture = try makeFixture()
         defer { fixture.remove() }
