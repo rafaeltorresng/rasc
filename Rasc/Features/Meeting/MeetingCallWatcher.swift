@@ -44,6 +44,8 @@ final class MeetingCallWatcher {
     private var lastSpeechAt: TimeInterval = 0
     private var microphoneReleasedAt: TimeInterval?
     private var lineCount = 0
+    private var lastOwnSpeechAt: TimeInterval = 0
+    private var ownLineCount = 0
     private(set) var prompt: Prompt? {
         didSet { if prompt != oldValue { onPrompt(prompt) } }
     }
@@ -82,6 +84,9 @@ final class MeetingCallWatcher {
 
     /// The app whose offer was accepted, for the meeting that is starting.
     var acceptedAppName: String? { accepted?.name }
+
+    /// The app of the call going on, for a meeting started by hand.
+    var currentAppName: String? { tracker.current?.name }
 
     func accept() {
         switch prompt {
@@ -137,6 +142,12 @@ final class MeetingCallWatcher {
             prompt = nil
             return
         }
+        // The next call can begin while this meeting is still being written; it is offered once that is done.
+        guard session.state == .recording else {
+            if case let .next(app) = prompt { tracker.offerWasCutShort(app) }
+            prompt = nil
+            return
+        }
         if let next = tracker.takeCall(after: followed) {
             // Whatever the answer, this is the call that is heard from now on.
             call = next
@@ -145,17 +156,23 @@ final class MeetingCallWatcher {
             (lastOthersAt, lastSpeechAt, promptedAt) = (time, time, time)
             prompt = canOffer() ? .next(next) : nil
         }
-        guard let call, session.state == .recording else {
-            prompt = nil
-            return
-        }
+        guard let call else { return }
         // A pause says nothing about who is talking, so it never counts as silence.
         if session.isPaused || session.levels.others > 0.05 || !session.liveLines.isEmpty
             || session.transcriptLines.count != lineCount {
             lastSpeechAt = time
         }
+        let ownLines = session.transcriptLines.count { $0.speaker == .you }
+        if session.isPaused || ownLines != ownLineCount { lastOwnSpeechAt = time }
+        ownLineCount = ownLines
         lineCount = session.transcriptLines.count
-        microphoneReleasedAt = tracker.usesMicrophone(call) ? nil : microphoneReleasedAt ?? time
+        if tracker.usesMicrophone(call) {
+            // "Keep Going" was about a silence that is now over. The end is still to come.
+            if microphoneReleasedAt != nil { keepsGoing = false }
+            microphoneReleasedAt = nil
+        } else {
+            microphoneReleasedAt = microphoneReleasedAt ?? time
+        }
         if case .next = prompt {
             // No answer keeps the transcript as it is.
             if time - promptedAt >= Self.offerDuration || tracker.hasEnded(call, silentFor: .infinity) { prompt = nil }
@@ -164,26 +181,38 @@ final class MeetingCallWatcher {
         } else {
             prompt = nil
         }
+        // After a hang-up, what this Mac plays is not the call, so music does not keep a forgotten meeting going.
         if case .ended = prompt, let released = microphoneReleasedAt,
-           time - max(released, lastSpeechAt) >= Self.forgottenAfter {
+           time - (tracker.hasHungUp(call) ? max(released, lastOwnSpeechAt) : max(released, lastSpeechAt)) >= Self.forgottenAfter {
             prompt = nil
             if let meeting = session as? MeetingSession { meeting.stop(reason: .callEnded) } else { session.stop() }
         }
     }
 
     private func offerIfCallStarted(at time: TimeInterval) {
+        // Sleep ended the meeting and hid its call: whatever is on after waking is a call to ask about.
+        if call != nil, session.endReason == .sleep { tracker = CallTracker() }
         // A discarded meeting goes back to idle, like one that has not begun yet, but its call was followed.
         if call != nil || session.state != .idle { accepted = nil }
         call = nil
         keepsGoing = false
         microphoneReleasedAt = nil
         lineCount = 0
+        ownLineCount = 0
         switch prompt {
-        case .ended, .next: prompt = nil
+        case .ended: prompt = nil
+        case let .next(app):
+            tracker.offerWasCutShort(app)
+            prompt = nil
         case .started, nil: break
         }
         if case let .started(app) = prompt {
-            if time - promptedAt >= Self.offerDuration || tracker.hasEnded(app, silentFor: .infinity) { prompt = nil }
+            if time - promptedAt >= Self.offerDuration {
+                tracker.offerWasMissed(app)
+                prompt = nil
+            } else if tracker.hasEnded(app, silentFor: .infinity) {
+                prompt = nil
+            }
             return
         }
         // `canOffer` looks at the disk, so it is asked only when there is a call to offer.

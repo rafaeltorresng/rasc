@@ -152,6 +152,7 @@ actor MeetingTranscriber {
     func outputChanged(reachesTheRoom: Bool) {
         outputReachesTheRoom = reachesTheRoom
         hasHeardEcho = false
+        echoGuard.forgetRoom()
         listenForEcho()
     }
 
@@ -216,7 +217,7 @@ actor MeetingTranscriber {
     }
 
     /// Decodes all queued `Others` segments first, then any `You` segments deferred at least
-    /// `config.youDeferralMs` (and not overlapping a pending `Others` segment).
+    /// `config.youDeferralMs`.
     @discardableResult
     func processReady(nowMs: Int) async -> [MeetingTranscriptEmission] {
         var emissions: [MeetingTranscriptEmission] = []
@@ -238,12 +239,15 @@ actor MeetingTranscriber {
             guard said.samples.count - (before?.samples ?? 0) >= Self.previewStep else { continue }
             previews[track] = (said.startMs, said.samples.count, before?.line)
             var segment = said
+            var isOwnVoice = false
             if track == .you {
                 // A copy, so that half an utterance teaches the guard nothing.
                 var guardCopy = echoGuard
                 let acoustic = guardCopy.evaluateAcoustic(segment: said)
                 guard !acoustic.shouldDrop else { continue }
-                if let own = acoustic.ownParts { segment = said.keeping(own, sampleRate: config.sampleRate) }
+                isOwnVoice = acoustic.isOwnVoice
+                if let samples = acoustic.samplesWithoutEcho { segment = segment.replacing(samples) }
+                if let own = acoustic.ownParts { segment = segment.keeping(own, sampleRate: config.sampleRate) }
             }
             guard let decoded = try? await decoder.transcribe(
                 segment.samples, after: context(of: segment).map(\.segment.samples), track: track
@@ -252,7 +256,7 @@ actor MeetingTranscriber {
             // The model closes every reading with a period; this sentence is still going.
             if text.hasSuffix("."), !text.hasSuffix("..") { text.removeLast() }
             guard !text.isEmpty, previews[track]?.startMs == said.startMs else { continue }
-            if track == .you, echoGuard.evaluateText(text: text, startMs: segment.startMs, endMs: segment.endMs).shouldDrop { continue }
+            if track == .you, !isOwnVoice, echoGuard.evaluateText(text: text, startMs: segment.startMs, endMs: segment.endMs).shouldDrop { continue }
             previews[track]?.line = MeetingTranscriptEmission(track: track, startMs: said.startMs, endMs: said.endMs, text: text)
         }
     }
@@ -525,6 +529,7 @@ actor MeetingTranscriber {
             await onEmission?(emission)
             return emission
         }
+        if let samples = acoustic.samplesWithoutEcho { segment = segment.replacing(samples) }
         // The rest of it is the others, coming out of the speakers.
         if let own = acoustic.ownParts { segment = segment.keeping(own, sampleRate: config.sampleRate) }
 

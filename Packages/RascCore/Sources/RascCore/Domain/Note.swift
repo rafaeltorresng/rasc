@@ -78,6 +78,9 @@ public struct Note: Codable, Equatable, FetchableRecord, PersistableRecord, Send
         keptAt != nil
     }
 
+    /// The date lists show and sort by. A meeting happened once, however often it is edited or kept later.
+    public var listDate: Date { origin == .meeting ? createdAt : updatedAt }
+
     /// Whether the note has content worth persisting or duplicating.
     public var hasMeaningfulContent: Bool {
         hasImages || !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -455,6 +458,8 @@ public enum NoteBrowseScope: String, CaseIterable, Equatable, Sendable {
         case .all: "All"
         }
     }
+
+    public var includesMeetings: Bool { self == .meetings || self == .all }
 
     public func includes(_ note: Note) -> Bool {
         switch self {

@@ -152,16 +152,19 @@ public struct MeetingRowInfo: Equatable, Sendable {
     public let callApp: String?
     /// The name given to whoever spoke first, when there is one.
     public let firstName: String?
+    /// Whether the person wrote something about the meeting.
+    public let hasNotes: Bool
 
     public init(
         duration: TimeInterval?, firstTrack: MeetingTrack? = nil, firstText: String? = nil, callApp: String? = nil,
-        firstName: String? = nil
+        firstName: String? = nil, hasNotes: Bool = false
     ) {
         self.duration = duration
         self.firstTrack = firstTrack
         self.firstText = firstText
         self.callApp = callApp
         self.firstName = firstName
+        self.hasNotes = hasNotes
     }
 }
 

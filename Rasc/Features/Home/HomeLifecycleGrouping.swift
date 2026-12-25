@@ -49,6 +49,11 @@ struct HomeListSection: Identifiable, Equatable, Sendable {
 enum HomeLifecycleGrouping {
     static let keptSectionLimit = 12
 
+    /// The date a row shows and is sorted by. Kept thoughts go by when they were kept, meetings by when they were held.
+    static func date(of note: Note) -> Date {
+        note.origin == .meeting ? note.listDate : note.keptAt ?? note.listDate
+    }
+
     static func browseGroups(
         from notes: [Note],
         calendar: Calendar,
@@ -57,8 +62,8 @@ enum HomeLifecycleGrouping {
         let keptNotes = notes
             .filter(\.isKept)
             .sorted { lhs, rhs in
-                let lhsDate = lhs.keptAt ?? lhs.updatedAt
-                let rhsDate = rhs.keptAt ?? rhs.updatedAt
+                let lhsDate = date(of: lhs)
+                let rhsDate = date(of: rhs)
                 if lhsDate == rhsDate {
                     return lhs.id.uuidString > rhs.id.uuidString
                 }

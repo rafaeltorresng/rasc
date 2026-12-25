@@ -204,6 +204,16 @@ enum UIGallery {
         let (gone, _) = try await repository.createMeetingNote()
         thrownAway.lastDiscardReceipt = try await repository.delete(id: gone.id)
         try draw(afterDiscard, "discarded-live", MeetingWindowController.defaultSize)
+        let loading = StubMeetingSessionController(defaults: defaults, state: .recording)
+        loading.isLoadingModel = true
+        try draw(MeetingWindowModel(session: loading, repository: repository, defaults: defaults), "live-loading", MeetingWindowController.defaultSize)
+        for (name, unheard) in [("ended-unheard", MeetingUISpeaker.others), ("ended-unheard-microphone", .you)] {
+            let ended = StubMeetingSessionController(defaults: defaults, state: .idle)
+            ended.unheardSource = unheard
+            let model = MeetingWindowModel(session: ended, repository: repository, defaults: defaults)
+            await model.sessionChanged(from: .finishing, to: .idle)
+            try draw(model, name, MeetingWindowController.minimumSize)
+        }
         try meeting("failed", state: .failed("Couldn't load the local speech model."))
         try meeting("failed-microphone", state: .failed("Rasc needs Microphone access to transcribe a meeting."), microphone: .denied)
 

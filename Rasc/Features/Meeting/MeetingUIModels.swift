@@ -49,6 +49,7 @@ enum MeetingCopy {
     static let systemAudioDeniedBanner = "macOS isn't letting Rasc hear the others."
     static let systemAudioDeniedDetail = "Turn Rasc on under System Audio Recording. This clears by itself."
     static let transcriptEmptyState = "Words appear here as people speak."
+    static let transcriptLoading = "Rasc is listening. Words appear once the speech model has loaded."
     static let callStartedTitle = "Transcribe this call?"
     static let callStartedAccept = "Transcribe"
     static let callStartedDecline = "Not Now"
@@ -67,6 +68,8 @@ enum MeetingCopy {
     static func callStartedDetail(app: String) -> String { "\(app) is using the mic" }
 
     static let nothingHeard = "Nothing was said, so nothing was saved."
+    static let othersNotHeard = "Rasc couldn't hear the others, so nothing was saved."
+    static let microphoneNotHeard = "Rasc couldn't hear your microphone, so nothing was saved."
     static let nothingSaved = "This meeting has no transcript."
     static let returnToLive = "Meeting in progress"
     static let titlePlaceholder = "Name this meeting"
@@ -100,7 +103,7 @@ enum MeetingCopy {
 
     static let momentsTitle = "Moments"
     static let showInTranscript = "Show in Transcript"
-    static let noWordsAround = "Nobody was speaking."
+    static let noWordsAround = "No words around this note."
     static let allMatches = "All Matches"
 
     static let correctCommand = "Correct in This Transcript…"
@@ -207,7 +210,8 @@ enum MeetingCopy {
         systemAudioDeniedBanner,
         systemAudioDeniedDetail,
         transcriptEmptyState,
-        nothingHeard,
+        transcriptLoading,
+        nothingHeard, othersNotHeard, microphoneNotHeard,
         callStartedTitle, callStartedAccept, callStartedDecline,
         callEndedTitle, callEndedDetail, callEndedAccept, callEndedDecline,
         nextCallTitle, nextCallDetail, nextCallAccept, nextCallDecline,
@@ -449,6 +453,10 @@ protocol MeetingSessionControlling: AnyObject {
     /// Lines on screen that the database has refused.
     var hasUnsavedLines: Bool { get }
     var endReason: MeetingEndReason? { get }
+    /// What Rasc could not hear when the meeting ended.
+    var unheardSource: MeetingUISpeaker? { get }
+    /// Listening already, while the speech model loads.
+    var isLoadingModel: Bool { get }
     /// Some speech of the last meeting could not be read, so no words does not mean nobody spoke.
     var endedWithFailedTranscription: Bool { get }
     /// Set a moment after `discard()`, once the meeting is gone and can be brought back.
@@ -478,6 +486,8 @@ extension MeetingSessionControlling {
     var captureWarning: MeetingCaptureWarning? { nil }
     var hasUnsavedLines: Bool { false }
     var endReason: MeetingEndReason? { nil }
+    var unheardSource: MeetingUISpeaker? { nil }
+    var isLoadingModel: Bool { false }
     var endedWithFailedTranscription: Bool { false }
     var lastDiscardReceipt: NoteDiscardReceipt? { nil }
     func flushOwnNotes() async {}
@@ -508,6 +518,8 @@ final class StubMeetingSessionController: MeetingSessionControlling {
     private(set) var endReason: MeetingEndReason?
     private(set) var callApp: String?
     var endedWithFailedTranscription = false
+    var unheardSource: MeetingUISpeaker?
+    var isLoadingModel = false
     var lastDiscardReceipt: NoteDiscardReceipt?
     /// What `retrySaving()` finds: whether the database takes the lines now.
     var retrySucceeds = false
@@ -632,6 +644,11 @@ final class StubMeetingSessionController: MeetingSessionControlling {
 
     func setCaptureWarning(_ warning: MeetingCaptureWarning?) { captureWarning = warning }
     func setEndReason(_ reason: MeetingEndReason?) { endReason = reason }
+
+    func enter(_ next: MeetingUIState, endReason reason: MeetingEndReason? = nil) {
+        endReason = reason
+        setState(next)
+    }
 
     func finishPreparing() {
         guard state == .preparing else { return }

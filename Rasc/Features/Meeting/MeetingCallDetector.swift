@@ -40,9 +40,13 @@ struct CallApp: Equatable, Hashable, Sendable {
         ("com.brave.browser", "Brave"),
         ("com.microsoft.edgemac", "Edge"),
         ("org.mozilla.firefox", "Firefox"),
+        ("org.mozilla.firefoxdeveloperedition", "Firefox"),
+        ("org.mozilla.nightly", "Firefox"),
         ("app.zen-browser.zen", "Zen"),
         ("com.vivaldi.vivaldi", "Vivaldi"),
         ("com.operasoftware.opera", "Opera"),
+        ("com.operasoftware.operagx", "Opera"),
+        ("com.operasoftware.operaair", "Opera"),
         ("ai.perplexity.comet", "Comet"),
         ("com.openai.atlas", "Atlas"),
         ("com.kagi.kagimacos", "Orion"),
@@ -70,6 +74,8 @@ struct CallTracker {
     static let hungUpAfter: TimeInterval = 8
     /// Hanging up lets go of the microphone and of the sound within two looks. Muting only lets go of the first.
     static let hangsUpWithin: TimeInterval = 4
+    /// Some browsers play and listen in the lobby already, so an offer nobody answered there comes back once in the call.
+    static let offeredAgainAfter: TimeInterval = 120
 
     private struct Call {
         var twoWaySince: TimeInterval?
@@ -77,6 +83,8 @@ struct CallTracker {
         var lastMicrophone: TimeInterval
         var lastActivity: TimeInterval
         var wasOffered = false
+        var offerAgainAt: TimeInterval?
+        var wasOfferedAgain = false
     }
 
     private var calls: [CallApp: Call] = [:]
@@ -105,10 +113,19 @@ struct CallTracker {
         }
         for app in calls.keys where active[app] == nil { calls[app]?.twoWaySince = nil }
         if hungUp != followed { hungUp = nil }
-        if let followed, let call = calls[followed], let lastTwoWay = call.lastTwoWay,
-           time - call.lastActivity >= Self.hungUpAfter, call.lastActivity - lastTwoWay <= Self.hangsUpWithin {
-            hungUp = followed
-            calls[followed] = nil
+        for (app, call) in calls {
+            guard let lastTwoWay = call.lastTwoWay, time - call.lastActivity >= Self.hungUpAfter,
+                  call.lastActivity - lastTwoWay <= Self.hangsUpWithin else { continue }
+            if app == followed { hungUp = app }
+            calls[app] = nil
+        }
+        for (app, call) in calls {
+            if app == followed {
+                calls[app]?.offerAgainAt = nil
+            } else if let again = call.offerAgainAt, time >= again {
+                calls[app]?.offerAgainAt = nil
+                calls[app]?.wasOffered = false
+            }
         }
         calls = calls.filter {
             time - $0.value.lastActivity < Self.endedAfter
@@ -138,6 +155,19 @@ struct CallTracker {
         return app
     }
 
+    /// The offer left without an answer. Unlike "Not now", that may only mean nobody saw it.
+    mutating func offerWasMissed(_ app: CallApp) {
+        guard calls[app]?.wasOfferedAgain == false else { return }
+        calls[app]?.wasOfferedAgain = true
+        calls[app]?.offerAgainAt = now + Self.offeredAgainAfter
+    }
+
+    /// The question about the next call was overtaken by the end of the meeting, so the call is still to be offered.
+    mutating func offerWasCutShort(_ app: CallApp) { calls[app]?.wasOffered = false }
+
+    /// The app let go of the microphone and of the sound together: that is a hang-up, whatever else this Mac plays now.
+    func hasHungUp(_ app: CallApp) -> Bool { hungUp == app && calls[app] == nil }
+
     /// A call that began after `app` hung up, in the same app or in another one. Each is given once.
     mutating func takeCall(after app: CallApp) -> CallApp? {
         let isQuiet = calls[app].map { now - $0.lastActivity >= Self.hungUpAfter } ?? true
@@ -153,6 +183,7 @@ struct CallTracker {
 
     /// Whether the call is over. `silentFor` is how long nobody else has been heard.
     func hasEnded(_ app: CallApp, silentFor: TimeInterval) -> Bool {
+        if hasHungUp(app) { return true }
         guard silentFor >= Self.endedAfter else { return false }
         guard let call = calls[app] else { return true }
         let muted = now - call.lastMicrophone

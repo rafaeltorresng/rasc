@@ -36,7 +36,7 @@ enum MeetingEchoDropReason: String, Codable, Equatable, Sendable {
 }
 
 /// Structured result of evaluating a candidate segment against `MeetingEchoGuard`.
-/// Contains only scores and decision metadata — never transcript text or audio.
+/// Never contains transcript text.
 struct MeetingEchoEvaluation: Equatable, Sendable {
     let shouldDrop: Bool
     let reason: MeetingEchoDropReason?
@@ -47,6 +47,8 @@ struct MeetingEchoEvaluation: Equatable, Sendable {
     var ownParts: [Range<Int>]? = nil
     /// At this person's usual level and unlike anything the others said, so no text can make it an echo.
     var isOwnVoice = false
+    /// The segment without the echo that could be taken out of it; `nil` when there was none.
+    var samplesWithoutEcho: [Float]? = nil
 
     static let ownVoice = MeetingEchoEvaluation(
         shouldDrop: false, reason: nil, correlation: nil, energyRatio: nil, textSimilarity: nil, isOwnVoice: true
@@ -88,6 +90,11 @@ struct MeetingSpeechSegment: Equatable, Sendable {
         self.samples = samples
         self.rms = rms ?? MeetingSegmenter.rms(of: samples[...])
         self.enqueuedAtMs = enqueuedAtMs
+    }
+
+    /// The same moment, heard differently.
+    func replacing(_ samples: [Float]) -> MeetingSpeechSegment {
+        MeetingSpeechSegment(track: track, startMs: startMs, endMs: endMs, samples: samples, enqueuedAtMs: enqueuedAtMs)
     }
 
     /// From the first of `parts` to the last, with silence where the echo was.

@@ -55,10 +55,10 @@ enum MeetingAudioCaptureError: Error, LocalizedError, Sendable {
         switch self {
         case .microphoneDenied:
             "Rasc needs Microphone access to transcribe your voice on this Mac."
-        case .microphoneUnavailable(let detail):
-            "Microphone capture failed: \(detail)"
-        case .systemTapFailed(let detail):
-            "System audio capture failed: \(detail)"
+        case .microphoneUnavailable:
+            "Rasc couldn't open your microphone. Check your audio input, then try again."
+        case .systemTapFailed:
+            "Rasc couldn't start listening to this Mac's audio. Try again."
         }
     }
 }
@@ -148,6 +148,35 @@ enum MeetingCoreAudioHelpers {
         return transport != kAudioDeviceTransportTypeBluetooth && transport != kAudioDeviceTransportTypeBluetoothLE
     }
 
+    /// True while an app in a call has the built-in microphone in macOS's voice mode. In it, every app that
+    /// listens without that mode, Rasc too, hears the voice more than 40 dB softer.
+    static func isInVoiceMode(_ microphone: AudioDeviceID) -> Bool {
+        isInVoiceMode(
+            transport: number(kAudioDevicePropertyTransportType, of: microphone, scope: kAudioObjectPropertyScopeGlobal) ?? 0,
+            inputChannels: inputChannelCount(of: microphone)
+        )
+    }
+
+    /// The built-in microphone has one channel; in voice mode it hands out each of its capsules.
+    static func isInVoiceMode(transport: UInt32, inputChannels: Int) -> Bool {
+        transport == kAudioDeviceTransportTypeBuiltIn && inputChannels > 1
+    }
+
+    private static func inputChannelCount(of device: AudioDeviceID) -> Int {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyStreamConfiguration,
+            mScope: kAudioDevicePropertyScopeInput,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr, size > 0 else { return 0 }
+        let list = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
+        defer { list.deallocate() }
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, list) == noErr else { return 0 }
+        return UnsafeMutableAudioBufferListPointer(list.assumingMemoryBound(to: AudioBufferList.self))
+            .reduce(0) { $0 + Int($1.mNumberChannels) }
+    }
+
     private static func number(
         _ selector: AudioObjectPropertySelector, of device: AudioDeviceID, scope: AudioObjectPropertyScope
     ) -> UInt32? {
@@ -212,6 +241,7 @@ final class MeetingMicSource: @unchecked Sendable {
     private static let logger = Logger(subsystem: "app.rasc", category: "MeetingAudioCapture")
     private static let restartDebounce: DispatchTimeInterval = .milliseconds(400)
     private static let minRestartCooldown: Duration = .milliseconds(1_500)
+    private static let voiceModeSettles: Duration = .milliseconds(600)
     /// A microphone delivers sound all the time, silence included. When it stops, it has to be reopened.
     private static let stalledAfterNs: UInt64 = 3_000_000_000
 
@@ -239,7 +269,10 @@ final class MeetingMicSource: @unchecked Sendable {
     private var failedRestarts = 0
     private var isRunning = false
     private var isRestarting = false
-    private var startedForRoomOutput = false
+    private var startedFormat: AVAudioFormat?
+    private var microphone: AudioDeviceID?
+    private var channelsListener: AudioObjectPropertyListenerBlock?
+    private var leftVoiceMode = false
     private var outputListener: AudioObjectPropertyListenerBlock?
     private let preferredInputUID: @Sendable () -> String?
 
@@ -394,13 +427,14 @@ final class MeetingMicSource: @unchecked Sendable {
         let engine = AVAudioEngine()
         let input = engine.inputNode
 
-        // Echo cancellation reshapes the voice, so it only runs when there is an echo to cancel. With
-        // headphones the microphone is heard exactly as Dictate hears it.
+        let chosenMicrophone = preferredInputUID().flatMap(VoiceInputDevices.deviceID(forUID:))
         let reachesTheRoom = MeetingCoreAudioHelpers.outputReachesTheRoom()
-        let needsAEC = aecRequested && reachesTheRoom
-        startedForRoomOutput = needsAEC
+        // macOS's echo cancellation puts the microphone in voice mode for every app: turned on by Rasc, the
+        // people in a Chrome call would barely hear this person. So Rasc never turns it on; it only joins
+        // when the call already did. Otherwise `MeetingEchoGuard` alone keeps the others out of You.
         var aecActive = false
-        if needsAEC {
+        microphone = chosenMicrophone ?? MeetingCoreAudioHelpers.defaultDeviceID(output: false)
+        if aecRequested, let microphone, callHasVoiceMode(on: microphone) {
             do {
                 try input.setVoiceProcessingEnabled(true)
                 if #available(macOS 14.0, *) {
@@ -419,7 +453,7 @@ final class MeetingMicSource: @unchecked Sendable {
 
         // The microphone chosen in Settings → Voice, as in Dictate; the default one while it is away.
         // With echo cancellation the unit has two devices: element 0 is what plays, 1 is what listens.
-        if let uid = preferredInputUID(), var device = VoiceInputDevices.deviceID(forUID: uid), let unit = input.audioUnit,
+        if var device = chosenMicrophone, let unit = input.audioUnit,
            AudioUnitSetProperty(
                unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, aecActive ? 1 : 0,
                &device, UInt32(MemoryLayout<AudioDeviceID>.size)
@@ -492,11 +526,13 @@ final class MeetingMicSource: @unchecked Sendable {
             object: engine,
             queue: nil
         ) { [weak self] _ in
-            self?.scheduleRestart()
+            self?.restartIfNoLongerListening()
         }
 
         self.engine = engine
         self.input = input
+        startedFormat = format
+        listenForVoiceModeLocked()
 
         engine.prepare()
         do {
@@ -508,13 +544,59 @@ final class MeetingMicSource: @unchecked Sendable {
         }
     }
 
+    /// macOS also reports a change right after every start that changed nothing. Reopening for that one loses half
+    /// a second of speech, every two seconds. A change that matters stops the engine, gives it another format, or is a call
+    /// turning on voice mode, in which this microphone would go on but faintly.
+    private func restartIfNoLongerListening() {
+        stateQueue.asyncAfter(deadline: .now() + .milliseconds(100)) { [weak self] in
+            guard let self, let engine = self.engine, let input = self.input else { return }
+            let isFaint = !input.isVoiceProcessingEnabled && self.microphone.map(MeetingCoreAudioHelpers.isInVoiceMode) == true
+            if engine.isRunning, input.outputFormat(forBus: 0) == self.startedFormat, !isFaint { return }
+            self.scheduleRestart()
+        }
+    }
+
+    /// The engine is not told when a call turns on voice mode; the microphone's channels are.
+    private func listenForVoiceModeLocked() {
+        guard let microphone else { return }
+        let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.restartIfNoLongerListening() }
+        var address = Self.channelsAddress
+        if AudioObjectAddPropertyListenerBlock(microphone, &address, stateQueue, block) == noErr { channelsListener = block }
+    }
+
+    private static let channelsAddress = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyStreamConfiguration, mScope: kAudioDevicePropertyScopeInput,
+        mElement: kAudioObjectPropertyElementMain
+    )
+
+    /// Whether some other app has the microphone in voice mode. After Rasc was in it too, the microphone
+    /// takes a moment to leave, and Rasc must not take its own trace for a call's.
+    private func callHasVoiceMode(on microphone: AudioDeviceID) -> Bool {
+        let deadline = ContinuousClock.now + (leftVoiceMode ? Self.voiceModeSettles : .zero)
+        leftVoiceMode = false
+        while MeetingCoreAudioHelpers.isInVoiceMode(microphone) {
+            guard ContinuousClock.now < deadline else { return true }
+            usleep(20_000)
+        }
+        return false
+    }
+
     private func tearDownEngineLocked() {
         if let observer = configObserver {
             NotificationCenter.default.removeObserver(observer)
             configObserver = nil
         }
+        if let channelsListener, let microphone {
+            var address = Self.channelsAddress
+            AudioObjectRemovePropertyListenerBlock(microphone, &address, stateQueue, channelsListener)
+            self.channelsListener = nil
+        }
         input?.removeTap(onBus: 0)
         engine?.stop()
+        if input?.isVoiceProcessingEnabled == true {
+            try? input?.setVoiceProcessingEnabled(false)
+            leftVoiceMode = true
+        }
         input = nil
         engine = nil
     }
@@ -537,12 +619,11 @@ final class MeetingMicSource: @unchecked Sendable {
         ) == noErr {
             deviceListener = block
         }
-        // Headphones plugged in or out: the microphone starts or stops needing echo cancellation.
+        // Headphones plugged in or out: the microphone starts or stops hearing the others.
         address.mSelector = kAudioHardwarePropertyDefaultOutputDevice
         let outputBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-            guard let self, self.aecRequested,
-                  MeetingCoreAudioHelpers.outputReachesTheRoom() != self.startedForRoomOutput else { return }
-            self.scheduleRestart()
+            let reachesTheRoom = MeetingCoreAudioHelpers.outputReachesTheRoom()
+            self?.ringState.withLock { $0.outputReachesTheRoom = reachesTheRoom }
         }
         if AudioObjectAddPropertyListenerBlock(
             AudioObjectID(kAudioObjectSystemObject), &address, stateQueue, outputBlock
@@ -650,6 +731,8 @@ final class MeetingSystemSource: @unchecked Sendable {
         var pendingRateNotice: MeetingSampleRateMonitor.RateChange?
         var latestRMS: Float = 0
         var lastFrameNs: UInt64 = 0
+        /// When to look again whether the tap has gone quiet for no reason.
+        var nextStallCheckNs: UInt64 = 0
         var deviceChangeCount: UInt64 = 0
     }
 
@@ -671,6 +754,10 @@ final class MeetingSystemSource: @unchecked Sendable {
     private let checkQueue = DispatchQueue(label: "app.rasc.meeting.system.check", qos: .userInitiated)
     /// While refused, how often to look again, so allowing Rasc in Settings takes effect by itself.
     private static let deniedRecheckInterval: DispatchTimeInterval = .seconds(2)
+    /// A tap rests while nothing plays. While something does, this long without sound means it is dead.
+    static let stalledAfterNs: UInt64 = 5_000_000_000
+    private static let stallRetryNs: UInt64 = 30_000_000_000
+    private let isSoundPlaying: @Sendable () -> Bool
 
     // Lock order: stateQueue -> drainLock -> ioState
     private let drainLock = OSAllocatedUnfairLock()
@@ -680,10 +767,14 @@ final class MeetingSystemSource: @unchecked Sendable {
     init(
         outputRing: MeetingAudioRingBuffer,
         checkPermission: @escaping @Sendable () -> MeetingSystemAudioCheck.Verdict = MeetingSystemAudioCheck.run,
+        isSoundPlaying: @escaping @Sendable () -> Bool = {
+            CallAudioProcesses.snapshot().contains { $0.playsAudio && $0.bundleID != Bundle.main.bundleIdentifier }
+        },
         onEvent: @escaping @Sendable (MeetingAudioCaptureEvent) -> Void
     ) {
         self.outputRing = outputRing
         self.checkPermission = checkPermission
+        self.isSoundPlaying = isSoundPlaying
         self.onEvent = onEvent
         self.ioState = OSAllocatedUnfairLock(
             initialState: IOState(
@@ -695,20 +786,49 @@ final class MeetingSystemSource: @unchecked Sendable {
         )
     }
 
-    func start() throws {
-        try stateQueue.sync {
+    /// A tap that cannot start is tried again like one that is lost: the microphone's side goes on meanwhile.
+    func start() {
+        stateQueue.sync {
             guard !isRunning else { return }
             isRunning = true
+            installDefaultOutputListenerLocked()
             do {
                 try startTapLocked()
-                installDefaultOutputListenerLocked()
             } catch {
-                isRunning = false
                 tearDownTapLocked()
-                throw error
+                onEvent(.warning(code: "system_tap_restart_failed"))
+                failedRestarts = 2
+                retryAfterFailureLocked()
             }
         }
         verifyPermission()
+    }
+
+    private func retryAfterFailureLocked() {
+        let retry = DispatchWorkItem { [weak self] in self?.scheduleRestart() }
+        pendingRestartWorkItem = retry
+        stateQueue.asyncAfter(
+            deadline: .now() + .milliseconds(MeetingAudioCapture.restartRetryMs(afterFailures: failedRestarts)), execute: retry
+        )
+    }
+
+    /// Whether to look into a tap that delivers nothing. True once per interval.
+    func reportsStall(at now: UInt64) -> Bool {
+        ioState.withLock { state in
+            guard state.lastFrameNs > 0, now > state.lastFrameNs + Self.stalledAfterNs, now >= state.nextStallCheckNs else { return false }
+            state.nextStallCheckNs = now + Self.stalledAfterNs
+            return true
+        }
+    }
+
+    private func reopenIfStalled() {
+        guard reportsStall(at: MeetingHostTimeClock.nowNs()) else { return }
+        stateQueue.async { [weak self] in
+            guard let self, self.isRunning, !self.isRestarting, self.failedRestarts == 0, self.isSoundPlaying() else { return }
+            self.ioState.withLock { $0.nextStallCheckNs = MeetingHostTimeClock.nowNs() + Self.stallRetryNs }
+            Self.logger.warning("system tap stopped delivering; reattaching it")
+            self.scheduleRestart()
+        }
     }
 
     /// The tap starts either way; this only decides whether to say that Others can't be heard.
@@ -768,9 +888,12 @@ final class MeetingSystemSource: @unchecked Sendable {
     func pushRawForTesting(_ samples: [Float]) {
         ioState.withLock { $0.rawRing }.push(samples, hostTimeNs: MeetingHostTimeClock.nowNs())
     }
+
+    func deliverForTesting(at now: UInt64) { ioState.withLock { $0.lastFrameNs = now } }
     #endif
 
     func drainToOutputRing(finish: Bool = false) {
+        if !finish { reopenIfStalled() }
         drainLock.withLock {
             let drained = ioState.withLock { state -> (
                 rawRing: MeetingAudioRingBuffer,
@@ -911,6 +1034,7 @@ final class MeetingSystemSource: @unchecked Sendable {
             state.rawSampleRate = sampleRate
             state.tapChannelCount = tapChannels
             state.rateMonitor.reset(activeSampleRate: sampleRate)
+            state.lastFrameNs = MeetingHostTimeClock.nowNs()
             state.pendingRateNotice = nil
         }
         drainLock.withLock {
@@ -1063,12 +1187,7 @@ final class MeetingSystemSource: @unchecked Sendable {
                         self.failedRestarts += 1
                         Self.logger.warning("system tap reattach failed attempt=\(self.failedRestarts, privacy: .public)")
                         if self.failedRestarts == 2 { self.onEvent(.warning(code: "system_tap_restart_failed")) }
-                        let retry = DispatchWorkItem { [weak self] in self?.scheduleRestart() }
-                        self.pendingRestartWorkItem = retry
-                        self.stateQueue.asyncAfter(
-                            deadline: .now() + .milliseconds(MeetingAudioCapture.restartRetryMs(afterFailures: self.failedRestarts)),
-                            execute: retry
-                        )
+                        self.retryAfterFailureLocked()
                     }
                 }
             }
@@ -1153,12 +1272,7 @@ final class MeetingAudioCapture: @unchecked Sendable {
         let system = MeetingSystemSource(outputRing: systemRing, onEvent: eventForwarder)
 
         try mic.start()
-        do {
-            try system.start()
-        } catch {
-            mic.stop()
-            throw error
-        }
+        system.start()
 
         let center = NSWorkspace.shared.notificationCenter
         let willSleep = UncheckedSendableBox(value: center.addObserver(

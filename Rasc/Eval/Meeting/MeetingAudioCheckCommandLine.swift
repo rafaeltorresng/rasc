@@ -8,10 +8,11 @@ import SwiftUI
 /// DEBUG-only, end-to-end check of the meeting pipeline with real audio: capture, on-device
 /// transcription, persistence and the window.
 ///
-/// `Rasc.app/Contents/MacOS/Rasc --meeting-audio-check <output dir> [--play file.aiff] [--expect "words"] [--seconds N] [--others-only]`
+/// `Rasc.app/Contents/MacOS/Rasc --meeting-audio-check <output dir> [--play file.aiff] [--expect "words"] [--seconds N] [--others-only] [--script-only]`
 ///
 /// Uses a temporary database and defaults, never the person's notes. Prints counts and whether the
-/// expected words were heard; it never prints or keeps other speech, and never asks for permission.
+/// expected words were heard; with `--script-only` what the
+/// microphone hears is kept only when it is the script of `--expect` coming back as echo; it never prints or keeps other speech, and never asks for permission.
 @MainActor
 enum MeetingAudioCheckCommandLine {
     static let launchArgument = "--meeting-audio-check"
@@ -95,7 +96,7 @@ enum MeetingAudioCheckCommandLine {
         return true
     }
 
-    private static func tokens(_ text: String) -> [String] {
+    fileprivate nonisolated static func tokens(_ text: String) -> [String] {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
     }
@@ -146,7 +147,9 @@ enum MeetingAudioCheckCommandLine {
                 if othersOnly { return OthersOnlyCapture() }
                 return MeetingAudioCapture()
             },
-            decoder: VoiceModelMeetingDecoder(model: model),
+            decoder: arguments.contains("--script-only")
+                ? ScriptOnlyDecoder(base: VoiceModelMeetingDecoder(model: model), script: Set(tokens(value("--expect") ?? "")))
+                : VoiceModelMeetingDecoder(model: model),
             defaults: defaults,
             microphonePermissionProvider: { .authorized },
             usesNotchSurface: arguments.contains("--notch")
@@ -217,13 +220,38 @@ enum MeetingAudioCheckCommandLine {
     }
 }
 
+/// Lets the others' script through as echo under You and drops anything else said in the room.
+private struct ScriptOnlyDecoder: MeetingTranscriptDecoding {
+    let base: VoiceModelMeetingDecoder
+    let script: Set<String>
+
+    func acquire() async throws { try await base.acquire() }
+    func release() async { await base.release() }
+
+    func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String {
+        let text = try await base.transcribe(samples, track: track)
+        guard track == .you else { return text }
+        let words = MeetingAudioCheckCommandLine.tokens(text)
+        let known = words.count { script.contains($0) }
+        print(String(format: "microphone: %.1f s got past the acoustic guard, %d of %d words are the others'",
+                     Double(samples.count) / 16_000, known, words.count))
+        return known * 10 >= words.count * 7 ? text : ""
+    }
+
+    func transcribe(_ samples: [Float], after earlier: [[Float]], track: MeetingSpeaker) async throws -> MeetingDecodedSegment {
+        track == .you
+            ? MeetingDecodedSegment(text: VoiceReading(try await transcribe(samples, track: track)))
+            : try await base.transcribe(samples, after: earlier, track: track)
+    }
+}
+
 /// The app's own system audio source without the microphone, for a shell that may not open one.
 private final class OthersOnlyCapture: MeetingAudioCapturing, @unchecked Sendable {
     var onEvent: (@Sendable (MeetingAudioCaptureEvent) -> Void)?
     private let ring = MeetingAudioRingBuffer(capacity: 16_000 * 30, sampleRate: 16_000)
     private lazy var source = MeetingSystemSource(outputRing: ring) { [weak self] in self?.onEvent?($0) }
 
-    func start(aecEnabled: Bool) async throws { try source.start() }
+    func start(aecEnabled: Bool) async throws { source.start() }
     func stop() { source.stop() }
 
     func drainChunks() -> [MeetingAudioChunk] {

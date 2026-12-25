@@ -88,6 +88,13 @@ struct MeetingView: View {
             MeetingLiveTranscriptView(model: model, width: width)
         case .idle, .saved:
             MeetingMessageView(text: idleMessage) {
+                if model.endedWithoutSpeech, let unheard = model.session.unheardSource {
+                    Button(MeetingCopy.openMicrophoneSettings) {
+                        let url = unheard == .you ? MeetingUIConstants.microphoneSettingsURL : MeetingUIConstants.systemAudioSettingsURL
+                        if let url { NSWorkspace.shared.open(url) }
+                    }
+                    .buttonStyle(MeetingButtonStyle(isOn: true))
+                }
                 if model.didDiscardLive, model.session.lastDiscardReceipt != nil {
                     Button(MeetingCopy.undo) { Task { await model.undoLiveDiscard() } }
                         .buttonStyle(MeetingButtonStyle(isOn: true))
@@ -100,7 +107,12 @@ struct MeetingView: View {
 
     private var idleMessage: String {
         if model.didDiscardLive { return MeetingCopy.discarded }
-        return model.endedWithoutSpeech ? MeetingCopy.nothingHeard : MeetingCopy.transcriptEmptyState
+        guard model.endedWithoutSpeech else { return MeetingCopy.transcriptEmptyState }
+        return switch model.session.unheardSource {
+        case .others: MeetingCopy.othersNotHeard
+        case .you: MeetingCopy.microphoneNotHeard
+        case nil: MeetingCopy.nothingHeard
+        }
     }
 
     private var returnToLiveBar: some View {
@@ -182,7 +194,7 @@ struct MeetingLiveTranscriptView: View {
     private var transcript: some View {
         let turns = model.liveTurns
         if turns.isEmpty {
-            Text(MeetingCopy.transcriptEmptyState)
+            Text(model.session.isLoadingModel ? MeetingCopy.transcriptLoading : MeetingCopy.transcriptEmptyState)
                 .font(.system(size: 14))
                 .foregroundStyle(palette.metadataText(for: colorScheme))
                 .multilineTextAlignment(.center)

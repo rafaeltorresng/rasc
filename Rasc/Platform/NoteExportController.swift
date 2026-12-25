@@ -17,7 +17,7 @@ final class NoteExportController {
             guard let id = try await prepareForExport(prepare) else { return }
             let snapshots = try await repository.exportSnapshot(for: .selected([id]))
             let snapshot = snapshots[0]
-            let stem = NoteExportFiles.filename(for: snapshot.note)
+            let stem = NoteExportFiles.filename(for: snapshot)
             if snapshot.note.hasImages {
                 try await exportFolder(snapshots, named: stem, from: window)
             } else {
@@ -31,15 +31,7 @@ final class NoteExportController {
                 guard let destination = await chooseDestination(panel, from: window) else { return }
                 try await write(from: window, to: destination, message: "Exporting thought…") {
                     let document = try await self.repository.documentForExport(snapshot)
-                    try NoteExportFiles.writeText(
-                        document,
-                        note: snapshot.note,
-                        meetingSegments: snapshot.meetingSegments,
-                        meetingSpeakers: snapshot.meetingSpeakers,
-                        meetingNotes: snapshot.meetingNotes,
-                        meetingMoments: snapshot.meetingMoments,
-                        to: destination
-                    )
+                    try NoteExportFiles.writeText(document, of: snapshot, to: destination)
                     return destination
                 }
             }
@@ -50,7 +42,10 @@ final class NoteExportController {
         await present(from: window) {
             let notes = try await repository.fetchAllNonDeleted()
             guard !notes.isEmpty else { throw NoteExportError.empty }
-            guard let scope = await pickThoughts(notes, from: window) else { return }
+            let meetings = (try? await repository.fetchMeetingRowInfo(
+                noteIDs: notes.filter { $0.origin == .meeting }.map(\.id)
+            )) ?? [:]
+            guard let scope = await pickThoughts(notes, meetings: meetings, from: window) else { return }
             try await prepareForExport { try await prepare(scope) }
             let snapshots = try await repository.exportSnapshot(for: scope)
             try await exportFolder(snapshots, named: "Rasc Thoughts", from: window)
@@ -140,14 +135,16 @@ final class NoteExportController {
         }
     }
 
-    private func pickThoughts(_ notes: [Note], from window: NSWindow) async -> NoteExportScope? {
+    private func pickThoughts(
+        _ notes: [Note], meetings: [UUID: MeetingRowInfo], from window: NSWindow
+    ) async -> NoteExportScope? {
         guard window.isVisible else { return nil }
         var choice: NoteExportScope?
         let sheet = NSWindow()
         sheet.styleMask = [.titled]
         sheet.isReleasedWhenClosed = false
         sheet.contentViewController = NSHostingController(rootView: RascAppearanceView {
-            NoteExportPicker(notes: notes) { [weak window, weak sheet] scope in
+            NoteExportPicker(notes: notes, meetings: meetings) { [weak window, weak sheet] scope in
                 guard let window, let sheet else { return }
                 choice = scope
                 window.endSheet(sheet)
@@ -223,6 +220,7 @@ private struct NoteExportPicker: View {
     }
 
     let notes: [Note]
+    let meetings: [UUID: MeetingRowInfo]
     let onFinish: (NoteExportScope?) -> Void
     @State private var mode: Mode
     @State private var query = ""
@@ -234,8 +232,9 @@ private struct NoteExportPicker: View {
     // macOS draws white labels for these tinted native controls in both appearances.
     private var selectionTint: Color { RascSurfacePalette.standard.focus(for: .light) }
 
-    init(notes: [Note], onFinish: @escaping (NoteExportScope?) -> Void) {
+    init(notes: [Note], meetings: [UUID: MeetingRowInfo], onFinish: @escaping (NoteExportScope?) -> Void) {
         self.notes = notes
+        self.meetings = meetings
         self.onFinish = onFinish
         _mode = State(initialValue: notes.contains(where: \.isKept) ? .kept : .all)
     }
@@ -254,7 +253,7 @@ private struct NoteExportPicker: View {
         case .all: notes
         case .selected:
             debouncedQuery.isEmpty ? notes : notes.filter {
-                $0.displayTitle.localizedStandardContains(debouncedQuery) || $0.content.localizedStandardContains(debouncedQuery)
+                title(of: $0).localizedStandardContains(debouncedQuery) || $0.content.localizedStandardContains(debouncedQuery)
             }
         }
     }
@@ -344,10 +343,14 @@ private struct NoteExportPicker: View {
         }
     }
 
+    private func title(of note: Note) -> String {
+        HomeMeetingPresentation.title(for: note, info: meetings[note.id])
+    }
+
     private func row(_ note: Note) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(note.displayTitle)
+                Text(title(of: note))
                     .lineLimit(1)
                 if let excerpt = note.displayHomeExcerpt {
                     Text(excerpt)
@@ -357,7 +360,7 @@ private struct NoteExportPicker: View {
                 }
             }
             Spacer(minLength: 12)
-            Text(note.updatedAt, format: .dateTime.month(.abbreviated).day().year())
+            Text(note.listDate, format: .dateTime.month(.abbreviated).day().year())
                 .font(.caption)
                 .foregroundStyle(palette.metadataText(for: colorScheme))
         }

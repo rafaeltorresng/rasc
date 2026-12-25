@@ -8,10 +8,10 @@ A meeting is a transcript, not a note. Rasc writes down what **You** (microphone
 
 ## Flow
 
-1. **Start.** When a call app or browser uses the microphone and plays sound for a few seconds, Rasc asks "Transcribe this call?". Each call is asked about once. Home → Meetings, the Command Palette and the menu bar start one at any time. Listening starts at once, also while the speech model is still loading: what is said meanwhile is written as soon as it has loaded.
+1. **Start.** When a call app or browser uses the microphone and plays sound for a few seconds, Rasc asks "Transcribe this call?". A call is asked about once more, about two minutes later, when nobody answered; after **Not Now** it is not. Home → Meetings, the Command Palette and the menu bar start one at any time. Listening starts at once, also while the speech model is still loading: what is said meanwhile is written as soon as it has loaded. The meeting and its notes are saved from the first second, before the model has loaded.
 2. **During.** From the question, it starts without a window. A small mark and an ink line sit beside the notch, or in a small capsule under the menu bar; a click opens the live transcript. Closing the window never stops the recording. **Pause** closes the microphone and this Mac's audio until you resume. **Notes for yourself**, in the margin, are saved with the meeting and never mixed into the transcript. A faint time beside each line says when it was first written; a click on it shows what was being said then.
 3. **End.** Stop, or answer "Did the call end?" when the call app lets go of the microphone and nobody has been heard for a while. That question is asked once. Unanswered, the meeting stops by itself only after the call app has let go of the microphone and ten minutes have passed in silence. When the next call starts while the last one is still being transcribed, Rasc asks "Is this a new call?": **New Transcript** saves this one and starts another. No answer for 45 s, or **Same Call**, keeps the one that is running.
-4. **After.** The window shows **Moments** (⌘1) when notes were written during the call, and otherwise the transcript (⌘2): name it, Copy (⌘⇧C), Export, Find (⌘F). A click on the time of a match shows it among the words around it. Keep moves it to Kept. It stays in Home → Meetings. A meeting without a word is not saved. Discard finishes writing what was heard first, so Undo brings all of it back.
+4. **After.** The window shows **Moments** (⌘1) when notes were written during the call, and otherwise the transcript (⌘2): name it, Copy (⌘⇧C), Export, Find (⌘F). Copies and exports begin with the name and the date, from Home too, and an exported file is named after both. A click on the time of a match shows it among the words around it. Keep moves it to Kept, also when it only has notes. It stays in Home → Meetings, on the day it was held however late it is edited or kept. A meeting without a word is not saved, and when Rasc could not hear one side it says so instead of "Nothing was said". Discard, here or in Home, finishes writing what was heard first, so Undo brings all of it back.
 
 ## Moments
 
@@ -34,8 +34,12 @@ Each note written during the call, with the exact words said around it: from abo
 
 The transcript is a record, so it cannot be written in. Two things can be done to a saved one, from the menu of a paragraph, and both can be undone until the window shows something else:
 
-- **Correct in This Transcript…** spells the selected word or phrase right everywhere in it, in one write. Only whole words count. One with a capital is taken as a name, so correcting "Mark" leaves "mark" alone. Rasc then offers to add the word to Custom Words.
+- **Correct in This Transcript…** spells the selected word or phrase right everywhere in it, in one write. Only whole words count. One with a capital is taken as a name, so correcting "Mark" leaves "mark" alone. A spelling with a capital of its own ("iPhone") is written as typed; one without takes the capital of the word it replaces. Rasc then offers to add the word to Custom Words.
 - **Remove Line** deletes a paragraph from the database and from search.
+
+## Finding a meeting
+
+Search in Home → Meetings and Quick Search finds a meeting when each word stands somewhere in it: its name, your notes, any line, or a name given to a speaker. Those with all the words in one place come first, then the others, newest first. The line shown is the best one with all the words, or else the first with the longest of them.
 
 ## Who said what
 
@@ -47,7 +51,11 @@ The transcript is a record, so it cannot be written in. Two things can be done t
 
 All of Zoom counts, because its calls may run in a process of their own (`us.zoom.ZoomMeeting` in 7.2.5), except the recorder of its video messages. A phone call taken through FaceTime's service is named FaceTime.
 
-A second call is told from the first by a hang-up: the app lets go of the microphone and of the sound within 4 s of each other, after both were in use, and stays quiet for 8 s. Muting lets go of the microphone at most, so it never raises the question, and a headset switch is over sooner. Another app's call counts only once the first one has been quiet for 8 s. What this does not notice: a hang-up while muted, in the browsers that let go of the microphone on mute, or while another tab of the same browser plays. What is said between the start of the new call and the answer stays in the old transcript.
+A second call is told from the first by a hang-up: the app lets go of the microphone and of the sound within 4 s of each other, after both were in use, and stays quiet for 8 s. Muting lets go of the microphone at most, so it never raises the question, and a headset switch is over sooner. Another app's call counts only once the first one has been quiet for 8 s. What this does not notice: a hang-up while muted, in the browsers that let go of the microphone on mute, or while another tab of the same browser plays. What is said between the start of the new call and the answer stays in the old transcript, and what is said while **New Transcript** saves the old one, a second or two, is in neither.
+
+Once a call has clearly been hung up, music or a video in the same browser no longer keeps the meeting open, and a call that starts while the last one is being saved is asked about when that is done. When the Mac sleeps during a call the meeting ends, and the rest of the call is offered after waking.
+
+Rasc cannot see the mute button of the call app: what you say while muted in Meet is still written under You. Pause stops that.
 
 A web page that listens and plays sound without being a call, such as a voice assistant, looks the same and can raise the question. Settings → Voice → Meetings turns it off.
 
@@ -79,22 +87,24 @@ Dictate hears a whole recording at once. A meeting is cut into utterances, and a
 
 - An utterance under 6 s is decoded in one model window (15 s) with the ones before it on the same track, and words are given to utterances by their time. The model always runs a full window, so this costs nothing extra.
 - That gives every line several readings, each next to different words. The one the others agree with most is kept, on screen and in the database, unless it would lose words: a mistake rarely repeats, the right word does.
-- The microphone is the one chosen in Settings → Voice. Echo cancellation, which reshapes the voice, only runs when sound comes out of speakers; with headphones the microphone is heard as Dictate hears it.
-- When you talk over a loud echo, your words are kept once your usual level is known. When you interrupt them, or answer in the same breath as their echo, only the echo is cut: every tenth of a second is compared with how loud that echo can be at that moment. Answering with their own words ("Tudo bem?", "Tudo bem") is not an echo when the voice is plainly yours.
+- The microphone is the one chosen in Settings → Voice, heard as Dictate hears it.
+- **Rasc never makes you faint to the people in the call.** macOS's echo cancellation puts the built-in microphone in a voice mode for every app: measured on an M3 Pro, any other app then hears it 42–47 dB softer, so in a Chrome call the others would barely hear you. Rasc does not turn it on. When the call itself did, as apps that use macOS's voice processing do, Rasc joins within about 2 s, because outside that mode it would hear you just as faintly.
+- Instead, `MeetingEchoCanceller` takes the others out of your track afterwards. Rasc has both what this Mac played and what the microphone heard, so for each utterance it finds the filter (speakers, room, microphone) that turns one into the other, and subtracts it. What the others explain is an echo; each half of an utterance is judged with the filter learned from the other half, so chance explains nothing. About 30 ms per utterance, only while the others are talking.
+- When you talk over a loud echo, your words are kept once your usual level is known. When you interrupt them, or answer in the same breath as their echo, only the echo is cut: every tenth of a second is compared with how loud that echo can be at that moment. Answering with their own words ("Tudo bem?", "Tudo bem") is not an echo when the voice is plainly yours, when nobody else was talking at that moment, or with headphones.
 - Both tracks share one timeline (`MeetingTrackClock`), so a source that starts late or is switched does not put lines out of order.
 
-Short interruptions of one to three seconds over the others on speakers, 60 simulated calls in Portuguese and English (FLEURS clips as the others, macOS voices as You, a simulated room, 266 words said by You). The level is the echo's, next to the voice of the person who interrupts:
+Short interruptions over the others on speakers, 10 simulated calls per level in Portuguese and English (macOS voices, 57 words said by You). The simulated room is harder than a plain echo: a small speaker without bass that distorts, and reflections louder than the direct sound. The level is the echo's, next to the voice of the person who interrupts. "Before" is the echo guard without the canceller:
 
-| Echo | Words kept, before → now | Others' words under You, before → now |
-|---|---|---|
-| Headphones | 98% → 98% | 2 → 2 |
-| -30 dB | 98% → 98% | 0 → 0 |
-| -18 dB | 88% → 96% | 166 → 1 |
-| -12 dB | 39% → 92% | 13 → 1 |
-| -6 dB | 28% → 60% | 43 → 42 |
-| 0 dB | 23% → 35% | 204 → 204 |
+| Echo | Words kept, before → now | Others' words under You, before → now | The same with nobody interrupting |
+|---|---|---|---|
+| Headphones | 100% → 100% | 0 → 0 | – |
+| -30 dB | 100% → 100% | 0 → 0 | 0 → 0 |
+| -18 dB | 100% → 100% | 17 → 0 | 0 → 0 |
+| -12 dB | 91% → 96% | 77 → 2 | 0 → 0 |
+| -6 dB | 61% → 91% | 116 → 3 | 0 → 0 |
+| 0 dB | 5% → 88% | 167 → 155 | 99 → 0 |
 
-With nobody interrupting, no echo was written under You at any level, before or now. A real room with macOS's echo cancellation was not measured.
+In a real room, a simulated call from Chrome through a MacBook Pro's speakers at 19% volume left no echo under You. At a louder volume that was only tried before the canceller, when one line of echo got through in a minute.
 
 While the transcript is on screen, a sentence still being said is read again after every 1.5 s of new speech and shown in a lighter ink. Those words are never saved: the line comes from the whole utterance. With the window closed, covered or on another Space, in Low Power Mode or on a hot Mac, nothing is read ahead.
 
@@ -122,6 +132,8 @@ Nothing said may be lost on the way:
 - Listening never waits for decoding, so a slow model load or a long Dictate does not drop sound.
 - A decode that fails is tried again; a line the database refuses stays on screen and is saved with the next one.
 - A microphone or output that does not reopen after a switch is tried again, quickly and then every 8 s. A microphone that stops delivering is reopened after 3 s. The usual voice level is learned again after a switch.
+- This Mac's audio that cannot be opened at first does not stop the meeting: your side goes on, Rasc says that the others can't be heard, and it tries again. A tap that delivers nothing for 5 s while an app plays sound is taken afresh.
+- When the database refuses the meeting itself, listening goes on and it is asked again for about a minute.
 - A device read at the wrong rate is noticed after about 2 s, and the time it added is given back in a pause, never by cutting words.
 - After a crash, a meeting ends with its last saved words, and an empty one is discarded.
 

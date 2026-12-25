@@ -49,10 +49,11 @@ struct HomeMeetingPresentationTests {
     }
 
     @Test
-    func aMeetingWithOnlyATranscriptCanBeKept() {
+    func aMeetingWithATranscriptOrNotesCanBeKept() {
         let spoken = MeetingRowInfo(duration: 60, firstTrack: .you, firstText: "Hi")
         #expect(HomeMeetingPresentation.canKeep(note(""), info: spoken))
         #expect(!HomeMeetingPresentation.canKeep(note(""), info: MeetingRowInfo(duration: 60)))
+        #expect(HomeMeetingPresentation.canKeep(note(""), info: MeetingRowInfo(duration: 60, hasNotes: true)))
         #expect(!HomeMeetingPresentation.canKeep(note("", origin: .scratch), info: spoken))
         #expect(HomeMeetingPresentation.canKeep(note("Typed"), info: nil))
     }

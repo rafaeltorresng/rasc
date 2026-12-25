@@ -192,6 +192,7 @@ final class AppBootstrap {
                 guard let panel else { throw NoteRepository.PersistenceError.staleContent }
                 try await panel.flushActiveNoteIfMatching(id: noteID)
             },
+            discardLiveMeeting: { [weak panel] noteID in await panel?.discardLiveMeeting?(noteID) },
             onNoteDiscarded: { noteID in
                 Task { @MainActor in
                     await panel.abandonActiveNoteIfMatching(id: noteID)

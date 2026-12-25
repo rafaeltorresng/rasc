@@ -7,7 +7,7 @@ import Testing
 @Suite
 struct MeetingAudioCaptureTests {
     @Test
-    func echoCancellationIsOnlyForSoundThatReachesTheRoom() {
+    func onlySpeakersPutTheOthersInTheRoom() {
         func room(_ transport: UInt32, _ source: UInt32? = nil, _ uid: String = "") -> Bool {
             MeetingCoreAudioHelpers.outputReachesTheRoom(transport: transport, source: source, uid: uid)
         }
@@ -16,6 +16,16 @@ struct MeetingAudioCaptureTests {
         #expect(!room(kAudioDeviceTransportTypeBuiltIn, nil, "BuiltInHeadphoneOutputDevice"))
         #expect(!room(kAudioDeviceTransportTypeBluetooth))
         #expect(room(kAudioDeviceTransportTypeHDMI))
+    }
+
+    @Test
+    func voiceModeIsOnlyJoinedWhenACallAlreadyTurnedItOn() {
+        // As a browser call leaves it: macOS's own mode would make this person faint to everyone in the call.
+        #expect(!MeetingCoreAudioHelpers.isInVoiceMode(transport: kAudioDeviceTransportTypeBuiltIn, inputChannels: 1))
+        #expect(MeetingCoreAudioHelpers.isInVoiceMode(transport: kAudioDeviceTransportTypeBuiltIn, inputChannels: 3))
+        // A stereo interface always has two channels.
+        #expect(!MeetingCoreAudioHelpers.isInVoiceMode(transport: kAudioDeviceTransportTypeUSB, inputChannels: 2))
+        #expect(!MeetingCoreAudioHelpers.isInVoiceMode(transport: kAudioDeviceTransportTypeBuiltIn, inputChannels: 0))
     }
 
     // MARK: - Helpers
@@ -417,6 +427,20 @@ struct MeetingAudioCaptureTests {
         source.pushRawForTesting(second)
         source.drainToOutputRing()
         #expect((output.pop()?.samples.count ?? 0) > 8_000)
+    }
+
+    @Test
+    func aTapThatStopsDeliveringIsLookedIntoAndOneThatRestsIsNot() {
+        let source = MeetingSystemSource(outputRing: MeetingAudioRingBuffer(capacity: 16_000, sampleRate: 16_000)) { _ in }
+        let second: UInt64 = 1_000_000_000
+        #expect(!source.reportsStall(at: 100 * second))
+        source.deliverForTesting(at: 100 * second)
+        #expect(!source.reportsStall(at: 104 * second))
+        #expect(source.reportsStall(at: 106 * second))
+        #expect(!source.reportsStall(at: 108 * second))
+        #expect(source.reportsStall(at: 112 * second))
+        source.deliverForTesting(at: 112 * second)
+        #expect(!source.reportsStall(at: 116 * second))
     }
 
     @Test

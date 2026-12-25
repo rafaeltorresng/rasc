@@ -27,7 +27,7 @@ Dictate and Voice to Scratchpad use it only when the user picks **Settings → V
 | `confirmation` | Drawn check, label | Dismiss and Open on hover, when there is a thought to open |
 | `error` | none | Message with up to two actions, such as Discard and Keep |
 | `meetingCompact` | The Rasc mark and one ink line, or an alert mark when a source is missing. A click anywhere opens the live transcript | On hover: You and Others, elapsed time, last line or the active warning, Open, Stop |
-| `callPrompt` | A question about a call, with two answers. It leaves after 20 s when a call starts, and stays until answered when a call ends | Same |
+| `callPrompt` | A question about a call, with two answers. It leaves after 45 s when a call starts, and stays until answered when a call ends | Same |
 
 Minimal style leaves out the live words. Pointing at the surface still opens its controls.
 

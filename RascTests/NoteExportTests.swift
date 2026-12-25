@@ -34,7 +34,7 @@ struct NoteExportTests {
         let snapshot = try #require(try await fixture.repository.exportSnapshot(for: .selected([note.id])).first)
         let document = try await fixture.repository.documentForExport(snapshot)
         let target = fixture.directory.appending(path: "Thought.md")
-        try NoteExportFiles.writeText(document, note: note, to: target)
+        try NoteExportFiles.writeText(document, of: snapshot, to: target)
         #expect(try Data(contentsOf: target) == Data(text.utf8))
     }
 
@@ -194,15 +194,12 @@ struct NoteExportTests {
         let meetingSnapshot = try #require(try await fixture.repository.exportSnapshot(for: .selected([meeting.id])).first)
         let meetingDoc = try await fixture.repository.documentForExport(meetingSnapshot)
         let singleURL = fixture.directory.appending(path: "Meeting.md")
-        try NoteExportFiles.writeText(
-            meetingDoc,
-            note: meetingSnapshot.note,
-            meetingSegments: meetingSnapshot.meetingSegments,
-            to: singleURL
-        )
+        try NoteExportFiles.writeText(meetingDoc, of: meetingSnapshot, to: singleURL)
+        let heading = try Self.heading(meetingSnapshot)
+        #expect(heading.hasPrefix("Launch sync\n"))
         let singleMarkdown = try String(contentsOf: singleURL, encoding: .utf8)
         #expect(singleMarkdown == """
-        Launch sync
+        \(heading)
 
         ## Transcript
 
@@ -245,7 +242,40 @@ struct NoteExportTests {
         let length = try #require(textPart.length)
         #expect(String(decoding: markdownData[offset..<(offset + length)], as: UTF8.self) == "Diagram notes")
         let markdown = String(decoding: markdownData, as: UTF8.self)
+        #expect(markdown.hasPrefix(try Self.heading(#require(snapshots.first)) + "\n\nDiagram notes"))
         #expect(markdown.hasSuffix("## Transcript\n\nOthers 00:04 — Walk through the box."))
+    }
+
+    @Test
+    func aMeetingFileIsNamedAfterItsTitleAndDay() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let start = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 14, minute: 30)))
+        func file(_ name: String, app: String? = "Chrome") async throws -> String {
+            let (note, _) = try await fixture.repository.createMeetingNote(startedAt: start, initialText: name, callApp: app)
+            let snapshot = try #require(try await fixture.repository.exportSnapshot(for: .selected([note.id])).first)
+            return NoteExportFiles.filename(for: snapshot)
+        }
+        let unnamed = try await file("")
+        #expect(unnamed.hasPrefix("Chrome, "))
+        #expect(unnamed.contains(".30"))
+        #expect(unnamed.hasSuffix(" – 2026-12-21"))
+        #expect(try await file("", app: nil).hasPrefix("Meeting, "))
+        #expect(try await file("Q1/Q2: budget") == "Q1 Q2 budget – 2026-12-21")
+        let long = try await file(String(repeating: "é", count: 80))
+        #expect(long.hasSuffix("é – 2026-12-21"))
+        #expect(long.utf8.count <= 100)
+
+        let thought = try await fixture.repository.createScratch(content: "Plan: 14:30")
+        let snapshot = try #require(try await fixture.repository.exportSnapshot(for: .selected([thought.id])).first)
+        #expect(NoteExportFiles.filename(for: snapshot) == "Plan 14 30")
+    }
+
+    /// The first two lines, as the meeting window copies them.
+    private static func heading(_ snapshot: NoteExportSnapshot) throws -> String {
+        let saved = SavedMeetingTranscript(note: snapshot.note, record: snapshot.meeting, segments: snapshot.meetingSegments)
+        #expect(snapshot.meeting != nil)
+        return "\(saved.title.isEmpty ? saved.defaultTitle : saved.title)\n\(saved.dateLine)"
     }
 
     private static let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==")!

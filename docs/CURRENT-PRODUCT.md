@@ -164,8 +164,9 @@ It listens from the start, also while the speech model loads. A small capsule sh
 transcript, with **You** and **Others** apart. It can be paused, a margin holds your own notes, each with the time
 it was written, and a click on a name says who it was. After the call, **Moments** shows each of
 those notes with the exact words said around it; the full transcript is one step away, and a click on
-a time leads there. Saved transcripts are in Home → **Meetings**, where they can be
-named, copied, exported and searched. A word can be corrected everywhere in a saved transcript and a
+a time leads there. Saved transcripts are in Home → **Meetings**, on the day
+they were held, where they can be named, copied, exported and searched. Search finds a meeting when each
+word stands somewhere in it: its name, your notes, any line or a speaker's name. A word can be corrected everywhere in a saved transcript and a
 line can be removed, both with Undo; the transcript is otherwise not editable. There is no summary, and Rasc does not recognize people by
 their voice. Everything runs on this Mac, audio is never saved
 or sent, and Refine does not touch a meeting. See [Meetings](meetings/MEETING.md).

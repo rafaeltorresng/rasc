@@ -610,6 +610,37 @@ struct MeetingUITests {
 
     @Test
     @MainActor
+    func keepAndRenameSayWhenTheyFail() async throws {
+        let (repository, cleanupRepository) = try makeIsolatedRepository()
+        defer { cleanupRepository() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let (note, _) = try await repository.createMeetingNote()
+        let model = window(repository, defaults)
+        await model.open(noteID: note.id)
+        await model.toggleKeep()
+        #expect(model.editFailed)
+
+        // Notes alone are worth keeping, and the message goes away.
+        model.editNotes("Ask about the contract")
+        await model.toggleKeep()
+        #expect(!model.editFailed)
+        #expect(try await repository.fetch(id: note.id)?.isKept == true)
+
+        let id = try await savedMeeting(repository)
+        await model.open(noteID: id)
+        guard case let .saved(saved) = model.page else { Issue.record("Expected a saved transcript"); return }
+        let turn = try #require(saved.turns.first)
+        try repository.closeForTesting()
+        await model.rename(turn, to: "Ana", scope: .sameVoice)
+        #expect(model.editFailed)
+        model.dismissEdit()
+        await model.toggleKeep()
+        #expect(model.editFailed)
+    }
+
+    @Test
+    @MainActor
     func keepDiscardAndUndoWorkFromTheWindow() async throws {
         let (repository, cleanupRepository) = try makeIsolatedRepository()
         defer { cleanupRepository() }
@@ -779,7 +810,8 @@ struct MeetingUITests {
         let id = try await savedMeeting(repository, content: "Weekly")
         _ = try await repository.setMeetingNotes(MeetingNotes(text: "budget", times: [0: 2_000]), noteID: id)
         let text = try await HomeSession(repository: repository).documentForCopy(id: id).text
-        #expect(text.hasPrefix("Weekly\n\nNotes\nbudget\n\nMoments\n00:02 — budget"))
+        #expect(text.hasPrefix("Weekly\n"))
+        #expect(text.contains(" · 2 min\n\nNotes\nbudget\n\nMoments\n00:02 — budget"))
         #expect(text.contains("\n\nTranscript\nOthers 00:01"))
     }
 

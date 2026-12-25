@@ -27,6 +27,8 @@ struct MeetingCallDetectorTests {
         ("com.apple.mobilephone", "Phone"), ("com.hnc.DiscordPTB", "Discord"), ("com.hnc.DiscordCanary.helper", "Discord"),
         ("ru.keepcoder.Telegram", "Telegram"), ("com.tdesktop.Telegram", "Telegram"),
         ("org.whispersystems.signal-desktop.helper.Renderer", "Signal"), ("org.chromium.Chromium.helper", "Chromium"),
+        ("com.operasoftware.OperaGX.helper", "Opera"), ("com.operasoftware.OperaAir", "Opera"),
+        ("org.mozilla.firefoxdeveloperedition", "Firefox"), ("org.mozilla.nightly", "Firefox"),
         ("com.openai.atlas", "Atlas"), ("com.kagi.kagimacOS", "Orion"),
     ])
     func everyProcessThatCanHoldACallIsRecognised(id: String, name: String) {
@@ -250,6 +252,138 @@ struct MeetingCallDetectorTests {
         keptScene.watcher.dismiss()
         await keptScene.pass(1_200, [])
         #expect(kept.state == .recording)
+    }
+
+    /// The question while nothing is recorded, and what the meeting asks after it.
+    @MainActor
+    private func recordedScene(_ app: String) async -> (Scene, StubMeetingSessionController, () -> Void) {
+        let (defaults, cleanup) = Self.consentedDefaults()
+        let session = StubMeetingSessionController(defaults: defaults)
+        let scene = Scene(session)
+        await scene.pass(6, [Self.process(app)])
+        scene.watcher.accept()
+        session.requestStart()
+        await scene.pass(600, [Self.process(app)])
+        return (scene, session, cleanup)
+    }
+
+    @Test
+    @MainActor
+    func musicAfterHangingUpNeitherHidesTheEndNorKeepsTheMeetingGoing() async {
+        let (scene, session, cleanup) = await recordedScene(Self.zen)
+        defer { cleanup() }
+        let music = [Self.process("com.spotify.client", mic: false)]
+        session.setLevels(MeetingAudioLevels(you: 0, others: 0.4))
+        await scene.pass(4, [])
+        await scene.pass(10, music)
+        #expect(scene.watcher.prompt == .ended(CallApp(name: "Zen")))
+        // Its lyrics are written under Others until the meeting is saved by itself.
+        for step in 0..<70 {
+            session.appendLine(MeetingUITranscriptLine(speaker: .others, startMilliseconds: step, endMilliseconds: step + 1, text: "La"))
+            await scene.pass(10, music)
+        }
+        #expect(session.state == .saved)
+    }
+
+    @Test(arguments: [true, false])
+    @MainActor
+    func theNextCallIsOfferedSoonAfterOneThatWasDeclinedOrStoppedByHand(declined: Bool) async {
+        let next: Scene
+        if declined {
+            next = Scene(StubMeetingSessionController())
+            await next.pass(6, [Self.process(Self.zen)])
+            next.watcher.dismiss()
+            await next.pass(600, [Self.process(Self.zen)])
+            await next.pass(12, [])
+        } else {
+            let (scene, session, cleanup) = await recordedScene(Self.zen)
+            defer { cleanup() }
+            next = scene
+            await next.pass(4, [])
+            session.stop()
+            await next.pass(10, [])
+        }
+        #expect(next.watcher.prompt == nil)
+        await next.pass(8, [Self.process(Self.zen)])
+        #expect(next.watcher.prompt == .started(CallApp(name: "Zen")))
+    }
+
+    @Test
+    @MainActor
+    func stoppingInsteadOfAnsweringAboutTheNextCallStillOffersIt() async {
+        let (scene, session, cleanup) = await recordedScene(Self.zen)
+        defer { cleanup() }
+        let zen = CallApp(name: "Zen"), inCall = [Self.process(Self.zen)]
+        await scene.pass(14, [])
+        await scene.pass(6, inCall)
+        #expect(scene.watcher.prompt == .next(zen))
+        session.enter(.finishing)
+        await scene.pass(4, inCall)
+        #expect(scene.watcher.prompt == nil)
+        session.enter(.saved)
+        await scene.pass(4, inCall)
+        #expect(scene.watcher.prompt == .started(zen))
+    }
+
+    @Test
+    @MainActor
+    func aCallThatBeginsWhileTheLastOneIsWrittenIsOfferedAfterwards() async {
+        let (scene, session, cleanup) = await recordedScene(Self.zen)
+        defer { cleanup() }
+        await scene.pass(10, [])
+        session.enter(.finishing)
+        await scene.pass(10, [Self.process(Self.zen)])
+        #expect(scene.watcher.prompt == nil)
+        session.enter(.saved)
+        await scene.pass(4, [Self.process(Self.zen)])
+        #expect(scene.watcher.prompt == .started(CallApp(name: "Zen")))
+    }
+
+    @Test
+    @MainActor
+    func theRestOfACallIsOfferedAfterSleep() async {
+        let (scene, session, cleanup) = await recordedScene(Self.zen)
+        defer { cleanup() }
+        session.enter(.saved, endReason: .sleep)
+        await scene.pass(8, [Self.process(Self.zen)])
+        #expect(scene.watcher.prompt == .started(CallApp(name: "Zen")))
+        // Stopping by hand is an answer, so the same call is left alone.
+        scene.watcher.accept()
+        session.enter(.recording)
+        await scene.pass(20, [Self.process(Self.zen)])
+        session.enter(.saved, endReason: .stopped)
+        await scene.pass(400, [Self.process(Self.zen)])
+        #expect(scene.watcher.prompt == nil)
+    }
+
+    /// Firefox and Zen already play and listen on Meet's page before joining.
+    @Test(arguments: [true, false])
+    @MainActor
+    func anOfferNobodyAnsweredComesBackOnce(answered: Bool) async {
+        let scene = Scene(StubMeetingSessionController())
+        var offers = 0
+        scene.watcher.onPrompt = { if $0 != nil { offers += 1 } }
+        await scene.pass(6, [Self.process(Self.zen)])
+        if answered { scene.watcher.dismiss() }
+        await scene.pass(100, [Self.process(Self.zen)])
+        #expect(offers == 1)
+        await scene.pass(1_200, [Self.process(Self.zen)])
+        #expect(offers == (answered ? 1 : 2))
+        #expect(scene.watcher.prompt == nil)
+    }
+
+    @Test
+    @MainActor
+    func keepGoingInAQuietMinuteDoesNotHideTheRealEnd() async {
+        let (scene, _, cleanup) = await recordedScene(Self.zoom)
+        defer { cleanup() }
+        await scene.pass(70, [Self.process(Self.zoom, mic: false)])
+        #expect(scene.watcher.prompt == .ended(CallApp(name: "Zoom")))
+        scene.watcher.dismiss()
+        await scene.pass(60, [Self.process(Self.zoom)])
+        #expect(scene.watcher.prompt == nil)
+        await scene.pass(24, [])
+        #expect(scene.watcher.prompt == .ended(CallApp(name: "Zoom")))
     }
 
     private static func consentedDefaults() -> (UserDefaults, () -> Void) {
