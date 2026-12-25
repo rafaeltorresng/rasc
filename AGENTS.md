@@ -25,7 +25,7 @@ Start with [current product](docs/CURRENT-PRODUCT.md), [Voice Capture and Dictat
 * Speech recognition runs on-device (FluidAudio / Core ML). The speech model is an explicit opt-in download handled by the sandboxed `VoiceModelDownloader.xpc`; the app ships without it.
 * Open the microphone only while recording. Re-check microphone and Accessibility authorization on each explicit start.
 * A meeting hears the microphone and this Mac's audio only between an explicit start and Pause or Stop. Call detection reads which app uses the microphone, never audio, window titles or addresses. A meeting is a transcript with the person's own notes: no summary and no guessed speaker names.
-* Dictate inserts into the field focused when the transcript is ready (not a target captured when recording began), never activates another app, refuses Secure Input fields, and falls back to the clipboard without losing the user's previous clipboard contents.
+* Dictate inserts into the field focused when the transcript is ready (not a target captured when recording began), never activates another app, refuses Secure Input fields, and falls back to the clipboard so the transcript is never lost. That copy may replace what was there before recording; anything copied while recording is left alone and the capsule offers **Copy** instead.
 * Release the model under memory pressure and on sleep; idle cost matters as much as latency.
 
 ## Engineering
