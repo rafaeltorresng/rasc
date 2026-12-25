@@ -697,6 +697,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             }
         }
         meetingSession = session
+        VoiceCapture.shared.onCustomWordsChanged = { [weak session] in session?.customWordsChanged($0) }
         VoiceCapture.shared.isMeetingActive = { [weak session] in session?.state.isActive == true }
         let launchedAt = Date()
         Task { [weak self] in
@@ -799,7 +800,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             guard let self, let panel = await self.bootstrap.awaitPanel() else { return }
             self.configureMeeting(on: panel)
             if panel.panel.isVisible { await panel.hide(restorePreviousApplication: false) }
-            self.meetingWindow?.startOrShowSession()
+            self.meetingWindow?.startOrShowSession(callApp: self.meetingCallWatcher?.currentAppName)
         }
     }
 

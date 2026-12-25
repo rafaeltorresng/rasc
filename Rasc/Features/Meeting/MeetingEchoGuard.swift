@@ -369,7 +369,7 @@ struct MeetingEchoGuard: Sendable {
             if referenceRing.count > 0, youEndSample <= referenceRing.startSample { return .keep }
             // No overlapping `Others` audio -> treat as clean `You` speech.
             recordCleanYouRMSIfSpeech(youRMS)
-            return isUsualLevel ? .ownVoice : .keep
+            return isUsualLevel || !expectsEcho ? .ownVoice : .keep
         }
 
         let (othersActiveRMS, activeSamples) = Self.activeRMS(
@@ -382,7 +382,9 @@ struct MeetingEchoGuard: Sendable {
 
         guard othersIsActive else {
             recordCleanYouRMSIfSpeech(youRMS)
-            return isUsualLevel ? .ownVoice : .keep
+            // With nobody else talking, "Bom dia" after "Bom dia" is an answer, however soft: a tenth of a
+            // second is the end of their word at most. More may be what the speakers put here.
+            return isUsualLevel || !expectsEcho || activeSamples <= config.sampleRate / 10 ? .ownVoice : .keep
         }
 
         let energyRatio = youRMS / max(othersActiveRMS, 1e-6)
@@ -480,7 +482,8 @@ struct MeetingEchoGuard: Sendable {
             correlation: peakCorrelation,
             energyRatio: energyRatio,
             textSimilarity: nil,
-            ownParts: partsWithoutEcho()
+            ownParts: partsWithoutEcho(),
+            isOwnVoice: !expectsEcho && (peakCorrelation ?? 0) < config.unrelatedCorrelation
         )
     }
 

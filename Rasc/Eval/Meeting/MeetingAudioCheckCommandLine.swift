@@ -223,7 +223,7 @@ private final class OthersOnlyCapture: MeetingAudioCapturing, @unchecked Sendabl
     private let ring = MeetingAudioRingBuffer(capacity: 16_000 * 30, sampleRate: 16_000)
     private lazy var source = MeetingSystemSource(outputRing: ring) { [weak self] in self?.onEvent?($0) }
 
-    func start(aecEnabled: Bool) async throws { try source.start() }
+    func start(aecEnabled: Bool) async throws { source.start() }
     func stop() { source.stop() }
 
     func drainChunks() -> [MeetingAudioChunk] {

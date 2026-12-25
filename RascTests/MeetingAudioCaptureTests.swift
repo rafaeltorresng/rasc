@@ -420,6 +420,20 @@ struct MeetingAudioCaptureTests {
     }
 
     @Test
+    func aTapThatStopsDeliveringIsLookedIntoAndOneThatRestsIsNot() {
+        let source = MeetingSystemSource(outputRing: MeetingAudioRingBuffer(capacity: 16_000, sampleRate: 16_000)) { _ in }
+        let second: UInt64 = 1_000_000_000
+        #expect(!source.reportsStall(at: 100 * second))
+        source.deliverForTesting(at: 100 * second)
+        #expect(!source.reportsStall(at: 104 * second))
+        #expect(source.reportsStall(at: 106 * second))
+        #expect(!source.reportsStall(at: 108 * second))
+        #expect(source.reportsStall(at: 112 * second))
+        source.deliverForTesting(at: 112 * second)
+        #expect(!source.reportsStall(at: 116 * second))
+    }
+
+    @Test
     func aFailedDeviceRestartIsTriedAgainSoonAndThenNowAndAgain() {
         let waits = (1...8).map { MeetingAudioCapture.restartRetryMs(afterFailures: $0) }
         #expect(waits == [250, 500, 1_000, 2_000, 4_000, 8_000, 8_000, 8_000])

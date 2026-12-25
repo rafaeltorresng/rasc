@@ -55,10 +55,10 @@ enum MeetingAudioCaptureError: Error, LocalizedError, Sendable {
         switch self {
         case .microphoneDenied:
             "Rasc needs Microphone access to transcribe your voice on this Mac."
-        case .microphoneUnavailable(let detail):
-            "Microphone capture failed: \(detail)"
-        case .systemTapFailed(let detail):
-            "System audio capture failed: \(detail)"
+        case .microphoneUnavailable:
+            "Rasc couldn't open your microphone. Check your audio input, then try again."
+        case .systemTapFailed:
+            "Rasc couldn't start listening to this Mac's audio. Try again."
         }
     }
 }
@@ -650,6 +650,8 @@ final class MeetingSystemSource: @unchecked Sendable {
         var pendingRateNotice: MeetingSampleRateMonitor.RateChange?
         var latestRMS: Float = 0
         var lastFrameNs: UInt64 = 0
+        /// When to look again whether the tap has gone quiet for no reason.
+        var nextStallCheckNs: UInt64 = 0
         var deviceChangeCount: UInt64 = 0
     }
 
@@ -671,6 +673,10 @@ final class MeetingSystemSource: @unchecked Sendable {
     private let checkQueue = DispatchQueue(label: "app.rasc.meeting.system.check", qos: .userInitiated)
     /// While refused, how often to look again, so allowing Rasc in Settings takes effect by itself.
     private static let deniedRecheckInterval: DispatchTimeInterval = .seconds(2)
+    /// A tap rests while nothing plays. While something does, this long without sound means it is dead.
+    static let stalledAfterNs: UInt64 = 5_000_000_000
+    private static let stallRetryNs: UInt64 = 30_000_000_000
+    private let isSoundPlaying: @Sendable () -> Bool
 
     // Lock order: stateQueue -> drainLock -> ioState
     private let drainLock = OSAllocatedUnfairLock()
@@ -680,10 +686,14 @@ final class MeetingSystemSource: @unchecked Sendable {
     init(
         outputRing: MeetingAudioRingBuffer,
         checkPermission: @escaping @Sendable () -> MeetingSystemAudioCheck.Verdict = MeetingSystemAudioCheck.run,
+        isSoundPlaying: @escaping @Sendable () -> Bool = {
+            CallAudioProcesses.snapshot().contains { $0.playsAudio && $0.bundleID != Bundle.main.bundleIdentifier }
+        },
         onEvent: @escaping @Sendable (MeetingAudioCaptureEvent) -> Void
     ) {
         self.outputRing = outputRing
         self.checkPermission = checkPermission
+        self.isSoundPlaying = isSoundPlaying
         self.onEvent = onEvent
         self.ioState = OSAllocatedUnfairLock(
             initialState: IOState(
@@ -695,20 +705,49 @@ final class MeetingSystemSource: @unchecked Sendable {
         )
     }
 
-    func start() throws {
-        try stateQueue.sync {
+    /// A tap that cannot start is tried again like one that is lost: the microphone's side goes on meanwhile.
+    func start() {
+        stateQueue.sync {
             guard !isRunning else { return }
             isRunning = true
+            installDefaultOutputListenerLocked()
             do {
                 try startTapLocked()
-                installDefaultOutputListenerLocked()
             } catch {
-                isRunning = false
                 tearDownTapLocked()
-                throw error
+                onEvent(.warning(code: "system_tap_restart_failed"))
+                failedRestarts = 2
+                retryAfterFailureLocked()
             }
         }
         verifyPermission()
+    }
+
+    private func retryAfterFailureLocked() {
+        let retry = DispatchWorkItem { [weak self] in self?.scheduleRestart() }
+        pendingRestartWorkItem = retry
+        stateQueue.asyncAfter(
+            deadline: .now() + .milliseconds(MeetingAudioCapture.restartRetryMs(afterFailures: failedRestarts)), execute: retry
+        )
+    }
+
+    /// Whether to look into a tap that delivers nothing. True once per interval.
+    func reportsStall(at now: UInt64) -> Bool {
+        ioState.withLock { state in
+            guard state.lastFrameNs > 0, now > state.lastFrameNs + Self.stalledAfterNs, now >= state.nextStallCheckNs else { return false }
+            state.nextStallCheckNs = now + Self.stalledAfterNs
+            return true
+        }
+    }
+
+    private func reopenIfStalled() {
+        guard reportsStall(at: MeetingHostTimeClock.nowNs()) else { return }
+        stateQueue.async { [weak self] in
+            guard let self, self.isRunning, !self.isRestarting, self.failedRestarts == 0, self.isSoundPlaying() else { return }
+            self.ioState.withLock { $0.nextStallCheckNs = MeetingHostTimeClock.nowNs() + Self.stallRetryNs }
+            Self.logger.warning("system tap stopped delivering; reattaching it")
+            self.scheduleRestart()
+        }
     }
 
     /// The tap starts either way; this only decides whether to say that Others can't be heard.
@@ -768,9 +807,12 @@ final class MeetingSystemSource: @unchecked Sendable {
     func pushRawForTesting(_ samples: [Float]) {
         ioState.withLock { $0.rawRing }.push(samples, hostTimeNs: MeetingHostTimeClock.nowNs())
     }
+
+    func deliverForTesting(at now: UInt64) { ioState.withLock { $0.lastFrameNs = now } }
     #endif
 
     func drainToOutputRing(finish: Bool = false) {
+        if !finish { reopenIfStalled() }
         drainLock.withLock {
             let drained = ioState.withLock { state -> (
                 rawRing: MeetingAudioRingBuffer,
@@ -911,6 +953,7 @@ final class MeetingSystemSource: @unchecked Sendable {
             state.rawSampleRate = sampleRate
             state.tapChannelCount = tapChannels
             state.rateMonitor.reset(activeSampleRate: sampleRate)
+            state.lastFrameNs = MeetingHostTimeClock.nowNs()
             state.pendingRateNotice = nil
         }
         drainLock.withLock {
@@ -1063,12 +1106,7 @@ final class MeetingSystemSource: @unchecked Sendable {
                         self.failedRestarts += 1
                         Self.logger.warning("system tap reattach failed attempt=\(self.failedRestarts, privacy: .public)")
                         if self.failedRestarts == 2 { self.onEvent(.warning(code: "system_tap_restart_failed")) }
-                        let retry = DispatchWorkItem { [weak self] in self?.scheduleRestart() }
-                        self.pendingRestartWorkItem = retry
-                        self.stateQueue.asyncAfter(
-                            deadline: .now() + .milliseconds(MeetingAudioCapture.restartRetryMs(afterFailures: self.failedRestarts)),
-                            execute: retry
-                        )
+                        self.retryAfterFailureLocked()
                     }
                 }
             }
@@ -1153,12 +1191,7 @@ final class MeetingAudioCapture: @unchecked Sendable {
         let system = MeetingSystemSource(outputRing: systemRing, onEvent: eventForwarder)
 
         try mic.start()
-        do {
-            try system.start()
-        } catch {
-            mic.stop()
-            throw error
-        }
+        system.start()
 
         let center = NSWorkspace.shared.notificationCenter
         let willSleep = UncheckedSendableBox(value: center.addObserver(

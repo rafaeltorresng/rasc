@@ -280,6 +280,7 @@ final class VoiceCapture: ObservableObject {
     var onModelReady: @MainActor () -> Void = {}
     /// A meeting needs the model until it ends.
     var isMeetingActive: @MainActor () -> Bool = { false }
+    var onCustomWordsChanged: @MainActor ([VoiceCustomWord]) -> Void = { _ in }
     @Published private(set) var shortcutIsActive = false
     @Published private(set) var dictateShortcutIsActive = false
     @Published private(set) var modifierShortcut: ModifierShortcut?
@@ -975,6 +976,7 @@ final class VoiceCapture: ObservableObject {
         // is only extra input to the same corrector and is not stored.
         let builtIn = VoiceDeveloperVocabulary.builtIn(excluding: words)
         glossary = words.isEmpty && builtIn.isEmpty ? nil : VoiceGlossary(words: words, builtIn: builtIn)
+        onCustomWordsChanged(words)
     }
 
     /// True when Accessibility is required for legacy `.output` insertion mode.

@@ -5,6 +5,11 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 ## [Unreleased]
 
 - The welcome screen opens with Rasc's new line, "Put it into words."
+- **Meetings are saved from the first second.** The meeting and your notes are on disk before the speech model has loaded, and a problem saving them is tried again while Rasc keeps listening.
+- **"Bom dia" after "Bom dia" stays.** A short answer that repeats the others' words is no longer taken for an echo when nobody else is talking, or with headphones.
+- **One side missing no longer costs the other.** If this Mac's audio can't be opened, Rasc says so, keeps writing your side and tries again. When it could not hear one side at all, it no longer says that nothing was said.
+- **The call question comes back once** if nobody answered it, and after the Mac slept during a call. Music after hanging up no longer keeps a meeting open, and a call that starts right after another is noticed sooner. Firefox Developer Edition and Nightly, Opera GX and Opera Air count too.
+- **Custom Words added during a call** count from the next line, and the capsule shows the names you gave.
 
 ## [0.4.0] (build 46) — 2026-12-24
 

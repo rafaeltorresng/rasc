@@ -126,9 +126,11 @@ final class MeetingSession: MeetingSessionControlling {
     private var sourceWarning: MeetingCaptureWarning?
     private var isNotTranscribing = false
     private var isMicrophoneSilent = false
+    /// The database refused the meeting itself. Listening goes on, and it is asked again.
+    private var isWithoutNote = false
     var captureWarning: MeetingCaptureWarning? {
         if let sourceWarning { return sourceWarning }
-        if hasUnsavedLines { return .notSaving }
+        if hasUnsavedLines || isWithoutNote { return .notSaving }
         if isNotTranscribing { return .notTranscribing }
         return isMicrophoneSilent ? .microphoneSilent : nil
     }
@@ -137,6 +139,8 @@ final class MeetingSession: MeetingSessionControlling {
     /// Some speech of the last meeting could not be read, so an empty transcript does not mean silence.
     private(set) var endedWithFailedTranscription = false
     private(set) var endReason: MeetingEndReason?
+    /// What could not be heard when the last meeting ended, so no words does not mean nobody spoke.
+    private(set) var unheardSource: MeetingUISpeaker?
     /// Lets the meeting `discard()` threw away be brought back.
     private(set) var lastDiscardReceipt: NoteDiscardReceipt?
     private(set) var isPaused = false
@@ -175,15 +179,25 @@ final class MeetingSession: MeetingSessionControlling {
     /// Utterances in a row, each tried twice, before saying so.
     private static let failuresBeforeWarning = 3
     private static let ticksBetweenSaveRetries = 5
+    /// Without a place to keep them, words wait in memory, so not for longer than about a minute.
+    private static let noteCreationTries = 12
 
     /// Brings the live transcript forward, for example from the notch.
     @ObservationIgnored var onShowTranscript: (@MainActor (_ takingFocus: Bool) -> Void)?
     @ObservationIgnored var onNotesMutated: (@MainActor () -> Void)?
     @ObservationIgnored var onSyncNotch: (@MainActor (MeetingSession) -> Void)?
+    var isLoadingModel: Bool { state == .recording && !canReadSpeech && !isWithoutNote }
     /// While Voice records, its speech must not become "You" lines.
     @ObservationIgnored var isVoiceRecording: @MainActor () -> Bool = { false }
     /// Words are read ahead of the end of a sentence only while someone can see them.
     @ObservationIgnored var isTranscriptVisible: @MainActor () -> Bool = { false }
+
+    /// A word added during a call already counts in the next line, as in Dictate.
+    func customWordsChanged(_ words: [VoiceCustomWord]) {
+        guard let activeTranscriber else { return }
+        Task { await activeTranscriber.setCustomWords(words) }
+    }
+
     // MARK: - Active Session Internals
 
     @ObservationIgnored private var activeSessionToken: UUID?
@@ -222,7 +236,11 @@ final class MeetingSession: MeetingSessionControlling {
     @ObservationIgnored private var wasVoiceRecording = false
     @ObservationIgnored private var trackClock = MeetingTrackClock()
     /// False while the speech model loads: what is heard meanwhile waits in the transcriber.
-    @ObservationIgnored private var canReadSpeech = false
+    private var canReadSpeech = false
+    @ObservationIgnored private var hasLoadedModel = false
+    @ObservationIgnored private var failedNoteCreations = 0
+    @ObservationIgnored private var noteCreation: Task<Void, Never>?
+    @ObservationIgnored private var unsavedSpeakers: Set<Int> = []
     @ObservationIgnored private var outputReachesTheRoom = true
 
     init(
@@ -379,6 +397,10 @@ final class MeetingSession: MeetingSessionControlling {
     /// `cannotWait`: the Mac is shutting down, so also while the speech model is still loading.
     /// False when they could not be saved.
     func keepNotesWithoutAMeeting(cannotWait: Bool = false) async -> Bool {
+        if activeNoteID != nil {
+            await flushOwnNotes()
+            return !notesNotSaved
+        }
         guard activeNoteID == nil, cannotWait || !state.isActive,
               !ownNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return true }
         guard (try? await repository.createScratch(content: ownNotes)) != nil else { return false }
@@ -597,9 +619,13 @@ final class MeetingSession: MeetingSessionControlling {
         warningEventCount = 0
         sourceWarning = nil
         isNotTranscribing = false
+        isWithoutNote = false
+        failedNoteCreations = 0
+        unheardSource = nil
         notesNotSaved = false
         savedNotes = ""
         speakers = .init()
+        unsavedSpeakers = []
         isPaused = false
         pausedSince = nil
         pausedTotal = .zero
@@ -613,6 +639,7 @@ final class MeetingSession: MeetingSessionControlling {
         wasVoiceRecording = false
         trackClock = MeetingTrackClock()
         canReadSpeech = false
+        hasLoadedModel = false
         outputReachesTheRoom = true
         observeSleep()
         refreshPermissions()
@@ -715,9 +742,68 @@ final class MeetingSession: MeetingSessionControlling {
     private func saveSpeakerName(_ speaker: Int, as name: String, noteID: UUID) async {
         do {
             _ = try await repository.nameMeetingSpeaker(speaker, as: name, noteID: noteID)
+            unsavedSpeakers.remove(speaker)
         } catch {
             Self.logger.error("meeting speaker name save failed")
+            unsavedSpeakers.insert(speaker)
         }
+    }
+
+    private func saveUnsavedSpeakers() async {
+        guard let noteID = activeNoteID else { return }
+        for speaker in unsavedSpeakers {
+            await saveSpeakerName(speaker, as: speakers.names[speaker] ?? "", noteID: noteID)
+        }
+    }
+
+    /// Makes the meeting's place in the database, with the notes typed so far. One at a time.
+    private func createNote(token: UUID) async {
+        if let noteCreation { return await noteCreation.value }
+        guard activeSessionToken == token, activeNoteID == nil, let startedAt = activeStartedAt else { return }
+        let creation = Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                let (note, _) = try await self.repository.createMeetingNote(startedAt: startedAt, initialText: "", callApp: self.callApp)
+                self.activeNoteID = note.id
+                self.isWithoutNote = false
+                await self.saveOwnNotes()
+                for (speaker, name) in self.speakers.names {
+                    await self.saveSpeakerName(speaker, as: name, noteID: note.id)
+                }
+                self.onNotesMutated?()
+            } catch {
+                Self.logger.error("meeting note create failed")
+                self.failedNoteCreations += 1
+                self.isWithoutNote = true
+            }
+            self.syncNotchSurface()
+        }
+        noteCreation = creation
+        await creation.value
+        noteCreation = nil
+    }
+
+    private func readSpeechWhenReady() {
+        guard hasLoadedModel, activeNoteID != nil, !canReadSpeech else { return }
+        canReadSpeech = true
+        processInBackground()
+    }
+
+    /// Nothing can be kept, so nothing is read: this lets go of the model and the sound.
+    private func giveUpWithoutNote() async {
+        await activeTranscriber?.handleSystemSleep()
+        failStart(message: "Couldn't save a new transcript on this Mac.")
+    }
+
+    /// The speech model never loaded, so the meeting has no words. What was typed goes to the next try.
+    private func leaveNoteWithoutWords() async {
+        guard let noteID = activeNoteID else { return }
+        activeNoteID = nil
+        savedNotes = ""
+        notesNotSaved = false
+        _ = try? await repository.finalizeMeeting(noteID: noteID, endedAt: nowProvider())
+        _ = try? await repository.delete(id: noteID)
+        onNotesMutated?()
     }
 
     private func performStart(token: UUID) async {
@@ -830,36 +916,25 @@ final class MeetingSession: MeetingSessionControlling {
         syncNotchSurface()
         startLoops(token: token)
 
+        // Its place in the database comes before the model, so that a crash meanwhile leaves the notes.
+        await createNote(token: token)
+
         // Stopping or discarding does not cut the load short: what was heard until then is still read.
         do {
             try await loadModel(for: transcriber)
         } catch {
             guard activeSessionToken == token else { return }
             Self.logger.error("meeting ASR start failed")
+            await leaveNoteWithoutWords()
             failStart(message: Self.friendlyModelError(error))
             return
         }
-
-        let note: Note
-        do {
-            (note, _) = try await repository.createMeetingNote(startedAt: startedAt, initialText: "", callApp: callApp)
-        } catch {
-            // Nothing can be kept, so nothing is read: this lets go of the model and the sound.
+        guard activeSessionToken == token else {
             await transcriber.handleSystemSleep()
-            guard activeSessionToken == token else { return }
-            Self.logger.error("meeting note create failed")
-            failStart(message: "Couldn't save a new transcript on this Mac.")
             return
         }
-
-        activeNoteID = note.id
-        await saveOwnNotes()
-        for (speaker, name) in speakers.names {
-            await saveSpeakerName(speaker, as: name, noteID: note.id)
-        }
-        canReadSpeech = true
-        processInBackground()
-        onNotesMutated?()
+        hasLoadedModel = true
+        readSpeechWhenReady()
 
         if listensToMemoryPressure, !isStopping {
             installMemoryPressureObserver(for: transcriber, token: token)
@@ -880,6 +955,14 @@ final class MeetingSession: MeetingSessionControlling {
         cancelLoops()
         removeSleepObserver()
 
+        unheardSource = if isSystemAudioDenied || sourceWarning == .systemAudioLost {
+            .others
+        } else if isMicrophoneSilent || sourceWarning == .microphoneLost {
+            .you
+        } else {
+            nil
+        }
+
         // The microphone closes now, also when the model is still loading. What it heard stays in `capture`.
         activeCapture?.stop()
         if activeCapture != nil || isPaused, startTask != nil {
@@ -893,6 +976,18 @@ final class MeetingSession: MeetingSessionControlling {
         }
         await resumeTask?.value
         captureGeneration += 1
+
+        if activeNoteID == nil, activeTranscriber != nil, let token = activeSessionToken {
+            await createNote(token: token)
+            if activeNoteID == nil {
+                await giveUpWithoutNote()
+                if discardWhenStopped {
+                    ownNotes = ""
+                    state = .idle
+                }
+                return nil
+            }
+        }
 
         let token = activeSessionToken
         let capture = activeCapture
@@ -939,6 +1034,7 @@ final class MeetingSession: MeetingSessionControlling {
 
         await saveUnsaved()
         await flushOwnNotes()
+        await saveUnsavedSpeakers()
 
         // A note discarded mid-meeting, or one with nothing in it, has no post-call.
         if let noteID, await discardIfAsked(noteID, endedAt: endedAt) {
@@ -1116,6 +1212,17 @@ final class MeetingSession: MeetingSessionControlling {
                 }
                 self.updateElapsed()
                 ticks += 1
+                if self.activeNoteID == nil, self.isWithoutNote, ticks % Self.ticksBetweenSaveRetries == 0 {
+                    await self.createNote(token: token)
+                    if self.failedNoteCreations >= Self.noteCreationTries, self.activeSessionToken == token, !self.isStopping {
+                        await self.giveUpWithoutNote()
+                        return
+                    }
+                    self.readSpeechWhenReady()
+                }
+                if !self.unsavedSpeakers.isEmpty, ticks % Self.ticksBetweenSaveRetries == 0 {
+                    await self.saveUnsavedSpeakers()
+                }
                 if self.hasUnsavedLines, ticks % Self.ticksBetweenSaveRetries == 0 {
                     await self.saveUnsaved()
                     await self.saveOwnNotes()
@@ -1386,7 +1493,11 @@ final class MeetingSession: MeetingSessionControlling {
             systemRateChangeCount += 1
         case let .deviceChanged(track):
             deviceChangeCount += 1
-            if track == .you, let activeTranscriber { Task { await activeTranscriber.microphoneChanged() } }
+            if track == .you {
+                // Another microphone may be the one that delivers nothing.
+                restartMicrophoneCheck(atMs: currentElapsedMs())
+                if let activeTranscriber { Task { await activeTranscriber.microphoneChanged() } }
+            }
         case let .warning(code):
             warningEventCount += 1
             if code == "mic_restart_failed" {
@@ -1437,7 +1548,7 @@ final class MeetingSession: MeetingSessionControlling {
             isSystemAudioDenied: isSystemAudioDenied
         )
         NotchSurfaceController.shared.setMeetingHoverContext(
-            lastSpeaker: lastLine?.speaker.label,
+            lastSpeaker: lastLine.map { speakers.name(of: $0.speaker == .you ? .you : .others, speaker: nil) },
             lastLine: lastLine?.text,
             warningText: warning
         )

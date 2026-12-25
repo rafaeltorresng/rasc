@@ -205,7 +205,9 @@ private struct RefusingDatabase {
         repository = try NoteRepository(databaseURL: url)
     }
 
-    func refuse() { run("CREATE TRIGGER refuse BEFORE INSERT ON meeting_segments BEGIN SELECT RAISE(ABORT, 'full'); END") }
+    func refuse(_ table: String = "meeting_segments") {
+        run("CREATE TRIGGER refuse BEFORE INSERT ON \(table) BEGIN SELECT RAISE(ABORT, 'full'); END")
+    }
     func accept() { run("DROP TRIGGER refuse") }
     func cleanUp() { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
@@ -1006,6 +1008,78 @@ struct MeetingSessionIntegrationTests {
         }
     }
 
+    /// A crash or a power cut while the model loads must not take the notes with it.
+    @Test
+    @MainActor
+    func theMeetingAndItsNotesAreSavedBeforeTheModelHasLoaded() async throws {
+        try await whileLoading { session, _, decoder, repository in
+            #expect(await waitUntil { session.activeNoteID != nil })
+            #expect(session.isLoadingModel)
+            session.setOwnNotes("Ask about the budget")
+            await session.flushOwnNotes()
+            let noteID = try #require(session.activeNoteID)
+            #expect(try await repository.fetchMeeting(noteID: noteID)?.notes == "Ask about the budget")
+            await decoder.open()
+            #expect(await waitUntil { session.transcriptLines.count == 1 })
+            #expect(!session.isLoadingModel)
+            _ = await session.stopAndWait()
+        }
+    }
+
+    @Test(arguments: [false, true])
+    @MainActor
+    func aDatabaseThatRefusesTheMeetingAtFirstLosesNoWords(stopsEarly: Bool) async throws {
+        let database = try RefusingDatabase()
+        defer { database.cleanUp() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeControlled(database.repository, defaults, capture: capture, decoder: ScriptedDecoder())
+        database.refuse("meetings")
+        #expect(await session.startAndWait())
+        #expect(session.activeNoteID == nil)
+        #expect(session.captureWarning == .notSaving)
+        capture.enqueue(speech(.others))
+        #expect(await waitUntil { capture.pendingChunkCount == 0 })
+        database.accept()
+        if !stopsEarly {
+            #expect(await waitUntil { session.transcriptLines.map(\.text) == ["Words."] })
+            #expect(session.captureWarning == nil)
+        }
+        _ = await session.stopAndWait()
+        #expect(session.state == .saved)
+        let noteID = try #require(session.activeNoteID)
+        #expect(try await database.repository.fetchMeetingSegments(noteID: noteID).map(\.text) == ["Words."])
+    }
+
+    @Test
+    @MainActor
+    func aMeetingThatEndsUnheardSaysWhatWasNotHeard() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeControlled(repository, defaults, capture: capture, decoder: ScriptedDecoder())
+        #expect(await session.startAndWait())
+        capture.emit(.systemAudioDenied)
+        #expect(await waitUntil { session.isSystemAudioDenied })
+        _ = await session.stopAndWait()
+        #expect(session.state == .idle)
+        #expect(session.unheardSource == .others)
+        #expect(await session.startAndWait())
+        #expect(session.unheardSource == nil)
+        _ = await session.stopAndWait()
+        #expect(session.unheardSource == nil)
+    }
+
+    @Test
+    func errorsShownToSomeoneAreInPlainWords() {
+        for error in [MeetingAudioCaptureError.microphoneUnavailable("OSStatus -10851"), .systemTapFailed("OSStatus 560947818")] {
+            #expect(!error.localizedDescription.contains("OSStatus"))
+        }
+    }
+
     @Test
     @MainActor
     func wordsHeardBeforeAPauseAreReadOnceTheModelHasLoaded() async throws {
@@ -1561,8 +1635,10 @@ struct MeetingSessionIntegrationTests {
             let stopping = Task { await session.stopAndWait() }
             #expect(await waitUntil { session.state == .finishing })
             #expect(await session.keepNotesWithoutAMeeting(cannotWait: true))
+            // They are in the meeting already, so there is no second copy.
             let kept = try await repository.fetchAllNonDeleted()
-            #expect(kept.map(\.content) == ["Budget approved: 40k"])
+            #expect(kept.count == 1)
+            #expect(try await repository.fetchMeeting(noteID: #require(kept.first).id)?.notes == "Budget approved: 40k")
             await decoder.open()
             _ = await stopping.value
         }

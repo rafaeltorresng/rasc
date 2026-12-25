@@ -483,6 +483,46 @@ struct MeetingTranscriptionTests {
         #expect(!guardState.evaluateAndRecord(segment: answer, text: "Tudo bem.").shouldDrop)
     }
 
+    /// "Bom dia", "Bom dia": the first thing said in most calls, before the usual level is known.
+    @Test(arguments: [true, false], [Float(0.3), 0.06])
+    func theFirstWordsAreKeptAlsoWhenTheyRepeatTheOthers(onSpeakers: Bool, amplitude: Float) {
+        var guardState = MeetingEchoGuard()
+        guardState.expectsEcho = onSpeakers
+        guardState.recordOthersAudio(
+            Self.speechLikeWave(durationMs: 900, amplitude: 0.4, seed: 22, baseFrequency: 260) + Self.silence(durationMs: 3_000), startMs: 1_000
+        )
+        guardState.recordOthersTranscript(text: "Bom dia!", startMs: 1_000, endMs: 2_000)
+        let answer = MeetingSpeechSegment(
+            track: .you, startMs: 2_300, endMs: 3_300, samples: Self.noiseWave(durationMs: 1_000, amplitude: amplitude, seed: 23)
+        )
+        #expect(!guardState.evaluateAndRecord(segment: answer, text: "Bom dia.").shouldDrop)
+    }
+
+    @Test
+    func aShortWordOfTheOthersOnTheSpeakersIsNotTakenForAnAnswer() {
+        var guardState = MeetingEchoGuard()
+        let word = Self.speechLikeWave(durationMs: 200, amplitude: 0.4, seed: 22, baseFrequency: 260)
+        guardState.recordOthersAudio(word + Self.silence(durationMs: 2_000), startMs: 1_000)
+        guardState.recordOthersTranscript(text: "Ok.", startMs: 1_000, endMs: 1_200)
+        let echo = Self.delayedAttenuatedEcho(from: word, delayMs: 60, gain: 0.2, noiseAmplitude: 0.002, seed: 25)
+        let heard = MeetingSpeechSegment(
+            track: .you, startMs: 700, endMs: 1_800, samples: Self.silence(durationMs: 300) + echo + Self.silence(durationMs: 800 - echo.count / 16)
+        )
+        #expect(guardState.evaluateAndRecord(segment: heard, text: "Ok").shouldDrop)
+    }
+
+    @Test
+    func sayingTheSameAtTheSameTimeIsAnEchoOnlyOnSpeakers() {
+        for onSpeakers in [true, false] {
+            var guardState = MeetingEchoGuard()
+            guardState.expectsEcho = onSpeakers
+            guardState.recordOthersAudio(Self.speechLikeWave(durationMs: 2_000, amplitude: 0.4, seed: 22, baseFrequency: 260), startMs: 1_000)
+            guardState.recordOthersTranscript(text: "Bom dia, pessoal", startMs: 1_000, endMs: 3_000)
+            let both = MeetingSpeechSegment(track: .you, startMs: 1_100, endMs: 3_100, samples: Self.noiseWave(durationMs: 2_000, amplitude: 0.1, seed: 24))
+            #expect(guardState.evaluateAndRecord(segment: both, text: "Bom dia pessoal").shouldDrop == onSpeakers)
+        }
+    }
+
     @Test
     func anotherMicrophoneStartsWithoutAUsualLevel() {
         var guardState = MeetingEchoGuard()
