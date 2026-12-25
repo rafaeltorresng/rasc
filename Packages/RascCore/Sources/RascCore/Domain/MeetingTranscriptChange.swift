@@ -39,14 +39,13 @@ public struct MeetingTranscriptChange: Equatable, Sendable {
 /// One written with a capital is a name, so "Mark" leaves "mark" alone. Accents always count.
 public struct MeetingWord {
     private let expression: NSRegularExpression
-    private let isLowercase: Bool
 
     private static let letter = "[\\p{L}\\p{M}\\p{N}_]"
 
     public init?(_ heard: String) {
         let words = heard.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return nil }
-        isLowercase = !heard.contains(where: \.isUppercase)
+        let isLowercase = !heard.contains(where: \.isUppercase)
         let pattern = words.map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s+")
         guard let expression = try? NSRegularExpression(
             pattern: "(?<!\(Self.letter))\(pattern)(?!\(Self.letter))", options: isLowercase ? .caseInsensitive : []
@@ -58,9 +57,11 @@ public struct MeetingWord {
 
     func replaced(by spelling: String, in text: String) -> String {
         let result = NSMutableString(string: text)
+        let isCommonWord = !spelling.contains(where: \.isUppercase)
         for range in matches(in: text).reversed() {
-            // A common word that opened a sentence still opens it.
-            let opens = isLowercase && (result.substring(with: range).first?.isUppercase ?? false)
+            // A common word takes the capital of the one it replaces, unless the capital is what was wrong.
+            let heard = result.substring(with: range)
+            let opens = isCommonWord && heard.first?.isUppercase == true && heard.lowercased() != spelling
             result.replaceCharacters(in: range, with: opens ? spelling.prefix(1).uppercased() + spelling.dropFirst() : spelling)
         }
         return result as String

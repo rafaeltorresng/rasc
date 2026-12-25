@@ -86,6 +86,8 @@ final class HomeSession {
 
     private let repository: NoteRepository
     private let prepareForDuplicate: @MainActor (UUID) async throws -> Void
+    /// Ends and discards the meeting being transcribed. `nil` when the note is not that one.
+    private let discardLiveMeeting: @MainActor (UUID) async -> NoteDiscardReceipt?
     private let discoveryStore: OnboardingStore
     private let returnStore: HomeReturnStore
     private let calendar: Calendar
@@ -98,6 +100,7 @@ final class HomeSession {
     init(
         repository: NoteRepository,
         prepareForDuplicate: @escaping @MainActor (UUID) async throws -> Void = { _ in },
+        discardLiveMeeting: @escaping @MainActor (UUID) async -> NoteDiscardReceipt? = { _ in nil },
         discoveryStore: OnboardingStore = OnboardingStore(),
         returnStore: HomeReturnStore = HomeReturnStore(),
         calendar: Calendar = .current,
@@ -106,6 +109,7 @@ final class HomeSession {
     ) {
         self.repository = repository
         self.prepareForDuplicate = prepareForDuplicate
+        self.discardLiveMeeting = discardLiveMeeting
         self.discoveryStore = discoveryStore
         self.returnStore = returnStore
         self.calendar = calendar
@@ -364,7 +368,17 @@ final class HomeSession {
     func discardSelected(undoManager: UndoManager? = nil) async throws -> [NoteDiscardReceipt] {
         let ids = selectedNoteIDs
         guard !ids.isEmpty else { return [] }
-        let receipts = try await repository.delete(ids: ids)
+        // The one being transcribed is written to its end first, so Undo brings back all of it.
+        var live: NoteDiscardReceipt?
+        for id in ids where live == nil { live = await discardLiveMeeting(id) }
+        var receipts = live.map { [$0] } ?? []
+        do {
+            receipts += try await repository.delete(ids: ids.subtracting(receipts.map(\.noteID)))
+        } catch {
+            // The meeting is gone already, and the message about the others offers Undo.
+            if let live { (lastDiscard, lastDiscardBatch) = (live, []) }
+            throw error
+        }
         guard !receipts.isEmpty else {
             clearSelection()
             await reloadImmediately()
@@ -456,7 +470,8 @@ final class HomeSession {
 
     func discardNote(id: UUID, undoManager: UndoManager? = nil) async throws {
         let isMeeting = meetingInfo[id] != nil
-        let receipt = try await repository.delete(id: id)
+        var receipt = await discardLiveMeeting(id)
+        if receipt == nil { receipt = try await repository.delete(id: id) }
         if let receipt {
             selectNeighbor(ofDiscarded: [id])
             lastDiscard = receipt
@@ -523,25 +538,24 @@ final class HomeSession {
         return document
     }
 
-    /// Copying a meeting copies its name, your notes and what was said.
+    /// Copying a meeting copies its name and date, your notes and what was said, as its window does.
     private func copyableDocument(id: UUID) async throws -> NoteDocument? {
         guard let document = try await repository.fetchDocument(id: id), !document.hasImages else {
             return try await repository.fetchDocument(id: id)
         }
-        let segments = try await repository.fetchMeetingSegments(noteID: id)
-        let written = try await repository.fetchMeetingNotes(noteID: id) ?? .init()
-        let notes = written.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !segments.isEmpty || !notes.isEmpty else { return document }
-        let title = document.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let note = try await repository.fetch(id: id), note.origin == .meeting else { return document }
         let speakers = try await repository.fetchMeetingSpeakers(noteID: id)
-        let transcript = MeetingTranscriptFormatter.plainText(for: segments, speakers: speakers)
-        let moments = MeetingTranscriptFormatter.plainText(
-            for: MeetingMoments.moments(for: written, in: segments), speakers: speakers
+        let meeting = SavedMeetingTranscript(
+            note: note, record: try await repository.fetchMeeting(noteID: id),
+            segments: try await repository.fetchMeetingSegments(noteID: id), speakers: speakers,
+            notes: try await repository.fetchMeetingNotes(noteID: id)
         )
-        let body = notes.isEmpty ? [transcript] : [
-            "Notes\n\(notes)", moments.isEmpty ? "" : "Moments\n\(moments)", transcript.isEmpty ? "" : "Transcript\n\(transcript)",
-        ]
-        return NoteDocument(parts: [.text(([title] + body).filter { !$0.isEmpty }.joined(separator: "\n\n"))])
+        return NoteDocument(parts: [.text(MeetingCopyText.make(
+            title: meeting.shownTitle, details: meeting.dateLine,
+            notes: [meeting.olderNotes, meeting.notes.text].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: "\n\n"),
+            moments: MeetingTranscriptFormatter.plainText(for: meeting.moments, speakers: speakers),
+            transcript: MeetingTranscriptFormatter.plainText(for: meeting.segments, speakers: speakers)
+        ))])
     }
 
     func duplicateNote(id: UUID) async throws -> Note {
@@ -585,10 +599,7 @@ final class HomeSession {
     }
 
     func formattedTimestamp(for note: Note) -> String {
-        if note.isKept, let keptAt = note.keptAt {
-            return HomeNoteTimestampFormatter.format(keptAt, calendar: calendar, now: now)
-        }
-        return HomeNoteTimestampFormatter.format(note.updatedAt, calendar: calendar, now: now)
+        HomeNoteTimestampFormatter.format(HomeLifecycleGrouping.date(of: note), calendar: calendar, now: now)
     }
 
     /// The weekly section is ordered by creation, so its time is the creation time.

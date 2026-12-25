@@ -35,10 +35,18 @@ enum HomeMeetingPresentation {
         return String(excerpt.prefix(excerptLimit - 1)) + "…"
     }
 
-    /// Matches what `NoteRepository.keep` accepts: text, an image, or a meeting's transcript.
+    /// Matches what `NoteRepository.keep` accepts: text, an image, or a meeting's transcript or notes.
     static func canKeep(_ note: Note, info: MeetingRowInfo?) -> Bool {
-        note.hasMeaningfulContent || note.hasImages || (note.origin == .meeting && info?.firstText != nil)
+        note.hasMeaningfulContent || note.hasImages || (note.origin == .meeting && (info?.firstText != nil || info?.hasNotes == true))
     }
+}
+
+/// What a meeting is called outside its window, where there is no draft of the name.
+extension SavedMeetingTranscript {
+    var shownTitle: String { title.isEmpty ? defaultTitle : title }
+
+    /// The two lines every copy and export of a meeting begins with.
+    var heading: String { "\(shownTitle)\n\(dateLine)" }
 }
 
 extension EnvironmentValues {

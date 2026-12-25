@@ -9,6 +9,8 @@ public enum NoteExportScope: Equatable, Sendable {
 public struct NoteExportSnapshot: Sendable {
     public let note: Note
     public let documentRevision: Int64?
+    /// `nil` for anything that is not a meeting.
+    public let meeting: MeetingRecord?
     public let meetingSegments: [MeetingSegment]
     public let meetingSpeakers: MeetingSpeakers
     public let meetingNotes: String
@@ -17,6 +19,7 @@ public struct NoteExportSnapshot: Sendable {
     public init(
         note: Note,
         documentRevision: Int64?,
+        meeting: MeetingRecord? = nil,
         meetingSegments: [MeetingSegment] = [],
         meetingSpeakers: MeetingSpeakers = .init(),
         meetingNotes: String = "",
@@ -24,6 +27,7 @@ public struct NoteExportSnapshot: Sendable {
     ) {
         self.note = note
         self.documentRevision = documentRevision
+        self.meeting = meeting
         self.meetingSegments = meetingSegments
         self.meetingSpeakers = meetingSpeakers
         self.meetingNotes = meetingNotes

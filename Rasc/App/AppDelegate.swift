@@ -735,8 +735,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         }
         panel.onStartMeeting = { [weak self] in self?.startMeeting() }
         panel.onStopMeeting = { [weak self] in self?.stopMeeting() }
+        panel.discardLiveMeeting = { [weak self, weak session] id in
+            guard let session else { return nil }
+            return await Self.discard(id, liveIn: session, shownBy: self?.meetingWindow?.model)
+        }
         panel.onMeetingCommand = { [weak self] command in self?.menuBarMeeting(command) }
         watchForCalls(session)
+    }
+
+    /// Discards a meeting from Home the way its own window does. `nil` when `noteID` is not the one being
+    /// transcribed, or when the database refused.
+    static func discard(
+        _ noteID: UUID, liveIn session: MeetingSession, shownBy model: MeetingWindowModel?
+    ) async -> NoteDiscardReceipt? {
+        guard session.activeNoteID == noteID, session.state.isActive || session.hasUnsavedLines else { return nil }
+        if let model { model.discardLive() } else { session.discard() }
+        _ = await session.stopAndWait()
+        return session.lastDiscardReceipt
     }
 
     private func watchForCalls(_ session: MeetingSession) {

@@ -30,10 +30,10 @@ enum HomeTemporalGrouping {
         var earlier: [Note] = []
 
         for note in notes {
-            let updated = note.updatedAt
-            if updated >= startOfToday {
+            let date = note.listDate
+            if date >= startOfToday {
                 today.append(note)
-            } else if updated >= startOfYesterday {
+            } else if date >= startOfYesterday {
                 yesterday.append(note)
             } else {
                 earlier.append(note)

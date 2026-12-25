@@ -586,9 +586,12 @@ final class MeetingWindowModel {
             _ = saved.isKept
                 ? try await repository.unkeep(id: saved.noteID)
                 : try await repository.keep(id: saved.noteID)
+            editFailed = false
             try await reload(saved.noteID)
             onChanged()
-        } catch {}
+        } catch {
+            if isShowing(saved.noteID) { editFailed = true }
+        }
     }
 
     func export() async {
@@ -670,9 +673,12 @@ final class MeetingWindowModel {
                     try await repository.nameMeetingSpeaker(current, as: "", noteID: noteID)
                 }
             }
+            editFailed = false
             try await reload(noteID)
             onChanged()
-        } catch {}
+        } catch {
+            if isShowing(noteID) { editFailed = true }
+        }
     }
 }
 

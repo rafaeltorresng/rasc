@@ -28,8 +28,17 @@ enum NoteExportFiles {
         }
     }
 
-    static func filename(for note: Note) -> String {
-        let safe = note.displayTitle.unicodeScalars.map { scalar in
+    /// The title, and for a meeting the day it was held: many are only named after their app and time.
+    static func filename(for snapshot: NoteExportSnapshot) -> String {
+        guard snapshot.note.origin == .meeting else { return safeName(snapshot.note.displayTitle, longest: 100) }
+        let meeting = SavedMeetingTranscript(snapshot)
+        let title = meeting.shownTitle.replacing(/(\d):(\d)/) { "\($0.1).\($0.2)" }
+        let day = " – " + meeting.startedAt.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+        return safeName(title, longest: 100 - day.utf8.count) + day
+    }
+
+    private static func safeName(_ title: String, longest: Int) -> String {
+        let safe = title.unicodeScalars.map { scalar in
             CharacterSet.controlCharacters.contains(scalar) || "/\\:<>\"|?*".unicodeScalars.contains(scalar)
                 ? " " : String(scalar)
         }.joined()
@@ -39,7 +48,7 @@ enum NoteExportFiles {
         var length = 0
         for character in trimmed {
             let bytes = String(character).utf8.count
-            guard length + bytes <= 100 else { break }
+            guard length + bytes <= longest else { break }
             name.append(character)
             length += bytes
         }
@@ -55,28 +64,25 @@ enum NoteExportFiles {
         return name
     }
 
-    static func writeText(
-        _ document: NoteDocument,
-        note: Note,
-        meetingSegments: [MeetingSegment] = [],
-        meetingSpeakers: MeetingSpeakers = .init(),
-        meetingNotes: String = "",
-        meetingMoments: [MeetingMoment] = [],
-        to destination: URL
-    ) throws {
+    static func writeText(_ document: NoteDocument, of snapshot: NoteExportSnapshot, to destination: URL) throws {
         guard !document.hasImages else { throw NoteExportError.invalidOutput }
         try Task.checkCancellation()
         // The save panel confirms an explicit replacement. Foundation publishes the
         // complete file atomically, so a failed write does not truncate an earlier copy.
-        let markdown = MeetingTranscriptFormatter.appendingMarkdownSection(
-            to: document.text,
-            segments: meetingSegments,
-            speakers: meetingSpeakers,
-            notes: meetingNotes,
-            moments: meetingMoments
+        try Data(text(document, of: snapshot).utf8).write(to: destination, options: .atomic)
+        applyDates(snapshot.note, to: destination)
+    }
+
+    private static func text(_ document: NoteDocument, of snapshot: NoteExportSnapshot) -> String {
+        guard snapshot.note.origin == .meeting else { return document.text }
+        let meeting = SavedMeetingTranscript(snapshot)
+        return MeetingTranscriptFormatter.appendingMarkdownSection(
+            to: [meeting.heading, meeting.olderNotes].compactMap(\.self).joined(separator: "\n\n"),
+            segments: snapshot.meetingSegments,
+            speakers: snapshot.meetingSpeakers,
+            notes: snapshot.meetingNotes,
+            moments: snapshot.meetingMoments
         )
-        try Data(markdown.utf8).write(to: destination, options: .atomic)
-        applyDates(note, to: destination)
     }
 
     static func writeFolder(
@@ -100,7 +106,7 @@ enum NoteExportFiles {
             try Task.checkCancellation()
             let document = try await repository.documentForExport(snapshot)
             let note = snapshot.note
-            let stem = filename(for: note)
+            let stem = filename(for: snapshot)
             var candidate = stem
             var index = 2
             while !usedNames.insert(candidate.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))).inserted {
@@ -109,16 +115,7 @@ enum NoteExportFiles {
             }
             let file = candidate + ".md"
             let markdown = staging.appending(path: file)
-            let parts = try write(
-                document,
-                id: note.id,
-                meetingSegments: snapshot.meetingSegments,
-                meetingSpeakers: snapshot.meetingSpeakers,
-                meetingNotes: snapshot.meetingNotes,
-                meetingMoments: snapshot.meetingMoments,
-                to: markdown,
-                in: staging
-            )
+            let parts = try write(document, of: snapshot, to: markdown, in: staging)
             applyDates(note, to: markdown)
             manifest.append(.init(
                 id: note.id, file: file, createdAt: note.createdAt,
@@ -163,27 +160,16 @@ enum NoteExportFiles {
 
     private static func write(
         _ document: NoteDocument,
-        id: UUID,
-        meetingSegments: [MeetingSegment] = [],
-        meetingSpeakers: MeetingSpeakers = .init(),
-        meetingNotes: String = "",
-        meetingMoments: [MeetingMoment] = [],
+        of snapshot: NoteExportSnapshot,
         to markdown: URL,
         in folder: URL
     ) throws -> [Manifest.Part]? {
         guard document.hasImages else {
-            let text = MeetingTranscriptFormatter.appendingMarkdownSection(
-                to: document.text,
-                segments: meetingSegments,
-                speakers: meetingSpeakers,
-                notes: meetingNotes,
-                moments: meetingMoments
-            )
-            try Data(text.utf8).write(to: markdown)
+            try Data(text(document, of: snapshot).utf8).write(to: markdown)
             return nil
         }
 
-        let assetPath = "assets/\(id.uuidString.lowercased())"
+        let assetPath = "assets/\(snapshot.note.id.uuidString.lowercased())"
         let assetFolder = folder.appending(path: assetPath, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: assetFolder, withIntermediateDirectories: true)
         var images: [String] = []
@@ -206,8 +192,14 @@ enum NoteExportFiles {
             rendered = render(document, images: images, literal: true)
             guard hasOrderedImages(rendered.data, expected: images) else { throw NoteExportError.invalidOutput }
         }
+        if snapshot.note.origin == .meeting {
+            let heading = Data((SavedMeetingTranscript(snapshot).heading + "\n\n").utf8)
+            rendered.data = heading + rendered.data
+            for index in rendered.parts.indices { rendered.parts[index].offset? += heading.count }
+        }
         let section = MeetingTranscriptFormatter.markdownSection(
-            for: meetingSegments, speakers: meetingSpeakers, notes: meetingNotes, moments: meetingMoments
+            for: snapshot.meetingSegments, speakers: snapshot.meetingSpeakers,
+            notes: snapshot.meetingNotes, moments: snapshot.meetingMoments
         )
         if !section.isEmpty {
             let renderedText = String(decoding: rendered.data, as: UTF8.self)
@@ -263,6 +255,15 @@ enum NoteExportFiles {
         // them exactly for folders, and the file remains a valid export.
         try? FileManager.default.setAttributes(
             [.creationDate: note.createdAt, .modificationDate: note.updatedAt], ofItemAtPath: url.path
+        )
+    }
+}
+
+private extension SavedMeetingTranscript {
+    init(_ snapshot: NoteExportSnapshot) {
+        self.init(
+            note: snapshot.note, record: snapshot.meeting, segments: snapshot.meetingSegments,
+            speakers: snapshot.meetingSpeakers
         )
     }
 }

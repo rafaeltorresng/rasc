@@ -325,6 +325,16 @@ struct MeetingCorrectionTests {
     }
 
     @Test
+    func aSpellingWithItsOwnCapitalsIsKeptAsTyped() {
+        #expect(corrected("I phone sales. The i phone.", "i phone", "iPhone") == "iPhone sales. The iPhone.")
+        #expect(corrected("Mac OS ships.", "mac os", "macOS") == "macOS ships.")
+        #expect(corrected("Cloud Code, cloud code.", "cloud code", "Claude Code") == "Claude Code, Claude Code.")
+        #expect(corrected("Marina called.", "Marina", "maria") == "Maria called.")
+        // The capital itself is what is being corrected.
+        #expect(corrected("Npm install.", "Npm", "npm") == "npm install.")
+    }
+
+    @Test
     func aSelectionGrowsToWholeWords() {
         let text = "Olá, Mariana!"
         let part = (text as NSString).range(of: "ria")

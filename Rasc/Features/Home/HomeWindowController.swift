@@ -82,6 +82,7 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
         onRefineNote: @escaping (UUID) -> Void = { _ in },
         onNewScratch: @escaping () -> Void,
         prepareForDuplicate: @escaping @MainActor (UUID) async throws -> Void = { _ in },
+        discardLiveMeeting: @escaping @MainActor (UUID) async -> NoteDiscardReceipt? = { _ in nil },
         onNoteDiscarded: @escaping (UUID) -> Void = { _ in },
         onNoteKept: @escaping (UUID) -> Void = { _ in },
         onNoteUnkept: @escaping (UUID) -> Void = { _ in },
@@ -93,7 +94,9 @@ final class HomeWindowController: NSObject, NSWindowDelegate {
         deferredReleaseTask = nil
 
         let wasVisible = window?.isVisible == true
-        let session = session ?? HomeSession(repository: repository, prepareForDuplicate: prepareForDuplicate)
+        let session = session ?? HomeSession(
+            repository: repository, prepareForDuplicate: prepareForDuplicate, discardLiveMeeting: discardLiveMeeting
+        )
         self.session = session
         if !wasVisible {
             session.browseView = .thoughts
