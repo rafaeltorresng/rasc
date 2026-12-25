@@ -194,8 +194,8 @@ enum VoiceHUDPresentation {
     ) -> PrimaryAction? {
         if showsConfirmation {
             return PrimaryAction(
-                title: "Discard ↵",
-                accessibilityLabel: "Discard recording, press Return or Escape to confirm",
+                title: "Discard Esc",
+                accessibilityLabel: "Discard recording, press Escape to confirm",
                 kind: .discard,
                 isProminent: false
             )
@@ -649,7 +649,7 @@ final class VoiceCaptureWindows {
             element: app,
             notification: .announcementRequested,
             userInfo: [
-                .announcement: "Discard \(seconds) second recording? Press Return or Escape to discard, or choose Resume.",
+                .announcement: "Discard \(seconds) second recording? Press Escape again to discard, or choose Resume.",
                 .priority: NSAccessibilityPriorityLevel.high.rawValue
             ]
         )

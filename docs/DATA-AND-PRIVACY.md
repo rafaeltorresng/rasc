@@ -18,7 +18,7 @@ the separate sandboxed `VoiceModelDownloader.xpc` helper.
 - These stores are separate. Existing sandbox and older development stores are
   left untouched and are not imported automatically.
 - Notes contain a UUID, text, creation and update dates, optional discard and
-  Kept dates, a note `origin` (`scratch` or `dictation`), and an image indicator.
+  Kept dates, a note `origin` (`scratch`, `dictation` or `meeting`), and an image indicator.
   Fifteen ordered GRDB migrations (`v1`–`v15`) preserve earlier schemas. SQLite opens in
   WAL mode (`synchronous = NORMAL`, 5 s busy timeout), verifies `PRAGMA quick_check(1)`
   over every page, table and index before anything is written,

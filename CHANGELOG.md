@@ -4,6 +4,13 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
+- **Fast speech keeps its last words.** In 15 seconds of very fast speech, the end of the stretch could be dropped without a word. It is now written in full, in Dictate, Voice to Scratchpad and Meetings.
+- **Typing without a pause is saved.** Rasc used to wait for a short pause before saving; it now also saves every two seconds while you keep typing.
+- **Refine leaves more numbers alone.** A suggestion that changes a date such as 12/03, a decimal, a version such as v0.4.1 or a number at the end of a sentence is turned down, and so is one that turns "may" into a certainty.
+- **Discarding a long recording** asks for Escape again. It used to offer Return too, which went to the app in front instead.
+- **An error that offers Retry** leaves once its recording is no longer kept.
+- The notices credit Moondream's Parakeet Ultra, which the speech model is also built on.
+
 ## [0.4.1] (build 47) — 2026-12-25
 
 - Developer ID signed and Apple-notarized (`Rasc-0.4.1.dmg`, `5.90 MiB`, `15.97 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.

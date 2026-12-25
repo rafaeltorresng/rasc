@@ -23,7 +23,8 @@ public enum RefinementFinalizer {
         let moneyResult = RefineMoneyLiteralValidator.finalize(exactLiteralResult, for: request)
         let percentageResult = RefinePercentageLiteralValidator.finalize(moneyResult, for: request)
         let timeResult = RefineTimeLiteralValidator.finalize(percentageResult, for: request)
-        let uncertaintyResult = RefineUncertaintyLossGuard.finalize(timeResult, for: request)
+        let dateResult = RefineDateAndDecimalValidator.finalize(timeResult, for: request)
+        let uncertaintyResult = RefineUncertaintyLossGuard.finalize(dateResult, for: request)
         return RefineTextIntegrityGuard.finalize(uncertaintyResult, for: request)
     }
 }

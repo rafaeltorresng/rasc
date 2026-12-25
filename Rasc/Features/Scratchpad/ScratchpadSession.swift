@@ -203,6 +203,11 @@ final class ScratchpadSession {
     var editorEpoch: Int { sessionEpoch }
     private(set) var editorIdentity = 0
     private var autosaveTask: Task<Void, Never>?
+    /// When the oldest change that is not on disk yet was made.
+    private var unsavedSince: ContinuousClock.Instant?
+    private static let autosaveDelay = Duration.milliseconds(200)
+    /// Typing without a pause still reaches the disk this often.
+    private static let autosaveLimit = Duration.seconds(2)
     private var searchTask: Task<Void, Never>?
     private var searchPace = SearchPace()
     private var refinementTask: Task<Void, Never>?
@@ -344,6 +349,7 @@ final class ScratchpadSession {
         try await acceptanceTask?.value
         let pendingAutosave = autosaveTask
         autosaveTask = nil
+        unsavedSince = nil
         pendingAutosave?.cancel()
         await pendingAutosave?.value
         cancelRefinement()
@@ -511,6 +517,7 @@ final class ScratchpadSession {
         autosaveTask?.cancel()
         await autosaveTask?.value
         autosaveTask = nil
+        unsavedSince = nil
         cancelRefinement()
         clearMessage(returnToEditor: false)
         clearActiveScratchSession()
@@ -527,21 +534,29 @@ final class ScratchpadSession {
         previousAutosave?.cancel()
         let snapshot = text
         let documentSnapshot = document
+        let revision = contentRevision
+        let now = ContinuousClock.now
+        let oldestChange = unsavedSince ?? now
+        unsavedSince = oldestChange
+        let delay = min(Self.autosaveDelay, max(.zero, Self.autosaveLimit - oldestChange.duration(to: now)))
 
         autosaveTask = Task { [weak self] in
             await previousAutosave?.value
 
             do {
-                try await Task.sleep(for: .milliseconds(200))
+                try await Task.sleep(for: delay)
                 guard !Task.isCancelled else { return }
                 if let documentSnapshot {
                     try await self?.persistDocument(documentSnapshot)
                 } else {
                     try await self?.persist(snapshot)
                 }
+                // What was typed during the save waits from the moment that save was asked for.
+                if let self { self.unsavedSince = self.contentRevision == revision ? nil : now }
             } catch is CancellationError {
                 return
             } catch {
+                self?.unsavedSince = nil
                 self?.markSaveFailed()
             }
         }
@@ -584,6 +599,7 @@ final class ScratchpadSession {
 
         let pendingAutosave = autosaveTask
         autosaveTask = nil
+        unsavedSince = nil
         pendingAutosave?.cancel()
         await pendingAutosave?.value
 

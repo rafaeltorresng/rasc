@@ -13,7 +13,7 @@ Private-beta access requests, checkout and licensing are not current priorities.
 ## Lifecycle
 
 - Invoke opens the panel with the current scratch. Capture does not require a title or destination.
-- Autosave persists locally. Esc hides the panel and preserves the current scratch.
+- Autosave persists locally 200 ms after the last key, and every 2 s while typing goes on. Esc hides the panel and preserves the current scratch.
 - Keep persists a kept timestamp, clears the active scratch and returns to work.
 - Unkeep returns the thought to unfinished status. Copy and Share are explicit handoffs.
 - Export Thought saves a portable Markdown copy with any images. Export Thoughts

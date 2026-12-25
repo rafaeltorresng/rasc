@@ -611,6 +611,49 @@ struct RefinementContractTests {
     }
 
     @Test(arguments: [
+        ("reunião 12/03 com Ana", "Reunião em 21/03 com Ana."),
+        ("reunião 12/03 com Ana", "Reunião com Ana em 12 de março."),
+        ("ship v0.4.1 today", "Ship v0.4.2 today."),
+        ("we need 12. ok", "We need 21. OK."),
+        ("use 2.5 mm cable", "Use 25 mm cable."),
+        ("we may ship friday", "We will ship Friday."),
+    ])
+    func refineNeverChangesADateANumberOrAPossibility(source: String, proposal: String) {
+        #expect(finalized(source, proposal).decision == .noChange)
+    }
+
+    @Test(arguments: [
+        ("reunião 12/03 com Ana", "Reunião com Ana em 12/03."),
+        ("ship v0.4.1 on 2026-12-25", "Ship v0.4.1 on 25/12/2026."),
+        ("use 2.5 mm cable", "Use a 2,5 mm cable."),
+        ("valor 1.234,50", "Valor 1,234.50."),
+        ("pay R$ 1.000,00 now", "Pay R$ 1000 now."),
+        ("open 24/7", "It is open 24/7."),
+        ("1. buy milk\n2. call ana", "• Buy milk\n• Call Ana"),
+        ("we might ship friday", "We may ship Friday."),
+    ])
+    func refineMayStillTidyAroundDatesAndNumbers(source: String, proposal: String) {
+        #expect(finalized(source, proposal).decision == .changed)
+    }
+
+    @Test func aTranslationMayWriteTheMonthOutButNotAnotherDay() {
+        let instruction = RefineInstruction("translate to English")
+        #expect(finalized("reunião 12/03", "Meeting on March 12.", instruction).decision == .changed)
+        #expect(finalized("reunião 12/03", "Meeting on March 21.", instruction).decision == .noChange)
+    }
+
+    private func finalized(
+        _ source: String, _ proposal: String, _ instruction: RefineInstruction? = nil
+    ) -> RefinementResult {
+        RefinementFinalizer.finalize(
+            RefinementResult(decision: .changed, kind: .message, text: proposal),
+            for: RefinementRequest(
+                snapshot: NoteSnapshot(noteID: UUID(), revision: 1, text: source), instruction: instruction
+            )
+        )
+    }
+
+    @Test(arguments: [
         ("reunião 15h amanhã", "Reunião às 3:00 PM amanhã."),
         ("pagar R$ 300 amanhã", "Pagar R$300 amanhã."),
         ("desconto 50% hoje", "Desconto de 50 % hoje."),
