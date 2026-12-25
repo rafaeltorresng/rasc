@@ -1,0 +1,179 @@
+{
+  "corpus": "fleurs60",
+  "engines": {
+    "fluid": {
+      "speechRecognition": {
+        "clips": 60,
+        "errors": 0,
+        "emptyTranscripts": 0,
+        "referenceWords": 1270,
+        "hypothesisWords": 1270,
+        "wordEdits": 65,
+        "werPercent": 5.118,
+        "cerPercent": 1.88,
+        "werPunctuationSensitivePercent": 8.264,
+        "warmTranscribeMs": {
+          "n": 59,
+          "mean": 62.887,
+          "p50": 56.572,
+          "p95": 104.18,
+          "min": 42.584,
+          "max": 235.896
+        },
+        "warmRtf": {
+          "n": 59,
+          "mean": 0.006,
+          "p50": 0.006,
+          "p95": 0.011,
+          "min": 0.004,
+          "max": 0.015
+        }
+      },
+      "speechRecognitionByGroup": {
+        "read-speech": {
+          "clips": 60,
+          "errors": 0,
+          "emptyTranscripts": 0,
+          "referenceWords": 1270,
+          "hypothesisWords": 1270,
+          "wordEdits": 65,
+          "werPercent": 5.118,
+          "cerPercent": 1.88,
+          "werPunctuationSensitivePercent": 8.264,
+          "warmTranscribeMs": {
+            "n": 59,
+            "mean": 62.887,
+            "p50": 56.572,
+            "p95": 104.18,
+            "min": 42.584,
+            "max": 235.896
+          },
+          "warmRtf": {
+            "n": 59,
+            "mean": 0.006,
+            "p50": 0.006,
+            "p95": 0.011,
+            "min": 0.004,
+            "max": 0.015
+          }
+        }
+      }
+    },
+    "cmetal": {
+      "speechRecognition": {
+        "clips": 60,
+        "errors": 0,
+        "emptyTranscripts": 0,
+        "referenceWords": 1270,
+        "hypothesisWords": 1269,
+        "wordEdits": 54,
+        "werPercent": 4.252,
+        "cerPercent": 1.88,
+        "werPunctuationSensitivePercent": 7.025,
+        "warmTranscribeMs": {
+          "n": 59,
+          "mean": 50.194,
+          "p50": 49.52,
+          "p95": 76.761,
+          "min": 21.994,
+          "max": 79.403
+        },
+        "warmRtf": {
+          "n": 59,
+          "mean": 0.005,
+          "p50": 0.005,
+          "p95": 0.005,
+          "min": 0.004,
+          "max": 0.007
+        }
+      },
+      "speechRecognitionByGroup": {
+        "read-speech": {
+          "clips": 60,
+          "errors": 0,
+          "emptyTranscripts": 0,
+          "referenceWords": 1270,
+          "hypothesisWords": 1269,
+          "wordEdits": 54,
+          "werPercent": 4.252,
+          "cerPercent": 1.88,
+          "werPunctuationSensitivePercent": 7.025,
+          "warmTranscribeMs": {
+            "n": 59,
+            "mean": 50.194,
+            "p50": 49.52,
+            "p95": 76.761,
+            "min": 21.994,
+            "max": 79.403
+          },
+          "warmRtf": {
+            "n": 59,
+            "mean": 0.005,
+            "p50": 0.005,
+            "p95": 0.005,
+            "min": 0.004,
+            "max": 0.007
+          }
+        }
+      }
+    },
+    "nano": {
+      "speechRecognition": {
+        "clips": 60,
+        "errors": 0,
+        "emptyTranscripts": 0,
+        "referenceWords": 1270,
+        "hypothesisWords": 1269,
+        "wordEdits": 58,
+        "werPercent": 4.567,
+        "cerPercent": 1.894,
+        "werPunctuationSensitivePercent": 7.231,
+        "warmTranscribeMs": {
+          "n": 59,
+          "mean": 60.681,
+          "p50": 56.737,
+          "p95": 90.043,
+          "min": 30.753,
+          "max": 223.698
+        },
+        "warmRtf": {
+          "n": 59,
+          "mean": 0.006,
+          "p50": 0.005,
+          "p95": 0.006,
+          "min": 0.004,
+          "max": 0.058
+        }
+      },
+      "speechRecognitionByGroup": {
+        "read-speech": {
+          "clips": 60,
+          "errors": 0,
+          "emptyTranscripts": 0,
+          "referenceWords": 1270,
+          "hypothesisWords": 1269,
+          "wordEdits": 58,
+          "werPercent": 4.567,
+          "cerPercent": 1.894,
+          "werPunctuationSensitivePercent": 7.231,
+          "warmTranscribeMs": {
+            "n": 59,
+            "mean": 60.681,
+            "p50": 56.737,
+            "p95": 90.043,
+            "min": 30.753,
+            "max": 223.698
+          },
+          "warmRtf": {
+            "n": 59,
+            "mean": 0.006,
+            "p50": 0.005,
+            "p95": 0.006,
+            "min": 0.004,
+            "max": 0.058
+          }
+        }
+      }
+    }
+  }
+}
