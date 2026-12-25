@@ -87,22 +87,24 @@ Dictate hears a whole recording at once. A meeting is cut into utterances, and a
 
 - An utterance under 6 s is decoded in one model window (15 s) with the ones before it on the same track, and words are given to utterances by their time. The model always runs a full window, so this costs nothing extra.
 - That gives every line several readings, each next to different words. The one the others agree with most is kept, on screen and in the database, unless it would lose words: a mistake rarely repeats, the right word does.
-- The microphone is the one chosen in Settings → Voice. Echo cancellation, which reshapes the voice, only runs when sound comes out of speakers; with headphones the microphone is heard as Dictate hears it.
+- The microphone is the one chosen in Settings → Voice, heard as Dictate hears it.
+- **Rasc never makes you faint to the people in the call.** macOS's echo cancellation puts the built-in microphone in a voice mode for every app: measured on an M3 Pro, any other app then hears it 42–47 dB softer, so in a Chrome call the others would barely hear you. Rasc does not turn it on. When the call itself did, as apps that use macOS's voice processing do, Rasc joins within about 2 s, because outside that mode it would hear you just as faintly.
+- Instead, `MeetingEchoCanceller` takes the others out of your track afterwards. Rasc has both what this Mac played and what the microphone heard, so for each utterance it finds the filter (speakers, room, microphone) that turns one into the other, and subtracts it. What the others explain is an echo; each half of an utterance is judged with the filter learned from the other half, so chance explains nothing. About 30 ms per utterance, only while the others are talking.
 - When you talk over a loud echo, your words are kept once your usual level is known. When you interrupt them, or answer in the same breath as their echo, only the echo is cut: every tenth of a second is compared with how loud that echo can be at that moment. Answering with their own words ("Tudo bem?", "Tudo bem") is not an echo when the voice is plainly yours, when nobody else was talking at that moment, or with headphones.
 - Both tracks share one timeline (`MeetingTrackClock`), so a source that starts late or is switched does not put lines out of order.
 
-Short interruptions of one to three seconds over the others on speakers, 60 simulated calls in Portuguese and English (FLEURS clips as the others, macOS voices as You, a simulated room, 266 words said by You). The level is the echo's, next to the voice of the person who interrupts:
+Short interruptions over the others on speakers, 10 simulated calls per level in Portuguese and English (macOS voices, 57 words said by You). The simulated room is harder than a plain echo: a small speaker without bass that distorts, and reflections louder than the direct sound. The level is the echo's, next to the voice of the person who interrupts. "Before" is the echo guard without the canceller:
 
-| Echo | Words kept, before → now | Others' words under You, before → now |
-|---|---|---|
-| Headphones | 98% → 98% | 2 → 2 |
-| -30 dB | 98% → 98% | 0 → 0 |
-| -18 dB | 88% → 96% | 166 → 1 |
-| -12 dB | 39% → 92% | 13 → 1 |
-| -6 dB | 28% → 60% | 43 → 42 |
-| 0 dB | 23% → 35% | 204 → 204 |
+| Echo | Words kept, before → now | Others' words under You, before → now | The same with nobody interrupting |
+|---|---|---|---|
+| Headphones | 100% → 100% | 0 → 0 | – |
+| -30 dB | 100% → 100% | 0 → 0 | 0 → 0 |
+| -18 dB | 100% → 100% | 17 → 0 | 0 → 0 |
+| -12 dB | 91% → 96% | 77 → 2 | 0 → 0 |
+| -6 dB | 61% → 91% | 116 → 3 | 0 → 0 |
+| 0 dB | 5% → 88% | 167 → 155 | 99 → 0 |
 
-With nobody interrupting, no echo was written under You at any level, before or now. A real room with macOS's echo cancellation was not measured.
+In a real room, a simulated call from Chrome through a MacBook Pro's speakers at 19% volume left no echo under You. At a louder volume that was only tried before the canceller, when one line of echo got through in a minute.
 
 While the transcript is on screen, a sentence still being said is read again after every 1.5 s of new speech and shown in a lighter ink. Those words are never saved: the line comes from the whole utterance. With the window closed, covered or on another Space, in Low Power Mode or on a hot Mac, nothing is read ahead.
 

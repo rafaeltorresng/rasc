@@ -152,6 +152,7 @@ actor MeetingTranscriber {
     func outputChanged(reachesTheRoom: Bool) {
         outputReachesTheRoom = reachesTheRoom
         hasHeardEcho = false
+        echoGuard.forgetRoom()
         listenForEcho()
     }
 
@@ -245,7 +246,8 @@ actor MeetingTranscriber {
                 let acoustic = guardCopy.evaluateAcoustic(segment: said)
                 guard !acoustic.shouldDrop else { continue }
                 isOwnVoice = acoustic.isOwnVoice
-                if let own = acoustic.ownParts { segment = said.keeping(own, sampleRate: config.sampleRate) }
+                if let samples = acoustic.samplesWithoutEcho { segment = segment.replacing(samples) }
+                if let own = acoustic.ownParts { segment = segment.keeping(own, sampleRate: config.sampleRate) }
             }
             guard let decoded = try? await decoder.transcribe(
                 segment.samples, after: context(of: segment).map(\.segment.samples), track: track
@@ -527,6 +529,7 @@ actor MeetingTranscriber {
             await onEmission?(emission)
             return emission
         }
+        if let samples = acoustic.samplesWithoutEcho { segment = segment.replacing(samples) }
         // The rest of it is the others, coming out of the speakers.
         if let own = acoustic.ownParts { segment = segment.keeping(own, sampleRate: config.sampleRate) }
 

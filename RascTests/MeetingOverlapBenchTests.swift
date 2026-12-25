@@ -153,20 +153,18 @@ struct MeetingOverlapBenchTests {
         return vDSP.multiply(pow(10, level / 20) / vDSP.rootMeanSquare(spoken), samples)
     }
 
-    /// A loudspeaker that bends loud sounds a little, and a room that answers for 0.4 s. `level` is how loud the
-    /// echo is next to this person's voice.
+    /// A small loudspeaker without bass that bends loud sounds, and a room whose reflections together are louder
+    /// than the direct sound, as on a MacBook at a volume that fills the room. `level` is how loud the echo is
+    /// next to this person's voice.
     private static func room(_ speech: [Float], level: Float, _ random: inout Random) -> [Float] {
-        let bent = vForce.tanh(vDSP.multiply(20, speech))
-        var heard = [Float](repeating: 0, count: speech.count)
-        for reflection in 0..<160 {
-            let late = reflection == 0 ? 0 : 0.4 * abs(random.next())
-            let delay = Int((0.05 + late) * 16_000)
-            let gain = reflection == 0 ? 1 : 0.18 * random.next() * pow(10, -3 * late / 0.4)
-            guard delay < speech.count else { continue }
-            let arriving = vDSP.multiply(gain, Array(bent[..<(speech.count - delay)]))
-            heard.replaceSubrange(delay..., with: vDSP.add(heard[delay...], arriving))
-        }
-        return scaled(heard, to: -30 + level)
+        let bent = vForce.tanh(vDSP.multiply(40, speech))
+        var path = [Float](repeating: 0, count: 7_200)
+        for step in 0..<40 { path[800 + step] = step == 0 ? 1 : 0.6 * random.next() * exp(-Float(step) / 12) }
+        for step in 40..<6_400 { path[800 + step] = 0.075 * random.next() * pow(10, -3 * Float(step) / 6_400) }
+        let speaker = path.indices.map { path[$0] - ($0 > 0 ? 0.9 * path[$0 - 1] : 0) }
+        // The sound gets room to begin.
+        let heard = vDSP.convolve([Float](repeating: 0, count: speaker.count) + bent, withKernel: speaker)
+        return scaled(Array(heard.prefix(speech.count)), to: -30 + level)
     }
 
     private struct Random {

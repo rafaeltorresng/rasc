@@ -7,7 +7,7 @@ import Testing
 @Suite
 struct MeetingAudioCaptureTests {
     @Test
-    func echoCancellationIsOnlyForSoundThatReachesTheRoom() {
+    func onlySpeakersPutTheOthersInTheRoom() {
         func room(_ transport: UInt32, _ source: UInt32? = nil, _ uid: String = "") -> Bool {
             MeetingCoreAudioHelpers.outputReachesTheRoom(transport: transport, source: source, uid: uid)
         }
@@ -16,6 +16,16 @@ struct MeetingAudioCaptureTests {
         #expect(!room(kAudioDeviceTransportTypeBuiltIn, nil, "BuiltInHeadphoneOutputDevice"))
         #expect(!room(kAudioDeviceTransportTypeBluetooth))
         #expect(room(kAudioDeviceTransportTypeHDMI))
+    }
+
+    @Test
+    func voiceModeIsOnlyJoinedWhenACallAlreadyTurnedItOn() {
+        // As a browser call leaves it: macOS's own mode would make this person faint to everyone in the call.
+        #expect(!MeetingCoreAudioHelpers.isInVoiceMode(transport: kAudioDeviceTransportTypeBuiltIn, inputChannels: 1))
+        #expect(MeetingCoreAudioHelpers.isInVoiceMode(transport: kAudioDeviceTransportTypeBuiltIn, inputChannels: 3))
+        // A stereo interface always has two channels.
+        #expect(!MeetingCoreAudioHelpers.isInVoiceMode(transport: kAudioDeviceTransportTypeUSB, inputChannels: 2))
+        #expect(!MeetingCoreAudioHelpers.isInVoiceMode(transport: kAudioDeviceTransportTypeBuiltIn, inputChannels: 0))
     }
 
     // MARK: - Helpers

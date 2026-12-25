@@ -18,12 +18,16 @@ import Foundation
 ///        drops as `.energyRatio`. Strong `You` speech (`>= bargeInRMSFactor * userCleanRMS`)
 ///        with low correlation is always preserved as real barge-in.
 ///
+///     3. `MeetingEchoCanceller` finds how much of `You` the speakers and the room explain. It catches what the
+///        reflections hide from the correlation, and takes the echo out of what is kept.
+///
 /// Layer 2 (text similarity fallback, runs after `Others` and `You` decode):
 ///   - Compares normalized `You` text against the chronologically concatenated normalized
 ///     text of overlapping non-dropped `Others` segments (slack `overlapToleranceMs`).
 ///   - Similarity `>= similarityThreshold` (default `0.8`) drops as `.textSimilarity`.
 ///
-/// Contains zero logging and retains zero audio beyond the bounded reference ring.
+/// Contains zero logging and retains zero audio beyond the bounded reference ring. macOS's own echo cancellation is
+/// not a layer here: see `MeetingMicSource`.
 struct MeetingEchoGuard: Sendable {
     struct Config: Equatable, Sendable {
         let sampleRate: Int
@@ -43,6 +47,11 @@ struct MeetingEchoGuard: Sendable {
         let talkOverRMSFactor: Float = 0.7
         /// Below this two voices have nothing in common; an echo is well above it.
         let unrelatedCorrelation: Float = 0.25
+        /// Share of a segment's energy the others explain above which it is their echo. In simulated rooms an echo
+        /// is above 0.3 and a voice of its own below 0.05.
+        let explainedThreshold: Float = 0.2
+        /// The same share above which their echo is taken out of it.
+        let removableEcho: Float = 0.01
         /// Minimum RMS considered active speech (matches `MeetingEnergyActivityEstimator.absoluteFloorRMS`).
         let speechFloorRMS: Float
         /// Minimum overlap duration required before running correlation or treating `Others` as active.
@@ -277,6 +286,7 @@ struct MeetingEchoGuard: Sendable {
     }
 
     let config: Config
+    private var canceller: MeetingEchoCanceller
     private var referenceRing: ReferenceRing
     /// When the oldest `You` speech that has not been read yet began, `nil` when none waits.
     var oldestWaitingMs: Int?
@@ -303,6 +313,7 @@ struct MeetingEchoGuard: Sendable {
 
     init(config: Config = .default) {
         self.config = config
+        self.canceller = MeetingEchoCanceller(sampleRate: config.sampleRate)
         self.referenceRing = ReferenceRing(capacity: config.maxReferenceSamples)
     }
 
@@ -358,6 +369,13 @@ struct MeetingEchoGuard: Sendable {
     /// Does not mutate metrics; call `evaluateAndRecordAcoustic` inside the pipeline.
     mutating func evaluateAcoustic(segment: MeetingSpeechSegment) -> MeetingEchoEvaluation {
         guard segment.track == .you else { return .keep }
+        var samplesWithoutEcho: [Float]?
+        var evaluation = judge(segment, samplesWithoutEcho: &samplesWithoutEcho)
+        if !evaluation.shouldDrop { evaluation.samplesWithoutEcho = samplesWithoutEcho }
+        return evaluation
+    }
+
+    private mutating func judge(_ segment: MeetingSpeechSegment, samplesWithoutEcho: inout [Float]?) -> MeetingEchoEvaluation {
         let youStartSample = Int64((Double(segment.startMs) * Double(config.sampleRate) / 1_000.0).rounded())
         let youEndSample = youStartSample + Int64(segment.samples.count)
         let refStartReq = max(0, youStartSample - Int64(config.maxLagSamples))
@@ -388,7 +406,7 @@ struct MeetingEchoGuard: Sendable {
         }
 
         let energyRatio = youRMS / max(othersActiveRMS, 1e-6)
-        let peakCorrelation = Self.peakNormalizedCorrelation(
+        var peakCorrelation = Self.peakNormalizedCorrelation(
             you: segment.samples,
             youStartSample: youStartSample,
             othersRef: ref.samples,
@@ -397,13 +415,26 @@ struct MeetingEchoGuard: Sendable {
             maxLagSamples: config.maxLagSamples,
             minOverlapSamples: config.minOverlapSamples
         )
+        // In a real room the reflections hide the direct echo, and the correlation with it. What the speakers
+        // and the room together explain does not have that problem.
+        let result = canceller.cancel(
+            segment.samples, reference: reference(ref, from: youStartSample - Int64(canceller.taps), to: youEndSample)
+        )
+        let explained = result.explained
+        let soundsLikeTheOthers = (peakCorrelation ?? 0) >= config.correlationThreshold || explained >= config.explainedThreshold
+        peakCorrelation = max(peakCorrelation ?? 0, explained.squareRoot())
+        if explained >= config.removableEcho { samplesWithoutEcho = result.samples }
 
         // What the echo cannot explain. As loud as this person usually is, it is this person talking
-        // over the others, and dropping the segment would lose their words.
+        // over the others, and dropping the segment would lose their words. Loud speakers also bend the sound,
+        // which no filter explains: when most of it is echo, some moment has to stand out from it.
         let ownRMS = youRMS * max(0, 1 - pow(peakCorrelation ?? 0, 2)).squareRoot()
-        let talksOver = userCleanRMS.map { ownRMS >= $0 * config.talkOverRMSFactor } ?? false
+        let own = ownVoice(
+            in: samplesWithoutEcho ?? segment.samples, startSample: youStartSample, reference: ref.samples, referenceStart: ref.startSample
+        )
+        let isAsLoudAsUsual = userCleanRMS.map { ownRMS >= $0 * config.talkOverRMSFactor } ?? false
+        let talksOver = isAsLoudAsUsual && (explained < 0.5 || !own.parts.isEmpty)
 
-        let own = ownVoice(in: segment, startSample: youStartSample, reference: ref.samples, referenceStart: ref.startSample)
         // A word begins and ends softer than its middle.
         func withMargins(_ parts: [Range<Int>]) -> [Range<Int>] {
             let block = config.sampleRate / 10
@@ -440,7 +471,7 @@ struct MeetingEchoGuard: Sendable {
             return correlation(of: rest, minOverlap: config.minOverlapSamples) >= 0.5 ? parts : nil
         }
 
-        if let peakCorrelation, peakCorrelation >= config.correlationThreshold, !talksOver {
+        if soundsLikeTheOthers, !talksOver {
             if let reply = reply() { return reply }
             return MeetingEchoEvaluation(
                 shouldDrop: true,
@@ -487,10 +518,17 @@ struct MeetingEchoGuard: Sendable {
         )
     }
 
+    /// Exactly the asked samples, silent where nothing is known.
+    private func reference(_ known: (startSample: Int64, samples: [Float]), from start: Int64, to end: Int64) -> [Float] {
+        let before = max(0, Int(known.startSample - start)), skipped = max(0, Int(start - known.startSample))
+        let samples = [Float](repeating: 0, count: before) + known.samples.dropFirst(skipped)
+        return samples + [Float](repeating: 0, count: max(0, Int(end - start) - samples.count))
+    }
+
     /// Where this person speaks, also over the others: at least 0.3 s within 0.5 s, much louder than the
     /// echo can be at that moment. A pause of up to 1.5 s belongs to it. `echoRMS` is how loud the echo usually is in this segment.
     private func ownVoice(
-        in segment: MeetingSpeechSegment, startSample: Int64, reference: [Float], referenceStart: Int64
+        in samples: [Float], startSample: Int64, reference: [Float], referenceStart: Int64
     ) -> (parts: [Range<Int>], echoRMS: Float) {
         let block = config.sampleRate / 10
         func level(_ samples: [Float], _ start: Int) -> Float {
@@ -499,8 +537,8 @@ struct MeetingEchoGuard: Sendable {
         }
         func median(_ values: [Float]) -> Float { values.isEmpty ? 0 : values.sorted()[(values.count - 1) / 2] }
 
-        let starts = Array(stride(from: 0, to: segment.samples.count - block + 1, by: block))
-        let levels = starts.map { level(segment.samples, $0) }
+        let starts = Array(stride(from: 0, to: samples.count - block + 1, by: block))
+        let levels = starts.map { level(samples, $0) }
         // An echo arrives late and rings on, so what counts is the loudest of the last moments.
         let offset = Int(startSample - referenceStart)
         let others = starts.map { start in (0...3).map { level(reference, offset + start - $0 * block) }.max() ?? 0 }
@@ -525,6 +563,12 @@ struct MeetingEchoGuard: Sendable {
     /// The usual level belongs to one microphone.
     mutating func forgetUsualLevel() {
         cleanYouRMSHistory.removeAll()
+        forgetRoom()
+    }
+
+    /// The echo comes from other speakers now.
+    mutating func forgetRoom() {
+        canceller.forget()
     }
 
     /// Evaluates Layer 1 acoustic rules and increments drop metrics when dropped.
@@ -626,6 +670,7 @@ struct MeetingEchoGuard: Sendable {
     /// Clears all buffered audio, text history, clean-RMS history, and metrics.
     mutating func reset(releaseAudioMemory: Bool = false) {
         referenceRing.clear(releaseMemory: releaseAudioMemory)
+        canceller.forget()
         othersTextHistory.removeAll(keepingCapacity: false)
         cleanYouRMSHistory.removeAll(keepingCapacity: false)
         latestKnownTimeMs = 0
@@ -723,7 +768,7 @@ struct MeetingEchoGuard: Sendable {
         return evaluatedAnyLag ? bestCorrelation : nil
     }
 
-    private static func decimateBoxcar(_ samples: [Float], factor: Int) -> [Float] {
+    static func decimateBoxcar(_ samples: [Float], factor: Int) -> [Float] {
         guard factor > 1 else { return samples }
         let outCount = samples.count / factor
         guard outCount > 0 else { return [] }

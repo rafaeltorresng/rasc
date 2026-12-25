@@ -6,6 +6,9 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 - The welcome screen opens with Rasc's new line, "Put it into words."
 - **Meetings are saved from the first second.** The meeting and your notes are on disk before the speech model has loaded, and a problem saving them is tried again while Rasc keeps listening.
+- **The people in your call hear you at full volume.** With the sound on speakers, Rasc used to turn on macOS's echo cancellation, which made the built-in microphone much softer for the call itself, for example Google Meet in Chrome. Rasc now removes the echo on its own, after the fact, and leaves the microphone alone.
+- **Talking over the others on speakers** keeps more of your words and fewer of theirs under You.
+- **No more gaps in your side.** With headphones, the microphone could reopen every two seconds and lose half a second of speech each time.
 - **"Bom dia" after "Bom dia" stays.** A short answer that repeats the others' words is no longer taken for an echo when nobody else is talking, or with headphones.
 - **One side missing no longer costs the other.** If this Mac's audio can't be opened, Rasc says so, keeps writing your side and tries again. When it could not hear one side at all, it no longer says that nothing was said.
 - **The call question comes back once** if nobody answered it, and after the Mac slept during a call. Music after hanging up no longer keeps a meeting open, and a call that starts right after another is noticed sooner. Firefox Developer Edition and Nightly, Opera GX and Opera Air count too.
