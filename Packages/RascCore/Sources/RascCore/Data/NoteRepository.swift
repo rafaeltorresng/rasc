@@ -371,10 +371,12 @@ public actor NoteRepository {
             let segmentsByNote = try Self.fetchMeetingSegmentsByNoteID(for: meetingIDs, in: db)
             let speakersByNote = try Self.fetchMeetingSpeakers(for: meetingIDs, in: db)
             return try entries.map { entry in
-                let notes = entry.note.origin == .meeting ? try Self.fetchMeetingNotes(noteID: entry.note.id, in: db) : nil
+                let isMeeting = entry.note.origin == .meeting
+                let notes = isMeeting ? try Self.fetchMeetingNotes(noteID: entry.note.id, in: db) : nil
                 return NoteExportSnapshot(
                     note: entry.note,
                     documentRevision: entry.revision,
+                    meeting: isMeeting ? try MeetingRecord.fetchOne(db, key: entry.note.id) : nil,
                     meetingSegments: segmentsByNote[entry.note.id] ?? [],
                     meetingSpeakers: speakersByNote[entry.note.id] ?? .init(),
                     meetingNotes: notes?.text ?? "",
@@ -391,8 +393,11 @@ public actor NoteRepository {
 
     public func documentForExport(_ snapshot: NoteExportSnapshot) throws -> NoteDocument {
         try database.read { db in
-            guard let note = try Note.fetchOne(db, key: snapshot.note.id),
-                  note.deletedAt == nil, note == snapshot.note,
+            var expected = snapshot.note
+            guard let note = try Note.fetchOne(db, key: expected.id) else { throw NoteExportError.thoughtChanged }
+            // A running meeting gains lines all the time. The snapshot holds the ones it exports.
+            if let meeting = snapshot.meeting, meeting.endedAt == nil { expected.updatedAt = note.updatedAt }
+            guard note.deletedAt == nil, note == expected,
                   note.content.utf8.elementsEqual(snapshot.note.content.utf8) else {
                 throw NoteExportError.thoughtChanged
             }
@@ -497,7 +502,7 @@ public actor NoteRepository {
 
         return try database.read { database in
             try Self.scopedRequest(for: scope)
-                .order(Note.Columns.updatedAt.desc, Column.rowID.desc)
+                .order(Self.listDate(in: scope).desc, Column.rowID.desc)
                 .limit(limit)
                 .fetchAll(database)
         }
@@ -506,7 +511,7 @@ public actor NoteRepository {
     public func fetchAllNonDeleted(scope: NoteBrowseScope = .all) throws -> [Note] {
         try database.read { database in
             try Self.scopedRequest(for: scope)
-                .order(Note.Columns.updatedAt.desc, Column.rowID.desc)
+                .order(Self.listDate(in: scope).desc, Column.rowID.desc)
                 .fetchAll(database)
         }
     }
@@ -567,30 +572,22 @@ public actor NoteRepository {
         // One letter matches almost everything, so ranking says nothing and costs the most.
         if normalizedQuery.count == 1 {
             return try await reader.read { database in
-                try Note.fetchAll(
+                let notes = try Note.fetchAll(
                     database,
                     sql: """
                         SELECT notes.* FROM notes INDEXED BY notes_active_updated
-                        WHERE notes.deleted_at IS NULL
+                        WHERE notes.deleted_at IS NULL AND notes.origin != 'meeting'
                           \(scopeClause)
-                          AND (
-                            notes.rowid IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)
-                            OR notes.origin = 'meeting' AND (
-                              EXISTS (
-                                SELECT 1 FROM meetings WHERE meetings.note_id = notes.id AND meetings.rowid IN
-                                  (SELECT rowid FROM meeting_own_notes_fts WHERE meeting_own_notes_fts MATCH ?)
-                              )
-                              OR EXISTS (
-                                SELECT 1 FROM meeting_segments ms WHERE ms.note_id = notes.id AND ms.id IN
-                                  (SELECT rowid FROM meeting_segments_fts WHERE meeting_segments_fts MATCH ?)
-                              )
-                            )
-                          )
+                          AND notes.rowid IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)
                         ORDER BY notes.updated_at DESC, notes.rowid DESC
                         LIMIT ?
                         """,
-                    arguments: [pattern, pattern, pattern, limit]
+                    arguments: [pattern, limit]
                 )
+                guard scope.includesMeetings else { return notes }
+                let meetings = try Self.meetings(with: [normalizedQuery], limit: limit, in: database)
+                guard !notes.isEmpty, !meetings.isEmpty else { return notes + meetings }
+                return Array((notes + meetings).sorted { $0.listDate > $1.listDate }.prefix(limit))
             }
         }
         return try await reader.read { database in
@@ -611,7 +608,7 @@ public actor NoteRepository {
                       AND notes.deleted_at IS NULL
                       \(scopeClause)
                     ORDER BY sort_rank ASC,
-                             notes.updated_at DESC,
+                             \(Self.listDateSQL) DESC,
                              notes.rowid DESC
                     LIMIT ?
                     """,
@@ -627,7 +624,7 @@ public actor NoteRepository {
                     WITH segment_hits AS MATERIALIZED (
                         SELECT ms.note_id AS note_id,
                                notes.rowid AS sort_rowid,
-                               notes.updated_at AS updated_at,
+                               notes.created_at AS created_at,
                                bm25(meeting_segments_fts)
                                  + 0.1
                                  - CASE WHEN notes.kept_at IS NOT NULL THEN 0.15
@@ -642,12 +639,12 @@ public actor NoteRepository {
                     )
                     SELECT note_id,
                            sort_rowid,
-                           updated_at,
+                           created_at,
                            MIN(sort_rank) AS sort_rank
                     FROM segment_hits
                     GROUP BY note_id
                     ORDER BY sort_rank ASC,
-                             updated_at DESC,
+                             created_at DESC,
                              sort_rowid DESC
                     LIMIT ?
                     """,
@@ -659,7 +656,7 @@ public actor NoteRepository {
                 sql: """
                     SELECT meetings.note_id AS note_id,
                            notes.rowid AS sort_rowid,
-                           notes.updated_at AS updated_at,
+                           notes.created_at AS created_at,
                            bm25(meeting_own_notes_fts)
                              + 0.1
                              - CASE WHEN notes.kept_at IS NOT NULL THEN 0.15 ELSE 0.05 END AS sort_rank
@@ -678,7 +675,7 @@ public actor NoteRepository {
             struct Candidate {
                 let id: UUID
                 let rank: Double
-                let updatedAt: Date
+                let listDate: Date
                 let rowID: Int64
             }
 
@@ -691,7 +688,7 @@ public actor NoteRepository {
                 let candidate = Candidate(
                     id: note.id,
                     rank: row["sort_rank"],
-                    updatedAt: note.updatedAt,
+                    listDate: note.listDate,
                     rowID: row["sort_rowid"]
                 )
                 notesByID[note.id] = note
@@ -706,7 +703,7 @@ public actor NoteRepository {
                 let candidate = Candidate(
                     id: id,
                     rank: row["sort_rank"],
-                    updatedAt: row["updated_at"],
+                    listDate: row["created_at"],
                     rowID: row["sort_rowid"]
                 )
                 if let existing = bestByID[id], existing.rank <= candidate.rank {
@@ -718,7 +715,7 @@ public actor NoteRepository {
             let ranked = bestByID.values
                 .sorted { lhs, rhs in
                     if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
-                    if lhs.updatedAt != rhs.updatedAt { return lhs.updatedAt > rhs.updatedAt }
+                    if lhs.listDate != rhs.listDate { return lhs.listDate > rhs.listDate }
                     return lhs.rowID > rhs.rowID
                 }
                 .prefix(limit)
@@ -736,8 +733,83 @@ public actor NoteRepository {
                 }
             }
 
-            return ranked.compactMap { notesByID[$0.id] }
+            let whole = ranked.compactMap { notesByID[$0.id] }
+            guard scope.includesMeetings, whole.count < limit else { return whole }
+            // Words said apart, or a name, tell less than all of them in one place, so these come last.
+            let words = normalizedQuery.split(whereSeparator: \.isWhitespace).map(String.init)
+            let apart = try Self.meetings(
+                with: words, excluding: whole.filter { $0.origin == .meeting }.map(\.id), limit: limit - whole.count, in: database
+            )
+            return whole + apart
         }
+    }
+
+    /// A longer query is a pasted passage, which stands in one place or nowhere.
+    private nonisolated static let mostWordsApart = 30
+
+    /// Meetings where every word stands somewhere: in the name, the notes, any line or a speaker's name. Newest first.
+    private nonisolated static func meetings(
+        with words: [String], excluding found: [UUID] = [], limit: Int, in database: Database
+    ) throws -> [Note] {
+        guard words.count <= mostWordsApart else { return [] }
+        var conditions = ""
+        var arguments = StatementArguments(found)
+        let names = try speakerNames(in: database)
+        // A long word is the rarer one. A meeting without it is not asked about the others.
+        for word in words.sorted(by: { $0.count > $1.count }) {
+            guard let pattern = FTS5Pattern(matchingAllPrefixesIn: word) else { continue }
+            let named = names.filter { matches($0.value, word) }.map(\.key)
+            conditions += """
+                 AND (
+                  notes.rowid IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)
+                  OR notes.id IN (\(placeholders(named.count)))
+                  OR EXISTS (
+                    SELECT 1 FROM meetings WHERE meetings.note_id = notes.id AND meetings.rowid IN
+                      (SELECT rowid FROM meeting_own_notes_fts WHERE meeting_own_notes_fts MATCH ?)
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM meeting_segments ms WHERE ms.note_id = notes.id AND ms.id IN
+                      (SELECT rowid FROM meeting_segments_fts WHERE meeting_segments_fts MATCH ?)
+                  )
+                )
+                """
+            arguments += [pattern] + StatementArguments(named) + [pattern, pattern]
+        }
+        guard !conditions.isEmpty else { return [] }
+        return try Note.fetchAll(
+            database,
+            sql: """
+                SELECT notes.* FROM notes
+                WHERE notes.origin = 'meeting' AND notes.deleted_at IS NULL
+                  AND notes.id NOT IN (\(placeholders(found.count)))
+                  \(conditions)
+                ORDER BY notes.created_at DESC, notes.rowid DESC
+                LIMIT ?
+                """,
+            arguments: arguments + [limit]
+        )
+    }
+
+    /// The names given in each meeting, in the words the search index would make of them.
+    private nonisolated static func speakerNames(in database: Database) throws -> [UUID: [Substring]] {
+        var names: [UUID: [Substring]] = [:]
+        for row in try Row.fetchAll(database, sql: "SELECT note_id, name FROM meeting_speakers") {
+            names[row["note_id"], default: []] += indexedWords(row["name"])
+        }
+        return names
+    }
+
+    private nonisolated static func matches(_ name: [Substring], _ word: String) -> Bool {
+        indexedWords(word).allSatisfy { part in name.contains { $0.hasPrefix(part) } }
+    }
+
+    private nonisolated static func indexedWords(_ text: String) -> [Substring] {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .split { !$0.isLetter && !$0.isNumber }
+    }
+
+    private nonisolated static func placeholders(_ count: Int) -> String {
+        Array(repeating: "?", count: count).joined(separator: ",")
     }
 
     /// Returns the best matching transcript excerpt per meeting note for `query`,
@@ -806,6 +878,36 @@ public actor NoteRepository {
                         in: row["notes"], matching: normalizedQuery, prefix: "Notes — "
                     )
                 }
+                // Words said apart have no line with all of them: the first with the longest one stands for the rest.
+                let words = normalizedQuery.split(whereSeparator: \.isWhitespace).map(String.init)
+                for word in words.sorted(by: { $0.count > $1.count }) where (2...Self.mostWordsApart).contains(words.count) {
+                    let missing = chunk.filter { result[$0] == nil }
+                    guard !missing.isEmpty else { break }
+                    guard let wordPattern = FTS5Pattern(matchingAllPrefixesIn: word) else { continue }
+                    let lines = try MeetingSegment.fetchAll(
+                        database,
+                        sql: """
+                            SELECT ms.*
+                            FROM notes
+                            JOIN meeting_segments ms ON ms.id = (
+                                SELECT id FROM meeting_segments
+                                WHERE note_id = notes.id
+                                  AND id IN (SELECT rowid FROM meeting_segments_fts WHERE meeting_segments_fts MATCH ?)
+                                ORDER BY start_ms ASC, id ASC
+                                LIMIT 1
+                            )
+                            WHERE notes.id IN (\(Self.placeholders(missing.count)))
+                              AND notes.deleted_at IS NULL
+                              AND notes.rowid NOT IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)
+                            """,
+                        arguments: [wordPattern] + StatementArguments(missing) + [pattern]
+                    )
+                    for line in lines {
+                        result[line.noteID] = MeetingTranscriptFormatter.searchSnippet(
+                            for: line, matching: word, speakers: speakers[line.noteID] ?? .init()
+                        )
+                    }
+                }
             }
             return result
         }
@@ -826,6 +928,18 @@ public actor NoteRepository {
             return base
         }
     }
+
+    /// `Note.listDate` in SQL. Lists without meetings order by the plain column, which has an index.
+    private nonisolated static func listDate(in scope: NoteBrowseScope) -> SQLExpression {
+        switch scope {
+        case .thoughts, .dictationHistory: Note.Columns.updatedAt.sqlExpression
+        case .meetings: Note.Columns.createdAt.sqlExpression
+        case .all: SQL(sql: listDateSQL).sqlExpression
+        }
+    }
+
+    private nonisolated static let listDateSQL =
+        "CASE WHEN notes.origin = 'meeting' THEN notes.created_at ELSE notes.updated_at END"
 
     private nonisolated static func scopeSQLCondition(_ scope: NoteBrowseScope) -> String {
         switch scope {
@@ -1436,7 +1550,8 @@ public actor NoteRepository {
                         firstTrack: track.flatMap(MeetingTrack.init(rawValue:)),
                         firstText: row["text"],
                         callApp: record.callApp,
-                        firstName: row["first_name"]
+                        firstName: row["first_name"],
+                        hasNotes: Self.hasMeaningfulContent(record.notes)
                     )
                 }
             }
@@ -1535,14 +1650,16 @@ public actor NoteRepository {
                 guard !note.hasImages else { throw PersistenceError.staleContent }
                 hasImages = false
             }
-            // A meeting with a transcript is worth keeping even when nothing was typed.
-            let hasTranscript = try note.origin == .meeting
-                && Bool.fetchOne(
+            // A meeting with a transcript or notes is worth keeping even when it has no name.
+            let hasMeeting = try note.origin == .meeting && (
+                Bool.fetchOne(
                     database,
                     sql: "SELECT EXISTS(SELECT 1 FROM meeting_segments WHERE note_id = ?)",
                     arguments: [id]
                 ) == true
-            guard hasImages || hasTranscript || Self.hasMeaningfulContent(note.content) else {
+                    || Self.hasMeaningfulContent(Self.fetchMeetingNotes(noteID: id, in: database)?.text ?? "")
+            )
+            guard hasImages || hasMeeting || Self.hasMeaningfulContent(note.content) else {
                 throw PersistenceError.emptyContent
             }
             let now = Date()

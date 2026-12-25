@@ -1416,6 +1416,73 @@ struct MeetingSessionIntegrationTests {
         #expect(try await repository.fetchMeeting(noteID: noteID)?.notes == "Mine")
     }
 
+    @Test(arguments: [false, true])
+    @MainActor
+    func discardingTheRunningMeetingFromHomeCanBringBackItsLastWords(inASelection: Bool) async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let (earlier, _) = try await repository.createMeetingNote(
+            startedAt: Date(timeIntervalSince1970: 1_740_000_000), initialText: "Earlier"
+        )
+        let capture = FakeMeetingAudioCapture()
+        let session = makeControlled(repository, defaults, capture: capture, decoder: FakeMeetingDecoder(others: ["Last words."]))
+        let window = MeetingWindowModel(session: session, repository: repository, defaults: defaults)
+        let home = HomeSession(repository: repository, discardLiveMeeting: { id in
+            await AppDelegate.discard(id, liveIn: session, shownBy: window)
+        })
+        #expect(await session.startAndWait())
+        let noteID = try #require(session.activeNoteID)
+        home.browseView = .meetings
+        await home.reloadImmediately()
+        capture.enqueue(speech(.others))
+        session.setOwnNotes("Mine")
+
+        if inASelection {
+            home.selectAllVisible()
+            #expect(try await home.discardSelected().count == 2)
+        } else {
+            try await home.discardNote(id: noteID)
+        }
+        #expect(session.state == .idle)
+        #expect(capture.stopCount == 1)
+        #expect(window.didDiscardLive)
+        #expect(home.displayedNotes.map(\.id) == (inASelection ? [] : [earlier.id]))
+
+        await home.undoDiscard()
+        #expect(home.actionErrorMessage == nil)
+        #expect(home.displayedNotes.map(\.id) == [noteID, earlier.id])
+        #expect(try await repository.fetchMeetingSegments(noteID: noteID).map(\.text) == ["Last words."])
+        #expect(try await repository.fetchMeeting(noteID: noteID)?.notes == "Mine")
+        #expect(try await repository.fetchMeeting(noteID: noteID)?.endedAt != nil)
+    }
+
+    @Test
+    @MainActor
+    func discardingAnotherMeetingFromHomeLeavesTheRunningOneAlone() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        let (earlier, _) = try await repository.createMeetingNote(initialText: "Earlier")
+        let session = makeControlled(repository, defaults, capture: FakeMeetingAudioCapture())
+        let home = HomeSession(repository: repository, discardLiveMeeting: { id in
+            await AppDelegate.discard(id, liveIn: session, shownBy: nil)
+        })
+        #expect(await session.startAndWait())
+        try await home.discardNote(id: earlier.id)
+        #expect(session.state == .recording)
+        #expect(try await repository.fetch(id: earlier.id) == nil)
+        // Once it is saved, the last meeting is one like the others.
+        let noteID = try #require(session.activeNoteID)
+        _ = try await repository.setMeetingNotes("Mine", noteID: noteID)
+        _ = await session.stopAndWait()
+        #expect(session.state == .saved)
+        try await home.discardNote(id: noteID)
+        #expect(try await repository.fetch(id: noteID) == nil)
+    }
+
     @Test
     @MainActor
     func discardWhileSavingStillDiscardsAndKeepsTheLastWordsForUndo() async throws {

@@ -347,17 +347,69 @@ struct HomeSessionTests {
 
     @Test
     @MainActor
-    func copyingAMeetingIncludesYourNotes() async throws {
+    func copyingAMeetingIsTheSameInHomeAndInItsWindow() async throws {
         let repository = try makeRepository()
-        let (note, _) = try await repository.createMeetingNote(startedAt: Date(), initialText: "Workshop")
-        _ = try await repository.setMeetingNotes("Bring aprons", noteID: note.id)
+        let suite = "RascCopy.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (note, _) = try await repository.createMeetingNote(
+            startedAt: Date(timeIntervalSince1970: 1_760_000_000), callApp: "Chrome"
+        )
         let session = HomeSession(repository: repository)
-        #expect(try await session.documentForCopy(id: note.id).text == "Workshop\n\nNotes\nBring aprons")
+        let window = MeetingWindowModel(session: StubMeetingSessionController(defaults: defaults), repository: repository, defaults: defaults)
+        func copied() async throws -> String {
+            let text = try await session.documentForCopy(id: note.id).text
+            await window.open(noteID: note.id)
+            #expect(text == window.copyText())
+            return text
+        }
 
+        // Without a name, its app, day and time still say which meeting it was.
         _ = try await repository.appendMeetingSegment(noteID: note.id, track: .you, startMs: 0, endMs: 900, text: "Thursday works.")
-        let copied = try await session.documentForCopy(id: note.id).text
-        #expect(copied.hasPrefix("Workshop\n\nNotes\nBring aprons\n\nTranscript\n"))
-        #expect(copied.contains("Thursday works."))
+        let unnamed = try await copied()
+        #expect(unnamed.hasPrefix("Chrome, "))
+        #expect(unnamed.contains(" · 0 s\n\nYou 00:00 — Thursday works."))
+
+        var notes = MeetingNotes()
+        notes.edit(to: "Bring aprons", atMs: 500)
+        _ = try await repository.setMeetingNotes(notes, noteID: note.id)
+        try await repository.update(id: note.id, content: "Workshop")
+        let named = try await copied()
+        #expect(named.hasPrefix("Workshop\n"))
+        #expect(named.contains("\n\nNotes\nBring aprons\n\nMoments\n"))
+        #expect(named.hasSuffix("\n\nTranscript\nYou 00:00 — Thursday works."))
+    }
+
+    @Test
+    @MainActor
+    func aMeetingStaysOnTheDayItWasHeldAlsoWhenEditedOrKept() async throws {
+        let repository = try makeRepository()
+        let calendar = Calendar.current
+        let now = Date()
+        func meeting(daysAgo: Int) async throws -> UUID {
+            let start = try #require(calendar.date(byAdding: .day, value: -daysAgo, to: now))
+            let (note, _) = try await repository.createMeetingNote(startedAt: start)
+            _ = try await repository.appendMeetingSegment(noteID: note.id, track: .you, startMs: 0, endMs: 900, text: "Hi.")
+            return note.id
+        }
+        let older = try await meeting(daysAgo: 9)
+        let old = try await meeting(daysAgo: 4)
+        let session = HomeSession(repository: repository)
+        session.browseView = .meetings
+        try await repository.update(id: older, content: "Named today")
+        await session.reloadImmediately()
+
+        #expect(session.browseGroups.map(\.kind) == [.temporal(.earlier)])
+        #expect(session.displayedNotes.map(\.id) == [old, older])
+        let day = try #require(session.displayedNotes.last)
+        let expected = HomeNoteTimestampFormatter.format(day.createdAt, calendar: calendar, now: now)
+        #expect(session.formattedTimestamp(for: day) == expected)
+
+        try await session.keepNote(id: old)
+        try await session.keepNote(id: older)
+        #expect(session.browseGroups.map(\.kind) == [.kept])
+        #expect(session.displayedNotes.map(\.id) == [old, older])
+        #expect(session.formattedTimestamp(for: try #require(session.displayedNotes.last)) == expected)
     }
 
     @Test

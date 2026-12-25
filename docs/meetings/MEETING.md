@@ -11,7 +11,7 @@ A meeting is a transcript, not a note. Rasc writes down what **You** (microphone
 1. **Start.** When a call app or browser uses the microphone and plays sound for a few seconds, Rasc asks "Transcribe this call?". Each call is asked about once. Home → Meetings, the Command Palette and the menu bar start one at any time. Listening starts at once, also while the speech model is still loading: what is said meanwhile is written as soon as it has loaded.
 2. **During.** From the question, it starts without a window. A small mark and an ink line sit beside the notch, or in a small capsule under the menu bar; a click opens the live transcript. Closing the window never stops the recording. **Pause** closes the microphone and this Mac's audio until you resume. **Notes for yourself**, in the margin, are saved with the meeting and never mixed into the transcript. A faint time beside each line says when it was first written; a click on it shows what was being said then.
 3. **End.** Stop, or answer "Did the call end?" when the call app lets go of the microphone and nobody has been heard for a while. That question is asked once. Unanswered, the meeting stops by itself only after the call app has let go of the microphone and ten minutes have passed in silence. When the next call starts while the last one is still being transcribed, Rasc asks "Is this a new call?": **New Transcript** saves this one and starts another. No answer for 45 s, or **Same Call**, keeps the one that is running.
-4. **After.** The window shows **Moments** (⌘1) when notes were written during the call, and otherwise the transcript (⌘2): name it, Copy (⌘⇧C), Export, Find (⌘F). A click on the time of a match shows it among the words around it. Keep moves it to Kept. It stays in Home → Meetings. A meeting without a word is not saved. Discard finishes writing what was heard first, so Undo brings all of it back.
+4. **After.** The window shows **Moments** (⌘1) when notes were written during the call, and otherwise the transcript (⌘2): name it, Copy (⌘⇧C), Export, Find (⌘F). Copies and exports begin with the name and the date, from Home too, and an exported file is named after both. A click on the time of a match shows it among the words around it. Keep moves it to Kept, also when it only has notes. It stays in Home → Meetings, on the day it was held however late it is edited or kept. A meeting without a word is not saved. Discard, here or in Home, finishes writing what was heard first, so Undo brings all of it back.
 
 ## Moments
 
@@ -34,8 +34,12 @@ Each note written during the call, with the exact words said around it: from abo
 
 The transcript is a record, so it cannot be written in. Two things can be done to a saved one, from the menu of a paragraph, and both can be undone until the window shows something else:
 
-- **Correct in This Transcript…** spells the selected word or phrase right everywhere in it, in one write. Only whole words count. One with a capital is taken as a name, so correcting "Mark" leaves "mark" alone. Rasc then offers to add the word to Custom Words.
+- **Correct in This Transcript…** spells the selected word or phrase right everywhere in it, in one write. Only whole words count. One with a capital is taken as a name, so correcting "Mark" leaves "mark" alone. A spelling with a capital of its own ("iPhone") is written as typed; one without takes the capital of the word it replaces. Rasc then offers to add the word to Custom Words.
 - **Remove Line** deletes a paragraph from the database and from search.
+
+## Finding a meeting
+
+Search in Home → Meetings and Quick Search finds a meeting when each word stands somewhere in it: its name, your notes, any line, or a name given to a speaker. Those with all the words in one place come first, then the others, newest first. The line shown is the best one with all the words, or else the first with the longest of them.
 
 ## Who said what
 

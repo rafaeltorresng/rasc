@@ -105,6 +105,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     var onVoiceCapture: (() -> Void)?
     var onVoiceDictate: (() -> Void)?
     var onStartMeeting: (() -> Void)?
+    var discardLiveMeeting: (@MainActor (UUID) async -> NoteDiscardReceipt?)?
     var onStopMeeting: (() -> Void)?
     var onMeetingCommand: ((MeetingMenuState.Command) -> Void)?
     var onVoiceCaptureShortcut: ((NSEvent) -> Bool)?
