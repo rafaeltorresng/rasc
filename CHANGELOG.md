@@ -4,6 +4,11 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
+## [0.4.1] (build 47) — 2026-12-25
+
+- Developer ID signed and Apple-notarized (`Rasc-0.4.1.dmg`, `5.90 MiB`, `15.97 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
+- Release notes: [v0.4.1](docs/releases/v0.4.1.md)
+
 - The welcome screen opens with Rasc's new line, "Put it into words."
 - **Meetings are saved from the first second.** The meeting and your notes are on disk before the speech model has loaded, and a problem saving them is tried again while Rasc keeps listening.
 - **The people in your call hear you at full volume.** With the sound on speakers, Rasc used to turn on macOS's echo cancellation, which made the built-in microphone much softer for the call itself, for example Google Meet in Chrome. Rasc now removes the echo on its own, after the fact, and leaves the microphone alone.

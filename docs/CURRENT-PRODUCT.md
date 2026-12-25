@@ -168,7 +168,8 @@ a time leads there. Saved transcripts are in Home → **Meetings**, on the day
 they were held, where they can be named, copied, exported and searched. Search finds a meeting when each
 word stands somewhere in it: its name, your notes, any line or a speaker's name. A word can be corrected everywhere in a saved transcript and a
 line can be removed, both with Undo; the transcript is otherwise not editable. There is no summary, and Rasc does not recognize people by
-their voice. Everything runs on this Mac, audio is never saved
+their voice. On speakers, Rasc takes the others' echo out of
+your side itself and leaves the microphone as the call hears it. Everything runs on this Mac, audio is never saved
 or sent, and Refine does not touch a meeting. See [Meetings](meetings/MEETING.md).
 
 ## Integrations
@@ -280,7 +281,7 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 
 ## Known limitations and scope boundaries
 
-- **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are Developer ID signed and Apple-notarized with Hardened Runtime (since `0.2.5`; the latest release is `0.4.0`, build 46). Sparkle checks `https://rasc.app/appcast.xml` passively in the background and installs only after explicit confirmation. A new version puts a dot on the menu bar icon, **Update Rasc to …** first in its menu, and a button in Home and Settings; `Check for Updates…` is there otherwise.
+- **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are Developer ID signed and Apple-notarized with Hardened Runtime (since `0.2.5`; the latest release is `0.4.1`, build 47). Sparkle checks `https://rasc.app/appcast.xml` passively in the background and installs only after explicit confirmation. A new version puts a dot on the menu bar icon, **Update Rasc to …** first in its menu, and a button in Home and Settings; `Check for Updates…` is there otherwise.
 - **Dictate & Voice Capture:** Requires macOS 15+ on Apple silicon and the opt-in `622.09 MiB` (`~650 MB`) offline speech model. Recordings have a `300 s` (5-minute) cap. Dictate delivers to the field focused when the transcript is ready, which may differ from the one focused when recording began. A paste counts as inserted once something reads it from the clipboard, which is not proof that the target put it in the field.
 - **Refine:** Requires macOS 26+ on a compatible Mac with Apple Intelligence enabled; may still alter a detail or decline an edit, which is why acceptance is always explicit.
 - **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Custom Words correct only the final transcript text; there is no acoustic vocabulary boosting or pronunciation training.
@@ -289,8 +290,8 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 ## Validation boundaries
 
 Automated domain tests cannot validate VoiceOver, Full Keyboard Access, active-window
-focus or Spaces (`1,199` domain tests + `AppReliabilityScaleTests`, and `1,201` tests in `96`
-suites in the full `xcodebuild test` run in CI, pass for 0.4.0; synthetic
+focus or Spaces (`1,233` domain tests + `AppReliabilityScaleTests`, and `1,228` tests in `97`
+suites in the full `xcodebuild test` run in CI, pass for 0.4.1; synthetic
 Light/Dark UI captures in [docs/evidence/screenshots/](evidence/screenshots/manifest.json)
 are historical layout evidence from `30c5c14`). Physical desktop interaction items
 remain tracked in the [manual checklist](NATIVE-UI-VALIDATION.md).
