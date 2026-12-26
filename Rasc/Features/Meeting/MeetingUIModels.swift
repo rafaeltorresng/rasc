@@ -388,13 +388,14 @@ enum MeetingUIConstants {
 /// The name a meeting has until someone gives it one. Shown, never written to the note.
 enum MeetingTitle {
     static func derived(
-        callApp: String?, startedAt: Date,
+        callApp: String?, startedAt: Date, fromFile: Bool = false,
         locale: Locale = .autoupdatingCurrent, timeZone: TimeZone = .autoupdatingCurrent
     ) -> String {
         var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale)
         style.timeZone = timeZone
         let app = callApp?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return "\(app.isEmpty ? MeetingCopy.featureName : app), \(startedAt.formatted(style))"
+        let name = app.isEmpty ? (fromFile ? MeetingCopy.transcriptTitle : MeetingCopy.featureName) : app
+        return "\(name), \(startedAt.formatted(style))"
     }
 }
 

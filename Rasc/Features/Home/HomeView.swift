@@ -38,6 +38,8 @@ struct HomeView: View {
     /// Opens the note in the existing Refine preview. The suggestion is not applied.
     var onRefineNote: (UUID) -> Void = { _ in }
     var onStartMeeting: () -> Void = {}
+    /// `nil` asks for the file first.
+    var onTranscribeFile: (URL?) -> Void = { _ in }
     let onNoteUnkept: (UUID) -> Void
     let onExportThought: (UUID) -> Void
     /// Batch export of an explicit selection.
@@ -73,6 +75,16 @@ struct HomeView: View {
     @State private var gridColumns: Int = 3
 
     var body: some View {
+        content
+            // A dropped audio or video file is transcribed. Only the first of several is taken.
+            .dropDestination(for: URL.self) { urls, _ in
+                guard let file = urls.first(where: AudioFileReader.accepts) else { return false }
+                onTranscribeFile(file)
+                return true
+            }
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             homeContentColumn {
                 actionZone
@@ -92,6 +104,8 @@ struct HomeView: View {
                             .lineLimit(1)
                     }
                     if session.browseView == .meetings, !session.showsEmptyHome {
+                        Button(FileTranscriptionCopy.command) { onTranscribeFile(nil) }
+                            .buttonStyle(MeetingButtonStyle(isOn: true))
                         Button(MeetingCopy.startCommand, action: onStartMeeting)
                             .buttonStyle(MeetingButtonStyle(isOn: true))
                     }
@@ -548,9 +562,13 @@ struct HomeView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    Button(MeetingCopy.startCommand, action: onStartMeeting)
-                        .buttonStyle(MeetingButtonStyle(isProminent: true, height: 32))
-                        .padding(.top, 4)
+                    HStack(spacing: 8) {
+                        Button(MeetingCopy.startCommand, action: onStartMeeting)
+                            .buttonStyle(MeetingButtonStyle(isProminent: true, height: 32))
+                        Button(FileTranscriptionCopy.command) { onTranscribeFile(nil) }
+                            .buttonStyle(MeetingButtonStyle(isOn: true, height: 32))
+                    }
+                    .padding(.top, 4)
                 } else {
                     RascDrawnVignette(kind: .voiceWaves)
                         .padding(.bottom, 2)

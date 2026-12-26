@@ -1693,6 +1693,7 @@ final class ScratchpadSession {
             includesVoiceCapture: includesVoiceCapture(),
             includesShowOlderThanAWeek: returnSectionHidden(),
             includesStartMeeting: meetingController != nil && !meetingActive,
+            includesTranscribeFile: meetingController != nil,
             includesStopMeeting: meetingActive,
             isMeetingPaused: isRecording ? meetingController?.isPaused : nil,
             includesAddToCustomWords: includesVoiceCapture()

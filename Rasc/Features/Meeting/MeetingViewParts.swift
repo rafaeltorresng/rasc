@@ -259,12 +259,12 @@ struct MeetingSpeakerEditor: View {
 
             if offersSingleLines {
                 HStack(spacing: 6) {
-                    scopeButton(isNumbered ? "All their lines" : "Everyone else", .sameVoice)
+                    scopeButton(isNumbered ? "All their lines" : speakers.isSingleVoice ? "All lines" : "Everyone else", .sameVoice)
                     scopeButton("Only here", .onlyHere)
                 }
             }
 
-            Text("Leave empty to show Others.")
+            Text(speakers.isSingleVoice ? "Leave empty to show no name." : "Leave empty to show Others.")
                 .font(.system(size: 11))
                 .foregroundStyle(palette.metadataText(for: colorScheme))
         }
@@ -291,6 +291,8 @@ struct MeetingSpeakerEditor: View {
 /// A meeting was asked for without the speech model: get it here, then start.
 struct MeetingModelView: View {
     @ObservedObject var capture: VoiceCapture
+    var title = MeetingCopy.modelTitle
+    var startTitle = MeetingCopy.startCommand
     let onStart: () -> Void
 
     @Environment(\.rascPalette) private var palette
@@ -300,7 +302,7 @@ struct MeetingModelView: View {
         VStack(spacing: 14) {
             RascDrawnVignette(kind: .voiceWaves)
             VStack(spacing: 6) {
-                Text(MeetingCopy.modelTitle)
+                Text(title)
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(palette.noteText(for: colorScheme))
                     .accessibilityAddTraits(.isHeader)
@@ -315,7 +317,7 @@ struct MeetingModelView: View {
             if case let .downloading(downloaded, total) = capture.setup {
                 progress(downloaded: downloaded, total: total)
             } else if capture.hasSpeechModel {
-                Button(MeetingCopy.startCommand, action: onStart)
+                Button(startTitle, action: onStart)
                     .buttonStyle(MeetingButtonStyle(isProminent: true, height: 32))
                     .keyboardShortcut(.defaultAction)
             } else {
