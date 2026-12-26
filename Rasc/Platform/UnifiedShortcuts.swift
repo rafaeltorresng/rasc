@@ -15,6 +15,7 @@ enum GlobalShortcutAction: String, CaseIterable, Codable, Sendable, Identifiable
     case toggleHome
     case voiceScratchpad
     case voiceDictate
+    case clipboardHistory
 
     var id: String { rawValue }
 
@@ -24,6 +25,7 @@ enum GlobalShortcutAction: String, CaseIterable, Codable, Sendable, Identifiable
         case .toggleHome: "Open Home"
         case .voiceScratchpad: "Voice to Scratchpad"
         case .voiceDictate: "Dictate"
+        case .clipboardHistory: "Open Clipboard History"
         }
     }
 
@@ -37,6 +39,8 @@ enum GlobalShortcutAction: String, CaseIterable, Codable, Sendable, Identifiable
             "Record speech and open it as a new thought in Scratchpad."
         case .voiceDictate:
             "Record speech and type or copy it without opening Rasc."
+        case .clipboardHistory:
+            "Show what you copied."
         }
     }
 
@@ -46,6 +50,7 @@ enum GlobalShortcutAction: String, CaseIterable, Codable, Sendable, Identifiable
         case .toggleHome: .toggleHome
         case .voiceScratchpad: .voiceCapture
         case .voiceDictate: .voiceDictate
+        case .clipboardHistory: .clipboardHistory
         }
     }
 
@@ -59,7 +64,7 @@ enum GlobalShortcutAction: String, CaseIterable, Codable, Sendable, Identifiable
             .chord(KeyboardShortcuts.Shortcut(.backslash, modifiers: [.option]))
         case .toggleHome:
             .chord(KeyboardShortcuts.Shortcut(.backslash, modifiers: [.command, .option]))
-        case .voiceScratchpad, .voiceDictate:
+        case .voiceScratchpad, .voiceDictate, .clipboardHistory:
             nil
         }
     }

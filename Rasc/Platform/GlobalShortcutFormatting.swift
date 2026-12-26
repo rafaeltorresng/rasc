@@ -66,6 +66,7 @@ enum GlobalShortcutPolicy {
             (.toggleHome, GlobalShortcutAction.toggleHome.title),
             (.voiceCapture, GlobalShortcutAction.voiceScratchpad.title),
             (.voiceDictate, GlobalShortcutAction.voiceDictate.title),
+            (.clipboardHistory, GlobalShortcutAction.clipboardHistory.title),
         ]
         for (other, title) in shortcuts where other != name {
             if case let .disallow(reason) = validation(proposed: proposed, other: other, otherTitle: title) {

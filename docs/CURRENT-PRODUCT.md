@@ -172,6 +172,25 @@ their voice. On speakers, Rasc takes the others' echo out of
 your side itself and leaves the microphone as the call hears it. Everything runs on this Mac, audio is never saved
 or sent, and Refine does not touch a meeting. See [Meetings](meetings/MEETING.md).
 
+## Clipboard History
+
+Off by default; while off there is no timer and no file. Turned on in **Settings → General →
+Clipboard History**, which also sets a global shortcut (empty by default), how long to keep items
+(1, 7, 30 or 90 days; 30 by default), ignored apps and **Clear…**. Turning it off asks whether to
+delete what is saved. It opens in its own panel, which does not bring Rasc forward, from the
+shortcut, the Command Palette (which opens Settings while it is off) and, only while on, the menu
+bar. It never appears in Home or Quick Search.
+
+The panel lists pinned items, then the rest newest first, with a preview, the app each came from
+and when, and searches as you type. `↑↓` move, `↩` pastes into the app that was in front, `⇧↩`
+pastes plain text, `⌘↩` only copies, `⌘.` pins, `⌘⌫` deletes, `⌘S` saves text as a thought,
+`⌘1`–`⌘9` paste that row and `Esc` closes. The pasted item stays on the clipboard. Password
+fields are refused; without Accessibility permission the item is copied and you press `⌘V`.
+
+It keeps text (with its rich form), links, colors, file references (not the files) and images up
+to 10 MB, 500 MB in all, dropping the oldest unpinned first. A repeat moves to the top. See
+[Data and privacy](DATA-AND-PRIVACY.md#clipboard-history) for what is never kept.
+
 ## Integrations
 
 Other apps can hand Rasc text or open it; nothing leaves the Mac and no integration can
@@ -284,7 +303,7 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 - **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are Developer ID signed and Apple-notarized with Hardened Runtime (since `0.2.5`; the latest release is `0.4.2`, build 48). Sparkle checks `https://rasc.app/appcast.xml` passively in the background and installs only after explicit confirmation. A new version puts a dot on the menu bar icon, **Update Rasc to …** first in its menu, and a button in Home and Settings; `Check for Updates…` is there otherwise.
 - **Dictate & Voice Capture:** Requires macOS 15+ on Apple silicon and the opt-in `622.09 MiB` (`~650 MB`) offline speech model. Recordings have a `300 s` (5-minute) cap. Dictate delivers to the field focused when the transcript is ready, which may differ from the one focused when recording began. A paste counts as inserted once something reads it from the clipboard, which is not proof that the target put it in the field.
 - **Refine:** Requires macOS 26+ on a compatible Mac with Apple Intelligence enabled; may still alter a detail or decline an edit, which is why acceptance is always explicit.
-- **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies. Custom Words correct only the final transcript text; there is no acoustic vocabulary boosting or pronunciation training.
+- **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies for thoughts (Clipboard History items expire). Custom Words correct only the final transcript text; there is no acoustic vocabulary boosting or pronunciation training.
 - **iPhone:** The RascMobile target in this repository is in development and is not released. It is not part of the Mac download, and there is no App Store, TestFlight, or downloadable iPhone build. The source currently implements a local capture loop: a blank scratch, autosave, Keep, Discard with Undo, Thoughts, search, and Markdown export of one thought, in a SQLite file on the phone. Sync and voice are not implemented yet.
 
 ## Validation boundaries

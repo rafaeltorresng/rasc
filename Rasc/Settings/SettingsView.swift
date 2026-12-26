@@ -431,6 +431,9 @@ struct SettingsView: View {
                 if let message { RascAccessibility.announce(message) }
             }
 
+            ClipboardSettingsSection()
+                .id(SettingsNavigation.clipboardID)
+
             SettingsSectionCard(title: "About & Privacy") {
                 HStack(alignment: .center, spacing: 10) {
                     Image(systemName: "lock.shield")
@@ -816,7 +819,8 @@ struct SettingsView: View {
         case SettingsNavigation.customWordsID:
             selectedTab = .voice
             scrollTarget = target
-        case SettingsNavigation.appearanceID, SettingsNavigation.startupID, SettingsNavigation.storageID:
+        case SettingsNavigation.appearanceID, SettingsNavigation.startupID, SettingsNavigation.storageID,
+             SettingsNavigation.clipboardID:
             selectedTab = .general
             scrollTarget = target
         default:

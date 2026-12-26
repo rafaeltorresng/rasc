@@ -11,6 +11,7 @@ enum SettingsNavigation {
     static let appearanceID = "appearance"
     static let startupID = "startup"
     static let storageID = "storage"
+    static let clipboardID = "clipboard-history"
     static let revealNotification = Notification.Name("RascSettingsRevealKeyboardShortcuts")
     private static var pendingSection: String?
 
