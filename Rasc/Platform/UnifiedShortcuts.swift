@@ -25,7 +25,7 @@ enum GlobalShortcutAction: String, CaseIterable, Codable, Sendable, Identifiable
         case .toggleHome: "Open Home"
         case .voiceScratchpad: "Voice to Scratchpad"
         case .voiceDictate: "Dictate"
-        case .clipboardHistory: "Clipboard History"
+        case .clipboardHistory: "Open Clipboard History"
         }
     }
 
