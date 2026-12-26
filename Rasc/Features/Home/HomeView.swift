@@ -84,6 +84,29 @@ struct HomeView: View {
             }
     }
 
+    private func browseRow(summary: String?) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            HomeBrowseScopeToggle(selection: $session.browseView)
+                .fixedSize()
+            Spacer(minLength: 8)
+            if let summary {
+                Text(summary)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(palette.metadataText(for: colorScheme))
+                    .lineLimit(1)
+            }
+            if session.browseView == .meetings, !session.showsEmptyHome {
+                Button(FileTranscriptionCopy.command) { onTranscribeFile(nil) }
+                    .buttonStyle(MeetingButtonStyle(isOn: true))
+                    .fixedSize()
+                Button(MeetingCopy.startCommand, action: onStartMeeting)
+                    .buttonStyle(MeetingButtonStyle(isOn: true))
+                    .fixedSize()
+            }
+        }
+    }
+
     private var content: some View {
         VStack(spacing: 0) {
             homeContentColumn {
@@ -93,22 +116,10 @@ struct HomeView: View {
             }
 
             homeContentColumn {
-                HStack(alignment: .center, spacing: 12) {
-                    HomeBrowseScopeToggle(selection: $session.browseView)
-                    Spacer(minLength: 8)
-                    if let summary = browseSummaryLabel {
-                        Text(summary)
-                            .font(.system(size: 11.5, weight: .medium))
-                            .monospacedDigit()
-                            .foregroundStyle(palette.metadataText(for: colorScheme))
-                            .lineLimit(1)
-                    }
-                    if session.browseView == .meetings, !session.showsEmptyHome {
-                        Button(FileTranscriptionCopy.command) { onTranscribeFile(nil) }
-                            .buttonStyle(MeetingButtonStyle(isOn: true))
-                        Button(MeetingCopy.startCommand, action: onStartMeeting)
-                            .buttonStyle(MeetingButtonStyle(isOn: true))
-                    }
+                // A long translation drops the count before it cuts a tab or a button.
+                ViewThatFits(in: .horizontal) {
+                    browseRow(summary: browseSummaryLabel)
+                    browseRow(summary: nil)
                 }
                 .padding(.bottom, 10)
             }

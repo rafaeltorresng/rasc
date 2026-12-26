@@ -779,7 +779,7 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
-                    .frame(maxWidth: 200, alignment: .trailing)
+                    .frame(maxWidth: 260, alignment: .trailing)
                     .onChange(of: selectedLanguage) { _, value in
                         persistLanguageSelection(value)
                     }
@@ -1374,6 +1374,7 @@ private struct ThemePresetSwatch: View {
                             : palette.secondaryText(for: environmentScheme)
                     )
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             .frame(maxWidth: .infinity)
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))

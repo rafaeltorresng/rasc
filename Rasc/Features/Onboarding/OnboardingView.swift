@@ -8,7 +8,7 @@ private enum OnboardingLayout {
     static let cardMaxWidth: CGFloat = 480
     static let completionMaxWidth: CGFloat = 500
     static let ctaMinWidth: CGFloat = 176
-    static let commandTitleWidth: CGFloat = 138
+    static let commandTitleWidth: CGFloat = 180
 }
 
 struct OnboardingView: View {
@@ -985,6 +985,7 @@ struct OnboardingView: View {
                         .foregroundStyle(secondaryText)
                 }
             }
+            .fixedSize()
         }
         .padding(10)
         .background(palette.subtleFill(for: colorScheme), in: RoundedRectangle(cornerRadius: 8, style: .continuous))

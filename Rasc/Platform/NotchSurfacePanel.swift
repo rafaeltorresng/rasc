@@ -313,8 +313,21 @@ final class NotchSurfaceController {
         return (label as NSString).size(withAttributes: [.font: font]).width
     }
 
+    private static func questionWidth(title: String, detail: String, answers: [String]) -> CGFloat {
+        func width(_ text: String, _ size: CGFloat, _ weight: NSFont.Weight) -> CGFloat {
+            ceil((text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight)]).width)
+        }
+        let words = max(width(title, 12.5, .semibold), width(detail, 11.5, .regular))
+        let buttons = answers.map { width($0, 12, .semibold) + 24 }.reduce(0, +)
+        // The mark, the gaps and both insets.
+        return words + buttons + 72
+    }
+
     /// The capsule's whole row once its controls are out: what it already said, then the buttons.
     static func controlsRowWidth(for state: NotchSurfaceDisplayState, actions: NotchSurfaceActions) -> CGFloat {
+        if case let .callPrompt(title, detail, decline, accept) = state {
+            return questionWidth(title: title, detail: detail, answers: [decline, accept])
+        }
         guard state.hasHoverControls(with: actions) else { return 0 }
         let metrics = NotchSurfaceMetrics.standard
         let titles = state.controlTitle.map { [$0] } ?? []

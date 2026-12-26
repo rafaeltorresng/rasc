@@ -256,9 +256,11 @@ private struct MeetingDock: View {
             if isPaused {
                 HStack(spacing: 7) {
                     RascInkGlyph(kind: .pause, ink: palette.noteText(for: colorScheme), size: 13)
-                    Text(MeetingCopy.paused).font(.system(size: 13.5, weight: .semibold)).fixedSize()
+                    // The narrow bar has no room for the word: the glyph, the dashes and Resume say it.
+                    if !width.isCompact { Text(MeetingCopy.paused).font(.system(size: 13.5, weight: .semibold)).fixedSize() }
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(MeetingCopy.paused)
             }
             ViewThatFits(in: .horizontal) {
                 voices(lineWidth: 54)
@@ -350,7 +352,7 @@ private struct MeetingDock: View {
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
                 }
             }
-            .lineLimit(1)
+            .lineLimit(width.isCompact ? 2 : 1)
             Spacer(minLength: 0)
             Button(MeetingCopy.discardKeep) { model.isConfirmingDiscard = false }
                 .buttonStyle(MeetingButtonStyle(isOn: true, height: 30))
@@ -1125,7 +1127,10 @@ struct MeetingMessageView<Actions: View>: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 340)
-            HStack(spacing: 8) { actions }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { actions }
+                VStack(spacing: 8) { actions }
+            }
         }
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

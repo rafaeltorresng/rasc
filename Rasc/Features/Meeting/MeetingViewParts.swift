@@ -262,13 +262,9 @@ struct MeetingSpeakerEditor: View {
             }
 
             if offersSingleLines {
-                HStack(spacing: 6) {
-                    scopeButton(
-                        isNumbered ? String(localized: "All their lines")
-                            : speakers.isSingleVoice ? String(localized: "All lines") : String(localized: "Everyone else"),
-                        .sameVoice
-                    )
-                    scopeButton(String(localized: "Only here", comment: "Rename only this paragraph"), .onlyHere)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { scopeButtons }
+                    VStack(alignment: .leading, spacing: 6) { scopeButtons }
                 }
             }
 
@@ -280,6 +276,15 @@ struct MeetingSpeakerEditor: View {
         .padding(12)
         .frame(width: 244)
         .onAppear { DispatchQueue.main.async { isFocused = true } }
+    }
+
+    @ViewBuilder private var scopeButtons: some View {
+        scopeButton(
+            isNumbered ? String(localized: "All their lines")
+                : speakers.isSingleVoice ? String(localized: "All lines") : String(localized: "Everyone else"),
+            .sameVoice
+        )
+        scopeButton(String(localized: "Only here", comment: "Rename only this paragraph"), .onlyHere)
     }
 
     private func scopeButton(_ title: String, _ value: MeetingSpeakerScope) -> some View {

@@ -332,7 +332,7 @@ public enum MeetingTranscriptFormatter {
     public static func searchSnippet(
         for segment: MeetingSegment, matching query: String, speakers: MeetingSpeakers = .init()
     ) -> String {
-        let name = speakers.name(of: segment.track, speaker: segment.speaker)
+        let name = speakers.shownName(of: segment.track, speaker: segment.speaker)
         return searchSnippet(in: segment.text, matching: query, prefix: linePrefix(name, at: segment.startMs))
     }
 
