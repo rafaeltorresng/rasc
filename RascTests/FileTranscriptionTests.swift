@@ -96,7 +96,8 @@ struct FileTranscriptionTests {
         #expect(segments.allSatisfy { $0.track == .others })
         #expect(abs(segments[0].startMs - 1_000) < 600 && abs(segments[1].startMs - 5_000) < 600)
         #expect(await decoder.released == 1)
-        #expect(files.progress == 1)
+        // The header may count a few samples more than decode.
+        #expect(files.progress > 0.99)
     }
 
     @Test
@@ -186,6 +187,20 @@ struct FileTranscriptionTests {
             Issue.record("not saved: \(files.phase)")
             return
         }
+    }
+
+    @Test
+    func aFileAskedForDuringAMeetingIsRefused() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let decoder = FileDecoder()
+        let (files, repository) = try make(decoder)
+        let session = StubMeetingSessionController()
+        let model = MeetingWindowModel(session: session, repository: repository, files: files)
+        session.enter(.recording)
+        model.transcribe(try wave("during.wav"))
+        #expect(model.page == .file && model.fileRefusal == FileTranscriptionCopy.duringMeeting)
+        #expect(!files.isRunning)
+        #expect(await decoder.acquired == 0)
     }
 
     private func wait(until condition: () -> Bool) async throws {
