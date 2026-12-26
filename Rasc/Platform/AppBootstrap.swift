@@ -251,6 +251,16 @@ final class AppBootstrap {
         }
     }
 
+    /// Clipboard History's "Save as Thought".
+    func saveThought(_ text: String) async -> Bool {
+        guard let panel = await awaitPanel(),
+              (try? await ExternalThoughtCapture.createThought(from: text, in: panel.repository)) != nil
+        else { return false }
+        reloadHomeIfVisible()
+        panel.refreshSearchAfterVoiceCapture()
+        return true
+    }
+
     var keyHomeSession: HomeSession? { homeWindowController?.keySession }
 
     func toggleHome() async {

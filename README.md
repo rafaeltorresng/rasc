@@ -73,6 +73,10 @@ When a call starts, Rasc asks whether to write it down. No bot joins, and no aud
 
 <img src="docs/images/refine.jpg" width="100%" alt="A Refine preview with three changes marked word by word, and the choice to use the original or accept the suggestion.">
 
+## Clipboard History
+
+Off until you turn it on in Settings. It keeps what you copy on this Mac, in a file apart from your notes, so you can search it, pin it and paste it back. Items that password managers mark as private are skipped, but some secrets may still be saved.
+
 ## Private by construction
 
 - Speech, search and Refine run on your Mac. Notes live in a SQLite file that you can open, back up and export.

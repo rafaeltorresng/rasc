@@ -19,6 +19,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     case addToCustomWords
     case customWords
     case dictationHistory
+    case clipboardHistory
     case startMeeting
     case showTranscript
     case pauseMeeting
@@ -76,6 +77,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Custom Words"
         case .dictationHistory:
             "Dictation History"
+        case .clipboardHistory:
+            "Clipboard History"
         case .startMeeting:
             MeetingCopy.startCommand
         case .stopMeeting:
@@ -169,6 +172,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             ["vocabulary", "dictionary", "glossary", "spelling", "names", "vocabulário", "dicionário", "palavras", "nomes"]
         case .dictationHistory:
             ["past dictations", "last dictation", "transcripts", "log", "histórico", "ditados"]
+        case .clipboardHistory:
+            ["copied", "copy history", "paste", "área de transferência", "histórico", "colar"]
         case .startMeeting:
             ["call", "notetaker", "reunião", "chamada", "ligação"]
         case .stopMeeting:
@@ -239,6 +244,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "character.book.closed"
         case .dictationHistory:
             "clock.arrow.circlepath"
+        case .clipboardHistory:
+            "doc.on.clipboard"
         case .startMeeting:
             "waveform.and.mic"
         case .stopMeeting:
@@ -284,7 +291,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             ""
         case .shareNote, .exportThought, .exportThoughts, .voiceCapture, .dictate, .addToCustomWords, .customWords,
              .dictationHistory, .startMeeting, .stopMeeting, .showTranscript, .pauseMeeting, .resumeMeeting,
-             .showOlderThanAWeek:
+             .showOlderThanAWeek, .clipboardHistory:
             ""
         case .discardNote:
             ""
@@ -325,6 +332,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             label = GlobalShortcutFormatting.currentVoiceShortcutDisplay()
         case .dictate:
             label = GlobalShortcutFormatting.currentDictateShortcutDisplay()
+        case .clipboardHistory:
+            label = ClipboardHistory.shared.isEnabled ? GlobalShortcutStore.shared.displayString(for: .clipboardHistory) : ""
         default:
             label = shortcutLabel
         }
@@ -367,6 +376,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Opens the words Voice spells your way"
         case .dictationHistory:
             "Opens Dictation History on Home"
+        case .clipboardHistory:
+            "Opens what you copied, or where to turn it on"
         case .startMeeting:
             "Write down this meeting on this Mac"
         case .stopMeeting:
@@ -437,7 +448,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         if includesShowOlderThanAWeek {
             commands.append(.showOlderThanAWeek)
         }
-        commands.append(.dictationHistory)
+        commands.append(contentsOf: [.dictationHistory, .clipboardHistory])
         commands.append(contentsOf: [
             .exportThoughts,
             .refine,

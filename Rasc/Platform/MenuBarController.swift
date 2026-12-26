@@ -44,6 +44,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private var accessibilityItem: NSMenuItem?
     private var lastDictationItem: NSMenuItem?
     private var meetingItem: NSMenuItem?
+    private var clipboardItem: NSMenuItem?
     private var noteRequiringItems: [NSMenuItem] = []
     private var storageRecoveryItem: NSMenuItem?
     private var checkForUpdatesItem: NSMenuItem?
@@ -113,6 +114,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         )
         noteRequiringItems.append(searchItem)
         menu.addItem(searchItem)
+        let clipboard = makeItem(title: "Clipboard History", action: #selector(openClipboardHistory), keyEquivalent: "")
+        clipboard.setShortcut(for: .clipboardHistory)
+        clipboard.isHidden = !ClipboardHistory.shared.isEnabled
+        clipboardItem = clipboard
+        menu.addItem(clipboard)
         if VoiceCapture.isSupported {
             let speechModel = NSMenuItem(title: "", action: nil, keyEquivalent: "")
             speechModel.isEnabled = false
@@ -361,6 +367,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let needsRecovery = delegate?.menuBarNeedsStorageRecovery ?? false
         storageRecoveryItem?.isHidden = !needsRecovery
         noteRequiringItems.forEach { $0.isEnabled = !needsRecovery }
+        clipboardItem?.isHidden = !ClipboardHistory.shared.isEnabled
         refreshMeetingItems()
         refreshStatusButtonAppearance()
         refreshUpdateItems()
@@ -512,6 +519,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func openSearch() {
         delegate?.menuBarOpenSearch()
+    }
+
+    @objc private func openClipboardHistory() {
+        ClipboardPanelController.shared.open()
     }
 
     @objc private func openSettings() {

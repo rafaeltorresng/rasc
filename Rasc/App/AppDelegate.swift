@@ -261,6 +261,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
 
         ChordPress.register(.toggleScratchpad) { [weak self] in self?.triggerScratchpadShortcut() }
         ChordPress.register(.toggleHome) { [weak self] in self?.triggerHomeShortcut() }
+        ClipboardPanelController.shared.installShortcut()
+        ClipboardPanelController.shared.saveThought = { [weak self] in await self?.bootstrap.saveThought($0) ?? false }
+        ClipboardHistory.shared.start()
 
         globalShortcutObserver = NotificationCenter.default.addObserver(
             forName: GlobalShortcutStore.didChange,
@@ -323,6 +326,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 return true
             case .voiceScratchpad, .voiceDictate:
                 return VoiceCapture.shared.enabled
+            case .clipboardHistory:
+                return ClipboardHistory.shared.isEnabled
             }
         }
         GlobalModifierDispatcher.shared.sync(bindings: bindings, onTrigger: { [weak self] action in
@@ -335,6 +340,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 VoiceCapture.shared.activate(intent: .scratchpad, fromShortcut: true)
             case .voiceDictate:
                 VoiceCapture.shared.activate(intent: .dictate, fromShortcut: true)
+            case .clipboardHistory:
+                ClipboardPanelController.shared.toggle()
             }
         }, onHold: { action, event in
             VoiceCapture.shared.handleModifierHold(event, intent: action == .voiceDictate ? .dictate : .scratchpad)

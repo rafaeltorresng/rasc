@@ -12,6 +12,7 @@ Start with [current product](docs/CURRENT-PRODUCT.md), [Voice Capture and Dictat
 * Refine is explicit, stateless, conservative, and reversible. Preserve meaning, uncertainty, names, numbers, dates, and technical identifiers.
 * Never destroy the original note before the user accepts a refinement.
 * Do not add folders, tags, agents, chat, sync, semantic search, task management, collaboration, or other product scope unless explicitly requested.
+* Approved scope: Clipboard History, off by default, local, separate from notes.
 * Prefer removing choices over adding configuration.
 
 ## Platform floors

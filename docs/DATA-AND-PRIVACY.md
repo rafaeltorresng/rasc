@@ -43,6 +43,23 @@ the separate sandboxed `VoiceModelDownloader.xpc` helper.
   labels rather than text. Historical eval tools can write synthetic input/output
   locally; they are DEBUG-only and excluded from the Release entry points.
 
+## Clipboard History
+
+Off by default. While off, Rasc runs no timer and creates no file. While on, it looks at the
+clipboard's change count twice a second (not while the Mac sleeps, is locked or belongs to another
+user) and saves what was copied in `clipboard.sqlite`, beside the notes database: owner-only
+permissions, excluded from Time Machine, never part of **Back Up Database…**, deleted rows and
+search terms overwritten. It is **not encrypted**. Nothing is sent anywhere or logged. Copying the
+whole `Rasc` folder by hand copies this file too.
+
+Skipped from the declared types, before any data is read: items marked concealed, transient or
+auto-generated (nspasteboard.org and the older password-manager types), what Rasc writes while
+pasting and restoring the clipboard, items from other devices, and copies made while a password
+manager, Keychain Access, Passwords or an ignored app was in front. After reading, text that is
+clearly a private key, a well-known API token or a card number is dropped. These rules cannot
+recognise every secret. If macOS does not let Rasc read the clipboard, or would ask each time,
+the history pauses and says so.
+
 ## Voice Capture and Dictate
 
 Voice Capture is off by default. Rasc requests microphone permission when you

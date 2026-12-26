@@ -1101,6 +1101,10 @@ final class PanelController: NSObject, NSWindowDelegate {
         case .dictationHistory:
             session.closeCommandPalette()
             onOpenDictationHistory?()
+        case .clipboardHistory:
+            session.closeCommandPalette()
+            focusActiveSurface()
+            ClipboardPanelController.shared.openFromPalette()
         case .startMeeting:
             session.closeCommandPalette()
             onStartMeeting?()
