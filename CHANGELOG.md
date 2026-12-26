@@ -8,6 +8,7 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 - **Dictate no longer empties a clipboard it may not read.** When macOS withholds the clipboard's contents, the dictated text stays there instead.
 - **A meeting no longer crashes on a long sentence without a pause.** An utterance cut just past 15 seconds could quit Rasc.
 - **Transcribe an audio or video file.** Choose it with **Transcribe File…** (Command Palette, or Home → Meetings) or drop it on Home. WhatsApp voice messages work too. It is read on this Mac and becomes a transcript beside your meetings, named after the file. The audio is never copied or sent.
+- **Dictate and Voice to Scratchpad record up to 30 minutes** (it was 5). Recordings up to 5 minutes work as before. In a longer one, what you say is still read while you speak.
 
 ## [0.4.2] (build 48) — 2026-12-25
 

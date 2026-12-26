@@ -106,7 +106,7 @@ Updates are offered in the app and installed only when you confirm. The [install
 | | Needs |
 | --- | --- |
 | **Rasc** | macOS 15 or later on Apple silicon |
-| **Dictate, Voice to Scratchpad, Meetings** | A speech model of about 650 MB, downloaded once if you want voice. Dictations run up to 5 minutes, meetings up to 4 hours |
+| **Dictate, Voice to Scratchpad, Meetings** | A speech model of about 650 MB, downloaded once if you want voice. Dictations run up to 30 minutes, meetings up to 4 hours |
 | **Refine** | macOS 26 or later with Apple Intelligence turned on |
 
 ## Shortcuts

@@ -54,7 +54,7 @@ release (a hold with nothing said is dismissed quietly; a release before the mic
 is listening counts as a tap, so recording continues until the next press). Settings → Voice → **Microphone** chooses the input device (default: **System
 default**); a saved device that is disconnected falls back to the system default.
 
-- **Voice Capture** (max **5 minutes / 300 s** with a 15 s warning countdown): wait for
+- **Voice Capture** (max **30 minutes**, as Dictate, with a 15 s warning countdown): wait for
   Listening, speak naturally, then press again. The transcript opens in Scratchpad as a
   new unfinished thought (`origin = .scratch`) with the caret at the end. Continue writing,
   use Refine, or Keep or Discard with the usual commands; any previous scratch stays
@@ -309,7 +309,7 @@ Note Text Size offers Small, Default, and Large for Scratchpad, Refine compariso
 ## Known limitations and scope boundaries
 
 - **Direct distribution & signing:** Published builds target Apple silicon (`arm64`), run without App Sandbox (with `VoiceModelDownloader.xpc` sandboxed), and are Developer ID signed and Apple-notarized with Hardened Runtime (since `0.2.5`; the latest release is `0.4.2`, build 48). Sparkle checks `https://rasc.app/appcast.xml` passively in the background and installs only after explicit confirmation. A new version puts a dot on the menu bar icon, **Update Rasc to …** first in its menu, and a button in Home and Settings; `Check for Updates…` is there otherwise.
-- **Dictate & Voice Capture:** Requires macOS 15+ on Apple silicon and the opt-in `622.09 MiB` (`~650 MB`) offline speech model. Recordings have a `300 s` (5-minute) cap. Dictate delivers to the field focused when the transcript is ready, which may differ from the one focused when recording began. A paste counts as inserted once something reads it from the clipboard, which is not proof that the target put it in the field.
+- **Dictate & Voice Capture:** Requires macOS 15+ on Apple silicon and the opt-in `622.09 MiB` (`~650 MB`) offline speech model. Recordings have a `1,800 s` (30-minute) cap. Dictate delivers to the field focused when the transcript is ready, which may differ from the one focused when recording began. A paste counts as inserted once something reads it from the clipboard, which is not proof that the target put it in the field.
 - **Refine:** Requires macOS 26+ on a compatible Mac with Apple Intelligence enabled; may still alter a detail or decline an edit, which is why acceptance is always explicit.
 - **No added product scope:** No backend, account, sync, cloud AI fallback, telemetry, folders, tags, or automatic deletion/retention policies for thoughts (Clipboard History items expire). Custom Words correct only the final transcript text; there is no acoustic vocabulary boosting or pronunciation training.
 - **iPhone:** The RascMobile target in this repository is in development and is not released. It is not part of the Mac download, and there is no App Store, TestFlight, or downloadable iPhone build. The source currently implements a local capture loop: a blank scratch, autosave, Keep, Discard with Undo, Thoughts, search, and Markdown export of one thought, in a SQLite file on the phone. Sync and voice are not implemented yet.

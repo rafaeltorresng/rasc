@@ -34,7 +34,7 @@ enum VoiceFallbackPresentation {
         if let detail {
             return detail
         }
-        return reachedLimit ? "5 min limit — ⌘V to paste" : "Copied — press ⌘V"
+        return reachedLimit ? "30 min limit — ⌘V to paste" : "Copied — press ⌘V"
     }
 }
 
@@ -109,14 +109,14 @@ enum VoiceHUDPresentation {
             return "Cancelling…"
         case .ready:
             if let note = interruptionReason.note { return "Saved — \(note)" }
-            return reachedLimit ? "Saved (5 min limit)" : "Thought saved"
+            return reachedLimit ? "Saved (30 min limit)" : "Thought saved"
         case .copied:
             if let note = interruptionReason.note { return "Copied — \(note)" }
-            return reachedLimit ? "Copied (5 min limit)" : "Copied"
+            return reachedLimit ? "Copied (30 min limit)" : "Copied"
         case .inserted, .insertedAndCopied:
             if let note = interruptionReason.note { return "Inserted — \(note)" }
             if reachedLimit {
-                return "Inserted (5 min limit)"
+                return "Inserted (30 min limit)"
             }
             return phase == .inserted ? "Inserted" : "Inserted & copied"
         case .copiedFallback:
