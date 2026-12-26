@@ -1505,14 +1505,14 @@ struct VoiceCaptureTests {
         #expect(notes.map(\.content) == ["Talvez não fazer o deploy ainda."])
     }
 
-    @Test func micBufferEnforcesFiveMinuteCapAndPicksActiveUsbChannel() throws {
+    @Test func micBufferEnforcesItsCapAndPicksActiveUsbChannel() throws {
         let buffer = MicBuffer(rate: 100)
-        #expect(buffer.maxDurationSeconds == 300)
-        #expect(buffer.status().remainingSeconds == 300)
-        let overCap = Array(repeating: Float(0.2), count: 30_150)
+        #expect(buffer.maxDurationSeconds == 1_800)
+        #expect(buffer.status().remainingSeconds == 1_800)
+        let overCap = Array(repeating: Float(0.2), count: 180_150)
         overCap.withUnsafeBufferPointer { buffer.append($0) }
         #expect(buffer.status().full)
-        #expect(buffer.status().count == 30_000)
+        #expect(buffer.status().count == 180_000)
 
         let limited = MicBuffer(rate: 100, maxDurationSeconds: 1.0)
         let samples = Array(repeating: Float(0.2), count: 150)
@@ -1798,7 +1798,7 @@ struct VoiceCaptureTests {
             reason: nil,
             hasAccessibilityAccess: true,
             reachedLimit: true
-        ) == "5 min limit — ⌘V to paste")
+        ) == "30 min limit — ⌘V to paste")
         #expect(VoiceFallbackPresentation.fallbackTitle(
             reason: nil,
             hasAccessibilityAccess: true,
@@ -2856,6 +2856,90 @@ struct VoiceCaptureTests {
         #expect(capture.canRetryAudio)
         try await wait { capture.phase == .idle }
         #expect(!capture.canRetryAudio)
+    }
+
+    /// A microphone that already holds this much talk when the recording starts.
+    private static func microphone(holding seconds: Int) -> VoiceCapture.Input {
+        .init(
+            authorization: { .authorized },
+            requestAccess: { true },
+            start: { _, _ in
+                let buffer = MicBuffer(rate: 100)
+                let samples = [Float](repeating: 0.05, count: seconds * 100)
+                samples.withUnsafeBufferPointer { buffer.append($0) }
+                return buffer
+            },
+            stop: { _ in }
+        )
+    }
+
+    @Test func aLongRecordingThatCouldNotBeReadIsNotDroppedByATimerOrEscape() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(
+            input: Self.microphone(holding: 400),
+            retryWindow: .milliseconds(100),
+            decode: { _ in throw VoiceModel.PreparationError.unavailable }
+        )
+        capture.activate()
+        try await wait {
+            if capture.phase == .listening { capture.finish() }
+            return capture.phase == .issue(.modelUnavailable)
+        }
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(capture.canRetryAudio)
+        #expect(capture.hasUnsavedAudio)
+        #expect(!capture.isEscapeCancelArmed)
+        capture.requestCancel(fromEscape: true)
+        #expect(capture.phase == .issue(.modelUnavailable))
+        // The dismiss button still ends it.
+        capture.requestCancel()
+        #expect(capture.phase == .idle)
+        #expect(!capture.hasUnsavedAudio)
+    }
+
+    /// Escape is only ignored for the error: while the text is being read it still asks.
+    @Test func escapeStillAsksWhileALongRecordingIsRead() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(
+            input: Self.microphone(holding: 400),
+            decode: { _ in try await Task.sleep(for: .seconds(60)); return "" }
+        )
+        capture.activate()
+        try await wait {
+            if capture.phase == .listening { capture.finish() }
+            return capture.phase == .transcribing
+        }
+        // The fake microphone's talk did not take any clock time, so the confirmation goes by its audio.
+        capture.requestCancel(fromEscape: true)
+        #expect(capture.isConfirmingCancel)
+        capture.confirmDiscard()
+        try await wait { capture.phase == .idle }
+    }
+
+    @Test(arguments: [(60, true), (400, false)])
+    func aLongRecordingKeepsWhatWasReadUnderMemoryPressure(seconds: Int, ends: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let probe = LivePreviewProbe()
+        let capture = fixture.capture(
+            speech: .init(
+                assetsAvailable: { true }, prepare: {},
+                transcribe: { _, ready in await ready(); return "Kept." }, release: {},
+                startLive: { probe.start($0) },
+                previewLive: { _, _ in probe.preview() },
+                endLive: { probe.end($0) }
+            ),
+            input: Self.microphone(holding: seconds)
+        )
+        capture.activate()
+        try await wait { capture.phase == .listening && !probe.started.isEmpty }
+        capture.handleResourceConstraint()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(probe.ended.isEmpty != ends)
+        capture.cancel()
+        try await wait { capture.phase == .idle && !probe.ended.isEmpty }
     }
 
     @Test func aWindowOfFastSpeechFitsUnderTheTokenLimit() {
@@ -4497,6 +4581,47 @@ struct VoiceIncrementalTranscriptionTests {
         let batchCalls = await batchLog.calls
         #expect(liveCalls == batchCalls)
         if seconds > 30 { #expect(batchCalls.count > Int(seconds / 15)) }
+    }
+
+    /// Past 5 minutes the engine lets read audio go. The calls to the model, and so the text, stay those of
+    /// the batch path, and a decode made at a pause holds the same words.
+    @Test(arguments: [299.0, 372, 960])
+    func liveEngineReadsALongRecordingLikeTheBatchPath(seconds: Double) async throws {
+        let recording = Self.recording(seconds: seconds, seed: UInt64(seconds))
+        let batchLog = DecodeLog()
+        let batch = try await VoiceRecordingTranscription.transcribe(recording, decode: Self.fakeModel(batchLog))
+        let liveLog = DecodeLog()
+        var engine = VoiceIncrementalTranscription()
+        var fed = 0
+        while fed < recording.count - 4_800 {
+            let next = min(recording.count - 4_800, fed + 39_000)
+            try await engine.append(Array(recording[fed..<next]), decode: Self.fakeModel(liveLog))
+            fed = next
+        }
+        #expect(engine.count == fed)
+        #expect(engine.dropped % ASRConstants.samplesPerEncoderFrame == 0)
+        if seconds <= MicBuffer.shortRecordingSeconds {
+            #expect(engine.dropped == 0)
+        } else {
+            #expect(engine.samples.count < 30 * 16_000)
+        }
+        var atPause = engine
+        let heard = try await atPause.finishHeard(decode: Self.fakeModel(nil))
+        #expect(heard == (try await VoiceRecordingTranscription.transcribe(Array(recording[..<fed]), decode: Self.fakeModel(nil))))
+        #expect(engine.isPrefix(of: recording))
+        #expect(try await engine.finish(recording, decode: Self.fakeModel(liveLog)) == batch)
+        #expect(await liveLog.calls == batchLog.calls)
+    }
+
+    @Test func liveEngineStillRefusesChangedOrShorterAudioPastFiveMinutes() async throws {
+        let recording = Self.recording(seconds: 330, seed: 11)
+        var engine = VoiceIncrementalTranscription()
+        try await engine.append(recording, decode: Self.fakeModel(nil))
+        #expect(engine.dropped > 0)
+        var changed = recording
+        changed[engine.dropped + 100] += 0.001
+        #expect(!engine.isPrefix(of: changed))
+        #expect(!engine.isPrefix(of: Array(recording.dropLast())))
     }
 
     @Test func liveEngineRefusesAudioThatIsNotTheRecordingPrefix() async throws {

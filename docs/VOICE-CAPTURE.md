@@ -82,7 +82,7 @@ can import that same directory through **Choose Model Folder…**.
   without an error. Bluetooth handshake rebuilds reapply the same device.
 - The capsule is a non-activating `.screenSaver`-level HUD during capture, or the
   [notch surface](meetings/NOTCH-SURFACE.md) when Recorder → Position is Notch or Top. It
-  shows a countdown warning during the final 15 s of the **300 s (5-minute)** limit.
+  shows a countdown warning during the final 15 s of the **1,800 s (30-minute)** limit.
 - **Live text (Round 6 go, `Experiments/VoiceCapture/Round6/REPORT.md` §B).** When
   Listening starts, `VoiceModel.startLive` opens a session with two `AsrManager`s on the
   loaded model: `windows` makes exactly the calls the batch path would make, in order;
@@ -287,7 +287,8 @@ can import that same directory through **Choose Model Folder…**.
   windows chosen near pauses, in recording order. A bounded retry can recover a gap
   that contains audio energy. The retry adjusts gain only for wide level differences
   and is accepted only when it accounts for more audio and retains most earlier token IDs.
-  Captures are capped at **300 s (5 minutes)** with streaming `16 kHz` chunk compaction (`MicBuffer`).
+  Captures are capped at **1,800 s (30 minutes)** with streaming `16 kHz` chunk compaction (`MicBuffer`);
+  see *Recordings over 5 minutes* below.
   [Long-form follow-up](../Experiments/VoiceCapture/Round5/REPORT.md#reliability-follow-up-after-5c4e5ad),
   [300 s re-check](../Experiments/VoiceCapture/Round5/REPORT.md#300-s-re-check-after-the-leveled-whole-window-retry-2026-12-09)
 - Each window is read on its own, so the model can close one with a period, or open the next with a
@@ -394,6 +395,30 @@ false insertion; on synthetic pt/en/es voices, 34% to 47% with 0 of 120 control
 sentences changed. Terms Parakeet hears as other real words (async → sync,
 Redis → heads, GitHub → YouTube) are not fixed, by design. The list is compiled into the app: no network, no extra model,
 and it is not written to the notes database, Settings, or logs.
+
+## Recordings over 5 minutes
+
+The limit was 300 s until 30 minutes. Up to 300 s nothing below applies: the same code, calls to the
+model and memory as before.
+
+- **Same text as one decode.** A long recording is read in the same windows, cut at the quietest frame
+  near 15 s, with the same join repair. Nothing new is cut or joined.
+- **Stop stays short** because windows are read while you speak. Cleanup, Custom Words, developer
+  vocabulary and addresses run once over the whole text, and take longer the longer it is.
+- **Memory.** The recording is kept whole, as 16 kHz Float32 (3.8 MB a minute, 110 MB at 30 minutes),
+  so a failed decode can be retried from the start. Past 300 s the live engine lets go of the audio it
+  has read (`releaseReadAudio`), keeping the 7 s a join looks back on, so there is one copy of the
+  recording, not two. It drops whole encoder frames, so later cuts do not move.
+- **Memory pressure and sleep** keep the live session of a recording over 300 s: dropping it would mean
+  decoding everything at once at Stop. A slow live read stops the live words as before, and windows
+  are then still read every 10 s without showing them.
+- **A failed decode** of a recording over 300 s does not expire. It waits for Retry or the dismiss
+  button; Escape and the next shortcut leave it, and quitting Rasc is refused. A log out or restart
+  does not wait for it, as before.
+- **A forgotten recording** ends at 30 minutes like any other and delivers its text. No reminder was
+  added: the capsule and the macOS microphone indicator stay visible, and a locked screen ends it.
+
+Measurements: [`Experiments/VoiceCapture/LongRecording`](../Experiments/VoiceCapture/LongRecording/README.md).
 
 ## Dictate at the cursor
 

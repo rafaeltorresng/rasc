@@ -4,6 +4,8 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
+- **Dictate and Voice to Scratchpad record up to 30 minutes** (it was 5). Recordings up to 5 minutes work as before. In a longer one, what you say is still read while you speak.
+
 ## [0.4.2] (build 48) — 2026-12-25
 
 - Developer ID signed and Apple-notarized (`Rasc-0.4.2.dmg`, `5.91 MiB`, `15.97 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
