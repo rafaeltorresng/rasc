@@ -275,12 +275,17 @@ struct ClipboardView: View {
                     .foregroundStyle(palette.noteText(for: colorScheme))
             }
             Spacer(minLength: 0)
-            RascKeyboardActionHint(shortcut: "↵", title: String(localized: "Paste"))
-            RascKeyboardActionHint(shortcut: "⇧↵", title: String(localized: "Plain text"))
-            RascKeyboardActionHint(shortcut: "⌘↵", title: String(localized: "Copy"))
-            RascKeyboardActionHint(shortcut: "⌘.", title: String(localized: "Pin"))
-            RascKeyboardActionHint(shortcut: "⌘S", title: String(localized: "Save"))
-            RascKeyboardActionHint(shortcut: "⌘⌫", title: String(localized: "Delete"))
+            // Nothing selected, nothing for these keys to act on.
+            if model.selected != nil, !history.isDamaged {
+                RascKeyboardActionHint(shortcut: "↵", title: String(localized: "Paste"))
+                RascKeyboardActionHint(shortcut: "⇧↵", title: String(localized: "Plain text"))
+                RascKeyboardActionHint(shortcut: "⌘↵", title: String(localized: "Copy"))
+                RascKeyboardActionHint(shortcut: "⌘.", title: String(localized: "Pin"))
+                RascKeyboardActionHint(shortcut: "⌘S", title: String(localized: "Save"))
+                RascKeyboardActionHint(shortcut: "⌘⌫", title: String(localized: "Delete"))
+            } else {
+                RascKeyboardActionHint(shortcut: "esc", title: String(localized: "Close"))
+            }
         }
         .padding(.horizontal, 16)
         .frame(height: 34)

@@ -135,7 +135,7 @@ struct PaletteCommandTests {
             includesVoiceCapture: true, includesAddToCustomWords: true
         )
         #expect(PaletteCommand.filtered(by: "custom", in: voice) == [.addToCustomWords, .customWords])
-        #expect(PaletteCommand.filtered(by: "history", in: voice) == [.dictationHistory])
+        #expect(PaletteCommand.filtered(by: "history", in: voice) == [.dictationHistory, .clipboardHistory])
     }
 
     @Test
@@ -171,7 +171,7 @@ struct PaletteSearchTermTests {
         ("backup", .databaseBackup), ("back up", .databaseBackup), ("update", .checkForUpdates),
         ("feedback", .sendFeedback), ("onboarding", .welcomeGuide), ("login", .launchAtLogin),
         ("vocabulary", .customWords), ("dictionary", .customWords), ("dictation", .dictationHistory),
-        ("history", .dictationHistory), ("voice", .voiceCapture), ("save", .keep), ("clipboard", .copyNote),
+        ("history", .dictationHistory), ("voice", .voiceCapture), ("save", .keep), ("clipboard", .clipboardHistory),
         ("copy", .copyNote), ("new note", .newScratch), ("find", .findNote), ("search", .findNote), ("home", .openHome),
         ("export", .exportThought), ("markdown", .exportThought), ("polish", .refine), ("rewrite", .refine),
         ("translate", .refine), ("fix grammar", .refine), ("ditar", .dictate), ("reunião", .startMeeting),

@@ -46,6 +46,12 @@ struct ClipboardHistoryTests {
             count += 1
             item.setString("secret", forType: type)
         }
+
+        /// The older way of declaring types, the only one that takes a name that is not a UTI.
+        @objc func pasteboard(_ sender: NSPasteboard, provideDataForType type: NSPasteboard.PasteboardType) {
+            count += 1
+            sender.setString("secret", forType: type)
+        }
     }
 
     private func text(_ value: String) -> ClipboardCapture {
@@ -58,11 +64,7 @@ struct ClipboardHistoryTests {
         let fixture = try Fixture()
         for marker in ClipboardPasteboard.skippedTypes {
             let provider = Reads()
-            let item = NSPasteboardItem()
-            item.setDataProvider(provider, forTypes: [.string])
-            item.setData(Data(), forType: NSPasteboard.PasteboardType(marker))
-            fixture.pasteboard.clearContents()
-            fixture.pasteboard.writeObjects([item])
+            fixture.pasteboard.declareTypes([.string, NSPasteboard.PasteboardType(marker)], owner: provider)
 
             #expect(ClipboardPasteboard.capture(from: fixture.pasteboard, frontApps: [], ignored: []) == nil, "\(marker)")
             #expect(provider.count == 0, "\(marker)")
