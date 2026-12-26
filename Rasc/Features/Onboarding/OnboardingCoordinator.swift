@@ -713,6 +713,13 @@ final class OnboardingCoordinator {
         NSWorkspace.shared.open(url)
     }
 
+    #if DEBUG
+    /// The offscreen gallery draws one step at a time.
+    func previewStep(_ step: OnboardingStep) {
+        presentedStep = step
+    }
+    #endif
+
     // MARK: - Private
 
     private func activateOnboardingSession(restoringProgress: Bool) {

@@ -16,6 +16,7 @@ The [repository README](../README.md) is the place to start. These guides descri
 | | |
 | --- | --- |
 | [Current product](CURRENT-PRODUCT.md) | Every implemented behavior, its limits and what is out of scope |
+| [Translations](LOCALIZATION.md) | String Catalogs, how to add text and how to translate |
 | [Voice Capture and Dictate](VOICE-CAPTURE.md) | The speech model, inserting text, permissions, validation |
 | [Meetings](meetings/MEETING.md) | Call detection, live transcript, Moments, accuracy |
 | [Notch surface](meetings/NOTCH-SURFACE.md) | The recorder and meeting capsule, beside the notch or under the menu bar |

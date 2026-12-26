@@ -6,8 +6,8 @@ import SwiftUI
 /// DEBUG-only renderer for eye-checking transient surfaces and meetings without a call,
 /// a microphone or the note database.
 ///
-/// `Rasc.app/Contents/MacOS/Rasc --ui-gallery <output dir> [meetings|readme|clipboard] [contrast]` writes one PNG per state and
-/// exits. `meetings` renders only the meeting window's moments; `readme` only the surfaces in the README; `clipboard` only Clipboard History; `contrast` renders with Increase Contrast.
+/// `Rasc.app/Contents/MacOS/Rasc --ui-gallery <output dir> [meetings|readme|clipboard|languages] [contrast]` writes one PNG per state and
+/// exits. `meetings` renders only the meeting window's moments; `readme` only the surfaces in the README; `clipboard` only Clipboard History; `languages` only Settings, onboarding, the palette and Quick Search; `contrast` renders with Increase Contrast.
 /// Every string is a fixture; nothing personal is read.
 enum UIGalleryCommandLine {
     static let launchArgument = "--ui-gallery"
@@ -34,6 +34,10 @@ enum UIGalleryCommandLine {
                 }
                 if options.contains("meetings") {
                     print("Rendered \(try await UIGallery.renderMoments(to: output)) images to \(output.path)")
+                    exit(0)
+                }
+                if options.contains("languages") {
+                    print("Rendered \(try await UIGallery.renderLanguages(to: output)) images to \(output.path)")
                     exit(0)
                 }
                 var count = try UIGallery.renderAll(to: output)

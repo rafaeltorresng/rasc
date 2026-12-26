@@ -199,6 +199,10 @@ It keeps text (with its rich form), links, colors, file references (not the file
 to 10 MB, 500 MB in all, dropping the oldest unpinned first. A repeat moves to the top. See
 [Data and privacy](DATA-AND-PRIVACY.md#clipboard-history) for what is never kept.
 
+## Interface language
+
+The interface is written in English and ready for Brazilian Portuguese and Spanish, whose translations are not in yet ([Translations](LOCALIZATION.md)). The interface language never changes what is recognized, how text is cleaned up, Custom Words or Refine, which answers in the language of the note. Exported files and copied transcripts keep their English headings and speaker labels. The Command Palette finds a command by its translated or English name.
+
 ## Integrations
 
 Other apps can hand Rasc text or open it; nothing leaves the Mac and no integration can
