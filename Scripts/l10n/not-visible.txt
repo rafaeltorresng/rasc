@@ -1,0 +1,168 @@
+# Literals that are never shown, one per line: file, tab, text.
+Packages/RascCore/Sources/RascCore/Data/NoteRepository.swift	/Library/Application Support/Rasc
+Packages/RascCore/Sources/RascCore/Data/NoteRepository.swift	AND (notes.origin = 'dictation' AND notes.kept_at IS NULL)
+Packages/RascCore/Sources/RascCore/Data/NoteRepository.swift	AND notes.origin != 'meeting' AND (notes.origin != 'dictation' OR notes.kept_at IS NOT NULL)
+Packages/RascCore/Sources/RascCore/Data/NoteRepository.swift	AND notes.origin = 'meeting'
+Packages/RascCore/Sources/RascCore/Data/NoteRepository.swift	Application Support/Rasc
+Packages/RascCore/Sources/RascCore/Data/NoteRepository.swift	CASE WHEN notes.origin = 'meeting' THEN notes.created_at ELSE notes.updated_at END
+Packages/RascCore/Sources/RascCore/Data/NoteRepository.swift	Development
+Packages/RascCore/Sources/RascCore/Data/NoteRepository.swift	Direct
+Packages/RascCore/Sources/RascCore/Data/NoteRepository.swift	Rasc
+Rasc/Features/Clipboard/ClipboardItem.swift	-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----
+Rasc/Features/Clipboard/ClipboardPasteboard.swift	Pasteboard generator type
+Rasc/Features/Commands/PaletteCommand.swift	abrir al iniciar sesión
+Rasc/Features/Commands/PaletteCommand.swift	abrir ao iniciar
+Rasc/Features/Commands/PaletteCommand.swift	all notes
+Rasc/Features/Commands/PaletteCommand.swift	all thoughts
+Rasc/Features/Commands/PaletteCommand.swift	apple intelligence
+Rasc/Features/Commands/PaletteCommand.swift	back up
+Rasc/Features/Commands/PaletteCommand.swift	buscar nota
+Rasc/Features/Commands/PaletteCommand.swift	clean up
+Rasc/Features/Commands/PaletteCommand.swift	copia de seguridad
+Rasc/Features/Commands/PaletteCommand.swift	copy history
+Rasc/Features/Commands/PaletteCommand.swift	copy of everything
+Rasc/Features/Commands/PaletteCommand.swift	corregir gramática
+Rasc/Features/Commands/PaletteCommand.swift	corrigir gramática
+Rasc/Features/Commands/PaletteCommand.swift	cópia de segurança
+Rasc/Features/Commands/PaletteCommand.swift	dark mode
+Rasc/Features/Commands/PaletteCommand.swift	download model
+Rasc/Features/Commands/PaletteCommand.swift	duplicate text
+Rasc/Features/Commands/PaletteCommand.swift	encerrar reunião
+Rasc/Features/Commands/PaletteCommand.swift	end call
+Rasc/Features/Commands/PaletteCommand.swift	fazer backup
+Rasc/Features/Commands/PaletteCommand.swift	find note
+Rasc/Features/Commands/PaletteCommand.swift	fix grammar
+Rasc/Features/Commands/PaletteCommand.swift	getting started
+Rasc/Features/Commands/PaletteCommand.swift	guardar archivo
+Rasc/Features/Commands/PaletteCommand.swift	guardar archivos
+Rasc/Features/Commands/PaletteCommand.swift	how to
+Rasc/Features/Commands/PaletteCommand.swift	informar un problema
+Rasc/Features/Commands/PaletteCommand.swift	iniciar com o mac
+Rasc/Features/Commands/PaletteCommand.swift	key bindings
+Rasc/Features/Commands/PaletteCommand.swift	last dictation
+Rasc/Features/Commands/PaletteCommand.swift	light mode
+Rasc/Features/Commands/PaletteCommand.swift	look up
+Rasc/Features/Commands/PaletteCommand.swift	modelo de fala
+Rasc/Features/Commands/PaletteCommand.swift	modelo de voz
+Rasc/Features/Commands/PaletteCommand.swift	modo claro
+Rasc/Features/Commands/PaletteCommand.swift	modo escuro
+Rasc/Features/Commands/PaletteCommand.swift	modo oscuro
+Rasc/Features/Commands/PaletteCommand.swift	new note
+Rasc/Features/Commands/PaletteCommand.swift	new thought
+Rasc/Features/Commands/PaletteCommand.swift	new version
+Rasc/Features/Commands/PaletteCommand.swift	notas antigas
+Rasc/Features/Commands/PaletteCommand.swift	notas antiguas
+Rasc/Features/Commands/PaletteCommand.swift	nova nota
+Rasc/Features/Commands/PaletteCommand.swift	nueva nota
+Rasc/Features/Commands/PaletteCommand.swift	old notes
+Rasc/Features/Commands/PaletteCommand.swift	open at login
+Rasc/Features/Commands/PaletteCommand.swift	past dictations
+Rasc/Features/Commands/PaletteCommand.swift	relatar problema
+Rasc/Features/Commands/PaletteCommand.swift	report a problem
+Rasc/Features/Commands/PaletteCommand.swift	salvar arquivo
+Rasc/Features/Commands/PaletteCommand.swift	salvar arquivos
+Rasc/Features/Commands/PaletteCommand.swift	save as file
+Rasc/Features/Commands/PaletteCommand.swift	save as files
+Rasc/Features/Commands/PaletteCommand.swift	send to
+Rasc/Features/Commands/PaletteCommand.swift	speech model
+Rasc/Features/Commands/PaletteCommand.swift	speech to text
+Rasc/Features/Commands/PaletteCommand.swift	start at login
+Rasc/Features/Commands/PaletteCommand.swift	tamanho do texto
+Rasc/Features/Commands/PaletteCommand.swift	tamaño del texto
+Rasc/Features/Commands/PaletteCommand.swift	terminar reunión
+Rasc/Features/Commands/PaletteCommand.swift	text file
+Rasc/Features/Commands/PaletteCommand.swift	text files
+Rasc/Features/Commands/PaletteCommand.swift	text size
+Rasc/Features/Commands/PaletteCommand.swift	throw away
+Rasc/Features/Commands/PaletteCommand.swift	todas as notas
+Rasc/Features/Commands/PaletteCommand.swift	todas las notas
+Rasc/Features/Commands/PaletteCommand.swift	área de transferência
+Rasc/Features/Home/HomeView.swift	Rasc
+Rasc/Features/Home/HomeWindowController.swift	Rasc
+Rasc/Features/Meeting/FileTranscription.swift	Transcribing a file
+Rasc/Features/Meeting/MeetingAudioCapture.swift	AudioDeviceCreateIOProcIDWithBlock failed (OSStatus {}).
+Rasc/Features/Meeting/MeetingAudioCapture.swift	AudioDeviceStart failed (OSStatus {}).
+Rasc/Features/Meeting/MeetingAudioCapture.swift	AudioHardwareCreateAggregateDevice failed (OSStatus {}).
+Rasc/Features/Meeting/MeetingAudioCapture.swift	AudioHardwareCreateProcessTap failed (OSStatus {}).
+Rasc/Features/Meeting/MeetingAudioCapture.swift	Could not determine default output device UID.
+Rasc/Features/Meeting/MeetingAudioCapture.swift	Could not translate own PID to Core Audio process object.
+Rasc/Features/Meeting/MeetingAudioCapture.swift	Rasc Meeting Audio Tap
+Rasc/Features/Meeting/MeetingAudioCapture.swift	Rasc Meeting System Tap Aggregate
+Rasc/Features/Meeting/MeetingAudioCapture.swift	Unsupported input format ({} Hz, {} ch).
+Rasc/Features/Meeting/MeetingCallDetector.swift	Arc
+Rasc/Features/Meeting/MeetingCallDetector.swift	Atlas
+Rasc/Features/Meeting/MeetingCallDetector.swift	Brave
+Rasc/Features/Meeting/MeetingCallDetector.swift	Chrome
+Rasc/Features/Meeting/MeetingCallDetector.swift	Chromium
+Rasc/Features/Meeting/MeetingCallDetector.swift	Comet
+Rasc/Features/Meeting/MeetingCallDetector.swift	Dia
+Rasc/Features/Meeting/MeetingCallDetector.swift	Discord
+Rasc/Features/Meeting/MeetingCallDetector.swift	Edge
+Rasc/Features/Meeting/MeetingCallDetector.swift	Firefox
+Rasc/Features/Meeting/MeetingCallDetector.swift	Opera
+Rasc/Features/Meeting/MeetingCallDetector.swift	Orion
+Rasc/Features/Meeting/MeetingCallDetector.swift	Phone
+Rasc/Features/Meeting/MeetingCallDetector.swift	Safari
+Rasc/Features/Meeting/MeetingCallDetector.swift	Signal
+Rasc/Features/Meeting/MeetingCallDetector.swift	Slack
+Rasc/Features/Meeting/MeetingCallDetector.swift	Teams
+Rasc/Features/Meeting/MeetingCallDetector.swift	Telegram
+Rasc/Features/Meeting/MeetingCallDetector.swift	Vivaldi
+Rasc/Features/Meeting/MeetingCallDetector.swift	Webex
+Rasc/Features/Meeting/MeetingCallDetector.swift	Zen
+Rasc/Features/Meeting/MeetingCallDetector.swift	Zoom
+Rasc/Features/Meeting/MeetingSession.swift	meeting session saved durationSec={} segments={} rateChanges={} deviceChanges={} warnings={}
+Rasc/Features/Meeting/MeetingSystemAudioCheck.swift	Rasc System Audio Check
+Rasc/Features/Meeting/MeetingTranscriber.swift	Meeting transcription stopped: segments={} decoded={} avgDecodeMs={} avgRTF={} maxRTF={} echoCorr={} echoEnergy={} echoText={} keptYou={} keptOthers={}
+Rasc/Features/Meeting/MeetingViewParts.swift	Bom dia.
+Rasc/Features/Onboarding/OnboardingCoordinator.swift	status check
+Rasc/Features/Onboarding/OnboardingView.swift	Rasc
+Rasc/Features/Onboarding/OnboardingWindowController.swift	Rasc
+Rasc/Features/Scratchpad/ScratchpadSession.swift	Refinement
+Rasc/Features/Scratchpad/ScratchpadView.swift	Esc
+Rasc/Features/VoiceCapture/VoiceGlossary.swift	correct spelling
+Rasc/Features/VoiceCapture/VoiceGlossary.swift	sounds like
+Rasc/Features/VoiceCapture/VoiceModel.swift	Mm
+Rasc/Platform/AppDiagnostics.swift	bootstrap_ready duration_ms={}
+Rasc/Platform/AppDiagnostics.swift	panel_present_completed surface={} duration_ms={}
+Rasc/Platform/AppDiagnostics.swift	panel_present_started surface={}
+Rasc/Platform/AppDiagnostics.swift	panel_repositioned reason={}
+Rasc/Platform/AppDiagnostics.swift	search_completed query_length={} result_count={} duration_ms={}
+Rasc/Platform/BetaFeedback.swift	Mac architecture: {}
+Rasc/Platform/BetaFeedback.swift	Rasc Feedback
+Rasc/Platform/BetaFeedback.swift	Rasc version: {}
+Rasc/Platform/BetaFeedback.swift	Rasc version: {} ({})
+Rasc/Platform/BetaFeedback.swift	macOS version: {}
+Rasc/Platform/GlobalShortcutFormatting.swift	Esc
+Rasc/Platform/MenuBarController.swift	Rasc
+Rasc/Platform/NoteExportController.swift	Rasc Thoughts
+Rasc/Platform/NoteExportFiles.swift	Thought
+Rasc/Platform/PanelController.swift	Dock
+Rasc/Platform/PanelController.swift	Height
+Rasc/Platform/PanelController.swift	Rasc
+Rasc/Platform/PanelController.swift	Width
+Rasc/Platform/PanelController.swift	Window Server
+Rasc/Platform/SettingsWindowPresentation.swift	NSWindow Frame {}
+Rasc/Platform/VoiceTextInsertion.swift	Chromium Embedded Framework.framework
+Rasc/Platform/VoiceTextInsertion.swift	Chromium Framework.framework
+Rasc/Platform/VoiceTextInsertion.swift	Daniel
+Rasc/Platform/VoiceTextInsertion.swift	Electron Framework.framework
+Rasc/Platform/VoiceTextInsertion.swift	Google Chrome Framework.framework
+Rasc/Platform/VoiceTextInsertion.swift	Maria
+Rasc/Platform/VoiceTextInsertion.swift	Maria flew to Paris with Daniel.
+Rasc/Platform/VoiceTextInsertion.swift	Maria viajou para Paris com Pedro.
+Rasc/Platform/VoiceTextInsertion.swift	María viajó a París con Pedro.
+Rasc/Platform/VoiceTextInsertion.swift	Paris
+Rasc/Platform/VoiceTextInsertion.swift	Pedro
+Rasc/Platform/WindowFrameStore.swift	Height
+Rasc/Platform/WindowFrameStore.swift	Width
+Rasc/Settings/SettingsView.swift	Rasc is licensed under the Apache License, Version 2.0.\nCopyright 2026 Rafael Torres.\n\nThe Rasc name and Twin Fish brand assets remain reserved under TRADEMARKS.md.\nFull third-party license notices are packaged in Rasc.app/Contents/Resources/ThirdPartyNotices.txt\nand available at https://github.com/rafaeltorresng/rasc.
+Rasc/Settings/SettingsView.swift	status check
+VoiceModelDownloader/VoiceModelDownloaderService.swift	Authorization
+VoiceModelDownloader/VoiceModelDownloaderService.swift	Blocked untrusted redirect host.
+VoiceModelDownloader/VoiceModelDownloaderService.swift	Cookie
+VoiceModelDownloader/VoiceModelDownloaderService.swift	Download failed with HTTP {}.
+VoiceModelDownloader/VoiceModelDownloaderService.swift	Downloaded file exceeded expected size.
+VoiceModelDownloader/VoiceModelDownloaderService.swift	Downloaded file size mismatch.
+VoiceModelDownloader/VoiceModelDownloaderService.swift	Invalid model download request.
+VoiceModelDownloader/VoiceModelDownloaderService.swift	Range

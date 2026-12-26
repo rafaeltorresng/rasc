@@ -3,6 +3,7 @@
 import argparse
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -102,6 +103,7 @@ let package = Package(name: "RascDomainVerification", platforms: [.macOS(.v15)],
 .testTarget(name: "RascTests", dependencies: ["Rasc", "RascCore"], resources: [.copy("Fixtures")])
 ])
 ''')
+localization_status = subprocess.call([sys.executable, str(ROOT / "Scripts/l10n/check.py")])
 print("Running actual sources and domain tests. Five native window suites require Xcode.", flush=True)
 # Swift Testing schedules independent suites concurrently. Keep the wall-clock
 # benchmarks in their own process so unrelated tests cannot consume their budget.
@@ -111,4 +113,4 @@ functional_status = subprocess.call(command + ["--skip", "AppReliabilityScaleTes
 benchmark_status = subprocess.call(
     command + ["--skip-build", "--filter", "AppReliabilityScaleTests"], cwd=ROOT
 )
-raise SystemExit(functional_status or benchmark_status)
+raise SystemExit(localization_status or functional_status or benchmark_status)
