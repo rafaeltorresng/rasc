@@ -398,13 +398,15 @@ and it is not written to the notes database, Settings, or logs.
 
 ## Recordings over 5 minutes
 
-The limit was 300 s until 30 minutes. Up to 300 s nothing below applies: the same code, calls to the
-model and memory as before.
+The limit was 300 s before it was raised to 30 minutes. Up to 300 s nothing below applies: the calls to
+the model and the memory held are those of before.
 
 - **Same text as one decode.** A long recording is read in the same windows, cut at the quietest frame
   near 15 s, with the same join repair. Nothing new is cut or joined.
-- **Stop stays short** because windows are read while you speak. Cleanup, Custom Words, developer
-  vocabulary and addresses run once over the whole text, and take longer the longer it is.
+- **Stop stays short** because windows are read while you speak: about 1 s at 30 minutes, most of it
+  cleanup, Custom Words, developer vocabulary and addresses, which run once over the whole text.
+  Reading 30 minutes only after Stop took 16–18 s; that happens if no live session is left, for example
+  after memory pressure in the first 5 minutes.
 - **Memory.** The recording is kept whole, as 16 kHz Float32 (3.8 MB a minute, 110 MB at 30 minutes),
   so a failed decode can be retried from the start. Past 300 s the live engine lets go of the audio it
   has read (`releaseReadAudio`), keeping the 7 s a join looks back on, so there is one copy of the

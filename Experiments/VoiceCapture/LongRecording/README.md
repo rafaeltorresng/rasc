@@ -16,6 +16,13 @@ python3 scripts/run.py <audio> <model folder> <out> <before>/LongBench <after>/L
 Results: [`results/summary.md`](results/summary.md), Apple silicon, 2026-12-26, with other builds
 running on the same Mac, so times are upper bounds more than exact figures.
 
+- Every recording (22) gave the same text before and after, and the same word error. Up to 299 s that
+  includes real voices; past 5 minutes only the synthetic ones were run.
+- The one "NO" (`en_us-360`, whole) is a period and a capital in the last words: the decode made at the
+  last pause, which the app already commits today, against one that also holds the silence after it.
+- At 30 minutes: 1.0–1.1 s from Stop to text, 184–208 MB peak (385–493 MB without releasing read
+  audio).
+
 Limits of the measurement: peak memory is the process footprint, which leaves out what the Neural
 Engine holds for the model; audio is fed faster than real time; the voices are synthetic, plus five
 FLEURS clips repeated; no memory pressure, sleep or real microphone.
