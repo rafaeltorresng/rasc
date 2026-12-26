@@ -5,7 +5,8 @@ Runs both versions over every recording, one process each, and writes summary.js
 word error against the reference, wait after Stop, peak memory and whether the text is identical.
 The version before has a 5 minute limit; past it, it runs with the limit raised to 30 minutes, and
 also decodes the whole recording at once (--batch), which is the text the new one must give.
-Transcripts stay in <out dir>, which is not committed.
+Transcripts stay in <out dir>, which is not committed. A recording already measured is not run again.
+Recordings named after the five paths, such as `en_us-*`, narrow the run.
 """
 import json
 import re
@@ -15,6 +16,7 @@ import unicodedata
 from pathlib import Path
 
 audio, models, out, base, new = (Path(a).resolve() for a in sys.argv[1:6])
+only = sys.argv[6:] or ["*"]
 out.mkdir(parents=True, exist_ok=True)
 
 
@@ -40,7 +42,8 @@ def bench(binary, wav, name, *extra):
 
 
 rows = []
-for wav in sorted(audio.glob("*.wav"), key=lambda p: (p.stem.split("-")[0], int(p.stem.split("-")[1]))):
+wavs = {wav for pattern in only for wav in audio.glob(pattern + ".wav")}
+for wav in sorted(wavs, key=lambda p: (p.stem.split("-")[0], int(p.stem.split("-")[1]))):
     language, seconds = wav.stem.split("-")
     reference = words(wav.with_suffix(".txt").read_text())
     long = int(seconds) > 300

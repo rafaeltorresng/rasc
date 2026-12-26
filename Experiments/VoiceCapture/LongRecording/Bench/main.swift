@@ -95,7 +95,7 @@ func memory() -> (current: Double, peak: Double) {
     }
     let read = now()
     let cleaned = VoiceTranscriptSanitizer.clean(reading.text)
-    let glossary = VoiceGlossary(words: [], builtIn: VoiceDeveloperVocabulary.words)
+    let glossary = VoiceGlossary(words: [], builtIn: VoiceDeveloperVocabulary.builtIn(excluding: []))
     let lookup = VoiceGlossary.dictionaryLookup(for: cleaned)
     let text = VoiceAddresses.format(glossary.correct(cleaned, heard: reading.words, isDictionaryWord: lookup))
     let done = now()

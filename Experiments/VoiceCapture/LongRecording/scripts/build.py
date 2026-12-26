@@ -47,6 +47,9 @@ mic = (voice / "VoiceMicrophone.swift").read_text()
 emit("VoiceMicrophone.swift", mic[:mic.index("/// A Core Audio input device offered in Settings")])
 for name in ["VoiceGlossary.swift", "VoiceDeveloperVocabulary.swift", "VoiceAddresses.swift", "VoiceRestarts.swift"]:
     emit(name, (voice / name).read_text())
+types = (app / "Rasc/Features/Meeting/MeetingTranscriptionTypes.swift").read_text()
+segment = types[types.index("struct MeetingDecodedSegment"):]
+emit("MeetingDecodedSegment.swift", segment[:segment.index("\n}") + 3])
 word = (app / "Packages/RascCore/Sources/RascCore/Data/VoiceCustomWord.swift").read_text()
 emit("VoiceCustomWord.swift", word.replace("FetchableRecord, PersistableRecord, ", ""))
 (pkg / "Package.swift").write_text(f"""// swift-tools-version:6.0
