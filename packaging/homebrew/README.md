@@ -8,12 +8,16 @@ from the GitHub Release; Sparkle keeps the app updated afterwards
 [Homebrew/homebrew-cask](https://github.com/Homebrew/homebrew-cask) only because
 the repository is below Homebrew's notability bar (30 forks, 30 watchers or 75
 stars). Every other check passes (download, checksum, livecheck, style). Until
-then it can ship from a Rasc-owned tap, for example a `rafaeltorresng/homebrew-tap`
-repository with this file in `Casks/`, installed with
-`brew install rafaeltorresng/tap/rasc`.
+then it ships from our own tap,
+[rafaeltorresng/homebrew-tap](https://github.com/rafaeltorresng/homebrew-tap):
 
-Creating the tap or submitting the cask is a publication step: it needs the
-maintainer's explicit approval.
+```sh
+brew tap rafaeltorresng/tap
+brew trust rafaeltorresng/tap
+brew install --cask rasc
+```
+
+Homebrew 7 loads a cask from another tap only after `brew trust`.
 
 ## Check locally
 
@@ -36,7 +40,7 @@ installed app.
 ## On each release
 
 Update `version` and `sha256` (from `Rasc-<version>.dmg.sha256`) after the
-GitHub Release exists. Once the cask is in homebrew-cask, its autobump bot
+GitHub Release exists, here and in `Casks/rasc.rb` of the tap. Once the cask is in homebrew-cask, its autobump bot
 follows the Sparkle appcast and this file becomes a reference only.
 
 `zap` leaves `~/Library/Application Support/Rasc` alone on purpose: it holds

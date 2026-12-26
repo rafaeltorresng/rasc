@@ -1,9 +1,8 @@
 cask "rasc" do
-  version "0.4.0"
-  sha256 "46df6a1f9ec0686840e525918f95eea1c2333f78e07bd98d8aacfbda062c8cd0"
+  version "0.4.2"
+  sha256 "aa5f4a82505bf0c928cda85b4963415766b14db2160757a84502d919fa2a773b"
 
-  url "https://github.com/rafaeltorresng/rasc/releases/download/v#{version}/Rasc-#{version}.dmg",
-      verified: "github.com/rafaeltorresng/rasc/"
+  url "https://github.com/rafaeltorresng/rasc/releases/download/v#{version}/Rasc-#{version}.dmg"
   name "Rasc"
   desc "Dictation, call transcripts and unfinished thoughts"
   homepage "https://rasc.app/"

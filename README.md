@@ -88,6 +88,14 @@ Rasc does not encrypt the database itself. With FileVault on, it is encrypted wi
 2. Open it and drag **Rasc** to Applications.
 3. Open Rasc. It lives in the menu bar and starts with a short setup.
 
+Or with [Homebrew](https://github.com/rafaeltorresng/homebrew-tap):
+
+```sh
+brew tap rafaeltorresng/tap
+brew trust rafaeltorresng/tap
+brew install --cask rasc
+```
+
 Updates are offered in the app and installed only when you confirm. The [install guide](docs/INSTALL.md) covers checksums, updates and older builds.
 
 | | Needs |
