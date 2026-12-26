@@ -979,6 +979,8 @@ final class MeetingSession: MeetingSessionControlling {
 
         if activeNoteID == nil, activeTranscriber != nil, let token = activeSessionToken {
             await createNote(token: token)
+            // That may have been a try already under way, refused before the database came back.
+            if activeNoteID == nil { await createNote(token: token) }
             if activeNoteID == nil {
                 await giveUpWithoutNote()
                 if discardWhenStopped {

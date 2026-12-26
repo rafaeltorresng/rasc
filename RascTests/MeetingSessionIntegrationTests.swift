@@ -847,7 +847,8 @@ struct MeetingSessionIntegrationTests {
         date: ClockBox = ClockBox(Date(timeIntervalSince1970: 1_750_000_000)),
         sleep: NotificationCenter = NotificationCenter(),
         maxDurationSeconds: Int = MeetingUIConstants.maxDurationSeconds,
-        youDeferralMs: Int = 0
+        youDeferralMs: Int = 0,
+        tickInterval: Duration = .milliseconds(20)
     ) -> MeetingSession {
         MeetingSession(
             repository: repository,
@@ -858,7 +859,7 @@ struct MeetingSessionIntegrationTests {
             transcriberConfig: MeetingTranscriber.Config(youDeferralMs: youDeferralMs),
             dictionaryLookupProvider: { _ in { _ in false } },
             drainInterval: .milliseconds(20),
-            tickInterval: .milliseconds(20),
+            tickInterval: tickInterval,
             maxDurationSeconds: maxDurationSeconds,
             usesNotchSurface: false,
             listensToMemoryPressure: false,
@@ -1034,7 +1035,10 @@ struct MeetingSessionIntegrationTests {
         let (defaults, cleanup) = makeIsolatedDefaults()
         defer { cleanup() }
         let capture = FakeMeetingAudioCapture()
-        let session = makeControlled(database.repository, defaults, capture: capture, decoder: ScriptedDecoder())
+        // Rasc gives up after 60 ticks, which must not pass before `accept()` on a busy machine.
+        let session = makeControlled(
+            database.repository, defaults, capture: capture, decoder: ScriptedDecoder(), tickInterval: .milliseconds(250)
+        )
         database.refuse("meetings")
         #expect(await session.startAndWait())
         #expect(session.activeNoteID == nil)
