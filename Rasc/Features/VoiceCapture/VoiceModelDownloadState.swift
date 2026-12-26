@@ -42,15 +42,15 @@ enum VoiceModelProblem: Equatable, Sendable {
     var message: String {
         switch self {
         case .connection:
-            "The connection dropped. The download continues by itself when you’re back online."
+            String(localized: "The connection dropped. The download continues by itself when you’re back online.")
         case .download:
-            "The speech model didn’t finish downloading. Try again in a moment."
+            String(localized: "The speech model didn’t finish downloading. Try again in a moment.")
         case .space(let needed):
-            "There isn’t enough space on this Mac. Free up \(VoiceModelSize.roundedUp(needed)), then try again."
+            String(localized: "There isn’t enough space on this Mac. Free up \(VoiceModelSize.roundedUp(needed)), then try again.")
         case .load:
-            "The speech model is on this Mac but didn’t start. Try again."
+            String(localized: "The speech model is on this Mac but didn’t start. Try again.")
         case .folder:
-            "That folder doesn’t have the speech model Rasc uses. Choose another folder, or download it."
+            String(localized: "That folder doesn’t have the speech model Rasc uses. Choose another folder, or download it.")
         }
     }
 
@@ -81,14 +81,14 @@ enum VoiceModelSize {
 
     /// "274 of 652 MB".
     static func progress(_ downloaded: Int64, of total: Int64) -> String {
-        "\(megabytes(min(downloaded, total))) of \(text(total))"
+        String(localized: "\(megabytes(min(downloaded, total))) of \(text(total))", comment: "Downloaded size of the total, like 274 of 652 MB")
     }
 
     /// An amount to free up, never less than what is needed: "900 MB", "1.6 GB".
     static func roundedUp(_ bytes: Int64) -> String {
         let tenths = Int((Double(bytes) / 100_000_000).rounded(.up))
         guard tenths >= 10 else { return "\(tenths * 100) MB" }
-        return tenths % 10 == 0 ? "\(tenths / 10) GB" : "\(tenths / 10).\(tenths % 10) GB"
+        return "\((Double(tenths) / 10).formatted(.number.precision(.fractionLength(tenths % 10 == 0 ? 0 : 1)))) GB"
     }
 
     private static func megabytes(_ bytes: Int64) -> Int {
@@ -123,10 +123,10 @@ struct VoiceDownloadPace {
     }
 
     static func text(seconds: Double) -> String {
-        if seconds < 60 { return "less than a minute left" }
+        if seconds < 60 { return String(localized: "less than a minute left") }
         let minutes = Int((seconds / 60).rounded(.up))
-        if minutes <= 90 { return "about \(minutes) min left" }
-        return "about \(Int((seconds / 3600).rounded(.up))) hours left"
+        if minutes <= 90 { return String(localized: "about \(minutes) min left") }
+        return String(localized: "about \(Int((seconds / 3600).rounded(.up))) hours left")
     }
 }
 

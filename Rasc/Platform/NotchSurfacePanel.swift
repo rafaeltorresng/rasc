@@ -400,7 +400,7 @@ final class NotchSurfaceController {
             backing: .buffered,
             defer: true
         )
-        created.title = "Rasc Notch Surface"
+        created.title = String(localized: "Rasc Notch Surface", comment: "Window name read by VoiceOver. Rasc is a product name")
         // Window backing stays transparent only so concave top-ear cutouts blend with the menu bar;
         // the notch silhouette itself fills with strictly opaque Color.black.
         created.isOpaque = false

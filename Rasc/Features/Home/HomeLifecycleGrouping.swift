@@ -22,9 +22,9 @@ struct HomeBrowseGroup: Identifiable, Equatable, Sendable {
     var sectionTitle: String {
         switch kind {
         case .kept:
-            "Kept"
+            String(localized: "Kept", comment: "Kept is a product name; do not translate")
         case let .temporal(section):
-            section.rawValue
+            section.title
         }
     }
 }

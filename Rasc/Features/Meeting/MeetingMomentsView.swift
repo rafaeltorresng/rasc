@@ -83,7 +83,7 @@ struct MeetingTimeLink: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .help(MeetingCopy.showInTranscript)
-        .accessibilityLabel("\(time). \(MeetingCopy.showInTranscript)")
+        .accessibilityLabel(Text(verbatim: "\(time). \(MeetingCopy.showInTranscript)"))
     }
 }
 
@@ -133,7 +133,7 @@ struct MeetingEditBar: View {
         .padding(.bottom, 14)
         .accessibilityElement(children: .contain)
         .onChange(of: stamp, initial: true) {
-            RascAccessibility.announce(model.lastEdit == nil ? message : "\(message) Undo is available.")
+            RascAccessibility.announce(model.lastEdit == nil ? message : String(localized: "\(message) Undo is available.", comment: "VoiceOver: what just changed, then that it can be undone"))
         }
         // ⌘Z still works once it leaves.
         .task(id: stamp) {

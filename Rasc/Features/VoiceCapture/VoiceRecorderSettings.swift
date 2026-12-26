@@ -12,10 +12,10 @@ struct VoiceRecorderSettingsSection: View {
         switch capture.recorderPosition {
         case .top:
             hasNotch
-                ? "Grows out of the notch. On other displays it sits under the menu bar. Point at it for controls."
-                : "Sits under the menu bar. Point at it for controls."
+                ? String(localized: "Grows out of the notch. On other displays it sits under the menu bar. Point at it for controls.")
+                : String(localized: "Sits under the menu bar. Point at it for controls.")
         case .bottom:
-            "Floats above the Dock."
+            String(localized: "Floats above the Dock.")
         }
     }
 
@@ -24,7 +24,7 @@ struct VoiceRecorderSettingsSection: View {
     }
 
     var body: some View {
-        SettingsSectionCard(title: "Recorder") {
+        SettingsSectionCard(title: String(localized: "Recorder")) {
             EmptyView()
         } content: {
             VoiceRecorderPreview(
@@ -37,7 +37,7 @@ struct VoiceRecorderSettingsSection: View {
 
             SettingsRowDivider()
 
-            SettingsRow(title: "Position", subtitle: positionDetail) {
+            SettingsRow(title: String(localized: "Position"), subtitle: positionDetail) {
                 Picker("Position", selection: Binding(
                     get: { capture.recorderPosition },
                     set: { capture.setRecorderPosition($0) }
@@ -54,10 +54,10 @@ struct VoiceRecorderSettingsSection: View {
             if capture.recorderPosition == .bottom {
                 SettingsRowDivider()
                 SettingsRow(
-                    title: "Style",
+                    title: String(localized: "Style"),
                     subtitle: capture.recorderStyle == .full
-                        ? "Shows the words, the time and the controls."
-                        : "Just the ink and the time. Point at it for controls."
+                        ? String(localized: "Shows the words, the time and the controls.")
+                        : String(localized: "Just the ink and the time. Point at it for controls.")
                 ) {
                     Picker("Style", selection: Binding(
                         get: { capture.recorderStyle },
@@ -75,8 +75,8 @@ struct VoiceRecorderSettingsSection: View {
             if showsWordsRow {
                 SettingsRowDivider()
                 SettingsRow(
-                    title: "Show words as you speak",
-                    subtitle: "A live draft while you talk. The final text can differ."
+                    title: String(localized: "Show words as you speak"),
+                    subtitle: String(localized: "A live draft while you talk. The final text can differ.")
                 ) {
                     Toggle("Show words as you speak", isOn: Binding(
                         get: { capture.recorderShowsWords },
@@ -95,7 +95,7 @@ struct MeetingSettingsSection: View {
     @State private var offersOnCall = MeetingCallOfferStore.isEnabled()
 
     var body: some View {
-        SettingsSectionCard(title: "Meetings") {
+        SettingsSectionCard(title: String(localized: "Meetings")) {
             EmptyView()
         } content: {
             SettingsRow(title: MeetingCopy.callOfferSetting, subtitle: MeetingCopy.callOfferSettingDetail) {
@@ -121,7 +121,7 @@ struct VoiceRecorderPreview: View {
     @State private var isHovered = false
     @StateObject private var model = NotchSurfaceModel()
 
-    private static let words = "send the proposal today"
+    private static let words = String(localized: "send the proposal today")
     private static let size = CGSize(width: 760, height: 190)
     private static let scale: CGFloat = 0.74
 
@@ -183,13 +183,13 @@ struct VoiceRecorderPreview: View {
             RascInkLine(level: 0.6, ink: palette.noteText(for: scheme), ghost: palette.secondaryText(for: scheme))
                 .frame(width: RecorderCapsuleMetrics.markWidth, height: 22)
             if style == .full {
-                Text(showsWords ? Self.words : "Dictating")
+                Text(showsWords ? Self.words : String(localized: "Dictating"))
                     .font(.system(size: showsWords ? RecorderCapsuleMetrics.wordsSize : RecorderCapsuleMetrics.titleSize, weight: showsWords ? .regular : .semibold))
                     .foregroundStyle(palette.noteText(for: scheme))
                     .lineLimit(1)
                 Spacer(minLength: 4)
             }
-            Text("0:12")
+            Text(verbatim: "0:12")
                 .font(.system(size: RecorderCapsuleMetrics.timeSize, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(palette.metadataText(for: scheme))
@@ -221,7 +221,7 @@ struct VoiceRecorderPreview: View {
             )
             : NotchScreenDescriptor(frame: frame, visibleFrame: frame)
         let state = NotchSurfaceDisplayState.listening(
-            modeLabel: "Dictating", elapsedSeconds: 12, level: 0.6,
+            modeLabel: String(localized: "Dictating"), elapsedSeconds: 12, level: 0.6,
             liveText: showsWords ? Self.words : nil, isSecureInput: false
         )
         model.apply(

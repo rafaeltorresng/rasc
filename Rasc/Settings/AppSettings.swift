@@ -12,11 +12,11 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     var displayName: String {
         switch self {
         case .system:
-            "System"
+            String(localized: "System", comment: "Appearance mode: follow macOS")
         case .rascDark:
-            "Rasc Dark"
+            String(localized: "Rasc Dark")
         case .rascLight:
-            "Rasc Light"
+            String(localized: "Rasc Light")
         }
     }
 

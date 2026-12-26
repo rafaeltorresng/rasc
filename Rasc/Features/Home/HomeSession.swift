@@ -389,7 +389,8 @@ final class HomeSession {
         lastDiscard = nil
         scheduleDiscardBannerDismiss()
         if let undoManager {
-            let actionName = receipts.count == 1 ? "Discard Thought" : "Discard \(receipts.count) Thoughts"
+            let actionName = receipts.count == 1 ? String(localized: "Discard Thought", comment: "Name of the action in Edit ▸ Undo")
+                    : String(localized: "Discard \(receipts.count) Thoughts", comment: "Name of the action in Edit ▸ Undo")
             let registration = DiscardUndoRegistration(manager: undoManager, actionName: actionName) { [weak self] in
                 Task { await self?.undoDiscardBatch(receipts) }
             }
@@ -421,7 +422,7 @@ final class HomeSession {
             isSelectionMode = !restored.isEmpty
             await reloadImmediately()
         } catch {
-            actionErrorMessage = "Couldn't restore these thoughts. Try Undo again."
+            actionErrorMessage = String(localized: "Couldn't restore these thoughts. Try Undo again.")
         }
     }
 
@@ -481,7 +482,7 @@ final class HomeSession {
             if selectionAnchorID == id { selectionAnchorID = nil }
             if let undoManager {
                 let registration = DiscardUndoRegistration(
-                    manager: undoManager, actionName: isMeeting ? MeetingCopy.discardCommand : "Discard Thought"
+                    manager: undoManager, actionName: isMeeting ? MeetingCopy.discardCommand : String(localized: "Discard Thought", comment: "Name of the action in Edit ▸ Undo")
                 ) { [weak self] in
                     Task { await self?.undoDiscard(receipt) }
                 }
@@ -509,7 +510,7 @@ final class HomeSession {
             if note.isKept { showsAllKept = true }
             await reloadImmediately()
         } catch {
-            actionErrorMessage = "Couldn't restore this thought. Try Undo again."
+            actionErrorMessage = String(localized: "Couldn't restore this thought. Try Undo again.")
         }
     }
 
@@ -664,7 +665,7 @@ final class HomeSession {
             searchResults = []
             returnNotes = []
             selectedNoteID = nil
-            loadErrorMessage = "Couldn't load notes."
+            loadErrorMessage = String(localized: "Couldn't load notes.")
             isLoading = false
         }
     }

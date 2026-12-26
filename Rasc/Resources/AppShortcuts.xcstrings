@@ -1,0 +1,62 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "New thought in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "New thought in ${applicationName}",
+              "Capture a thought in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Open ${applicationName} Scratchpad" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Open ${applicationName} Scratchpad",
+              "Open Scratchpad in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Search thoughts in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Search thoughts in ${applicationName}",
+              "Search ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Start Voice to Scratchpad in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Start Voice to Scratchpad in ${applicationName}",
+              "Record a thought in ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

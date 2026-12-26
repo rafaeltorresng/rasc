@@ -96,16 +96,16 @@ final class AppBootstrap {
 
     private func presentRecoveryAlert(for error: Error) {
         let alert = NSAlert()
-        alert.messageText = "Couldn't open Rasc's local notes."
+        alert.messageText = String(localized: "Couldn't open Rasc's local notes.")
         if case .newerSchemaVersion = error as? AppDatabaseError {
-            alert.informativeText = "This database was created by a newer version of Rasc. Update Rasc before opening it. Your existing notes were not changed."
+            alert.informativeText = String(localized: "This database was created by a newer version of Rasc. Update Rasc before opening it. Your existing notes were not changed.")
         } else {
-            alert.informativeText = "Your existing notes were not changed."
+            alert.informativeText = String(localized: "Your existing notes were not changed.")
         }
         alert.alertStyle = .critical
-        alert.addButton(withTitle: "Retry")
-        alert.addButton(withTitle: "Reveal Data Folder")
-        alert.addButton(withTitle: "Quit Rasc")
+        alert.addButton(withTitle: String(localized: "Retry"))
+        alert.addButton(withTitle: String(localized: "Reveal Data Folder"))
+        alert.addButton(withTitle: String(localized: "Quit Rasc"))
 
         switch alert.runModal() {
         case .alertFirstButtonReturn:

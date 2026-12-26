@@ -428,7 +428,7 @@ struct NotchSurfaceView: View {
                     actionButton(actionTitle, isProminent: true, label: actionTitle, action: onPrimary)
                 }
                 if secondaryTitle == nil, let onDismiss = model.actions.onDismiss {
-                    iconButton(.cross, label: "Dismiss", action: onDismiss)
+                    iconButton(.cross, label: String(localized: "Dismiss"), action: onDismiss)
                 }
             }
         case let .callPrompt(title, detail, decline, accept):
@@ -465,11 +465,11 @@ struct NotchSurfaceView: View {
                     )
                     .transition(Self.swap)
                 } else if let onOpen = model.actions.onTapBody {
-                    actionButton("Open", label: "Open transcript", action: onOpen)
+                    actionButton(String(localized: "Open", comment: "Button: opens the meeting transcript"), label: String(localized: "Open transcript"), action: onOpen)
                         .transition(Self.swap)
                 }
                 if let onStop = model.actions.onPrimaryAction {
-                    actionButton("Stop", isProminent: onResume == nil, label: MeetingCopy.stopCommand, action: onStop)
+                    actionButton(String(localized: "Stop", comment: "Button: stops the meeting"), isProminent: onResume == nil, label: MeetingCopy.stopCommand, action: onStop)
                 }
             }
         default:
@@ -481,10 +481,10 @@ struct NotchSurfaceView: View {
         let isDone = if case .confirmation = state { true } else { false }
         return HStack(spacing: 8) {
             if let onDismiss = model.actions.onDismiss {
-                iconButton(.cross, label: isDone ? "Dismiss" : "Cancel recording", action: onDismiss)
+                iconButton(.cross, label: isDone ? String(localized: "Dismiss") : String(localized: "Cancel recording"), action: onDismiss)
             }
             if let title = state.controlTitle, let action = isDone ? model.actions.onTapBody : model.actions.onPrimaryAction {
-                actionButton(title, isProminent: true, label: isDone ? "Open thought" : "Finish recording", action: action)
+                actionButton(title, isProminent: true, label: isDone ? String(localized: "Open thought") : String(localized: "Finish recording"), action: action)
             }
         }
     }
@@ -527,7 +527,7 @@ struct NotchSurfaceView: View {
                 text
             }
         } else if model.isMeetingPaused {
-            Text("\(MeetingCopy.paused). Nothing is being heard.")
+            Text("Paused. Nothing is being heard.")
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(inks.primary)
         } else if let line, !line.isEmpty {

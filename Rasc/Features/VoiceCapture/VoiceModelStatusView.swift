@@ -20,12 +20,12 @@ struct VoiceModelStatusView: View {
             }
             .font(.system(size: 12))
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Downloading the speech model")
+            .accessibilityLabel(String(localized: "Downloading the speech model"))
             .accessibilityValue(capture.modelDownloadText ?? "")
         case .importing:
-            working("Checking the speech model…")
+            working(String(localized: "Checking the speech model…"))
         case .preparing:
-            working("Getting the speech model ready. The first time can take a minute.")
+            working(String(localized: "Getting the speech model ready. The first time can take a minute."))
         case .downloadFailed, .failed, .lowDiskSpace:
             if let problem = capture.modelProblem {
                 HStack(alignment: .center, spacing: 12) {
@@ -34,7 +34,7 @@ struct VoiceModelStatusView: View {
                         .foregroundStyle(palette.noteText(for: colorScheme))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Button(problem == .folder ? "Download (\(VoiceModelSize.text(capture.modelDownloadSizeBytes)))" : "Retry") {
+                    Button(problem == .folder ? String(localized: "Download (\(VoiceModelSize.text(capture.modelDownloadSizeBytes)))") : String(localized: "Retry")) {
                         capture.enableAndDownloadIfMissing()
                     }
                     .buttonStyle(SettingsPillButtonStyle())

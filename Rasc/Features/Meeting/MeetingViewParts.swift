@@ -73,7 +73,11 @@ struct MeetingSplit<Main: View, Margin: View>: View {
             Text(title)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(isSelected ? palette.noteText(for: colorScheme) : palette.secondaryText(for: colorScheme))
-                .frame(width: 96, height: 24)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 8)
+                .frame(minWidth: 96)
+                .frame(height: 24)
                 .background(isSelected ? palette.raisedFill(for: colorScheme) : .clear, in: Capsule(style: .continuous))
                 .overlay {
                     if isSelected { Capsule(style: .continuous).strokeBorder(palette.border(for: colorScheme), lineWidth: 1) }
@@ -225,7 +229,7 @@ struct MeetingSpeakerEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextField("", text: $name)
+            TextField(String(), text: $name)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .background(alignment: .leading) {
@@ -259,8 +263,12 @@ struct MeetingSpeakerEditor: View {
 
             if offersSingleLines {
                 HStack(spacing: 6) {
-                    scopeButton(isNumbered ? "All their lines" : speakers.isSingleVoice ? "All lines" : "Everyone else", .sameVoice)
-                    scopeButton("Only here", .onlyHere)
+                    scopeButton(
+                        isNumbered ? String(localized: "All their lines")
+                            : speakers.isSingleVoice ? String(localized: "All lines") : String(localized: "Everyone else"),
+                        .sameVoice
+                    )
+                    scopeButton(String(localized: "Only here", comment: "Rename only this paragraph"), .onlyHere)
                 }
             }
 
@@ -321,7 +329,7 @@ struct MeetingModelView: View {
                     .buttonStyle(MeetingButtonStyle(isProminent: true, height: 32))
                     .keyboardShortcut(.defaultAction)
             } else {
-                Button("\(MeetingCopy.modelDownload) \(Self.megabytes(capture.speechModelBytes))") {
+                Button(String(localized: "Download \(Self.megabytes(capture.speechModelBytes))", comment: "Button: download the speech model; the placeholder is its size")) {
                     capture.downloadModel(forMeeting: true)
                 }
                 .buttonStyle(MeetingButtonStyle(isProminent: true, height: 32))

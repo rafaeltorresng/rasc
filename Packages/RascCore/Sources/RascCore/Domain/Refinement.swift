@@ -465,35 +465,35 @@ public enum RefinementMessage: Equatable, Sendable {
     public var text: String {
         switch self {
         case .alreadyUseful:
-            "This note is already useful."
+            String(localized: "This note is already useful.")
         case .unavailable(.appleIntelligenceNotEnabled):
-            "Turn on Apple Intelligence in System Settings to use Refine."
+            String(localized: "Turn on Apple Intelligence in System Settings to use Refine.")
         case .unavailable(.deviceNotEligible):
-            "Refine requires a Mac that supports Apple Intelligence."
+            String(localized: "Refine requires a Mac that supports Apple Intelligence.")
         case .unavailable(.modelNotReady):
-            "Apple Intelligence is still getting ready. Try again in a few minutes."
+            String(localized: "Apple Intelligence is still getting ready. Try again in a few minutes.")
         case .unavailable(.unknown):
-            "Refine is unavailable right now. Capture and Keep still work."
+            String(localized: "Refine is unavailable right now. Capture and Keep still work.")
         case .unavailable(.unsupportedEnvironment):
-            "Refine needs macOS 26 or later. Capture and Keep still work."
+            String(localized: "Refine needs macOS 26 or later. Capture and Keep still work.")
         case .contextTooLarge:
-            "This note is too long to refine at once. Select a smaller section."
+            String(localized: "This note is too long to refine at once. Select a smaller section.")
         case .unsupportedLanguage:
-            "Refine doesn't support this language yet."
+            String(localized: "Refine doesn't support this language yet.")
         case .couldNotRefine:
-            "Couldn't refine this note."
+            String(localized: "Couldn't refine this note.")
         case .couldNotSafelyRefineSelection:
-            "Couldn't safely refine this selection."
+            String(localized: "Couldn't safely refine this selection.")
         case .couldNotSaveRefinement:
-            "Couldn't save this refinement."
+            String(localized: "Couldn't save this refinement.")
         case .instructionNotApplied:
-            "Couldn't apply that instruction safely. Your note is unchanged."
+            String(localized: "Couldn't apply that instruction safely. Your note is unchanged.")
         case .nothingToRefine:
-            "Nothing to refine."
+            String(localized: "Nothing to refine.")
         case .multipleSelection:
-            "Select one section to refine at a time."
+            String(localized: "Select one section to refine at a time.")
         case .containsImages:
-            "Refine isn't available for thoughts containing images yet."
+            String(localized: "Refine isn't available for thoughts containing images yet.")
         }
     }
 

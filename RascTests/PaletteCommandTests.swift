@@ -32,6 +32,16 @@ struct PaletteCommandTests {
     }
 
     @Test
+    func meetingAndFileCommandsKeepTheNamesOfTheirCopy() {
+        #expect(PaletteCommand.startMeeting.title == MeetingCopy.startCommand)
+        #expect(PaletteCommand.stopMeeting.title == MeetingCopy.stopCommand)
+        #expect(PaletteCommand.showTranscript.title == MeetingCopy.showTranscriptCommand)
+        #expect(PaletteCommand.pauseMeeting.title == MeetingCopy.pauseCommand)
+        #expect(PaletteCommand.resumeMeeting.title == MeetingCopy.resumeCommand)
+        #expect(PaletteCommand.transcribeFile.title == FileTranscriptionCopy.command)
+    }
+
+    @Test
     func openHomeKeepsTheDocumentedDefaultAlias() {
         #expect(PaletteCommand.openHome.shortcutLabel == "⌘⌥\\")
     }
@@ -153,7 +163,7 @@ struct PaletteCommandTests {
     }
 }
 
-/// What people type when they do not know Rasc's names, in English and Portuguese.
+/// What people type when they do not know Rasc's names, in English, Portuguese and Spanish.
 @MainActor
 struct PaletteSearchTermTests {
     private let draft = PaletteCommand.availableCommands(
@@ -188,6 +198,8 @@ struct PaletteSearchTermTests {
         ("biblioteca", .openHome), ("kept", .openHome), ("startup", .launchAtLogin), ("help", .welcomeGuide),
         ("ajuda", .welcomeGuide), ("bug", .sendFeedback), ("dicionario", .customWords), ("REUNIAO", .startMeeting),
         ("histórico", .dictationHistory), ("speech to text", .dictate), ("preferencias", .settings),
+        ("eliminar", .discardNote), ("atajos", .keyboardShortcuts), ("ajustes", .settings), ("compartir", .shareNote),
+        ("portapapeles", .copyNote), ("configuración", .settings), ("grabar", .voiceCapture),
     ]
 
     @Test(arguments: audited + more)

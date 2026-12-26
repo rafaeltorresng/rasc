@@ -74,7 +74,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         availableUpdateItems.forEach(menu.addItem)
 
         let recoveryItem = makeItem(
-            title: "Retry Opening Notes…",
+            title: String(localized: "Retry Opening Notes…"),
             action: #selector(retryStorageRecovery),
             keyEquivalent: ""
         )
@@ -83,7 +83,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(recoveryItem)
 
         let scratch = makeItem(
-            title: "Open Scratchpad",
+            title: String(localized: "Open Scratchpad", comment: "Menu command. Scratchpad is a product name"),
             action: #selector(openScratch),
             keyEquivalent: ""
         )
@@ -91,7 +91,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         noteRequiringItems.append(scratch)
         menu.addItem(scratch)
         let home = makeItem(
-            title: "Open Home",
+            title: String(localized: "Open Home", comment: "Menu command. Home is a product name"),
             action: #selector(openRasc),
             keyEquivalent: ""
         )
@@ -99,7 +99,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         noteRequiringItems.append(home)
         menu.addItem(home)
         let newScratchItem = makeItem(
-            title: "New Scratch",
+            title: String(localized: "New Scratch"),
             action: #selector(newScratch),
             keyEquivalent: "n",
             modifierMask: .command
@@ -107,14 +107,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         noteRequiringItems.append(newScratchItem)
         menu.addItem(newScratchItem)
         let searchItem = makeItem(
-            title: "Search thoughts",
+            title: String(localized: "Search thoughts"),
             action: #selector(openSearch),
             keyEquivalent: "p",
             modifierMask: .command
         )
         noteRequiringItems.append(searchItem)
         menu.addItem(searchItem)
-        let clipboard = makeItem(title: "Clipboard History", action: #selector(openClipboardHistory), keyEquivalent: "")
+        let clipboard = makeItem(title: String(localized: "Clipboard History"), action: #selector(openClipboardHistory), keyEquivalent: "")
         clipboard.setShortcut(for: .clipboardHistory)
         clipboard.isHidden = !ClipboardHistory.shared.isEnabled
         clipboardItem = clipboard
@@ -130,12 +130,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             accessibilityItem = accessibility
             menu.addItem(accessibility)
             voiceItems = [
-                makeItem(title: "Voice to Scratchpad…", action: #selector(voiceToScratchpad), keyEquivalent: ""),
-                makeItem(title: "Dictate…", action: #selector(voiceDictate), keyEquivalent: ""),
-                makeItem(title: "Cancel Recording", action: #selector(cancelVoiceCapture), keyEquivalent: ""),
+                makeItem(title: String(localized: "Voice to Scratchpad…"), action: #selector(voiceToScratchpad), keyEquivalent: ""),
+                makeItem(title: String(localized: "Dictate…"), action: #selector(voiceDictate), keyEquivalent: ""),
+                makeItem(title: String(localized: "Cancel Recording"), action: #selector(cancelVoiceCapture), keyEquivalent: ""),
             ]
             voiceItems.forEach(menu.addItem)
-            let lastDictation = makeItem(title: "Copy Last Dictation", action: #selector(copyLastDictation), keyEquivalent: "")
+            let lastDictation = makeItem(title: String(localized: "Copy Last Dictation"), action: #selector(copyLastDictation), keyEquivalent: "")
             lastDictation.isHidden = true
             lastDictationItem = lastDictation
             menu.addItem(lastDictation)
@@ -152,41 +152,41 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         refreshMeetingItems()
         menu.addItem(.separator())
         let exportItem = makeItem(
-            title: "Export Thoughts…",
+            title: String(localized: "Export Thoughts…"),
             action: #selector(exportThoughts),
             keyEquivalent: ""
         )
         noteRequiringItems.append(exportItem)
         menu.addItem(exportItem)
         menu.addItem(makeItem(
-            title: "Settings…",
+            title: String(localized: "Settings…"),
             action: #selector(openSettings),
             keyEquivalent: ",",
             modifierMask: .command
         ))
         let checkUpdatesItem = makeItem(
-            title: "Check for Updates…",
+            title: String(localized: "Check for Updates…"),
             action: #selector(checkForUpdates),
             keyEquivalent: ""
         )
         checkForUpdatesItem = checkUpdatesItem
         menu.addItem(checkUpdatesItem)
         menu.addItem(makeItem(
-            title: "Send Feedback…",
+            title: String(localized: "Send Feedback…"),
             action: #selector(sendFeedback),
             keyEquivalent: ""
         ))
         menu.addItem(.separator())
         #if DEBUG
         menu.addItem(makeItem(
-            title: "Reset Onboarding",
+            title: String(localized: "Reset Onboarding"),
             action: #selector(resetOnboarding),
             keyEquivalent: ""
         ))
         menu.addItem(.separator())
         #endif
         menu.addItem(makeItem(
-            title: "Quit Rasc",
+            title: String(localized: "Quit Rasc"),
             action: #selector(quit),
             keyEquivalent: "q",
             modifierMask: .command
@@ -250,11 +250,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let hasUpdate = AppUpdaterState.shared.availableUpdate != nil
 
         if needsRecovery {
-            button.setAccessibilityLabel("Rasc — Notes unavailable")
-            button.toolTip = "Rasc — Notes unavailable"
+            let label = String(localized: "Rasc — Notes unavailable")
+            button.setAccessibilityLabel(label)
+            button.toolTip = label
         } else if let update = AppUpdaterState.shared.availableUpdate {
-            button.setAccessibilityLabel("Rasc — Update to \(update.displayVersion) available")
-            button.toolTip = "Rasc — Update to \(update.displayVersion) available"
+            let label = String(localized: "Rasc — Update to \(update.displayVersion) available")
+            button.setAccessibilityLabel(label)
+            button.toolTip = label
         } else {
             button.setAccessibilityLabel("Rasc")
             button.toolTip = nil
@@ -262,7 +264,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         let meeting = delegate?.menuBarMeeting ?? .idle
         if meeting.isActive, !needsRecovery {
-            let label = meeting.isPaused ? "Rasc — Meeting paused" : "Rasc — Transcribing a meeting"
+            let label = meeting.isPaused ? String(localized: "Rasc — Meeting paused") : String(localized: "Rasc — Transcribing a meeting")
             button.setAccessibilityLabel(label)
             button.toolTip = label
             button.image = Self.meetingIcon(baseImage, isPaused: meeting.isPaused)
@@ -335,7 +337,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func refreshUpdateItems() {
         let update = AppUpdaterState.shared.availableUpdate
-        if let update { availableUpdateItems.first?.title = "Update Rasc to \(update.displayVersion)…" }
+        if let update { availableUpdateItems.first?.title = String(localized: "Update Rasc to \(update.displayVersion)…") }
         availableUpdateItems.forEach { $0.isHidden = update == nil }
         checkForUpdatesItem?.isHidden = update != nil
     }
@@ -395,7 +397,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let cancelItem = voiceItems[2]
 
         guard capture.enabled else {
-            scratchItem.title = "Set Up Voice…"
+            scratchItem.title = String(localized: "Set Up Voice…")
             scratchItem.isEnabled = true
             scratchItem.isHidden = false
             dictateItem.isHidden = true
@@ -415,19 +417,19 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         scratchItem.title = switch phase {
         case .listening where capture.activeIntent == .scratchpad:
-            "Finish Voice to Scratchpad"
+            String(localized: "Finish Voice to Scratchpad")
         case .ready:
-            "Open Captured Thought"
+            String(localized: "Open Captured Thought")
         case .issue(.permission) where isScratchIssue && capture.needsMicrophoneAccess:
-            "Open Microphone Settings…"
+            String(localized: "Open Microphone Settings…")
         case .issue(.persistence) where isScratchIssue:
-            "Retry Save"
+            String(localized: "Retry Save")
         case .issue where isScratchIssue && capture.canRetryAudio:
-            "Retry Transcription"
+            String(localized: "Retry Transcription")
         case .issue where isScratchIssue:
-            "Try Voice to Scratchpad Again"
+            String(localized: "Try Voice to Scratchpad Again")
         default:
-            "Voice to Scratchpad"
+            String(localized: "Voice to Scratchpad", comment: "Voice to Scratchpad is a product name; do not translate")
         }
         scratchItem.isEnabled = switch phase {
         case .idle, .ready, .copied, .inserted, .insertedAndCopied, .copiedFallback, .issue:
@@ -441,15 +443,15 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         dictateItem.isHidden = false
         dictateItem.title = switch phase {
         case .listening where capture.activeIntent == .dictate:
-            "Finish Dictation"
+            String(localized: "Finish Dictation")
         case .issue(.permission) where isDictateIssue && capture.needsMicrophoneAccess:
-            "Open Microphone Settings…"
+            String(localized: "Open Microphone Settings…")
         case .issue where isDictateIssue && capture.canRetryAudio:
-            "Retry Transcription"
+            String(localized: "Retry Transcription")
         case .issue where isDictateIssue:
-            "Try Dictate Again"
+            String(localized: "Try Dictate Again")
         default:
-            "Dictate"
+            String(localized: "Dictate", comment: "Dictate is a product name; do not translate")
         }
         dictateItem.isEnabled = switch phase {
         case .idle, .copied, .inserted, .insertedAndCopied, .copiedFallback, .issue:
@@ -461,11 +463,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
 
         if capture.isConfirmingCancel {
-            cancelItem.title = "Confirm Discard Recording"
+            cancelItem.title = String(localized: "Confirm Discard Recording")
         } else if phase == .copiedFallback {
-            cancelItem.title = "Dismiss Status"
+            cancelItem.title = String(localized: "Dismiss Status")
         } else {
-            cancelItem.title = "Cancel Recording"
+            cancelItem.title = String(localized: "Cancel Recording")
         }
         cancelItem.isHidden = switch phase {
         case .checking, .starting, .listening, .finishing, .transcribing, .waitingForModel, .copiedFallback, .issue:

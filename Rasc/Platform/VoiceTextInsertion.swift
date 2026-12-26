@@ -26,17 +26,17 @@ enum VoiceDictationDelivery: String, CaseIterable, Codable, Sendable, Identifiab
 
     var title: String {
         switch self {
-        case .insertAtCursor: "Insert at cursor"
-        case .clipboard: "Copy to clipboard"
+        case .insertAtCursor: String(localized: "Insert at cursor")
+        case .clipboard: String(localized: "Copy to clipboard")
         }
     }
 
     var detail: String {
         switch self {
         case .insertAtCursor:
-            "Type into the focused text field when allowed, falling back to the clipboard if unavailable."
+            String(localized: "Type into the focused text field when allowed, falling back to the clipboard if unavailable.")
         case .clipboard:
-            "Copy the transcript straight to the clipboard without opening Rasc or moving focus."
+            String(localized: "Copy the transcript straight to the clipboard without opening Rasc or moving focus.")
         }
     }
 }
@@ -54,20 +54,20 @@ enum VoiceCaptureOutput: String, CaseIterable, Codable, Sendable, Identifiable {
 
     var title: String {
         switch self {
-        case .scratchpad: "Capture to Scratchpad"
-        case .clipboard: "Copy to Clipboard"
-        case .insertAtCursor: "Insert at Cursor"
+        case .scratchpad: String(localized: "Capture to Scratchpad")
+        case .clipboard: String(localized: "Copy to Clipboard")
+        case .insertAtCursor: String(localized: "Insert at Cursor")
         }
     }
 
     var detail: String {
         switch self {
         case .scratchpad:
-            "Save as an unfinished thought and open Scratchpad."
+            String(localized: "Save as an unfinished thought and open Scratchpad.")
         case .clipboard:
-            "Copy the transcript without opening Scratchpad or moving focus."
+            String(localized: "Copy the transcript without opening Scratchpad or moving focus.")
         case .insertAtCursor:
-            "Insert into the focused text field. Falls back to the clipboard if insertion isn't available."
+            String(localized: "Insert into the focused text field. Falls back to the clipboard if insertion isn't available.")
         }
     }
 }

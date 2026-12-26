@@ -191,8 +191,10 @@ struct MeetingCorrectionView: View {
                 .focused($isFocused)
                 .onSubmit { Task { await onSave(spelling) } }
                 .accessibilityLabel("Spell it as")
-            note("Rasc heard: \(heard)")
-            note(count == 1 ? "Return corrects it here, the only time it appears." : "Return corrects all \(count) in this transcript.")
+            note(String(localized: "Rasc heard: \(heard)"))
+            note(count == 1
+                ? String(localized: "Return corrects it here, the only time it appears.")
+                : String(localized: "Return corrects all \(count) in this transcript."))
         }
         .padding(14)
         .frame(width: 260, alignment: .leading)

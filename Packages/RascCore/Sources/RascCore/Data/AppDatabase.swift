@@ -9,9 +9,9 @@ public enum AppDatabaseError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .newerSchemaVersion:
-            "This notes database was created by a newer version of Rasc."
+            String(localized: "This notes database was created by a newer version of Rasc.")
         case .integrityCheckFailed:
-            "Rasc’s local notes database failed an integrity check."
+            String(localized: "Rasc’s local notes database failed an integrity check.")
         }
     }
 }

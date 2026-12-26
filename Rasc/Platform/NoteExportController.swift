@@ -22,14 +22,14 @@ final class NoteExportController {
                 try await exportFolder(snapshots, named: stem, from: window)
             } else {
                 let panel = NSSavePanel()
-                panel.title = "Export Thought"
-                panel.prompt = "Export"
+                panel.title = String(localized: "Export Thought")
+                panel.prompt = String(localized: "Export", comment: "Button: export the files")
                 panel.nameFieldStringValue = stem + ".md"
                 panel.allowedContentTypes = [NoteExportFiles.markdownType]
                 panel.canCreateDirectories = true
-                panel.message = "Save this thought as a Markdown text file."
+                panel.message = String(localized: "Save this thought as a Markdown text file.")
                 guard let destination = await chooseDestination(panel, from: window) else { return }
-                try await write(from: window, to: destination, message: "Exporting thought…") {
+                try await write(from: window, to: destination, message: String(localized: "Exporting thought…")) {
                     let document = try await self.repository.documentForExport(snapshot)
                     try NoteExportFiles.writeText(document, of: snapshot, to: destination)
                     return destination
@@ -90,38 +90,40 @@ final class NoteExportController {
         } catch {
             guard window.isVisible else { return }
             let alert = NSAlert()
-            alert.messageText = "Couldn’t export thoughts"
+            alert.messageText = String(localized: "Couldn’t export thoughts")
             switch error {
             case NoteExportError.empty:
-                alert.informativeText = "There are no thoughts to export in this selection."
+                alert.informativeText = String(localized: "There are no thoughts to export in this selection.")
             case NoteExportError.thoughtChanged:
-                alert.informativeText = "A thought changed while you were exporting. Choose Export again for the latest version."
+                alert.informativeText = String(localized: "A thought changed while you were exporting. Choose Export again for the latest version.")
             case NoteExportError.saveFailed:
-                alert.informativeText = "Rasc couldn’t finish saving a thought. Return to the scratchpad and retry the save before exporting."
+                alert.informativeText = String(localized: "Rasc couldn’t finish saving a thought. Return to the scratchpad and retry the save before exporting.")
             case NoteExportError.destinationConflict:
-                alert.informativeText = "Choose another folder for this export."
+                alert.informativeText = String(localized: "Choose another folder for this export.")
             case NoteExportError.invalidOutput:
-                alert.informativeText = "Rasc couldn’t prepare a complete copy. You can try Copy or Share from the thought."
+                alert.informativeText = String(localized: "Rasc couldn’t prepare a complete copy. You can try Copy or Share from the thought.")
             default:
-                alert.informativeText = "Check that you can write to the destination and that it has enough space, then try again."
+                alert.informativeText = String(localized: "Check that you can write to the destination and that it has enough space, then try again.")
             }
-            alert.addButton(withTitle: "OK")
+            alert.addButton(withTitle: String(localized: "OK"))
             await alert.beginSheetModal(for: window)
         }
     }
 
     private func exportFolder(_ snapshots: [NoteExportSnapshot], named name: String, from window: NSWindow) async throws {
         let panel = NSOpenPanel()
-        panel.title = "Choose Export Location"
-        panel.prompt = "Export"
+        panel.title = String(localized: "Choose Export Location")
+        panel.prompt = String(localized: "Export", comment: "Button: export the files")
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.message = snapshots.contains { $0.note.hasImages }
-            ? "Choose where to save the export folder. Keep the text files and images together."
-            : "Choose where to save the folder of Markdown text files."
+            ? String(localized: "Choose where to save the export folder. Keep the text files and images together.", comment: "Keep here means hold together, not the Keep command")
+            : String(localized: "Choose where to save the folder of Markdown text files.")
         guard let directory = await chooseDestination(panel, from: window) else { return }
-        try await write(from: window, to: directory, message: snapshots.count == 1 ? "Exporting thought…" : "Exporting thoughts…") {
+        try await write(from: window, to: directory, message: snapshots.count == 1
+            ? String(localized: "Exporting thought…")
+            : String(localized: "Exporting thoughts…")) {
             try await NoteExportFiles.writeFolder(snapshots, repository: self.repository, in: directory, named: name)
         }
     }
@@ -201,10 +203,10 @@ final class NoteExportController {
         guard window.isVisible else { return }
 
         let alert = NSAlert()
-        alert.messageText = "Export Complete"
+        alert.messageText = String(localized: "Export Complete")
         alert.informativeText = destination.lastPathComponent
-        alert.addButton(withTitle: "Done")
-        alert.addButton(withTitle: "Show in Finder")
+        alert.addButton(withTitle: String(localized: "Done", comment: "Button that closes the alert"))
+        alert.addButton(withTitle: String(localized: "Show in Finder"))
         if await alert.beginSheetModal(for: window) == .alertSecondButtonReturn {
             NSWorkspace.shared.activateFileViewerSelecting([destination])
         }
@@ -213,10 +215,16 @@ final class NoteExportController {
 
 private struct NoteExportPicker: View {
     private enum Mode: String, CaseIterable, Identifiable {
-        case kept = "Kept"
-        case all = "All"
-        case selected = "Selected"
+        case kept, all, selected
         var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .kept: String(localized: "Kept", comment: "Status: the thought was kept. Kept is a product name; do not translate")
+            case .all: String(localized: "All", comment: "Export filter: all thoughts")
+            case .selected: String(localized: "Selected", comment: "Export filter: thoughts chosen one by one")
+            }
+        }
     }
 
     let notes: [Note]
@@ -272,7 +280,7 @@ private struct NoteExportPicker: View {
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Picker("Thoughts to export", selection: $mode) {
-                ForEach(Mode.allCases) { option in Text(option.rawValue).tag(option) }
+                ForEach(Mode.allCases) { option in Text(option.title).tag(option) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -316,10 +324,10 @@ private struct NoteExportPicker: View {
             .frame(height: 220)
 
             HStack(spacing: 10) {
-                Text(count == 1 ? "1 thought" : "\(count) thoughts")
+                Text("\(count) thoughts")
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(palette.secondaryText(for: colorScheme))
-                    .accessibilityLabel(mode == .selected ? "\(count) selected" : "\(count) included")
+                    .accessibilityLabel(mode == .selected ? Text("\(count) selected") : Text("\(count) included"))
                 Spacer()
                 Button("Cancel") { onFinish(nil) }
                     .keyboardShortcut(.cancelAction)

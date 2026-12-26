@@ -208,7 +208,7 @@ final class MeetingTimeButton: NSButton {
         self.color = color
         setTitle()
         let time = MeetingHeaderFormatting.transcriptTimestamp(milliseconds: Int(timeMs))
-        setAccessibilityLabel("Written at \(time). \(MeetingCopy.showInTranscript)")
+        setAccessibilityLabel(String(localized: "Written at \(time). \(MeetingCopy.showInTranscript)", comment: "VoiceOver: when a note line was written, then the action name"))
     }
 
     private func setTitle() {

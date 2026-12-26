@@ -3007,7 +3007,11 @@ struct VoiceCaptureTests {
         let long = String(repeating: "x", count: VoiceCustomWord.maximumLength + 1)
         let result = await capture.addCustomWords("Okafor, kubeflow\nTailwind\r\n,zelle\n\(long)", alias: "")
         #expect(result.added == 2)
-        #expect(result.message == "Added 2. 2 were already there. 1 was over 60 characters.")
+        #expect(result.message == [
+            String(localized: "Added \(2)."),
+            String(localized: "\(2) were already there."),
+            String(localized: "\(1) were over \("60") characters.")
+        ].joined(separator: " "))
         #expect(VoiceCustomWordsSection.listed(capture.customWords, matching: "").map(\.term)
                 == ["Tailwind", "Okafor", "Zelle", "Kubeflow"])
         #expect(VoiceCustomWordsSection.listed(capture.customWords, matching: "kube").map(\.term) == ["Kubeflow"])
@@ -3033,7 +3037,10 @@ struct VoiceCaptureTests {
         #expect(result.message == "Added 2. The first column is how they sound. “jewel” is an everyday word. Every use of it will change.")
         let unclear = await capture.addCustomWords("Whisper Flow, Wispr Flow", alias: "")
         #expect(unclear.added == 1)
-        #expect(unclear.message == "Added 1. 1 looked like a misspelling of the word beside it and was left out.")
+        #expect(unclear.message == [
+            String(localized: "Added \(1)."),
+            String(localized: "\(1) looked like a misspelling of the word beside them and were left out.")
+        ].joined(separator: " "))
     }
 
     @Test func symbolsKeepEntriesApart() async throws {
@@ -3042,7 +3049,10 @@ struct VoiceCaptureTests {
         let capture = fixture.capture()
         let result = await capture.addCustomWords("C, C++, C#, c ++", alias: "")
         #expect(result.added == 3)
-        #expect(result.message == "Added 3. 1 was already there.")
+        #expect(result.message == [
+            String(localized: "Added \(3)."),
+            String(localized: "\(1) were already there.")
+        ].joined(separator: " "))
     }
 
     @Test func editingInPlaceAndUndoingARemoveKeepTheEntry() async throws {

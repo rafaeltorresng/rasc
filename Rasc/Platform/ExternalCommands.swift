@@ -29,25 +29,25 @@ enum ExternalCommandError: Error, Equatable {
     var message: String {
         switch self {
         case .emptyText:
-            "There's no text to save."
+            String(localized: "There's no text to save.")
         case .textTooLong:
-            "That text is too long for one thought (\(ExternalThoughtText.maxCharacters.formatted()) characters at most). Nothing was saved."
+            String(localized: "That text is too long for one thought (\(ExternalThoughtText.maxCharacters.formatted()) characters at most). Nothing was saved.")
         case .queryTooLong:
-            "That search is too long (\(ExternalSearchQuery.maxCharacters) characters at most)."
+            String(localized: "That search is too long (\(ExternalSearchQuery.maxCharacters) characters at most).")
         case .storageUnavailable:
-            "Rasc couldn't open its local notes. Nothing was saved."
+            String(localized: "Rasc couldn't open its local notes. Nothing was saved.")
         case .saveFailed:
-            "Rasc couldn't save the thought. Nothing was saved."
+            String(localized: "Rasc couldn't save the thought. Nothing was saved.")
         case .voiceUnsupported:
-            "Voice to Scratchpad needs macOS 15 or later on a Mac with Apple silicon."
+            String(localized: "Voice to Scratchpad needs macOS 15 or later on a Mac with Apple silicon.")
         case .voiceOff:
-            "Voice to Scratchpad is off. Turn on Voice in Rasc Settings first."
+            String(localized: "Voice to Scratchpad is off. Turn on Voice in Rasc Settings first.")
         case .voiceModelNotReady:
-            "The speech model isn't ready yet. Finish setting up Voice in Rasc Settings first."
+            String(localized: "The speech model isn't ready yet. Finish setting up Voice in Rasc Settings first.")
         case .voiceBusy:
-            "Voice is already in use. Finish or dismiss it first."
+            String(localized: "Voice is already in use. Finish or dismiss it first.")
         case .notReady:
-            "Rasc is still starting. Try again in a moment."
+            String(localized: "Rasc is still starting. Try again in a moment.")
         }
     }
 }
@@ -222,7 +222,7 @@ enum ExternalCommandAlert {
     /// Silent entry points (URLs, Services) still report failures that lose the user's text.
     static func present(_ error: any Error) {
         let alert = NSAlert()
-        alert.messageText = "Rasc couldn't create the thought."
+        alert.messageText = String(localized: "Rasc couldn't create the thought.")
         alert.informativeText = (error as? ExternalCommandError ?? .saveFailed).message
         alert.alertStyle = .warning
         NSApp.activate(ignoringOtherApps: true)

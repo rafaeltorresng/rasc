@@ -43,11 +43,16 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     var id: String { rawValue }
 
     var title: String {
+        String(localized: titleResource)
+    }
+
+    /// The key is the English name, so a command can be found by it in any language.
+    private var titleResource: LocalizedStringResource {
         switch self {
         case .keep:
-            "Keep"
+            LocalizedStringResource("Keep", comment: "Keep is a product name; do not translate")
         case .unkeep:
-            "Unkeep"
+            LocalizedStringResource("Unkeep", comment: "Command: undo Keep")
         case .copyNote:
             "Copy Note"
         case .shareNote:
@@ -60,18 +65,18 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Discard Note"
         case .newScratch:
             "New Scratch"
-        case .findNote:
+        case .findNote, .searchTypedText:
             "Search thoughts"
         case .openHome:
-            "Open Home"
+            LocalizedStringResource("Open Home", comment: "Menu command. Home is a product name")
         case .showOlderThanAWeek:
-            "Show Older than a week"
+            LocalizedStringResource("Show Older than a week", comment: "Older than a week is a section on Home")
         case .refine:
-            "Refine"
+            LocalizedStringResource("Refine", comment: "Refine is a product name; do not translate")
         case .voiceCapture:
-            "Voice to Scratchpad"
+            LocalizedStringResource("Voice to Scratchpad", comment: "Voice to Scratchpad is a product name; do not translate")
         case .dictate:
-            "Dictate"
+            LocalizedStringResource("Dictate", comment: "Dictate is a product name; do not translate")
         case .addToCustomWords:
             "Add to Custom Words…"
         case .customWords:
@@ -80,18 +85,19 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Dictation History"
         case .clipboardHistory:
             "Clipboard History"
+        // The meeting and file names repeat their Copy constants, as literals that carry the English key.
         case .startMeeting:
-            MeetingCopy.startCommand
+            "Transcribe Meeting"
         case .transcribeFile:
-            FileTranscriptionCopy.command
+            "Transcribe File…"
         case .stopMeeting:
-            MeetingCopy.stopCommand
+            "Stop Transcribing"
         case .showTranscript:
-            MeetingCopy.showTranscriptCommand
+            "Show Transcript"
         case .pauseMeeting:
-            MeetingCopy.pauseCommand
+            "Pause Transcribing"
         case .resumeMeeting:
-            MeetingCopy.resumeCommand
+            "Resume Transcribing"
         case .keyboardShortcuts:
             "Keyboard Shortcuts"
         case .settings:
@@ -99,7 +105,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         case .appearance:
             "Appearance"
         case .voiceSettings:
-            "Voice"
+            LocalizedStringResource("Voice", comment: "Settings section about speaking to Rasc")
         case .launchAtLogin:
             "Launch at Login"
         case .databaseBackup:
@@ -110,8 +116,6 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Welcome Guide"
         case .sendFeedback:
             "Send Feedback…"
-        case .searchTypedText:
-            "Search thoughts"
         case .newScratchWithTypedText:
             "New Scratch"
         }
@@ -129,85 +133,116 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     static func title(_ command: PaletteCommand, typed query: String) -> String {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return switch command {
-        case .searchTypedText: "Search thoughts for “\(text)”"
-        case .newScratchWithTypedText: "New Scratch with “\(text)”"
+        case .searchTypedText: String(localized: "Search thoughts for “\(text)”")
+        case .newScratchWithTypedText: String(localized: "New Scratch with “\(text)”")
         default: command.title
         }
     }
 
-    /// What people type for a command besides its name, in English and Portuguese. Never shown.
+    /// What people type for a command besides its name, in English, Portuguese and Spanish. Never shown.
     /// A query matches from the start of any word.
     var searchTerms: [String] {
         switch self {
         case .keep:
-            ["save", "pin", "favorite", "bookmark", "guardar", "salvar", "manter", "favoritar"]
+            ["save", "pin", "favorite", "bookmark", "guardar", "salvar", "manter", "favoritar",
+             "conservar", "favorito"]
         case .unkeep:
-            ["unpin", "unsave", "unfinished", "desafixar", "desmarcar"]
+            ["unpin", "unsave", "unfinished", "desafixar", "desmarcar",
+             "desfijar"]
         case .copyNote:
-            ["clipboard", "duplicate text", "copiar", "área de transferência"]
+            ["clipboard", "duplicate text", "copiar", "área de transferência",
+             "portapapeles"]
         case .shareNote:
-            ["send to", "airdrop", "compartilhar", "enviar"]
+            ["send to", "airdrop", "compartilhar", "enviar",
+             "compartir"]
         case .exportThought:
-            ["save as file", "markdown", "text file", "exportar", "salvar arquivo", "baixar"]
+            ["save as file", "markdown", "text file", "exportar", "salvar arquivo", "baixar",
+             "guardar archivo", "descargar"]
         case .exportThoughts:
-            ["save as files", "markdown", "text files", "exportar", "salvar arquivos", "baixar"]
+            ["save as files", "markdown", "text files", "exportar", "salvar arquivos", "baixar",
+             "guardar archivos", "descargar"]
         case .discardNote:
-            ["delete", "remove", "trash", "throw away", "excluir", "apagar", "deletar", "remover", "lixeira", "descartar"]
+            ["delete", "remove", "trash", "throw away", "excluir", "apagar", "deletar", "remover", "lixeira", "descartar",
+             "eliminar", "borrar", "suprimir", "papelera"]
         case .newScratch:
-            ["new note", "new thought", "create", "add", "write", "nova nota", "novo", "criar", "escrever"]
+            ["new note", "new thought", "create", "add", "write", "nova nota", "novo", "criar", "escrever",
+             "nueva nota", "nuevo", "crear", "escribir"]
         case .findNote:
             ["find note", "look up", "buscar nota", "procurar", "pesquisar", "encontrar"]
         case .openHome:
-            ["all notes", "all thoughts", "kept", "library", "browse", "todas as notas", "início", "biblioteca"]
+            ["all notes", "all thoughts", "kept", "library", "browse", "todas as notas", "início", "biblioteca",
+             "todas las notas", "inicio"]
         case .showOlderThanAWeek:
-            ["hidden", "old notes", "notas antigas"]
+            ["hidden", "old notes", "notas antigas",
+             "notas antiguas", "ocultas"]
         case .refine:
             ["polish", "rewrite", "improve", "clean up", "fix grammar", "proofread", "correct", "translate",
-             "apple intelligence", "melhorar", "reescrever", "revisar", "corrigir gramática", "traduzir"]
+             "apple intelligence", "melhorar", "reescrever", "revisar", "corrigir gramática", "traduzir",
+             "mejorar", "reescribir", "corregir gramática", "traducir", "pulir"]
         case .voiceCapture:
-            ["record", "microphone", "mic", "speak", "talk", "transcribe", "gravar", "microfone", "falar", "voz", "transcrever"]
+            ["record", "microphone", "mic", "speak", "talk", "transcribe", "gravar", "microfone", "falar", "voz", "transcrever",
+             "grabar", "micrófono", "hablar", "transcribir"]
         case .dictate:
             ["dictation", "speech to text", "speak", "talk", "transcribe", "microphone", "mic",
-             "ditar", "ditado", "falar", "voz", "transcrever", "microfone"]
+             "ditar", "ditado", "falar", "voz", "transcrever", "microfone",
+             "dictar", "dictado", "hablar", "transcribir", "micrófono"]
         case .addToCustomWords:
-            ["vocabulary", "dictionary", "spelling", "teach", "vocabulário", "dicionário", "ensinar", "ortografia"]
+            ["vocabulary", "dictionary", "spelling", "teach", "vocabulário", "dicionário", "ensinar", "ortografia",
+             "vocabulario", "diccionario", "enseñar", "ortografía"]
         case .customWords:
-            ["vocabulary", "dictionary", "glossary", "spelling", "names", "vocabulário", "dicionário", "palavras", "nomes"]
+            ["vocabulary", "dictionary", "glossary", "spelling", "names", "vocabulário", "dicionário", "palavras", "nomes",
+             "vocabulario", "diccionario", "glosario", "palabras", "nombres"]
         case .dictationHistory:
-            ["past dictations", "last dictation", "transcripts", "log", "histórico", "ditados"]
+            ["past dictations", "last dictation", "transcripts", "log", "histórico", "ditados",
+             "historial", "dictados"]
         case .clipboardHistory:
-            ["copied", "copy history", "paste", "área de transferência", "histórico", "colar"]
+            ["copied", "copy history", "paste", "área de transferência", "histórico", "colar",
+             "portapapeles", "historial", "pegar", "copiado"]
         case .startMeeting:
-            ["call", "notetaker", "reunião", "chamada", "ligação"]
+            ["call", "notetaker", "reunião", "chamada", "ligação",
+             "reunión", "llamada"]
         case .transcribeFile:
-            ["audio", "video", "recording", "import", "mp3", "m4a", "mp4", "arquivo", "gravação", "áudio", "vídeo", "transcrever"]
+            ["audio", "video", "recording", "import", "mp3", "m4a", "mp4", "arquivo", "gravação", "áudio", "vídeo", "transcrever",
+             "archivo", "grabación", "transcribir"]
         case .stopMeeting:
-            ["end call", "finish", "encerrar reunião", "parar", "terminar"]
+            ["end call", "finish", "encerrar reunião", "parar", "terminar",
+             "terminar reunión", "detener", "finalizar"]
         case .showTranscript:
-            ["live", "call", "transcrição", "reunião"]
+            ["live", "call", "transcrição", "reunião",
+             "transcripción", "reunión"]
         case .pauseMeeting:
             ["hold", "mute", "pausar", "silenciar"]
         case .resumeMeeting:
-            ["continue", "unmute", "retomar", "continuar"]
+            ["continue", "unmute", "retomar", "continuar",
+             "reanudar"]
         case .keyboardShortcuts:
-            ["hotkeys", "keys", "key bindings", "atalhos", "teclado", "teclas"]
+            ["hotkeys", "keys", "key bindings", "atalhos", "teclado", "teclas",
+             "atajos"]
         case .settings:
-            ["preferences", "options", "configuration", "language", "configurações", "ajustes", "preferências", "opções", "idioma"]
+            ["preferences", "options", "configuration", "language", "configurações", "ajustes", "preferências", "opções", "idioma",
+             "configuración", "preferencias", "opciones"]
         case .appearance:
             ["theme", "dark mode", "light mode", "colors", "font", "text size", "tema", "modo escuro", "modo claro",
-             "cores", "fonte", "tamanho do texto", "aparência"]
+             "cores", "fonte", "tamanho do texto", "aparência",
+             "apariencia", "modo oscuro", "colores", "fuente", "tamaño del texto"]
         case .voiceSettings:
-            ["microphone", "mic", "speech model", "download model", "recorder", "microfone", "voz", "modelo de fala", "gravador"]
+            ["microphone", "mic", "speech model", "download model", "recorder", "microfone", "voz", "modelo de fala", "gravador",
+             "micrófono", "modelo de voz", "grabadora"]
         case .launchAtLogin:
-            ["startup", "start at login", "open at login", "autostart", "iniciar com o mac", "abrir ao iniciar"]
+            ["startup", "start at login", "open at login", "autostart", "iniciar com o mac", "abrir ao iniciar",
+             "abrir al iniciar sesión", "arranque"]
         case .databaseBackup:
-            ["back up", "copy of everything", "storage", "fazer backup", "cópia de segurança", "armazenamento"]
+            ["back up", "copy of everything", "storage", "fazer backup", "cópia de segurança", "armazenamento",
+             "copia de seguridad", "almacenamiento"]
         case .checkForUpdates:
-            ["upgrade", "version", "new version", "atualizar", "atualização", "versão"]
+            ["upgrade", "version", "new version", "atualizar", "atualização", "versão",
+             "actualizar", "actualización", "versión"]
         case .welcomeGuide:
-            ["onboarding", "tutorial", "tour", "help", "how to", "getting started", "guia", "ajuda", "boas-vindas"]
+            ["onboarding", "tutorial", "tour", "help", "how to", "getting started", "guia", "ajuda", "boas-vindas",
+             "guía", "ayuda", "bienvenida"]
         case .sendFeedback:
-            ["bug", "report a problem", "contact", "support", "suggestion", "sugestão", "relatar problema", "contato", "suporte"]
+            ["bug", "report a problem", "contact", "support", "suggestion", "sugestão", "relatar problema", "contato", "suporte",
+             "sugerencia", "informar un problema", "contacto", "soporte", "comentarios"]
         case .searchTypedText, .newScratchWithTypedText:
             []
         }
@@ -350,75 +385,75 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     var accessibilityHint: String {
         switch self {
         case .keep:
-            "Marks this thought as kept and closes the scratchpad"
+            String(localized: "Marks this thought as kept and closes the scratchpad")
         case .unkeep:
-            "Marks this kept thought as unfinished again"
+            String(localized: "Marks this kept thought as unfinished again")
         case .copyNote:
-            "Copies the entire note to the clipboard"
+            String(localized: "Copies the entire note to the clipboard")
         case .shareNote:
-            "Shares the note using macOS share sheet"
+            String(localized: "Shares the note using macOS share sheet")
         case .exportThought:
-            "Saves a copy of this thought with its images"
+            String(localized: "Saves a copy of this thought with its images")
         case .exportThoughts:
-            "Choose which thoughts to save as files"
+            String(localized: "Choose which thoughts to save as files")
         case .discardNote:
-            "Discards this thought. Undo restores it while Rasc is running"
+            String(localized: "Discards this thought. Undo restores it while Rasc is running")
         case .newScratch:
-            "Creates a new empty scratch"
+            String(localized: "Creates a new empty scratch")
         case .findNote:
-            "Searches your local thoughts"
+            String(localized: "Searches your local thoughts")
         case .openHome:
-            "Opens Rasc Home"
+            String(localized: "Opens Rasc Home")
         case .showOlderThanAWeek:
-            "Shows Older than a week on Home again"
+            String(localized: "Shows Older than a week on Home again")
         case .refine:
-            "Refines the current note"
+            String(localized: "Refines the current note")
         case .voiceCapture:
-            "Record a thought directly into Scratchpad"
+            String(localized: "Record a thought directly into Scratchpad")
         case .dictate:
-            "Dictate into the active app or clipboard without opening Rasc"
+            String(localized: "Dictate into the active app or clipboard without opening Rasc")
         case .addToCustomWords:
-            "Teaches Voice how to spell the selected text"
+            String(localized: "Teaches Voice how to spell the selected text")
         case .customWords:
-            "Opens the words Voice spells your way"
+            String(localized: "Opens the words Voice spells your way")
         case .dictationHistory:
-            "Opens Dictation History on Home"
+            String(localized: "Opens Dictation History on Home")
         case .clipboardHistory:
-            "Opens what you copied, or where to turn it on"
+            String(localized: "Opens what you copied, or where to turn it on")
         case .startMeeting:
-            "Write down this meeting on this Mac"
+            String(localized: "Write down this meeting on this Mac")
         case .transcribeFile:
-            "Choose an audio or video file to write down on this Mac"
+            String(localized: "Choose an audio or video file to write down on this Mac")
         case .stopMeeting:
-            "Stop and open the transcript"
+            String(localized: "Stop and open the transcript")
         case .showTranscript:
-            "Opens the running meeting"
+            String(localized: "Opens the running meeting")
         case .pauseMeeting:
-            "Closes the microphone and call audio until you resume"
+            String(localized: "Closes the microphone and call audio until you resume")
         case .resumeMeeting:
-            "Listens to the meeting again"
+            String(localized: "Listens to the meeting again")
         case .keyboardShortcuts:
-            "Opens keyboard shortcut settings"
+            String(localized: "Opens keyboard shortcut settings")
         case .settings:
-            "Opens Rasc settings"
+            String(localized: "Opens Rasc settings")
         case .appearance:
-            "Opens theme and text size in Settings"
+            String(localized: "Opens theme and text size in Settings")
         case .voiceSettings:
-            "Opens Voice in Settings"
+            String(localized: "Opens Voice in Settings")
         case .launchAtLogin:
-            "Opens startup options in Settings"
+            String(localized: "Opens startup options in Settings")
         case .databaseBackup:
-            "Opens backup in Settings"
+            String(localized: "Opens backup in Settings")
         case .checkForUpdates:
-            "Looks for a new version of Rasc"
+            String(localized: "Looks for a new version of Rasc")
         case .welcomeGuide:
-            "Replays the first steps"
+            String(localized: "Replays the first steps")
         case .sendFeedback:
-            "Opens a way to write to the people who make Rasc"
+            String(localized: "Opens a way to write to the people who make Rasc")
         case .searchTypedText:
-            "Searches your thoughts for what you typed"
+            String(localized: "Searches your thoughts for what you typed")
         case .newScratchWithTypedText:
-            "Starts a new scratch with what you typed. The current one stays saved"
+            String(localized: "Starts a new scratch with what you typed. The current one stays saved")
         }
     }
 
@@ -503,7 +538,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
 
     /// Row title for Refine when the palette query carries an instruction.
     static func refineTitle(for instruction: RefineInstruction) -> String {
-        "Refine: \(instruction.text)"
+        String(localized: "Refine: \(instruction.text)", comment: "Refine is a product name; the rest is what the person typed")
     }
 
     static var foundByTyping: [PaletteCommand] {
@@ -523,9 +558,10 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         guard !query.isEmpty else { return commands }
 
         let ranked = (commands + foundByTyping).compactMap { command -> (command: PaletteCommand, rank: Int)? in
-            let title = searchable(command.title)
-            if " \(title)".contains(" \(query)") { return (command, 0) }
-            if searchable("\(title) \(command.displayedShortcutLabel()) \(command.shortcutLabel)").contains(query) {
+            let titles = [command.title, command.titleResource.key].map(searchable)
+            if titles.contains(where: { " \($0)".contains(" \(query)") }) { return (command, 0) }
+            let shortcuts = "\(command.displayedShortcutLabel()) \(command.shortcutLabel)"
+            if titles.contains(where: { searchable("\($0) \(shortcuts)").contains(query) }) {
                 return (command, 1)
             }
             guard query.count > 1, command.searchTerms.contains(where: { " \(searchable($0))".contains(" \(query)") }) else {

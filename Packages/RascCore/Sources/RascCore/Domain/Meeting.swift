@@ -54,10 +54,19 @@ public enum MeetingTrack: String, Codable, Equatable, Sendable, CaseIterable {
     case you
     case others
 
+    /// The label inside copied and exported transcripts, the same in every language.
     public var displayName: String {
         switch self {
         case .you: "You"
         case .others: "Others"
+        }
+    }
+
+    /// The label on screen.
+    public var localizedName: String {
+        switch self {
+        case .you: String(localized: "You", comment: "Speaker label for the person using this Mac")
+        case .others: String(localized: "Others", comment: "Speaker label for everyone else in the call")
         }
     }
 }
@@ -83,6 +92,15 @@ public struct MeetingSpeakers: Equatable, Sendable {
         let speaker = speaker ?? Self.everyoneElse
         // A voice told apart from the others always carries a name; without one it is one of the others.
         return names[speaker] ?? (isSingleVoice ? "" : track.displayName)
+    }
+
+    /// The same for the screen, where the default names follow the interface language.
+    public func shownName(of track: MeetingTrack, speaker: Int?) -> String {
+        if track == .others {
+            if let name = names[speaker ?? Self.everyoneElse] { return name }
+            if isSingleVoice { return "" }
+        }
+        return track.localizedName
     }
 
     public static func normalizedName(_ raw: String) -> String? {

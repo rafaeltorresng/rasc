@@ -1,0 +1,2416 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+      "shouldTranslate" : false
+    },
+    "%@" : {
+      "shouldTranslate" : false
+    },
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "%@ (not connected)" : {},
+    "%@ (⌘⇧⏎)" : {},
+    "%@ Undo is available." : {
+      "comment" : "VoiceOver: what just changed, then that it can be undone"
+    },
+    "%@ is using the mic" : {
+      "comment" : "The placeholder is the name of a call app"
+    },
+    "%@ isn’t connected. Rasc uses the system default until it is." : {},
+    "%@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "%@ shortcut" : {},
+    "%@ theme" : {},
+    "%@, live text hidden" : {},
+    "%@, secure input active" : {},
+    "%@. Name this voice" : {},
+    "%@. Not customizable." : {},
+    "%lld are everyday words. Every use of them will change." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld is an everyday word. Every use of it will change."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld are everyday words. Every use of them will change."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld corrected." : {
+      "comment" : "How many words were corrected in the transcript",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld corrected."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld corrected."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld days" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld dictations" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dictation"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dictations"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld didn’t fit: the list holds %@." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld didn’t fit: the list holds %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld didn’t fit: the list holds %@."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld hours" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hour"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hours"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld included" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld included"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld included"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld kept" : {
+      "comment" : "How many thoughts are Kept; Kept is a product name",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld kept"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld kept"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld lines" : {
+      "comment" : "Lines in a transcript",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld line"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld lines"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld looked like a misspelling of the word beside them and were left out." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld looked like a misspelling of the word beside it and was left out."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld looked like a misspelling of the word beside them and were left out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld matches" : {
+      "comment" : "Search results",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld match"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld matches"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld matches. Click a time to see it in the transcript." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld match. Click a time to see it in the transcript."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld matches. Click a time to see it in the transcript."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld meetings" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld meeting"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld meetings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "comment" : "Duration in minutes, abbreviated",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld min"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld min"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld min left" : {
+      "comment" : "Minutes left before a meeting reaches its time limit",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld min left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld min left"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld minutes" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %@" : {
+      "comment" : "Downloaded size of the total, like 274 of 652 MB",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$@"
+          }
+        }
+      }
+    },
+    "%lld percent" : {},
+    "%lld s" : {
+      "comment" : "Duration in seconds, abbreviated",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld s"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld s"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld seconds" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seconds"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld seconds remaining" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld second remaining"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seconds remaining"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld selected" : {
+      "comment" : "How many thoughts are selected",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld selected"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld selected"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld thoughts" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld thought"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld thoughts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld thoughts discarded." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld thought discarded."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld thoughts discarded."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld thoughts discarded. Undo is available." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld thought discarded. Undo is available."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld thoughts discarded. Undo is available."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld were already there." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld was already there."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld were already there."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld were over %@ characters." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld was over %@ characters."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld were over %@ characters."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%llds left" : {
+      "comment" : "Seconds of recording left; s is the abbreviation for seconds",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%llds left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%llds left"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "5 min limit — ⌘V to paste" : {},
+    "A dictation is still waiting." : {},
+    "A little room to think." : {},
+    "A live draft while you talk. The final text can differ." : {},
+    "A meeting is being transcribed." : {},
+    "A thought changed while you were exporting. Choose Export again for the latest version." : {},
+    "About & Privacy" : {},
+    "Accept suggestion" : {},
+    "Accessibility access required" : {},
+    "Accessibility access required for single-modifier triggers outside Rasc." : {},
+    "Accessibility needed — copied" : {},
+    "Accessibility permission needed. Transcript copied. Paste with Command V, or allow Accessibility." : {},
+    "Accessibility setup: %@" : {},
+    "Action available: %@" : {},
+    "Activate to record a new shortcut" : {},
+    "Activate to record a shortcut or single modifier" : {},
+    "Add" : {},
+    "Add App…" : {},
+    "Add to Custom Words" : {},
+    "Add to Custom Words…" : {},
+    "Added %lld." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %lld."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %lld."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Added %lld. Couldn’t save the rest." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %lld. Couldn’t save the rest."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %lld. Couldn’t save the rest."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Added to Custom Words." : {},
+    "After dictating" : {},
+    "All" : {
+      "comment" : "Export filter: all thoughts\nFilter showing every note"
+    },
+    "All Matches" : {},
+    "All lines" : {},
+    "All their lines" : {},
+    "Allow Accessibility so Dictate can insert text right here." : {},
+    "Allow Accessibility so Dictate can type at your cursor or respond to one-key triggers." : {},
+    "Allow Accessibility to use %@…" : {},
+    "Allow Accessibility…" : {},
+    "Allow Microphone so Rasc can hear you when you press %@." : {},
+    "Allow Microphone so Rasc can hear you when you speak." : {},
+    "Allow Microphone so Rasc can listen when you press a voice shortcut." : {},
+    "Allow Microphone…" : {},
+    "Allow Rasc to use the microphone in System Settings." : {},
+    "Allow Rasc…" : {},
+    "Allow microphone access" : {},
+    "Allow microphone access in the macOS prompt." : {},
+    "Allowed" : {
+      "comment" : "Status of a macOS permission"
+    },
+    "Allow…" : {},
+    "Already used by %@." : {},
+    "Already used inside Rasc by %@." : {},
+    "Already useful" : {
+      "comment" : "Short status: Refine found nothing to change"
+    },
+    "Also delete the saved clipboard history?" : {},
+    "An unfinished thought" : {},
+    "An unfinished thought. A little room to think." : {},
+    "Anything unfinished is enough. Type a fragment to try it." : {},
+    "Anything unfinished is enough. Type a fragment — you can set up Voice next." : {},
+    "Anything unfinished is enough. Type a fragment, or use %@ to speak." : {},
+    "Anything unfinished is enough. Type or speak a fragment to try it." : {},
+    "Apache License 2.0 and third-party attributions." : {},
+    "Apache License 2.0 · Rasc name & Twin Fish mark reserved" : {},
+    "App not responding — copied" : {},
+    "Appearance" : {},
+    "Apple Intelligence" : {},
+    "Apple Intelligence is still getting ready. Try again in a few minutes." : {},
+    "Applied across Scratchpad, Search, and Cards." : {},
+    "Apply" : {},
+    "Apply Custom Palette" : {},
+    "Apricot" : {
+      "comment" : "Color name"
+    },
+    "Audio never leaves your Mac." : {},
+    "Audio resampling to 16 kHz mono failed." : {},
+    "Automatic updates aren't available in this copy." : {},
+    "Automatically check for app updates in the background." : {},
+    "Autosaved — hide and continue later" : {},
+    "Autosaves on every keystroke" : {},
+    "Back Up Database…" : {},
+    "Back Up Rasc Notes" : {},
+    "Background" : {},
+    "Backup saved to %@." : {},
+    "Batch actions, %lld selected" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Batch actions, %lld selected"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Batch actions, %lld selected"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Blank text" : {},
+    "Bottom" : {},
+    "Browse Kept notes and unfinished drafts" : {},
+    "Browse thoughts and Dictation History" : {},
+    "Burnt Sienna" : {
+      "comment" : "Color name"
+    },
+    "Can't insert here — copied" : {},
+    "Can't paste into a password field." : {},
+    "Cancel" : {},
+    "Cancel Download" : {},
+    "Cancel Recording" : {},
+    "Cancel recording" : {},
+    "Cancel refinement" : {},
+    "Cancel refinement (Esc)" : {},
+    "Cancelled. Nothing was saved." : {},
+    "Cancelling…" : {},
+    "Capture and Keep still work." : {},
+    "Capture anywhere and Esc to park" : {},
+    "Capture quick thoughts with a shortcut, or speak notes and dictate into any app." : {},
+    "Capture to Scratchpad" : {},
+    "Card view" : {},
+    "Cards" : {
+      "comment" : "Home layout: a grid of cards"
+    },
+    "Change Shortcuts…" : {},
+    "Changes" : {
+      "comment" : "Refine preview tab: what changed"
+    },
+    "Check field — copied" : {},
+    "Check for Updates…" : {},
+    "Check for updates automatically" : {},
+    "Check rasc.app for the latest version of Rasc." : {},
+    "Check that you can write to the destination and that it has enough space, then try again." : {},
+    "Check the meeting" : {},
+    "Checking Refine availability." : {},
+    "Checking for the speech model…" : {},
+    "Checking the speech model…" : {},
+    "Checking…" : {},
+    "Choose Export Location" : {},
+    "Choose Model Folder…" : {},
+    "Choose Speech Model Folder" : {},
+    "Choose an audio or video file to transcribe on this Mac." : {},
+    "Choose an audio or video file to write down on this Mac" : {},
+    "Choose another folder for this export." : {},
+    "Choose any custom background color" : {},
+    "Choose any custom note text color" : {},
+    "Choose colors for Light and Dark appearances." : {},
+    "Choose thoughts" : {},
+    "Choose where to save the export folder. Keep the text files and images together." : {
+      "comment" : "Keep here means hold together, not the Keep command"
+    },
+    "Choose where to save the folder of Markdown text files." : {},
+    "Choose whether Refine matches each note or translates into one language." : {},
+    "Choose which thoughts to save as files" : {},
+    "Clear" : {
+      "comment" : "Button, verb: clear the selection"
+    },
+    "Clear %@ shortcut" : {},
+    "Clear Clipboard History" : {},
+    "Clear clipboard history" : {},
+    "Clear clipboard history? This cannot be undone. Pinned items are removed too." : {},
+    "Clear commands" : {},
+    "Clear search" : {},
+    "Clear…" : {},
+    "Click shortcut to customize" : {},
+    "Clipboard History" : {},
+    "Clipboard History is paused. Rasc is not allowed to read the clipboard." : {},
+    "Close" : {},
+    "Close the open dialog" : {},
+    "Closes the microphone and call audio until you resume" : {},
+    "Closing with Esc never deletes your thought — reopen anytime to finish or Keep it." : {},
+    "Cobalt Blue" : {
+      "comment" : "Color name"
+    },
+    "Collapsed" : {},
+    "Command (⌘)" : {},
+    "Command Palette" : {
+      "comment" : "Product name; the same in every language.",
+      "shouldTranslate" : false
+    },
+    "Command Palette (%@)" : {},
+    "Command palette" : {},
+    "Commands" : {},
+    "Compare refinement" : {},
+    "Confirm Discard Recording" : {},
+    "Contains image" : {},
+    "Continue" : {},
+    "Continue without trying" : {},
+    "Continue…" : {},
+    "Contrast checked" : {},
+    "Control (⌃)" : {},
+    "Cool blue-gray neutrals." : {},
+    "Copied" : {
+      "comment" : "Button label after copying"
+    },
+    "Copied %lld thoughts." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Copied %lld thought."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Copied %lld thoughts."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Copied (5 min limit)" : {},
+    "Copied text from %lld thoughts (images omitted)." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Copied text from %lld thought (images omitted)."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Copied text from %lld thoughts (images omitted)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Copied to clipboard." : {},
+    "Copied with images. Paste into a rich-text app." : {},
+    "Copied — microphone changed" : {},
+    "Copied — microphone stopped" : {},
+    "Copied — press ⌘V" : {},
+    "Copied." : {},
+    "Copied. Press ⌘V to paste." : {},
+    "Copies the entire note to the clipboard" : {},
+    "Copy" : {
+      "comment" : "Button, verb: copy the transcript\nKeyboard hint, verb"
+    },
+    "Copy Last Dictation" : {},
+    "Copy Note" : {},
+    "Copy a Note for the Call" : {},
+    "Copy and quit" : {},
+    "Copy it, or it will be lost." : {},
+    "Copy the transcript straight to the clipboard without opening Rasc or moving focus." : {},
+    "Copy the transcript without opening Scratchpad or moving focus." : {},
+    "Copy the whole transcript (⌘⇧C)" : {},
+    "Copy to Clipboard" : {},
+    "Copy to clipboard" : {},
+    "Copy transcript" : {},
+    "Coral" : {
+      "comment" : "Color name"
+    },
+    "Correct Transcript" : {},
+    "Correct in This Transcript…" : {},
+    "Corrected." : {
+      "comment" : "One word was corrected in the transcript"
+    },
+    "Couldn't apply that instruction safely. Your note is unchanged." : {},
+    "Couldn't change this transcript. Try again." : {},
+    "Couldn't copy images. Select one range and try again." : {},
+    "Couldn't copy the selected thoughts." : {},
+    "Couldn't copy this thought. Try again." : {},
+    "Couldn't create backup. Your existing notes were not changed." : {},
+    "Couldn't disable Launch at Login. Try again in System Settings." : {},
+    "Couldn't discard the selected thoughts. They are still available." : {},
+    "Couldn't discard this thought. It is still available." : {},
+    "Couldn't duplicate this thought. The original is safe." : {},
+    "Couldn't enable Launch at Login. Check System Settings and try again." : {},
+    "Couldn't enable Launch at Login. You can try again in Settings." : {},
+    "Couldn't import this image. Try another image." : {},
+    "Couldn't keep this thought. Try again." : {},
+    "Couldn't keep this thought. Your text is still here." : {},
+    "Couldn't load local notes." : {},
+    "Couldn't load notes." : {},
+    "Couldn't load the local speech model." : {},
+    "Couldn't open Rasc's local notes." : {},
+    "Couldn't open this thought safely. It remains saved in Home." : {},
+    "Couldn't paste this mixed content. Try copying the image separately." : {},
+    "Couldn't prepare this thought for copying. Try again." : {},
+    "Couldn't prepare this thought for sharing. Try again." : {},
+    "Couldn't refine this note." : {},
+    "Couldn't restore these thoughts. Try Undo again." : {},
+    "Couldn't restore this thought." : {},
+    "Couldn't restore this thought. Try Undo again." : {},
+    "Couldn't safely refine this selection." : {},
+    "Couldn't save a new transcript on this Mac." : {},
+    "Couldn't save locally." : {},
+    "Couldn't save locally. Your text is still here. Try again." : {},
+    "Couldn't save the name. Try again." : {},
+    "Couldn't save this as a thought." : {},
+    "Couldn't save this refinement." : {},
+    "Couldn't save your notes. Keep this window open and try again." : {},
+    "Couldn't search local notes." : {},
+    "Couldn't unkeep this thought. Try again." : {},
+    "Couldn't update Launch at Login. You can change it in Settings." : {},
+    "Couldn’t export thoughts" : {},
+    "Couldn’t remove this word. Your list was not changed." : {},
+    "Couldn’t restore this word." : {},
+    "Couldn’t save this word. Your list was not changed." : {},
+    "Couldn’t save thought" : {},
+    "Couldn’t transcribe" : {},
+    "Create" : {
+      "comment" : "Keyboard hint, verb: start a new scratch"
+    },
+    "Creates a new empty scratch" : {},
+    "Crimson" : {
+      "comment" : "Color name"
+    },
+    "Custom" : {
+      "comment" : "A theme or color chosen by the person"
+    },
+    "Custom Palette Appearance" : {},
+    "Custom Words" : {},
+    "Custom Words are available once your notes finish loading." : {},
+    "Custom background color" : {},
+    "Custom note text color" : {},
+    "Dark" : {
+      "comment" : "Appearance"
+    },
+    "Dark needs a darker background." : {},
+    "Dark needs more text contrast." : {},
+    "Database Backup" : {},
+    "Deep Navy" : {
+      "comment" : "Color name"
+    },
+    "Deep Plum" : {
+      "comment" : "Color name"
+    },
+    "Default" : {
+      "comment" : "Note text size"
+    },
+    "Default shortcut is already used by another action." : {},
+    "Delete" : {},
+    "Delivery is set to Clipboard — press %@, then paste here with ⌘V." : {},
+    "Dictate" : {
+      "comment" : "Product name; the same in every language.",
+      "shouldTranslate" : false
+    },
+    "Dictate anywhere" : {},
+    "Dictate into the active app or clipboard without opening Rasc" : {},
+    "Dictate is ready · press %@" : {},
+    "Dictate is ready · tap %@" : {},
+    "Dictate is ready. Press %@." : {},
+    "Dictate is ready. Tap %@." : {},
+    "Dictate playground" : {},
+    "Dictated" : {
+      "comment" : "This thought was dictated"
+    },
+    "Dictate…" : {},
+    "Dictating" : {},
+    "Dictating…" : {},
+    "Dictation" : {},
+    "Dictation History" : {},
+    "Dictation history" : {},
+    "Did the call end?" : {},
+    "Discard" : {
+      "comment" : "Button, verb: discard the meeting"
+    },
+    "Discard %@?" : {},
+    "Discard %lld Thoughts" : {
+      "comment" : "Name of the action in Edit ▸ Undo",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Discard %lld Thought"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Discard %lld Thoughts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Discard %lld second recording? Press Escape again to discard, or choose Resume." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Discard %lld second recording? Press Escape again to discard, or choose Resume."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Discard %lld second recording? Press Escape again to discard, or choose Resume."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Discard %lld thoughts?" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Discard %lld thought?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Discard %lld thoughts?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Discard Esc" : {
+      "comment" : "Button: discard. Esc is the key that confirms it"
+    },
+    "Discard Meeting" : {},
+    "Discard Note" : {},
+    "Discard Thought" : {
+      "comment" : "Name of the action in Edit ▸ Undo\nName of the undoable action in Edit > Undo"
+    },
+    "Discard Transcript" : {},
+    "Discard capture" : {},
+    "Discard recording, press Escape to confirm" : {},
+    "Discard this meeting?" : {},
+    "Discarded" : {
+      "comment" : "Status: the thought was discarded"
+    },
+    "Discards this thought. Undo restores it while Rasc is running" : {},
+    "Discard…" : {
+      "comment" : "Button, verb: asks before discarding the meeting"
+    },
+    "Disk Space" : {},
+    "Dismiss" : {},
+    "Dismiss Status" : {},
+    "Dismiss search tip" : {},
+    "Done" : {
+      "comment" : "Button that closes the alert\nButton: leave the search"
+    },
+    "Download" : {},
+    "Download %@" : {
+      "comment" : "Button: download the speech model; the placeholder is its size"
+    },
+    "Download (%@)" : {},
+    "Download Speech Model (%@)" : {},
+    "Download the local speech model in Settings → Voice first." : {},
+    "Download the speech model in Settings → Voice." : {},
+    "Download update info silently in the background." : {},
+    "Downloading speech model, %lld%%" : {},
+    "Downloading the speech model" : {},
+    "Downloading the speech model. You can keep going." : {},
+    "Downloads once for offline, on-device transcription. Nothing leaves this Mac." : {},
+    "Draft parked and saved automatically. Continue when ready." : {},
+    "Duplicate" : {},
+    "Earlier" : {
+      "comment" : "Home section: thoughts from before yesterday"
+    },
+    "Edits this word" : {},
+    "Emerald" : {
+      "comment" : "Color name"
+    },
+    "Empty thought" : {
+      "comment" : "Title of a note with no text"
+    },
+    "Enable Rasc in Accessibility" : {},
+    "Enable Voice" : {},
+    "Esc, ⌘W, ⌘,, ⌘Q, ⌘H, ⌘M, and editing shortcuts are reserved by macOS." : {},
+    "Escape is reserved by macOS and Rasc." : {},
+    "Everyone else" : {},
+    "Expanded" : {},
+    "Export" : {
+      "comment" : "Button: export the files"
+    },
+    "Export Complete" : {},
+    "Export Thought" : {},
+    "Export Thoughts" : {},
+    "Export Thoughts…" : {},
+    "Export Thought…" : {},
+    "Exporting thoughts…" : {},
+    "Exporting thought…" : {},
+    "Export…" : {},
+    "Feedback email copied to your clipboard: %@" : {},
+    "Files need the speech model" : {},
+    "Filter %lld words" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Filter %lld word"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Filter %lld words"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Filter Custom Words" : {},
+    "Find" : {
+      "comment" : "Button, verb: search in the transcript"
+    },
+    "Find in transcript (⌘F)" : {},
+    "Find in transcript…" : {},
+    "Finish" : {
+      "comment" : "Button: finishes the recording"
+    },
+    "Finish Dictation" : {},
+    "Finish Voice to Scratchpad" : {},
+    "Finish onboarding" : {},
+    "Finish or cancel the capture before quitting Rasc." : {},
+    "Finish recording" : {},
+    "Finish the open dialog before recording." : {},
+    "Floats above the Dock." : {},
+    "Free" : {},
+    "Free up disk space" : {},
+    "Free up disk space before transcribing a meeting." : {},
+    "Free up disk space, then retry transcription." : {},
+    "Free. Private on this Mac. No account required." : {},
+    "Full" : {
+      "comment" : "Recorder style that shows everything"
+    },
+    "General" : {
+      "comment" : "Settings tab"
+    },
+    "Get started" : {},
+    "Getting ready…" : {},
+    "Getting the microphone ready…" : {},
+    "Getting the speech model ready. The first time can take a minute." : {},
+    "Getting the speech model ready…" : {},
+    "Global" : {},
+    "Grant Accessibility access to Rasc" : {},
+    "Graphite" : {
+      "comment" : "Color name"
+    },
+    "Graphite Ink" : {
+      "comment" : "Color name"
+    },
+    "Graphite Paper" : {},
+    "Grows out of the notch. On other displays it sits under the menu bar. Point at it for controls." : {},
+    "Hide" : {},
+    "Hide Scratchpad" : {},
+    "Hide notes" : {},
+    "Hide older than a week" : {},
+    "Hide this section" : {},
+    "How the word sounds when Rasc mishears it." : {},
+    "I'm transcribing this call on my Mac. No audio is saved or sent." : {},
+    "If Rasc keeps hearing a word differently, add how it sounds. Your list stays on this Mac." : {},
+    "If you keep it, it is there when you turn Clipboard History on again." : {},
+    "Ignore" : {},
+    "Ignored Apps" : {},
+    "Image" : {
+      "comment" : "Title of a note that holds only an image\nTitle of the image preview window"
+    },
+    "Image %lld × %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Image %1$lld × %2$lld"
+          }
+        }
+      }
+    },
+    "Image copied." : {},
+    "Image preview" : {},
+    "Image. Select it and press Space to open a larger preview." : {},
+    "Images larger than 128 MB can't be pasted." : {},
+    "Images stay on separate lines. Select an image to remove it." : {},
+    "Include ⌘, ⌥, or ⌃, or choose a function key." : {},
+    "Includes Kept and unfinished thoughts." : {},
+    "Includes every Kept thought." : {},
+    "Insert at Cursor" : {},
+    "Insert at cursor" : {},
+    "Insert into the focused text field. Falls back to the clipboard if insertion isn't available." : {},
+    "Inserted" : {},
+    "Inserted & copied" : {},
+    "Inserted (5 min limit)" : {},
+    "Inserted at cursor and copied to clipboard." : {},
+    "Inserted at cursor and copied." : {},
+    "Inserted at cursor." : {},
+    "Inserted — microphone changed" : {},
+    "Inserted — microphone stopped" : {},
+    "Insertion unavailable. Transcript copied. Paste with Command V." : {},
+    "Insertion unavailable; copied to clipboard. Press Command V." : {},
+    "Inside Rasc" : {},
+    "Inspect the open-source Rasc repository." : {},
+    "Installed" : {
+      "comment" : "Status of the speech model"
+    },
+    "Is this a new call?" : {},
+    "It needs a Mac that supports Apple Intelligence. Capture and Keep still work." : {},
+    "It reads speech on this Mac, so audio is never sent anywhere. You download it once." : {},
+    "Just notes" : {},
+    "Just the ink and the time. Point at it for controls." : {},
+    "Keep" : {
+      "comment" : "Product name; the same in every language.",
+      "shouldTranslate" : false
+    },
+    "Keep %@" : {},
+    "Keep (⌘⇧K)" : {},
+    "Keep Going" : {},
+    "Keep Rasc ready in the background when you sign in." : {},
+    "Keep dictated text in Dictation History." : {},
+    "Keep each entry to %lld characters or fewer." : {
+      "comment" : "Keep here is a plain verb, not the Keep command"
+    },
+    "Keep for" : {
+      "comment" : "How long clipboard items are saved, followed by a number of days. Not the Keep feature"
+    },
+    "Keep in Home" : {},
+    "Keep thought (%@)" : {},
+    "Keep transcribing" : {
+      "comment" : "Button, verb: continue instead of quitting"
+    },
+    "Keep, %@" : {},
+    "Keeps your global shortcuts ready in the background." : {},
+    "Kept" : {
+      "comment" : "Product name; the same in every language.",
+      "shouldTranslate" : false
+    },
+    "Kept. Unkeep" : {},
+    "Keyboard Shortcuts" : {},
+    "Keyboard-first floating scratchpad, instant retrieval, and optional on-device Refine." : {},
+    "Language" : {},
+    "Large" : {
+      "comment" : "Note text size"
+    },
+    "Latest" : {
+      "comment" : "Button: scroll to the newest words"
+    },
+    "Launch at Login" : {},
+    "Launch at Login needs approval in System Settings." : {},
+    "Lavender" : {
+      "comment" : "Color name"
+    },
+    "Leave empty to show Others." : {},
+    "Leave empty to show no name." : {},
+    "Leave on clipboard too" : {},
+    "Lemon" : {
+      "comment" : "Color name"
+    },
+    "Licenses & Notices" : {},
+    "Licenses & Third-Party Notices" : {},
+    "Light" : {
+      "comment" : "Appearance"
+    },
+    "Light needs a lighter background." : {},
+    "Light needs more text contrast." : {},
+    "Light on-device polish with a word-level diff before applying" : {},
+    "Lilac" : {
+      "comment" : "Color name"
+    },
+    "Line removed." : {},
+    "List" : {
+      "comment" : "Home layout: one row per thought"
+    },
+    "List view" : {},
+    "Listening" : {},
+    "Listening for speech…" : {},
+    "Listening…" : {},
+    "Listens to the meeting again" : {},
+    "Local Storage" : {},
+    "Local copies of your Dictate transcripts appear here when history saving is enabled in Settings." : {},
+    "Local storage is unavailable." : {},
+    "Looks for a new version of Rasc" : {},
+    "Mail app isn't available" : {},
+    "Managed locally inside Application Support." : {},
+    "Mark a finished thought so it stands out from rough scraps" : {},
+    "Marks this kept thought as unfinished again" : {},
+    "Marks this thought as kept and closes the scratchpad" : {},
+    "Match macOS or lock Light or Dark." : {},
+    "Match note language" : {},
+    "Match note language keeps each note in its original language." : {},
+    "Meeting" : {
+      "comment" : "Noun: the meeting transcription feature"
+    },
+    "Meeting discarded." : {},
+    "Meeting discarded. Undo is available." : {},
+    "Meeting in progress" : {},
+    "Meeting name" : {},
+    "Meeting paused" : {},
+    "Meeting resumed" : {},
+    "Meeting transcription started" : {},
+    "Meeting transcription stopped" : {},
+    "Meetings" : {},
+    "Meetings need the speech model" : {},
+    "Microphone" : {
+      "comment" : "Name of a macOS permission"
+    },
+    "Microphone access is off in System Settings. Allow Rasc under Privacy & Security → Microphone." : {},
+    "Microphone access needed" : {},
+    "Microphone unavailable" : {},
+    "Minimal" : {},
+    "Mint" : {
+      "comment" : "Color name"
+    },
+    "Mode" : {},
+    "Moments" : {
+      "comment" : "Tab: the notes with what was said around them"
+    },
+    "More" : {},
+    "More meeting actions" : {},
+    "Name" : {},
+    "Name this meeting" : {},
+    "Name this voice" : {},
+    "Names and terms Rasc should spell your way. You can paste a list." : {},
+    "Name…" : {},
+    "Needed to insert dictated text directly into other apps. Without it, Rasc copies to the clipboard instead." : {},
+    "Needed to insert text at your cursor and detect single-modifier shortcuts outside Rasc." : {},
+    "Needs approval in System Settings → Login Items." : {},
+    "Needs the speech model, a one-time %@ download." : {},
+    "New" : {
+      "comment" : "Button: start a new scratch"
+    },
+    "New Scratch" : {},
+    "New Scratch (%@)" : {},
+    "New Scratch with “%@”" : {},
+    "New Thought" : {},
+    "New Transcript" : {},
+    "No Kept thoughts" : {},
+    "No account" : {},
+    "No bot joins the call." : {},
+    "No dictations found." : {},
+    "No dictations yet." : {},
+    "No dictations yet. Local copies of your Dictate transcripts appear here when history saving is enabled in Settings." : {},
+    "No field focused — copied" : {},
+    "No matches." : {},
+    "No matching commands. %@" : {},
+    "No matching items." : {},
+    "No matching thoughts" : {},
+    "No matching thoughts. Press Return to start a new scratch with what you typed." : {},
+    "No meetings found." : {},
+    "No meetings yet." : {},
+    "No meetings yet. Rasc writes down what you and the others say, on this Mac." : {},
+    "No previous thoughts." : {},
+    "No sound from %@" : {},
+    "No sound from the microphone" : {},
+    "No speech heard" : {},
+    "No target app — copied" : {},
+    "No thoughts found." : {},
+    "No thoughts yet." : {},
+    "No words around this note." : {},
+    "No words match." : {},
+    "No words were heard in this file, so nothing was saved." : {},
+    "None" : {
+      "comment" : "No keyboard shortcut set"
+    },
+    "Not Now" : {},
+    "Not allowed" : {
+      "comment" : "Status of a macOS permission"
+    },
+    "Not customizable." : {},
+    "Not now" : {},
+    "Notch" : {
+      "comment" : "Recorder position: the MacBook camera notch"
+    },
+    "Note Text" : {},
+    "Note Text Size" : {},
+    "Note actions" : {},
+    "Notes" : {
+      "comment" : "Heading over earlier notes\nTab: the notes the person wrote"
+    },
+    "Notes for yourself" : {},
+    "Notes — " : {
+      "comment" : "Search result: the match is in the meeting notes you wrote"
+    },
+    "Nothing copied while one of these is in front is saved. Password managers are always ignored." : {},
+    "Nothing copied yet." : {},
+    "Nothing here yet." : {},
+    "Nothing here yet. Your thoughts appear here as you write." : {},
+    "Nothing is coming from your microphone. Check that it isn't muted." : {},
+    "Nothing to download.\nAdd Voice later in Settings." : {},
+    "Nothing to refine." : {},
+    "Nothing was said, so nothing was saved." : {},
+    "OK" : {},
+    "OPEN SCRATCHPAD" : {},
+    "Offer to transcribe calls" : {},
+    "Older than a week" : {},
+    "On-Device Status" : {},
+    "On-device" : {},
+    "On-device Voice" : {},
+    "On-device speech recognition. Audio stays in memory and is never sent off this Mac." : {},
+    "One download of %@.\nSpeech stays on this Mac." : {},
+    "Only here" : {
+      "comment" : "Rename only this paragraph"
+    },
+    "Open" : {
+      "comment" : "Button: opens the captured thought\nButton: opens the meeting transcript\nKeyboard hint, verb: open the thought"
+    },
+    "Open Accessibility Settings for Rasc" : {},
+    "Open Captured Thought" : {},
+    "Open Captured Thought in Scratchpad" : {},
+    "Open Clipboard History" : {},
+    "Open Home" : {
+      "comment" : "Menu command. Home is a product name"
+    },
+    "Open Home (%@)" : {},
+    "Open Image" : {
+      "comment" : "Menu command: show the image larger"
+    },
+    "Open Login Items Settings" : {},
+    "Open Microphone Settings" : {},
+    "Open Microphone Settings…" : {},
+    "Open Rasc Home" : {},
+    "Open Scratchpad" : {
+      "comment" : "Menu command. Scratchpad is a product name"
+    },
+    "Open Settings" : {},
+    "Open Settings for %@" : {
+      "comment" : "VoiceOver; the placeholder is a permission name"
+    },
+    "Open System Settings" : {},
+    "Open System Settings → Privacy & Security → Accessibility and enable Rasc. If Rasc isn't listed, click + and select it from Applications." : {},
+    "Open System Settings…" : {},
+    "Open Voice Tab" : {},
+    "Open again (%@)" : {},
+    "Open rasc.app" : {
+      "comment" : "Button that opens the website"
+    },
+    "Open thought" : {},
+    "Open transcript" : {},
+    "Open your library of kept thoughts." : {},
+    "Opened a new thought in Scratchpad." : {},
+    "Opening Scratchpad" : {},
+    "Opening Scratchpad…" : {},
+    "Opening your thought in Scratchpad…" : {},
+    "Opens Dictation History on Home" : {},
+    "Opens Privacy & Security, Microphone" : {},
+    "Opens Privacy & Security, Screen & System Audio Recording" : {},
+    "Opens Quick Search in Rasc with the query." : {},
+    "Opens Rasc Home" : {},
+    "Opens Rasc settings" : {},
+    "Opens Rasc's Scratchpad with your current thought." : {},
+    "Opens System Settings" : {},
+    "Opens Voice in Settings" : {},
+    "Opens a way to write to the people who make Rasc" : {},
+    "Opens backup in Settings" : {},
+    "Opens keyboard shortcut settings" : {},
+    "Opens startup options in Settings" : {},
+    "Opens the captured thought" : {},
+    "Opens the running meeting" : {},
+    "Opens the words Voice spells your way" : {},
+    "Opens theme and text size in Settings" : {},
+    "Opens what you copied, or where to turn it on" : {},
+    "Option (⌥)" : {},
+    "Or press %@ to speak a thought" : {},
+    "Or press %@ to speak here · %@ to dictate anywhere" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Or press %1$@ to speak here · %2$@ to dictate anywhere"
+          }
+        }
+      }
+    },
+    "Original" : {
+      "comment" : "Refine preview tab: the text before Refine"
+    },
+    "Others" : {
+      "comment" : "Speaker label for everyone else in the call"
+    },
+    "Output Language" : {},
+    "Oxblood" : {
+      "comment" : "Color name"
+    },
+    "Palette preview" : {},
+    "Paper White" : {
+      "comment" : "Color name"
+    },
+    "Park & save" : {},
+    "Parked — and still yours." : {},
+    "Paste" : {},
+    "Paste Image" : {},
+    "Paste a list separated by new lines or commas to add several." : {},
+    "Paste as Plain Text" : {},
+    "Pause" : {
+      "comment" : "Button, verb"
+    },
+    "Pause Transcribing" : {},
+    "Paused" : {
+      "comment" : "Status: the meeting is paused"
+    },
+    "Paused while a meeting is being transcribed" : {},
+    "Paused — a secure text field is active. Nothing was inserted or copied." : {},
+    "Paused. Nothing is being heard." : {},
+    "Permissions" : {},
+    "Pick a shortcut so you can dictate right here." : {},
+    "Pin" : {},
+    "Pine Forest" : {
+      "comment" : "Color name"
+    },
+    "Pinned" : {},
+    "Pinned items stay." : {},
+    "Plain text" : {},
+    "Please describe what happened above this line." : {
+      "comment" : "Line in the feedback email the person writes"
+    },
+    "Porcelain" : {},
+    "Position" : {},
+    "Preparing" : {},
+    "Preparing speech" : {},
+    "Preparing speech…" : {},
+    "Preparing your transcript…" : {},
+    "Press" : {},
+    "Press %@ anytime to pick up where you left off." : {},
+    "Press %@ to dictate anywhere" : {},
+    "Press %@, type a quick fragment, then press Esc to park it." : {},
+    "Press %@, type or speak a quick thought, then press Esc to park it." : {},
+    "Press Return again to discard this note" : {},
+    "Press Return again to discard this thought, or Escape to cancel" : {},
+    "Press Return to open" : {},
+    "Press Return to open, or Command Return to copy" : {},
+    "Press Return to paste" : {},
+    "Press Space to select or deselect" : {},
+    "Press a key shortcut, tap a modifier key, Delete to clear, or Escape to cancel" : {},
+    "Press shortcut, tap a modifier key, Delete to clear, or Escape to cancel." : {},
+    "Press shortcut…" : {},
+    "Preview of the recorder" : {},
+    "Private on this Mac" : {},
+    "Pure Black" : {
+      "comment" : "Color name"
+    },
+    "Put it into words." : {},
+    "Query" : {},
+    "Quit" : {},
+    "Quit Rasc" : {},
+    "Quitting stops it. What has been said so far is saved." : {},
+    "Rasc Dark" : {},
+    "Rasc Light" : {},
+    "Rasc Notch Surface" : {
+      "comment" : "Window name read by VoiceOver. Rasc is a product name"
+    },
+    "Rasc also asks when a call starts. Turn that off in Settings, under Voice." : {},
+    "Rasc asks when a call app or browser is using your microphone. It hears nothing until you say yes." : {},
+    "Rasc can't read this file." : {},
+    "Rasc can't save this transcript. Check your free disk space." : {},
+    "Rasc couldn't create the thought." : {},
+    "Rasc couldn't hear the others, so nothing was saved." : {},
+    "Rasc couldn't hear your microphone, so nothing was saved." : {},
+    "Rasc couldn't load the speech model. Try again." : {},
+    "Rasc couldn't open its local notes. Nothing was saved." : {},
+    "Rasc couldn't open your microphone. Check your audio input, then try again." : {},
+    "Rasc couldn't save all of this transcript. Check your free disk space." : {},
+    "Rasc couldn't save the thought. Nothing was saved." : {},
+    "Rasc couldn't save this transcript. Check your free disk space." : {},
+    "Rasc couldn't save your latest changes." : {},
+    "Rasc couldn't start listening to this Mac's audio. Try again." : {},
+    "Rasc couldn't transcribe this file. Nothing was saved." : {},
+    "Rasc couldn’t finish saving a thought. Return to the scratchpad and retry the save before exporting." : {},
+    "Rasc couldn’t load the local speech model." : {},
+    "Rasc couldn’t open a microphone. Check the input in System Settings." : {},
+    "Rasc couldn’t prepare a complete copy. You can try Copy or Share from the thought." : {},
+    "Rasc couldn’t prepare this recording for transcription." : {},
+    "Rasc couldn’t receive audio from your microphone." : {},
+    "Rasc couldn’t save the recorded thought. Try again to save it." : {},
+    "Rasc couldn’t transcribe this recording." : {},
+    "Rasc detects the language. Set a Dictate shortcut below to try it." : {},
+    "Rasc detects the language. Tap %@ to start and stop, or hold it." : {},
+    "Rasc didn’t receive any microphone audio." : {},
+    "Rasc didn’t recognize any speech." : {},
+    "Rasc heard: %@" : {},
+    "Rasc hears the call but can't transcribe it right now." : {},
+    "Rasc is listening. Words appear once the speech model has loaded." : {},
+    "Rasc is still starting. Try again in a moment." : {},
+    "Rasc is still transcribing" : {},
+    "Rasc needs Microphone access to transcribe your voice on this Mac." : {},
+    "Rasc saves what you copy on this Mac so you can find it again. Nothing is sent anywhere. It is not encrypted. Items marked private by password managers are skipped, but some secrets may still be saved." : {},
+    "Rasc still works without it." : {},
+    "Rasc transcribes what your microphone hears and what this Mac plays, right here on this Mac. Audio is never saved or sent. Tell the others you're transcribing." : {},
+    "Rasc writes down what you and the others say, on this Mac." : {},
+    "Rasc — Meeting paused" : {},
+    "Rasc — Notes unavailable" : {},
+    "Rasc — Transcribing a meeting" : {},
+    "Rasc — Update to %@ available" : {},
+    "Rasc’s local notes database failed an integrity check." : {},
+    "Ready" : {
+      "comment" : "Status of the speech model and Voice"
+    },
+    "Ready (%@)" : {},
+    "Recent" : {
+      "comment" : "Heading over the latest thoughts"
+    },
+    "Record Shortcut" : {},
+    "Record a thought directly into Scratchpad" : {},
+    "Record speech and open it as a new thought in Scratchpad." : {},
+    "Record speech and type or copy it without opening Rasc." : {},
+    "Recorder" : {},
+    "Recorder position" : {},
+    "Recorder style" : {},
+    "Recording" : {
+      "comment" : "The field is listening for a shortcut"
+    },
+    "Recording duration %lld seconds" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Recording duration %lld second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Recording duration %lld seconds"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Recording ended early." : {},
+    "Recording stops in %lld seconds" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Recording stops in %lld second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Recording stops in %lld seconds"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Refine" : {
+      "comment" : "Product name; the same in every language.",
+      "shouldTranslate" : false
+    },
+    "Refine (optional)" : {},
+    "Refine doesn't support this language yet." : {},
+    "Refine is currently unavailable on this Mac." : {},
+    "Refine is getting ready on your Mac." : {},
+    "Refine is unavailable right now. Capture and Keep still work." : {},
+    "Refine isn't available for thoughts containing images yet." : {},
+    "Refine isn't available on this Mac." : {},
+    "Refine isn't available right now." : {},
+    "Refine needs Apple Intelligence." : {},
+    "Refine needs macOS 26 or later." : {},
+    "Refine needs macOS 26 or later. Capture and Keep still work." : {},
+    "Refine needs macOS 26 or later. Capture and Keep work without it." : {},
+    "Refine outputs in the selected language. Protected identifiers, URLs, and technical literals stay unchanged." : {},
+    "Refine preview" : {},
+    "Refine preview, changes diff, %lld changes. Removed words struck through, added words bold and underlined" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Refine preview, changes diff, %lld change. Removed words struck through, added words bold and underlined"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Refine preview, changes diff, %lld changes. Removed words struck through, added words bold and underlined"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Refine preview, original note" : {},
+    "Refine preview, suggested refinement" : {},
+    "Refine preview: %@" : {},
+    "Refine requires a Mac that supports Apple Intelligence." : {},
+    "Refine runs on-device with Apple Intelligence when you invoke it." : {},
+    "Refine selection preview" : {},
+    "Refine selection preview: %@" : {},
+    "Refine thought (%@)" : {},
+    "Refine writing" : {},
+    "Refine: %@" : {
+      "comment" : "Refine is a product name; the rest is what the person typed"
+    },
+    "Refinement preview" : {},
+    "Refinement preview. Compare the suggestion with your original before accepting." : {},
+    "Refines the current note" : {},
+    "Refining" : {},
+    "Refining…" : {},
+    "Remove" : {},
+    "Remove %@" : {},
+    "Remove Line" : {},
+    "Remove Speech Model" : {},
+    "Removed %@. Undo is available." : {},
+    "Removed “%@”." : {},
+    "Replaces “%@” as how it sounds." : {},
+    "Replay the interactive setup and capture walkthrough." : {},
+    "Replays the first steps" : {},
+    "Reset" : {},
+    "Reset Onboarding" : {},
+    "Reset Palette" : {},
+    "Restore Default Theme" : {},
+    "Restore Defaults" : {},
+    "Restore System appearance and Graphite Paper" : {},
+    "Restore both the Light and Dark palettes" : {},
+    "Restore default shortcut" : {},
+    "Restore inside shortcuts" : {},
+    "Restored. Available in Home." : {
+      "comment" : "Home is a product name"
+    },
+    "Resume" : {
+      "comment" : "Button, verb: continue a paused meeting"
+    },
+    "Resume Transcribing" : {},
+    "Resume recording" : {},
+    "Retry" : {},
+    "Retry Opening Notes…" : {},
+    "Retry Save" : {},
+    "Retry Transcription" : {},
+    "Retry save" : {},
+    "Retry saving thought" : {},
+    "Retry transcription" : {},
+    "Return corrects all %lld in this transcript." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Return corrects all %lld in this transcript."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Return corrects all %lld in this transcript."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Return corrects it here, the only time it appears." : {},
+    "Return note to Scratchpad" : {},
+    "Return saves to Custom Words." : {
+      "comment" : "Return is the key; Custom Words is a feature name"
+    },
+    "Reveal Data Folder" : {},
+    "Royal Plum" : {
+      "comment" : "Color name"
+    },
+    "Sage" : {
+      "comment" : "Color name"
+    },
+    "Same Call" : {},
+    "Save" : {},
+    "Save Backup" : {},
+    "Save a copy in Rasc" : {},
+    "Save a copy of all your thoughts wherever you choose." : {},
+    "Save and quit" : {},
+    "Save as Thought" : {},
+    "Save as an unfinished thought and open Scratchpad." : {},
+    "Save it as a thought, or it will be lost." : {},
+    "Save the transcript as a Markdown file" : {},
+    "Save this thought as a Markdown text file." : {},
+    "Saved (5 min limit)" : {},
+    "Saved Items" : {},
+    "Saved automatically" : {},
+    "Saved language %@ is unavailable on this Mac. Refine is using Match note language until you choose another option." : {},
+    "Saved microphone" : {},
+    "Saved to Thoughts in Rasc." : {
+      "comment" : "Thoughts is a product name"
+    },
+    "Saved to Thoughts." : {},
+    "Saved — microphone changed" : {},
+    "Saved — microphone stopped" : {},
+    "Saves a copy of this thought with its images" : {},
+    "Saves the text as a new unfinished thought in Rasc without opening a window. Without text, opens Scratchpad on a new blank thought." : {},
+    "Saving thought" : {},
+    "Saving thought…" : {},
+    "Saving…" : {},
+    "Scratchpad" : {
+      "comment" : "Product name; the same in every language.",
+      "shouldTranslate" : false
+    },
+    "Scratchpad + Voice & Dictate" : {},
+    "Scratchpad only" : {},
+    "Scrolls to the newest words" : {},
+    "Search Thoughts" : {},
+    "Search clipboard history" : {},
+    "Search clipboard history…" : {},
+    "Search dictation history…" : {},
+    "Search meetings…" : {},
+    "Search more specifically, or browse Home." : {},
+    "Search notes, switch Voice, or open Settings" : {},
+    "Search thoughts" : {},
+    "Search thoughts (%@)" : {},
+    "Search thoughts for “%@”" : {},
+    "Search thoughts in Rasc" : {},
+    "Search thoughts in Rasc with %@" : {},
+    "Search thoughts…" : {},
+    "Searches your local thoughts" : {},
+    "Searches your thoughts for what you typed" : {},
+    "Secure field active" : {},
+    "Select multiple thoughts" : {},
+    "Select one insertion point for images." : {},
+    "Select one section to refine at a time." : {},
+    "Selected" : {
+      "comment" : "Export filter: thoughts chosen one by one"
+    },
+    "Selected thoughts contain only images. Copy or export individually." : {},
+    "Selection cleared" : {},
+    "Selection mode" : {},
+    "Selection mode on" : {},
+    "Selection mode on. Click to clear." : {},
+    "Send Feedback…" : {},
+    "Session" : {},
+    "Set Up Voice…" : {},
+    "Set a Dictate shortcut above, then click here and speak." : {},
+    "Set up" : {},
+    "Set up later" : {},
+    "Set up the speech model in Settings" : {},
+    "Settings" : {},
+    "Settings…" : {},
+    "Shares the note using macOS share sheet" : {},
+    "Share…" : {},
+    "Shift (⇧)" : {},
+    "Shortcut %@" : {},
+    "Shortcuts" : {
+      "comment" : "Settings tab: keyboard shortcuts"
+    },
+    "Show" : {
+      "comment" : "Button, verb: show the running meeting"
+    },
+    "Show Older than a week" : {
+      "comment" : "Older than a week is a section on Home"
+    },
+    "Show Transcript" : {},
+    "Show all %lld kept thoughts" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show all %lld kept thought"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show all %lld kept thoughts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Show automatic dictation history" : {},
+    "Show fewer" : {},
+    "Show in Finder" : {},
+    "Show in Transcript" : {},
+    "Show intentionally captured thoughts" : {},
+    "Show meeting transcripts" : {},
+    "Show notes" : {},
+    "Show only the matches again" : {},
+    "Show or hide the floating scratchpad anywhere." : {},
+    "Show what you copied." : {},
+    "Show words as you speak" : {},
+    "Showing the first 500 matches. Narrow your search to find more." : {},
+    "Shows Older than a week on Home again" : {},
+    "Shows the words, the time and the controls." : {},
+    "Shows what is being said" : {},
+    "Single-modifier triggers need Accessibility access outside Rasc." : {},
+    "Single-modifier triggers work inside Rasc now. Allow Accessibility to use them globally across macOS." : {},
+    "Sits under the menu bar. Point at it for controls." : {},
+    "Skip" : {},
+    "Skip setup" : {},
+    "Skip setup and open normal Rasc behavior" : {},
+    "Sky Cyan" : {
+      "comment" : "Color name"
+    },
+    "Sky Paper" : {
+      "comment" : "Color name"
+    },
+    "Slate" : {},
+    "Small" : {
+      "comment" : "Note text size"
+    },
+    "Some speech couldn't be read, so words may be missing." : {},
+    "Sounds like (optional)" : {},
+    "Sounds like, optional" : {},
+    "Source Code" : {},
+    "Source on GitHub" : {},
+    "Speak a rough thought and open it in Rasc to revisit or Keep." : {},
+    "Speak a rough thought straight into Rasc" : {},
+    "Speak a thought directly into a fresh scratch anytime" : {},
+    "Speak into any text field at your cursor" : {},
+    "Speak naturally, in 25 languages." : {},
+    "Speaker name" : {},
+    "Speech Model" : {},
+    "Speech is taking too long" : {},
+    "Speech model" : {},
+    "Speech model needed" : {},
+    "Speech model unavailable" : {},
+    "Speech model: %lld%%" : {},
+    "Speech model: %lld%%, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Speech model: %1$lld%%, %2$@"
+          }
+        }
+      }
+    },
+    "Speech model: waiting for the internet" : {},
+    "Spell it as" : {},
+    "Start" : {
+      "comment" : "Button: start transcribing"
+    },
+    "Start Rasc at login" : {},
+    "Start Voice to Scratchpad" : {},
+    "Start typing right away, or pair Scratchpad with Voice on the next step." : {},
+    "Start typing right away, or press %@ to speak straight into Scratchpad." : {},
+    "Start with Voice" : {},
+    "Starting…" : {},
+    "Starts a new scratch with what you typed. The current one stays saved" : {},
+    "Starts recording a thought with Voice to Scratchpad. Voice must already be turned on and set up in Rasc Settings." : {},
+    "Startup" : {},
+    "Status" : {},
+    "Step %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Step %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Still can't save. Free up disk space, or copy the transcript now." : {},
+    "Still right where you left it." : {},
+    "Still transcribing" : {},
+    "Stone" : {
+      "comment" : "Color name"
+    },
+    "Stop" : {
+      "comment" : "Button, verb: stop transcribing\nButton: stops the meeting"
+    },
+    "Stop Transcribing" : {},
+    "Stop and open the transcript" : {},
+    "Stop and quit" : {},
+    "Stop ignoring %@" : {},
+    "Stop the meeting before transcribing a file." : {},
+    "Stopped after the call ended" : {},
+    "Stopped at the 4 hour limit" : {},
+    "Stopped when this Mac went to sleep" : {},
+    "Style" : {},
+    "Suggested" : {
+      "comment" : "Refine preview tab: the suggested text"
+    },
+    "Summon Scratchpad anywhere with %@." : {},
+    "Summon Scratchpad anywhere." : {},
+    "Summon a quiet floating scratchpad over anything you’re working on, and pick up anytime." : {},
+    "Switch Home between list and card rendering" : {},
+    "Switching microphone…" : {},
+    "System" : {
+      "comment" : "Appearance mode: follow macOS"
+    },
+    "System & Navigation Shortcuts" : {},
+    "System Audio" : {
+      "comment" : "Name of a macOS permission"
+    },
+    "System Settings" : {},
+    "System default" : {},
+    "Tap to start and stop, or hold while you talk." : {},
+    "Teaches Voice how to spell the selected text" : {},
+    "Text" : {},
+    "Text ready — Copy" : {},
+    "Text ready — clipboard kept unchanged until you copy." : {},
+    "That folder doesn’t have the speech model Rasc uses. Choose another folder, or download it." : {},
+    "That search is too long (%lld characters at most)." : {},
+    "That shortcut belongs to macOS." : {},
+    "That shortcut is reserved by macOS." : {},
+    "That text is too long for one thought (%@ characters at most). Nothing was saved." : {},
+    "That word is no longer in your list." : {},
+    "The app will remain open so you can retry." : {},
+    "The chosen microphone" : {},
+    "The clipboard history file is damaged. Your thoughts are not affected." : {},
+    "The connection dropped. The download continues by itself when you’re back online." : {},
+    "The default. Warm paper and graphite." : {},
+    "The dictated text stays on the clipboard after inserting, so you can paste it again with Command V." : {},
+    "The dictated text stays on the clipboard after inserting, so you can paste it again with ⌘V." : {},
+    "The download didn't finish. Check your connection and try again." : {},
+    "The first column is how they sound." : {},
+    "The microphone changed, so the end may be missing." : {},
+    "The microphone stopped, so the end may be missing." : {},
+    "The speech model didn’t finish downloading. Try again in a moment." : {},
+    "The speech model is here.\nSpeech stays on this Mac." : {},
+    "The speech model is not on this Mac." : {},
+    "The speech model is on this Mac but didn’t start. Try again." : {},
+    "The speech model is on this Mac." : {},
+    "The speech model is ready." : {},
+    "The speech model is taking too long to load." : {},
+    "The speech model isn't ready yet. Finish setting up Voice in Rasc Settings first." : {},
+    "The thought changed. Paste the image again." : {},
+    "The transcript and your notes are removed." : {},
+    "The whole transcript" : {},
+    "The whole transcript (⌘2)" : {},
+    "Theme Style" : {},
+    "There are no thoughts to export in this selection." : {},
+    "There are no words in this transcript." : {},
+    "There isn’t enough space on this Mac. Free up %@, then try again." : {},
+    "There's no text to save." : {},
+    "This Mac's audio stopped. Others aren't being recorded." : {},
+    "This database was created by a newer version of Rasc. Update Rasc before opening it. Your existing notes were not changed." : {},
+    "This file has no sound." : {},
+    "This file is protected, so Rasc can't read it." : {},
+    "This meeting has no transcript." : {},
+    "This note is already useful." : {},
+    "This note is too long to refine at once. Select a smaller section." : {},
+    "This notes database was created by a newer version of Rasc." : {},
+    "This thought can't contain more than 256 MB of images." : {},
+    "This transcript isn't available. It may have been discarded." : {},
+    "This transcript isn't saved yet." : {},
+    "Thought discarded." : {},
+    "Thought discarded. Undo is available." : {},
+    "Thought ready in Scratchpad." : {},
+    "Thought saved" : {},
+    "Thought saved. Open Scratchpad." : {},
+    "Thoughts" : {
+      "comment" : "Product name; the same in every language.",
+      "shouldTranslate" : false
+    },
+    "Thoughts included" : {},
+    "Thoughts to export" : {},
+    "Today" : {},
+    "Top" : {},
+    "Transcribe" : {
+      "comment" : "Button, verb: start transcribing the call"
+    },
+    "Transcribe File" : {},
+    "Transcribe File…" : {},
+    "Transcribe Meeting" : {},
+    "Transcribe this call?" : {},
+    "Transcribing" : {
+      "comment" : "Status: a meeting is being transcribed"
+    },
+    "Transcribing meeting" : {},
+    "Transcribing meeting, warning" : {},
+    "Transcribing on this Mac · %lld%%" : {},
+    "Transcribing…" : {},
+    "Transcript" : {
+      "comment" : "Noun: title of a transcript"
+    },
+    "Transcript copied" : {},
+    "Transcript copied." : {},
+    "Transcript not saved" : {},
+    "Transcript ready" : {},
+    "Transcript ready. Choose Copy to replace the clipboard." : {},
+    "True Black" : {
+      "comment" : "Color name"
+    },
+    "True neutral with crisper contrast." : {},
+    "Try Again" : {},
+    "Try Dictate Again" : {},
+    "Try English, Português, Español, Français, Deutsch…\nYour words appear right here." : {
+      "comment" : "Keep the language names in their own language"
+    },
+    "Try Voice to Scratchpad Again" : {},
+    "Try again" : {},
+    "Turn Rasc on under System Audio Recording. This clears by itself." : {},
+    "Turn on Apple Intelligence in System Settings to use Refine." : {},
+    "Two ways to speak. Audio stays on your Mac, even offline." : {},
+    "Type a command…" : {},
+    "Type a word or phrase with at least one letter or number." : {},
+    "Type into the focused text field when allowed, falling back to the clipboard if unavailable." : {},
+    "Type shortcut…" : {},
+    "Type the new shortcut, or Escape to cancel" : {},
+    "Types at your cursor in any app and keeps a copy in Dictation History." : {},
+    "Unavailable" : {},
+    "Undo" : {},
+    "Undo remove %@" : {},
+    "Unkeep" : {
+      "comment" : "Button: undo Keep\nCommand: undo Keep"
+    },
+    "Unkeep (⌘⇧K)" : {},
+    "Unkept" : {
+      "comment" : "Status: Keep was undone"
+    },
+    "Unpin" : {},
+    "Unsupported audio format (sample rate: %@ Hz)." : {},
+    "Update Rasc to %@" : {},
+    "Update Rasc to %@…" : {},
+    "Update to Rasc %@" : {},
+    "Updates" : {},
+    "Update…" : {},
+    "Use Model" : {},
+    "Use a key with ⌘, ⌥, or ⌃." : {},
+    "Use original" : {},
+    "Use your own words" : {},
+    "Use ⌘, ⌥, or ⌃." : {},
+    "Used by Voice to Scratchpad, Dictate and Meetings." : {},
+    "Version %@" : {},
+    "Version %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Version %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "View Notices…" : {},
+    "Voice" : {
+      "comment" : "Settings section about speaking to Rasc\nSettings tab and command: speech features"
+    },
+    "Voice Capture is still in progress" : {},
+    "Voice is already in use. Finish or dismiss it first." : {},
+    "Voice is on its way" : {},
+    "Voice is ready" : {},
+    "Voice is ready — assign a shortcut in Settings → Voice" : {
+      "comment" : "Settings → Voice is a path in the app"
+    },
+    "Voice is ready." : {},
+    "Voice isn’t ready" : {},
+    "Voice requires an Apple silicon Mac with macOS 15 or later." : {},
+    "Voice shortcuts stay inactive while Voice is turned off." : {},
+    "Voice to Scratchpad" : {
+      "comment" : "Product name; the same in every language.",
+      "shouldTranslate" : false
+    },
+    "Voice to Scratchpad is off. Turn on Voice in Rasc Settings first." : {},
+    "Voice to Scratchpad needs macOS 15 or later on a Mac with Apple silicon." : {},
+    "Voice to Scratchpad…" : {},
+    "Voice, where you need it." : {},
+    "Wait for the current image to finish importing." : {},
+    "Waiting…" : {},
+    "Warm Amber" : {
+      "comment" : "Color name"
+    },
+    "Warm Cocoa" : {
+      "comment" : "Color name"
+    },
+    "Warm Sand" : {
+      "comment" : "Color name"
+    },
+    "Welcome Guide" : {},
+    "Welcome Guide…" : {},
+    "Welcome to Rasc. Put it into words." : {},
+    "What isn't saved is lost." : {},
+    "Word or phrase" : {},
+    "Words appear here as people speak." : {},
+    "Works anywhere on your Mac. Click a field and press a key shortcut or tap a single modifier key (⌥, ⌃, ⇧, or ⌘)." : {},
+    "Write an unfinished thought. Select an image and press Space to open a larger preview. Refine is optional; Keep finishes it." : {},
+    "Write down this meeting on this Mac" : {},
+    "Write here" : {},
+    "Write or speak in a quick floating scratchpad, or dictate into any app." : {},
+    "Write or speak in the same space" : {},
+    "Write or speak, then Esc to park" : {},
+    "Write something unfinished…" : {},
+    "Written at %@. %@" : {
+      "comment" : "VoiceOver: when a note line was written, then the action name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Written at %1$@. %2$@"
+          }
+        }
+      }
+    },
+    "Yesterday" : {},
+    "You" : {
+      "comment" : "Speaker label for the person using this Mac"
+    },
+    "You can reopen this guide anytime from Settings → General." : {},
+    "You can save up to %lld custom words." : {},
+    "You can start using Rasc now." : {},
+    "You can still undo immediately afterward." : {},
+    "Your draft stays saved. Press %@ anytime to Keep a thought." : {},
+    "Your existing notes were not changed." : {},
+    "Your first thought is Kept in Home." : {},
+    "Your microphone stopped. Check your audio input." : {},
+    "Your notes (⌥⌘N)" : {},
+    "Your notes are ready." : {},
+    "Your notes, with what was said around them (⌘1)" : {},
+    "Your thoughts" : {},
+    "Your thoughts appear here as you write." : {},
+    "Your thoughts live on this Mac. Capture works instantly, with or without Refine." : {},
+    "Your words appear here once the speech model is ready." : {},
+    "You’re ready." : {},
+    "about %lld hours left" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "about %lld hour left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "about %lld hours left"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "about %lld min left" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "about %lld min left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "about %lld min left"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "clipboard.keepFile" : {
+      "comment" : "Verb: keep the saved clipboard history file instead of deleting it. Not the Keep feature",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keep"
+          }
+        }
+      }
+    },
+    "less than a minute left" : {},
+    "macOS 26 required" : {},
+    "macOS asks when you start" : {},
+    "macOS isn't letting Rasc hear the others." : {},
+    "not set" : {
+      "comment" : "No keyboard shortcut is assigned"
+    },
+    "send the proposal today" : {},
+    "sounds like %@" : {},
+    "v%@ available" : {},
+    "· %lld changes" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "· %lld change"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "· %lld changes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "· No changes" : {},
+    "“%@” is already in your list." : {},
+    "“%@” is an everyday word. Every use of it will change." : {},
+    "↵ confirm · Esc cancel" : {}
+  },
+  "version" : "1.0"
+}

@@ -8,9 +8,9 @@ enum VoiceAudioIssue: LocalizedError {
     case noInput, noFrames, conversion
     var errorDescription: String? {
         switch self {
-        case .noInput: "Rasc couldn’t open a microphone. Check the input in System Settings."
-        case .noFrames: "Rasc didn’t receive any microphone audio."
-        case .conversion: "Rasc couldn’t prepare this recording for transcription."
+        case .noInput: String(localized: "Rasc couldn’t open a microphone. Check the input in System Settings.")
+        case .noFrames: String(localized: "Rasc didn’t receive any microphone audio.")
+        case .conversion: String(localized: "Rasc couldn’t prepare this recording for transcription.")
         }
     }
 }

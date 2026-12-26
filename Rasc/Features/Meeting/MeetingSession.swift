@@ -792,7 +792,7 @@ final class MeetingSession: MeetingSessionControlling {
     /// Nothing can be kept, so nothing is read: this lets go of the model and the sound.
     private func giveUpWithoutNote() async {
         await activeTranscriber?.handleSystemSleep()
-        failStart(message: "Couldn't save a new transcript on this Mac.")
+        failStart(message: String(localized: "Couldn't save a new transcript on this Mac."))
     }
 
     /// The speech model never loaded, so the meeting has no words. What was typed goes to the next try.
@@ -1548,7 +1548,7 @@ final class MeetingSession: MeetingSessionControlling {
             isSystemAudioDenied: isSystemAudioDenied
         )
         NotchSurfaceController.shared.setMeetingHoverContext(
-            lastSpeaker: lastLine.map { speakers.name(of: $0.speaker == .you ? .you : .others, speaker: nil) },
+            lastSpeaker: lastLine.map { speakers.shownName(of: $0.speaker == .you ? .you : .others, speaker: nil) },
             lastLine: lastLine?.text,
             warningText: warning
         )
@@ -1614,11 +1614,11 @@ final class MeetingSession: MeetingSessionControlling {
     private static func friendlyModelError(_ error: Error) -> String {
         switch error as? VoiceModel.PreparationError {
         case .lowDiskSpace:
-            "Free up disk space before transcribing a meeting."
+            String(localized: "Free up disk space before transcribing a meeting.")
         case .unavailable:
-            "Download the local speech model in Settings → Voice first."
+            String(localized: "Download the local speech model in Settings → Voice first.")
         case nil:
-            "Couldn't load the local speech model."
+            String(localized: "Couldn't load the local speech model.")
         }
     }
 }

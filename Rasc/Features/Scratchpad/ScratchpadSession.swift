@@ -40,6 +40,14 @@ final class ScratchpadSession {
 
         var id: String { rawValue }
 
+        var title: String {
+            switch self {
+            case .suggested: String(localized: "Suggested", comment: "Refine preview tab: the suggested text")
+            case .changes: String(localized: "Changes", comment: "Refine preview tab: what changed")
+            case .original: String(localized: "Original", comment: "Refine preview tab: the text before Refine")
+            }
+        }
+
         /// Steps one position within the Suggested → Changes → Original order,
         /// clamped at the boundaries; it never wraps.
         func stepped(by offset: Int) -> RefinePreviewMode {
@@ -54,11 +62,11 @@ final class ScratchpadSession {
         case keep, unkeep, discard, copy, share
         var text: String {
             switch self {
-            case .keep: "Couldn't keep this thought. Your text is still here."
-            case .unkeep: "Couldn't unkeep this thought. Try again."
-            case .discard: "Couldn't discard this thought. It is still available."
-            case .copy: "Couldn't prepare this thought for copying. Try again."
-            case .share: "Couldn't prepare this thought for sharing. Try again."
+            case .keep: String(localized: "Couldn't keep this thought. Your text is still here.")
+            case .unkeep: String(localized: "Couldn't unkeep this thought. Try again.")
+            case .discard: String(localized: "Couldn't discard this thought. It is still available.")
+            case .copy: String(localized: "Couldn't prepare this thought for copying. Try again.")
+            case .share: String(localized: "Couldn't prepare this thought for sharing. Try again.")
             }
         }
         var command: PaletteCommand {
@@ -259,6 +267,9 @@ final class ScratchpadSession {
         }
     }
 
+    /// The view gives this status the Keep colour, so both sides read the same string.
+    static let keptStatus = String(localized: "Kept", comment: "Status: the thought was kept. Kept is a product name; do not translate")
+
     func requestEditorFocus() {
         focusRequest &+= 1
     }
@@ -277,18 +288,18 @@ final class ScratchpadSession {
 
     func markLoadFailed() {
         isLoadFailure = true
-        saveErrorMessage = "Couldn't load local notes."
+        saveErrorMessage = String(localized: "Couldn't load local notes.")
     }
 
     /// From here on Retry saves: reading the stored text back would replace what could not be saved.
     private func markSaveFailed() {
         isLoadFailure = false
-        saveErrorMessage = "Couldn't save locally."
+        saveErrorMessage = String(localized: "Couldn't save locally.")
     }
 
     func markStructuredContentUnavailable() {
         isLoadFailure = true
-        saveErrorMessage = "Couldn't open this thought safely. It remains saved in Home."
+        saveErrorMessage = String(localized: "Couldn't open this thought safely. It remains saved in Home.")
     }
 
     func reportImageImportFailure(_ message: String) {
@@ -296,13 +307,13 @@ final class ScratchpadSession {
     }
 
     func reportInterruptedVoiceCapture() {
-        showTransientFeedback("Recording ended early.", duration: .seconds(3))
+        showTransientFeedback(String(localized: "Recording ended early."), duration: .seconds(3))
     }
 
     func reportImageCopy(_ document: NoteDocument) {
         let imageCount = document.parts.filter { if case .image = $0 { true } else { false } }.count
         let imageOnly = imageCount == 1 && document.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        showTransientFeedback(imageOnly ? "Image copied." : "Copied with images. Paste into a rich-text app.", duration: .seconds(3))
+        showTransientFeedback(imageOnly ? String(localized: "Image copied.") : String(localized: "Copied with images. Paste into a rich-text app."), duration: .seconds(3))
     }
 
     func reportCompletionFailure(_ failure: CompletionFailure) { completionFailure = failure }
@@ -390,7 +401,7 @@ final class ScratchpadSession {
 
         _ = try await repository.keep(id: noteID)
         clearActiveScratchSession()
-        showTransientFeedback("Kept")
+        showTransientFeedback(Self.keptStatus)
         return .keptShouldHide
     }
 
@@ -400,7 +411,7 @@ final class ScratchpadSession {
 
         let note = try await repository.unkeep(id: noteID)
         activeNoteKeptAt = note.keptAt
-        showTransientFeedback("Unkept")
+        showTransientFeedback(String(localized: "Unkept", comment: "Status: Keep was undone"))
     }
 
     func copyActiveNoteText() async throws -> String? {
@@ -459,7 +470,7 @@ final class ScratchpadSession {
             }
         }
         clearActiveScratchSession()
-        showTransientFeedback("Discarded")
+        showTransientFeedback(String(localized: "Discarded", comment: "Status: the thought was discarded"))
     }
 
     func undoDiscard(_ receipt: NoteDiscardReceipt? = nil) async {
@@ -482,9 +493,9 @@ final class ScratchpadSession {
             }
             saveErrorMessage = nil
             discardRestoreErrorMessage = nil
-            showTransientFeedback("Restored. Available in Home.")
+            showTransientFeedback(String(localized: "Restored. Available in Home.", comment: "Home is a product name"))
         } catch {
-            discardRestoreErrorMessage = "Couldn't restore this thought."
+            discardRestoreErrorMessage = String(localized: "Couldn't restore this thought.")
         }
     }
 
@@ -502,7 +513,7 @@ final class ScratchpadSession {
             return
         }
         do { try await flush() }
-        catch { saveErrorMessage = "Couldn't save locally. Your text is still here. Try again." }
+        catch { saveErrorMessage = String(localized: "Couldn't save locally. Your text is still here. Try again.") }
     }
 
     func dismissRefinementMessage() {
@@ -580,7 +591,7 @@ final class ScratchpadSession {
 
     func flush() async throws {
         if let pendingImageImport, try await pendingImageImport.value == nil {
-            reportImageImportFailure("The thought changed. Paste the image again.")
+            reportImageImportFailure(String(localized: "The thought changed. Paste the image again."))
             throw NoteImageImport.ImportError.thoughtChanged
         }
         try await flushCurrentContent()
@@ -647,7 +658,7 @@ final class ScratchpadSession {
         } catch {
             searchResults = []
             selectedSearchIndex = 0
-            searchErrorMessage = "Couldn't search local notes."
+            searchErrorMessage = String(localized: "Couldn't search local notes.")
             throw error
         }
     }
@@ -690,7 +701,7 @@ final class ScratchpadSession {
                 return
             } catch {
                 guard !Task.isCancelled, surface == .search, searchQuery == query else { return }
-                searchErrorMessage = "Couldn't search local notes."
+                searchErrorMessage = String(localized: "Couldn't search local notes.")
             }
         }
     }
@@ -753,7 +764,7 @@ final class ScratchpadSession {
         try await NoteHandoff.copy(document, to: pasteboard)
         guard surface == .search else { return }
         closeSearch()
-        showTransientFeedback("Copied")
+        showTransientFeedback(String(localized: "Copied"))
     }
 
     @discardableResult
@@ -1140,7 +1151,7 @@ final class ScratchpadSession {
         inverse: String,
         restoringDocument: NoteDocument? = nil,
         inverseDocument: NoteDocument? = nil,
-        actionName: String = "Refine"
+        actionName: String = String(localized: "Refine", comment: "Refine is a product name; do not translate")
     ) {
         let identity = editorIdentity
         undoManager.registerUndo(withTarget: self) { session in

@@ -1,0 +1,28 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSAudioCaptureUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rasc transcribes the other people in your call on this Mac. Audio is never saved or sent."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rasc uses the microphone when you start Voice Capture or a meeting transcript, to transcribe what you say on this Mac."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

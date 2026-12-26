@@ -521,8 +521,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         let isSystemQuit = MeetingQuit.isSystemQuit(reason: MeetingQuit.currentReason)
         if VoiceCapture.shared.hasUnsavedAudio, !isSystemQuit {
             let alert = NSAlert()
-            alert.messageText = "Voice Capture is still in progress"
-            alert.informativeText = "Finish or cancel the capture before quitting Rasc."
+            alert.messageText = String(localized: "Voice Capture is still in progress")
+            alert.informativeText = String(localized: "Finish or cancel the capture before quitting Rasc.")
             alert.runModal()
             return .terminateCancel
         }
@@ -543,8 +543,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 sender.reply(toApplicationShouldTerminate: true)
             } else {
                 let alert = NSAlert()
-                alert.messageText = "Rasc couldn't save your latest changes."
-                alert.informativeText = "The app will remain open so you can retry."
+                alert.messageText = String(localized: "Rasc couldn't save your latest changes.")
+                alert.informativeText = String(localized: "The app will remain open so you can retry.")
                 alert.alertStyle = .critical
                 alert.runModal()
                 sender.reply(toApplicationShouldTerminate: false)
@@ -607,11 +607,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         }
         #endif
         let alert = NSAlert()
-        alert.messageText = "Automatic updates aren't available in this copy."
-        alert.informativeText = "Check rasc.app for the latest version of Rasc."
+        alert.messageText = String(localized: "Automatic updates aren't available in this copy.")
+        alert.informativeText = String(localized: "Check rasc.app for the latest version of Rasc.")
         alert.alertStyle = .informational
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Open rasc.app")
+        alert.addButton(withTitle: String(localized: "OK"))
+        alert.addButton(withTitle: String(localized: "Open rasc.app", comment: "Button that opens the website"))
         if alert.runModal() == .alertSecondButtonReturn, let url = URL(string: "https://rasc.app") {
             NSWorkspace.shared.open(url)
         }

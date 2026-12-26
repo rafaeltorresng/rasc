@@ -12,10 +12,10 @@ struct ClipboardSettingsSection: View {
 
     var body: some View {
         SettingsSectionCard(
-            title: "Clipboard History",
+            title: String(localized: "Clipboard History"),
             footer: String(localized: "Rasc saves what you copy on this Mac so you can find it again. Nothing is sent anywhere. It is not encrypted. Items marked private by password managers are skipped, but some secrets may still be saved.")
         ) {
-            SettingsRow(title: "Clipboard History") {
+            SettingsRow(title: String(localized: "Clipboard History")) {
                 Toggle("Clipboard History", isOn: Binding(
                     get: { history.isEnabled },
                     set: { on in
@@ -33,7 +33,7 @@ struct ClipboardSettingsSection: View {
                 Button("Delete", role: .destructive) {
                     Task { await history.setEnabled(false, deletingSaved: true) }
                 }
-                Button("Keep") {
+                Button(String(localized: "clipboard.keepFile", defaultValue: "Keep", comment: "Verb: keep the saved clipboard history file instead of deleting it. Not the Keep feature")) {
                     Task { await history.setEnabled(false) }
                 }
                 Button("Cancel", role: .cancel) {}
@@ -60,13 +60,13 @@ struct ClipboardSettingsSection: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                 SettingsRowDivider()
-                SettingsRow(title: String(localized: "Keep for"), subtitle: String(localized: "Pinned items stay.")) {
-                    Picker("Keep for", selection: Binding(
+                SettingsRow(title: String(localized: "Keep for", comment: "How long clipboard items are saved, followed by a number of days. Not the Keep feature"), subtitle: String(localized: "Pinned items stay.")) {
+                    Picker(String(localized: "Keep for", comment: "How long clipboard items are saved, followed by a number of days. Not the Keep feature"), selection: Binding(
                         get: { history.days },
                         set: { days in Task { await history.setDays(days) } }
                     )) {
                         ForEach(ClipboardHistory.dayChoices, id: \.self) { days in
-                            Text(days == 1 ? String(localized: "1 day") : String(localized: "\(days) days")).tag(days)
+                            Text(String(localized: "\(days) days")).tag(days)
                         }
                     }
                     .labelsHidden()

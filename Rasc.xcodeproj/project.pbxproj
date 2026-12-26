@@ -380,6 +380,8 @@
 			knownRegions = (
 				en,
 				Base,
+				"pt-BR",
+				es,
 			);
 			mainGroup = 050000000000000000000001;
 			packageReferences = (

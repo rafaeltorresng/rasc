@@ -1,0 +1,17 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "New Rasc Thought from Selection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Rasc Thought from Selection"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

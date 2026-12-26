@@ -10,9 +10,9 @@ enum MeetingPCMResamplerError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidFormat(let rate):
-            "Unsupported audio format (sample rate: \(rate) Hz)."
+            String(localized: "Unsupported audio format (sample rate: \(rate.formatted()) Hz).")
         case .conversionFailed:
-            "Audio resampling to 16 kHz mono failed."
+            String(localized: "Audio resampling to 16 kHz mono failed.")
         }
     }
 }

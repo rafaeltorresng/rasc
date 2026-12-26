@@ -94,7 +94,7 @@ final class OnboardingCoordinator {
 
     /// Never claims more than is true: notes work from the first second, Voice needs its model.
     var completionTitle: String {
-        voiceIsPending ? "Your notes are ready." : "You’re ready."
+        voiceIsPending ? String(localized: "Your notes are ready.") : String(localized: "You’re ready.")
     }
 
     var voiceSetupState: VoiceCapture.Setup {
@@ -471,8 +471,8 @@ final class OnboardingCoordinator {
         } catch {
             refreshLoginItemState()
             loginItemError = enabled
-                ? "Couldn't enable Launch at Login. You can try again in Settings."
-                : "Couldn't update Launch at Login. You can change it in Settings."
+                ? String(localized: "Couldn't enable Launch at Login. You can try again in Settings.")
+                : String(localized: "Couldn't update Launch at Login. You can change it in Settings.")
         }
     }
 

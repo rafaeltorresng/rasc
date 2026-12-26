@@ -10,17 +10,17 @@ enum OnboardingFocus: String, Codable, CaseIterable, Sendable, Identifiable {
 
     var title: String {
         switch self {
-        case .scratchpadAndVoice: "Scratchpad + Voice & Dictate"
-        case .scratchpadOnly: "Scratchpad only"
+        case .scratchpadAndVoice: String(localized: "Scratchpad + Voice & Dictate")
+        case .scratchpadOnly: String(localized: "Scratchpad only")
         }
     }
 
     var subtitle: String {
         switch self {
         case .scratchpadAndVoice:
-            "Capture quick thoughts with a shortcut, or speak notes and dictate into any app."
+            String(localized: "Capture quick thoughts with a shortcut, or speak notes and dictate into any app.")
         case .scratchpadOnly:
-            "Keyboard-first floating scratchpad, instant retrieval, and optional on-device Refine."
+            String(localized: "Keyboard-first floating scratchpad, instant retrieval, and optional on-device Refine.")
         }
     }
 }
@@ -64,11 +64,11 @@ enum OnboardingRefineUnavailablePresentation: Equatable, Sendable {
     var unsupportedCopy: (headline: String, detail: String)? {
         switch self {
         case .requiresNewerMacOS:
-            ("Refine needs macOS 26 or later.", "Capture and Keep still work.")
+            (String(localized: "Refine needs macOS 26 or later."), String(localized: "Capture and Keep still work."))
         case .deviceNotEligible:
-            ("Refine isn't available on this Mac.", "It needs a Mac that supports Apple Intelligence. Capture and Keep still work.")
+            (String(localized: "Refine isn't available on this Mac."), String(localized: "It needs a Mac that supports Apple Intelligence. Capture and Keep still work."))
         case .unsupported:
-            ("Refine isn't available right now.", "Capture and Keep still work.")
+            (String(localized: "Refine isn't available right now."), String(localized: "Capture and Keep still work."))
         case .appleIntelligenceDisabled, .modelPreparing:
             nil
         }

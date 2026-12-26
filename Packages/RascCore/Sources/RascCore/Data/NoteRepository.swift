@@ -875,7 +875,7 @@ public actor NoteRepository {
                 )
                 for row in ownNotes where result[row["note_id"]] == nil {
                     result[row["note_id"]] = MeetingTranscriptFormatter.searchSnippet(
-                        in: row["notes"], matching: normalizedQuery, prefix: "Notes — "
+                        in: row["notes"], matching: normalizedQuery, prefix: String(localized: "Notes — ", comment: "Search result: the match is in the meeting notes you wrote")
                     )
                 }
                 // Words said apart have no line with all of them: the first with the longest one stands for the rest.

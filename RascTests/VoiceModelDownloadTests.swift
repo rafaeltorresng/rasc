@@ -22,7 +22,7 @@ struct VoiceModelDownloadTests {
         #expect(Set(all.map(\.message)).count == all.count)
         #expect(all.filter { !$0.setup.isProblem }.isEmpty)
         #expect(VoiceModelProblem.space(needed: 852_304_885).message.contains("900 MB"))
-        #expect(VoiceModelSize.roundedUp(1_504_609_770) == "1.6 GB")
+        #expect(VoiceModelSize.roundedUp(1_504_609_770) == "\(1.6.formatted()) GB")
         #expect(VoiceModelSize.roundedUp(1_000_000_000) == "1 GB")
         #expect(VoiceModelSize.text(652_304_885) == "652 MB")
     }

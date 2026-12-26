@@ -46,12 +46,12 @@ struct MeetingStatus: Equatable, Sendable {
             case .sleep: MeetingCopy.endedBySleep
             case .timeLimit: MeetingCopy.endedByLimit
             case .callEnded: MeetingCopy.endedByCall
-            case .stopped, nil: "Meeting transcription stopped"
+            case .stopped, nil: String(localized: "Meeting transcription stopped")
             }
         }
         guard new.state == .recording else { return nil }
-        if old.state != .recording { return "Meeting transcription started" }
-        if old.isPaused != new.isPaused { return new.isPaused ? "Meeting paused" : "Meeting resumed" }
+        if old.state != .recording { return String(localized: "Meeting transcription started") }
+        if old.isPaused != new.isPaused { return new.isPaused ? String(localized: "Meeting paused") : String(localized: "Meeting resumed") }
         if let warning = new.warning, warning != old.warning { return warning }
         return nil
     }
@@ -98,10 +98,10 @@ enum MeetingQuit {
         case stopAndQuit
     }
 
-    static let question = "A meeting is being transcribed."
-    static let detail = "Quitting stops it. What has been said so far is saved."
-    static let keep = "Keep transcribing"
-    static let stop = "Stop and quit"
+    static let question = String(localized: "A meeting is being transcribed.")
+    static let detail = String(localized: "Quitting stops it. What has been said so far is saved.")
+    static let keep = String(localized: "Keep transcribing", comment: "Button, verb: continue instead of quitting")
+    static let stop = String(localized: "Stop and quit")
 
     static func decision(isMeetingActive: Bool, isSystemQuit: Bool) -> Decision {
         guard isMeetingActive else { return .quit }
@@ -174,8 +174,8 @@ struct MeetingMenuState: Equatable, Sendable {
         case .preparing: MeetingCopy.preparingStatus
         case .finishing: MeetingCopy.finishingStatus
         case .recording:
-            "\(isPaused ? MeetingCopy.paused : "Transcribing") · \(MeetingHeaderFormatting.elapsed(elapsedSeconds))"
-        case .idle, .firstRunConsent, .saved, .failed: hasUnsavedLines ? "Transcript not saved" : nil
+            "\(isPaused ? MeetingCopy.paused : String(localized: "Transcribing", comment: "Status: a meeting is being transcribed")) · \(MeetingHeaderFormatting.elapsed(elapsedSeconds))"
+        case .idle, .firstRunConsent, .saved, .failed: hasUnsavedLines ? String(localized: "Transcript not saved") : nil
         }
     }
 

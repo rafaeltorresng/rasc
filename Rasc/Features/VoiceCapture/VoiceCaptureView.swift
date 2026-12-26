@@ -21,20 +21,20 @@ enum VoiceFallbackPresentation {
         needsManualGrant: Bool = false
     ) -> String {
         if showsAccessibilityAction(reason: reason, hasAccessibilityAccess: hasAccessibilityAccess) {
-            return needsManualGrant ? "Enable Rasc in Accessibility" : "Accessibility needed — copied"
+            return needsManualGrant ? String(localized: "Enable Rasc in Accessibility") : String(localized: "Accessibility needed — copied")
         }
         let detail: String? = switch reason {
-        case .noFocusedTextField: "No field focused — copied"
-        case .insertionFailed: "Can't insert here — copied"
-        case .deliveryUnconfirmed: "Check field — copied"
-        case .noTargetApplication: "No target app — copied"
-        case .targetNotResponding: "App not responding — copied"
+        case .noFocusedTextField: String(localized: "No field focused — copied")
+        case .insertionFailed: String(localized: "Can't insert here — copied")
+        case .deliveryUnconfirmed: String(localized: "Check field — copied")
+        case .noTargetApplication: String(localized: "No target app — copied")
+        case .targetNotResponding: String(localized: "App not responding — copied")
         case .noAccessibilityPermission, .emptyText, .secureInput, .none: nil
         }
         if let detail {
             return detail
         }
-        return reachedLimit ? "5 min limit — ⌘V to paste" : "Copied — press ⌘V"
+        return reachedLimit ? String(localized: "5 min limit — ⌘V to paste") : String(localized: "Copied — press ⌘V")
     }
 }
 
@@ -89,38 +89,38 @@ enum VoiceHUDPresentation {
         microphoneNotice: VoiceCapture.MicrophoneNotice? = nil
     ) -> String {
         if showsConfirmation {
-            return "Discard \(formattedDuration(confirmCancelDurationSeconds))?"
+            return String(localized: "Discard \(formattedDuration(confirmCancelDurationSeconds))?")
         }
         let reachedLimit = interruptionReason == .timeLimit
         switch phase {
         case .checking where awaitingMicrophonePermission:
-            return "Allow microphone access"
+            return String(localized: "Allow microphone access")
         case .idle, .checking, .starting:
-            return "Getting ready…"
+            return String(localized: "Getting ready…")
         case .listening:
-            return microphoneNotice?.title ?? (intent == .dictate ? "Dictating" : "Listening")
+            return microphoneNotice?.title ?? (intent == .dictate ? String(localized: "Dictating") : String(localized: "Listening"))
         case .finishing:
-            return "Transcribing…"
+            return String(localized: "Transcribing…")
         case .waitingForModel:
-            return "Preparing speech…"
+            return String(localized: "Preparing speech…")
         case .transcribing:
-            return "Transcribing…"
+            return String(localized: "Transcribing…")
         case .stopping:
-            return "Cancelling…"
+            return String(localized: "Cancelling…")
         case .ready:
-            if let note = interruptionReason.note { return "Saved — \(note)" }
-            return reachedLimit ? "Saved (5 min limit)" : "Thought saved"
+            if let title = interruptionReason.savedTitle { return title }
+            return reachedLimit ? String(localized: "Saved (5 min limit)") : String(localized: "Thought saved")
         case .copied:
-            if let note = interruptionReason.note { return "Copied — \(note)" }
-            return reachedLimit ? "Copied (5 min limit)" : "Copied"
+            if let title = interruptionReason.copiedTitle { return title }
+            return reachedLimit ? String(localized: "Copied (5 min limit)") : String(localized: "Copied")
         case .inserted, .insertedAndCopied:
-            if let note = interruptionReason.note { return "Inserted — \(note)" }
+            if let title = interruptionReason.insertedTitle { return title }
             if reachedLimit {
-                return "Inserted (5 min limit)"
+                return String(localized: "Inserted (5 min limit)")
             }
-            return phase == .inserted ? "Inserted" : "Inserted & copied"
+            return phase == .inserted ? String(localized: "Inserted") : String(localized: "Inserted & copied")
         case .copiedFallback:
-            if fallbackNeedsCopy { return "Text ready — Copy" }
+            if fallbackNeedsCopy { return String(localized: "Text ready — Copy") }
             return VoiceFallbackPresentation.fallbackTitle(
                 reason: lastFallbackReason,
                 hasAccessibilityAccess: hasAccessibilityAccess,
@@ -128,30 +128,30 @@ enum VoiceHUDPresentation {
                 needsManualGrant: accessibilitySetupGuidance
             )
         case .saving:
-            return "Saving thought…"
+            return String(localized: "Saving thought…")
         case .opening:
-            return "Opening Scratchpad…"
+            return String(localized: "Opening Scratchpad…")
         case .issue(.permission), .issue(.microphone):
-            return phase == .issue(.permission) ? "Microphone access needed" : "Microphone unavailable"
+            return phase == .issue(.permission) ? String(localized: "Microphone access needed") : String(localized: "Microphone unavailable")
         case .issue(.noSpeech):
-            return "No speech heard"
+            return String(localized: "No speech heard")
         case .issue(.modelUnavailable):
-            return "Speech model unavailable"
+            return String(localized: "Speech model unavailable")
         case .issue(.modelTimeout):
-            return "Speech is taking too long"
+            return String(localized: "Speech is taking too long")
         case .issue(.lowDiskSpace):
-            return "Free up disk space"
+            return String(localized: "Free up disk space")
         case .issue(.transcription):
-            return "Couldn’t transcribe"
+            return String(localized: "Couldn’t transcribe")
         case .issue(.persistence):
-            return "Couldn’t save thought"
+            return String(localized: "Couldn’t save thought")
         case .issue(.blocked):
-            return "Close the open dialog"
+            return String(localized: "Close the open dialog")
         case .issue(.secureInputBlocked):
-            return "Secure field active"
+            return String(localized: "Secure field active")
         case .issue(.speechModelNeeded):
-            if let modelDownloadPercent { return "Downloading speech model, \(modelDownloadPercent)%" }
-            return "Speech model needed"
+            if let modelDownloadPercent { return String(localized: "Downloading speech model, \(modelDownloadPercent)%") }
+            return String(localized: "Speech model needed")
         }
     }
 
@@ -168,15 +168,15 @@ enum VoiceHUDPresentation {
         }
         if accessibilitySetupGuidance {
             return PrimaryAction(
-                title: "Settings…",
-                accessibilityLabel: "Open Accessibility Settings for Rasc",
+                title: String(localized: "Settings…"),
+                accessibilityLabel: String(localized: "Open Accessibility Settings for Rasc"),
                 kind: .openAccessibilitySettings,
                 isProminent: true
             )
         }
         return PrimaryAction(
-            title: "Allow…",
-            accessibilityLabel: "Grant Accessibility access to Rasc",
+            title: String(localized: "Allow…"),
+            accessibilityLabel: String(localized: "Grant Accessibility access to Rasc"),
             kind: .requestAccessibility,
             isProminent: true
         )
@@ -194,8 +194,8 @@ enum VoiceHUDPresentation {
     ) -> PrimaryAction? {
         if showsConfirmation {
             return PrimaryAction(
-                title: "Discard Esc",
-                accessibilityLabel: "Discard recording, press Escape to confirm",
+                title: String(localized: "Discard Esc", comment: "Button: discard. Esc is the key that confirms it"),
+                accessibilityLabel: String(localized: "Discard recording, press Escape to confirm"),
                 kind: .discard,
                 isProminent: false
             )
@@ -203,8 +203,8 @@ enum VoiceHUDPresentation {
         switch phase {
         case .ready:
             return PrimaryAction(
-                title: "Open",
-                accessibilityLabel: "Open Captured Thought in Scratchpad",
+                title: String(localized: "Open", comment: "Button: opens the captured thought"),
+                accessibilityLabel: String(localized: "Open Captured Thought in Scratchpad"),
                 kind: .open,
                 isProminent: true
             )
@@ -214,37 +214,37 @@ enum VoiceHUDPresentation {
             }
             if issue == .speechModelNeeded {
                 return isDownloadingModel ? nil : PrimaryAction(
-                    title: "Set up",
-                    accessibilityLabel: "Set up the speech model in Settings",
+                    title: String(localized: "Set up"),
+                    accessibilityLabel: String(localized: "Set up the speech model in Settings"),
                     kind: .setUpSpeech,
                     isProminent: true
                 )
             }
             if issue == .permission {
                 return PrimaryAction(
-                    title: "Settings",
-                    accessibilityLabel: "Open Microphone Settings",
+                    title: String(localized: "Settings"),
+                    accessibilityLabel: String(localized: "Open Microphone Settings"),
                     kind: .openMicrophoneSettings,
                     isProminent: true
                 )
             } else if canRetryAudio {
                 return PrimaryAction(
-                    title: "Retry",
-                    accessibilityLabel: "Retry transcription",
+                    title: String(localized: "Retry"),
+                    accessibilityLabel: String(localized: "Retry transcription"),
                     kind: .retry,
                     isProminent: true
                 )
             } else if issue == .persistence {
                 return PrimaryAction(
-                    title: "Retry save",
-                    accessibilityLabel: "Retry saving thought",
+                    title: String(localized: "Retry save"),
+                    accessibilityLabel: String(localized: "Retry saving thought"),
                     kind: .retrySave,
                     isProminent: true
                 )
             } else {
                 return PrimaryAction(
-                    title: "Try again",
-                    accessibilityLabel: "Try again",
+                    title: String(localized: "Try again"),
+                    accessibilityLabel: String(localized: "Try again"),
                     kind: .tryAgain,
                     isProminent: true
                 )
@@ -252,8 +252,8 @@ enum VoiceHUDPresentation {
         case .copiedFallback:
             if fallbackNeedsCopy {
                 return PrimaryAction(
-                    title: "Copy",
-                    accessibilityLabel: "Copy",
+                    title: String(localized: "Copy"),
+                    accessibilityLabel: String(localized: "Copy"),
                     kind: .copyClipboard,
                     isProminent: true
                 )
@@ -348,7 +348,7 @@ final class VoiceCaptureWindows {
             )
             let (capture, session) = (self.capture, self.session)
             panel.contentView = NSHostingView(rootView: RascAppearanceView { VoiceStatusView(capture: capture, session: session) })
-            panel.title = "Voice"
+            panel.title = String(localized: "Voice")
             panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.hasShadow = false
@@ -586,35 +586,35 @@ final class VoiceCaptureWindows {
         var message: String
         switch phase {
         case .checking where capture.awaitingMicrophonePermission:
-            message = "Allow microphone access"
+            message = String(localized: "Allow microphone access")
         case .listening:
-            message = capture.activeIntent == .dictate ? "Dictating" : "Listening"
+            message = capture.activeIntent == .dictate ? String(localized: "Dictating") : String(localized: "Listening")
         case .waitingForModel:
-            message = "Preparing speech"
+            message = String(localized: "Preparing speech")
         case .transcribing:
-            message = "Transcribing"
+            message = String(localized: "Transcribing")
         case .saving:
-            message = "Saving thought"
+            message = String(localized: "Saving thought")
         case .opening:
-            message = "Opening Scratchpad"
+            message = String(localized: "Opening Scratchpad")
         case .ready:
-            message = "Thought saved. Open Scratchpad."
+            message = String(localized: "Thought saved. Open Scratchpad.")
         case .copied:
-            message = "Transcript copied."
+            message = String(localized: "Transcript copied.")
         case .inserted:
-            message = "Inserted at cursor."
+            message = String(localized: "Inserted at cursor.")
         case .insertedAndCopied:
-            message = "Inserted at cursor and copied."
+            message = String(localized: "Inserted at cursor and copied.")
         case .copiedFallback:
             if !capture.fallbackNeedsCopy, VoiceFallbackPresentation.showsAccessibilityAction(
                 reason: capture.lastFallbackReason,
                 hasAccessibilityAccess: capture.hasAccessibilityAccess
             ) {
-                message = "Accessibility permission needed. Transcript copied. Paste with Command V, or allow Accessibility."
+                message = String(localized: "Accessibility permission needed. Transcript copied. Paste with Command V, or allow Accessibility.")
             } else {
                 message = capture.fallbackNeedsCopy
-                    ? "Transcript ready. Choose Copy to replace the clipboard."
-                    : "Insertion unavailable. Transcript copied. Paste with Command V."
+                    ? String(localized: "Transcript ready. Choose Copy to replace the clipboard.")
+                    : String(localized: "Insertion unavailable. Transcript copied. Paste with Command V.")
             }
         case .issue(let issue):
             message = issue.message
@@ -623,7 +623,7 @@ final class VoiceCaptureWindows {
         }
         switch phase {
         case .ready, .copied, .inserted, .insertedAndCopied, .copiedFallback:
-            if let note = capture.interruptionReason.note { message += " The \(note), so the end may be missing." }
+            if let warning = capture.interruptionReason.missingEndAnnouncement { message += " " + warning }
         default:
             break
         }
@@ -649,7 +649,7 @@ final class VoiceCaptureWindows {
             element: app,
             notification: .announcementRequested,
             userInfo: [
-                .announcement: "Discard \(seconds) second recording? Press Escape again to discard, or choose Resume.",
+                .announcement: String(localized: "Discard \(seconds) second recording? Press Escape again to discard, or choose Resume."),
                 .priority: NSAccessibilityPriorityLevel.high.rawValue
             ]
         )
@@ -661,7 +661,7 @@ final class VoiceCaptureWindows {
             element: app,
             notification: .announcementRequested,
             userInfo: [
-                .announcement: "Recording stops in \(seconds) seconds",
+                .announcement: String(localized: "Recording stops in \(seconds) seconds"),
                 .priority: NSAccessibilityPriorityLevel.high.rawValue
             ]
         )
@@ -860,8 +860,8 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
         if showsConfirmation {
             Group {
                 action(
-                    "Resume",
-                    accessibilityLabel: "Resume recording",
+                    String(localized: "Resume"),
+                    accessibilityLabel: String(localized: "Resume recording"),
                     restingFill: palette.subtleFill(for: scheme)
                 ) {
                     capture.keepRecording()
@@ -900,13 +900,13 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
                     }
                     .transition(actionSlotTransition)
                 }
-                action("Dismiss", icon: .cross) { capture.cancel() }
+                action(String(localized: "Dismiss"), icon: .cross) { capture.cancel() }
                     .id("voice-hud-close")
             case .listening:
                 HStack(spacing: 12) {
                     HStack(spacing: 8) {
                         if let remaining = capture.timeLimitWarningSeconds {
-                            Text("\(remaining)s left")
+                            Text("\(remaining)s left", comment: "Seconds of recording left; s is the abbreviation for seconds")
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(palette.focus(for: scheme))
@@ -921,9 +921,9 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
                     }
                     if !isCollapsed {
                         action(
-                            "Finish recording",
+                            String(localized: "Finish recording"),
                             icon: .stop,
-                            accessibilityLabel: "Finish recording",
+                            accessibilityLabel: String(localized: "Finish recording"),
                             foreground: palette.noteText(for: scheme),
                             restingFill: palette.subtleFill(for: scheme)
                         ) {
@@ -933,7 +933,7 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
                 }
                 .transition(actionSlotTransition)
                 if !isCollapsed {
-                    action("Cancel recording", icon: .cross) { capture.requestCancel(fromEscape: false) }
+                    action(String(localized: "Cancel recording"), icon: .cross) { capture.requestCancel(fromEscape: false) }
                         .id("voice-hud-close")
                 }
             case .issue(let issue):
@@ -947,21 +947,21 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
                     }
                     .transition(actionSlotTransition)
                 }
-                action(issue == .persistence ? "Discard capture" : "Dismiss", icon: .cross) { capture.cancel() }
+                action(issue == .persistence ? String(localized: "Discard capture") : String(localized: "Dismiss"), icon: .cross) { capture.cancel() }
                     .id("voice-hud-close")
             case .idle, .checking, .starting, .finishing, .waitingForModel, .transcribing:
                 if !isCollapsed {
-                    action("Cancel recording", icon: .cross) { capture.requestCancel(fromEscape: false) }
+                    action(String(localized: "Cancel recording"), icon: .cross) { capture.requestCancel(fromEscape: false) }
                         .id("voice-hud-close")
                 }
             case .copied, .inserted, .insertedAndCopied:
                 if !isSettledQuietly {
-                    action("Dismiss", icon: .cross) { capture.cancel() }
+                    action(String(localized: "Dismiss"), icon: .cross) { capture.cancel() }
                         .id("voice-hud-close")
                 }
             case .copiedFallback:
                 if capture.fallbackNeedsCopy {
-                    action("Copy", isProminent: true) {
+                    action(String(localized: "Copy"), isProminent: true) {
                         VoiceHUDPresentation.perform(.copyClipboard, on: capture)
                     }
                     .transition(actionSlotTransition)
@@ -980,7 +980,7 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
                     }
                     .transition(actionSlotTransition)
                 }
-                action("Dismiss", icon: .cross) { capture.cancel() }
+                action(String(localized: "Dismiss"), icon: .cross) { capture.cancel() }
                     .id("voice-hud-close")
             default:
                 EmptyView()
@@ -1109,10 +1109,10 @@ struct VoiceCaptureSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if VoiceCapture.isSupported {
-                SettingsSectionCard(title: "Voice") {
+                SettingsSectionCard(title: String(localized: "Voice")) {
                     SettingsRow(
-                        title: "Enable Voice",
-                        subtitle: "On-device speech recognition. Audio stays in memory and is never sent off this Mac."
+                        title: String(localized: "Enable Voice"),
+                        subtitle: String(localized: "On-device speech recognition. Audio stays in memory and is never sent off this Mac.")
                     ) {
                         Toggle("Enable Voice", isOn: Binding(
                             get: { capture.enabled },
@@ -1128,7 +1128,7 @@ struct VoiceCaptureSettings: View {
                         SettingsRowDivider()
                         microphoneRow
                         SettingsRowDivider()
-                        SettingsRow(title: "Shortcuts", subtitle: shortcutSummary) {
+                        SettingsRow(title: String(localized: "Shortcuts"), subtitle: shortcutSummary) {
                             Button("Change Shortcuts…") { SettingsNavigation.revealKeyboardShortcuts() }
                                 .buttonStyle(SettingsPillButtonStyle())
                         }
@@ -1140,12 +1140,12 @@ struct VoiceCaptureSettings: View {
 
                     if needsContextualAccessibilityPrompt { permissionsSection }
 
-                    SettingsSectionCard(title: "Dictate") {
+                    SettingsSectionCard(title: String(localized: "Dictate")) {
                         RascDrawnBadgeGlyph(kind: .voiceStroke)
                             .accessibilityHidden(true)
                     } content: {
                         SettingsRow(
-                            title: "After dictating",
+                            title: String(localized: "After dictating"),
                             subtitle: capture.dictationDelivery.detail
                         ) {
                             Picker("After dictating", selection: Binding(
@@ -1167,8 +1167,8 @@ struct VoiceCaptureSettings: View {
                             SettingsRowDivider()
 
                             SettingsRow(
-                                title: "Leave on clipboard too",
-                                subtitle: "The dictated text stays on the clipboard after inserting, so you can paste it again with ⌘V."
+                                title: String(localized: "Leave on clipboard too"),
+                                subtitle: String(localized: "The dictated text stays on the clipboard after inserting, so you can paste it again with ⌘V.")
                             ) {
                                 Toggle("Leave on clipboard too", isOn: Binding(
                                     get: { capture.dictationAlsoCopiesToClipboard },
@@ -1183,8 +1183,8 @@ struct VoiceCaptureSettings: View {
                         SettingsRowDivider()
 
                         SettingsRow(
-                            title: "Save a copy in Rasc",
-                            subtitle: "Keep dictated text in Dictation History."
+                            title: String(localized: "Save a copy in Rasc"),
+                            subtitle: String(localized: "Keep dictated text in Dictation History.")
                         ) {
                             Toggle("Save a copy in Rasc", isOn: Binding(
                                 get: { capture.standaloneKeepsHistory },
@@ -1202,7 +1202,7 @@ struct VoiceCaptureSettings: View {
                         .id(SettingsNavigation.customWordsID)
 
                     if showsStatusSection {
-                        SettingsSectionCard(title: "Session") {
+                        SettingsSectionCard(title: String(localized: "Session")) {
                             recordingActions
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 11)
@@ -1214,8 +1214,8 @@ struct VoiceCaptureSettings: View {
 
                 MeetingSettingsSection()
             } else {
-                SettingsSectionCard(title: "Voice") {
-                    detail("Voice requires an Apple silicon Mac with macOS 15 or later.")
+                SettingsSectionCard(title: String(localized: "Voice")) {
+                    detail(String(localized: "Voice requires an Apple silicon Mac with macOS 15 or later."))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
                 }
@@ -1246,13 +1246,13 @@ struct VoiceCaptureSettings: View {
     }
 
     private var modelSection: some View {
-        SettingsSectionCard(title: "Speech Model") {
+        SettingsSectionCard(title: String(localized: "Speech Model")) {
             setupRows
         }
     }
 
     private var permissionsSection: some View {
-        SettingsSectionCard(title: "Permissions") {
+        SettingsSectionCard(title: String(localized: "Permissions")) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Accessibility access required")
                     .font(.system(size: 13, weight: .medium))
@@ -1293,13 +1293,13 @@ struct VoiceCaptureSettings: View {
 
     private var microphoneSubtitle: String {
         if savedInputDeviceIsMissing {
-            return "\(capture.inputDeviceName ?? "The chosen microphone") isn’t connected. Rasc uses the system default until it is."
+            return String(localized: "\(capture.inputDeviceName ?? String(localized: "The chosen microphone")) isn’t connected. Rasc uses the system default until it is.")
         }
-        return "Used by Voice to Scratchpad, Dictate and Meetings."
+        return String(localized: "Used by Voice to Scratchpad, Dictate and Meetings.")
     }
 
     private var microphoneRow: some View {
-        SettingsRow(title: "Microphone", subtitle: microphoneSubtitle) {
+        SettingsRow(title: String(localized: "Microphone"), subtitle: microphoneSubtitle) {
             Picker("Microphone", selection: Binding(
                 get: { capture.inputDeviceUID },
                 set: { uid in
@@ -1312,7 +1312,7 @@ struct VoiceCaptureSettings: View {
                     Text(device.name).tag(Optional(device.uid))
                 }
                 if savedInputDeviceIsMissing, let uid = capture.inputDeviceUID {
-                    Text("\(capture.inputDeviceName ?? "Saved microphone") (not connected)").tag(Optional(uid))
+                    Text("\(capture.inputDeviceName ?? String(localized: "Saved microphone")) (not connected)").tag(Optional(uid))
                 }
             }
             .pickerStyle(.menu)
@@ -1344,11 +1344,11 @@ struct VoiceCaptureSettings: View {
 
         switch (usesInsert, usesModifier) {
         case (true, true):
-            return "Needed to insert text at your cursor and detect single-modifier shortcuts outside Rasc."
+            return String(localized: "Needed to insert text at your cursor and detect single-modifier shortcuts outside Rasc.")
         case (true, false):
-            return "Needed to insert dictated text directly into other apps. Without it, Rasc copies to the clipboard instead."
+            return String(localized: "Needed to insert dictated text directly into other apps. Without it, Rasc copies to the clipboard instead.")
         case (false, true):
-            return "Single-modifier triggers work inside Rasc now. Allow Accessibility to use them globally across macOS."
+            return String(localized: "Single-modifier triggers work inside Rasc now. Allow Accessibility to use them globally across macOS.")
         case (false, false):
             return ""
         }
@@ -1357,8 +1357,8 @@ struct VoiceCaptureSettings: View {
     /// The shortcuts are set in one place, the Shortcuts tab.
     private var shortcutSummary: String {
         [GlobalShortcutAction.voiceDictate, .voiceScratchpad].map { action in
-            "\(action.title): \(shortcutStore.trigger(for: action)?.displayString ?? "not set")"
-        }.joined(separator: "\n") + "\nTap to start and stop, or hold while you talk."
+            "\(action.title): \(shortcutStore.trigger(for: action)?.displayString ?? String(localized: "not set", comment: "No keyboard shortcut is assigned"))"
+        }.joined(separator: "\n") + "\n" + String(localized: "Tap to start and stop, or hold while you talk.")
     }
 
     private var showsStatusSection: Bool {
@@ -1383,42 +1383,42 @@ struct VoiceCaptureSettings: View {
             }
         case .ready:
             HStack {
-                detail("Thought ready in Scratchpad.")
+                detail(String(localized: "Thought ready in Scratchpad."))
                 Spacer(minLength: 8)
                 Button("Open Scratchpad") { capture.activate() }
                     .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
             }
         case .copied:
-            detail("Copied to clipboard.")
+            detail(String(localized: "Copied to clipboard."))
         case .inserted:
-            detail("Inserted at cursor.")
+            detail(String(localized: "Inserted at cursor."))
         case .insertedAndCopied:
-            detail("Inserted at cursor and copied to clipboard.")
+            detail(String(localized: "Inserted at cursor and copied to clipboard."))
         case .copiedFallback:
             if capture.fallbackNeedsCopy {
                 HStack(spacing: 10) {
-                    detail("Text ready — clipboard kept unchanged until you copy.")
+                    detail(String(localized: "Text ready — clipboard kept unchanged until you copy."))
                     Spacer(minLength: 8)
                     Button("Copy") { capture.copyPendingClipboardTranscript() }
                         .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
                 }
             } else {
-                detail("Insertion unavailable; copied to clipboard. Press Command V.")
+                detail(String(localized: "Insertion unavailable; copied to clipboard. Press Command V."))
             }
         case .saving, .opening:
-            detail("Opening your thought in Scratchpad…")
+            detail(String(localized: "Opening your thought in Scratchpad…"))
         case .checking, .starting:
             HStack(spacing: 10) {
                 detail(capture.awaitingMicrophonePermission
-                    ? "Allow microphone access in the macOS prompt."
-                    : "Getting the microphone ready…")
+                    ? String(localized: "Allow microphone access in the macOS prompt.")
+                    : String(localized: "Getting the microphone ready…"))
                 Spacer(minLength: 8)
                 Button("Cancel") { capture.requestCancel() }
                     .buttonStyle(SettingsPillButtonStyle())
             }
         case .finishing, .waitingForModel, .transcribing:
             HStack(spacing: 10) {
-                detail("Preparing your transcript…")
+                detail(String(localized: "Preparing your transcript…"))
                 Spacer(minLength: 8)
                 Button("Cancel") { capture.requestCancel() }
                     .buttonStyle(SettingsPillButtonStyle())
@@ -1432,10 +1432,10 @@ struct VoiceCaptureSettings: View {
                         .buttonStyle(SettingsPillButtonStyle())
                 } else {
                     let actionTitle = capture.needsMicrophoneAccess
-                        ? "Open Microphone Settings…"
+                        ? String(localized: "Open Microphone Settings…")
                         : capture.canRetryAudio
-                            ? "Retry Transcription"
-                            : (issue == .persistence ? "Retry Save" : "Try Again")
+                            ? String(localized: "Retry Transcription")
+                            : (issue == .persistence ? String(localized: "Retry Save") : String(localized: "Try Again"))
                     Button(actionTitle) {
                         capture.recover()
                     }
@@ -1450,12 +1450,12 @@ struct VoiceCaptureSettings: View {
     @ViewBuilder private var setupRows: some View {
         switch capture.setup {
         case .unchecked:
-            modelProgress("Checking…")
+            modelProgress(String(localized: "Checking…"))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 11)
         case .missing:
             VStack(alignment: .leading, spacing: 10) {
-                detail("Downloads once for offline, on-device transcription. Nothing leaves this Mac.")
+                detail(String(localized: "Downloads once for offline, on-device transcription. Nothing leaves this Mac."))
                 HStack(spacing: 8) {
                     Button("Download Speech Model (\(formattedSize(capture.modelDownloadSizeBytes)))") {
                         capture.downloadModel()
@@ -1506,8 +1506,8 @@ struct VoiceCaptureSettings: View {
 
                         SettingsStatusBadge(
                             text: capture.canRemoveInstalledModel
-                                ? "Ready (\(formattedSize(capture.modelDownloadSizeBytes)))"
-                                : "Ready",
+                                ? String(localized: "Ready (\(formattedSize(capture.modelDownloadSizeBytes)))")
+                                : String(localized: "Ready"),
                             tone: .positive
                         )
                     }
@@ -1517,15 +1517,13 @@ struct VoiceCaptureSettings: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Speech model")
-                .accessibilityValue(
-                    "\(capture.canRemoveInstalledModel ? "Ready, \(formattedSize(capture.modelDownloadSizeBytes))" : "Ready"), \(modelDisclosureExpanded ? "Expanded" : "Collapsed")"
-                )
+                .accessibilityValue(modelDisclosureValue)
 
                 if modelDisclosureExpanded {
                     SettingsRowDivider()
                     if capture.canRemoveInstalledModel {
                         SettingsRow(
-                            title: "Disk Space",
+                            title: String(localized: "Disk Space"),
                             subtitle: formattedSize(capture.modelDownloadSizeBytes)
                         ) {
                             Button("Remove Speech Model", role: .destructive) {
@@ -1535,13 +1533,21 @@ struct VoiceCaptureSettings: View {
                             .disabled(capture.phase != .idle)
                         }
                     } else {
-                        detail("Managed locally inside Application Support.")
+                        detail(String(localized: "Managed locally inside Application Support."))
                             .padding(.horizontal, 14)
                             .padding(.vertical, 10)
                     }
                 }
             }
         }
+    }
+
+    private var modelDisclosureValue: String {
+        [
+            String(localized: "Ready"),
+            capture.canRemoveInstalledModel ? formattedSize(capture.modelDownloadSizeBytes) : nil,
+            modelDisclosureExpanded ? String(localized: "Expanded") : String(localized: "Collapsed")
+        ].compactMap { $0 }.joined(separator: ", ")
     }
 
     private func formattedSize(_ bytes: Int64) -> String {
@@ -1571,8 +1577,8 @@ struct VoiceCaptureSettings: View {
 
     private func importModel() {
         let panel = NSOpenPanel()
-        panel.title = "Choose Speech Model Folder"
-        panel.prompt = "Use Model"
+        panel.title = String(localized: "Choose Speech Model Folder")
+        panel.prompt = String(localized: "Use Model")
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
@@ -1635,15 +1641,15 @@ struct VoiceCustomWordsSection: View {
 
     var body: some View {
         SettingsSectionCard(
-            title: "Custom Words",
-            footer: "If Rasc keeps hearing a word differently, add how it sounds. Your list stays on this Mac."
+            title: String(localized: "Custom Words"),
+            footer: String(localized: "If Rasc keeps hearing a word differently, add how it sounds. Your list stays on this Mac.")
         ) {
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Use your own words")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(palette.noteText(for: scheme))
-                    secondary("Names and terms Rasc should spell your way. You can paste a list.")
+                    secondary(String(localized: "Names and terms Rasc should spell your way. You can paste a list."))
                 }
                 HStack(spacing: 8) {
                     TextField("Word or phrase", text: $term)
@@ -1700,13 +1706,13 @@ struct VoiceCustomWordsSection: View {
                 }
             }
             if shown.isEmpty, !capture.customWords.isEmpty {
-                secondary("No words match.")
+                secondary(String(localized: "No words match."))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 8)
             }
             if let removed {
                 HStack(spacing: 8) {
-                    secondary("Removed “\(removed.term)”.")
+                    secondary(String(localized: "Removed “\(removed.term)”."))
                     Spacer(minLength: 8)
                     Button("Undo") { restore(removed) }
                         .buttonStyle(SettingsPillButtonStyle())
@@ -1732,7 +1738,7 @@ struct VoiceCustomWordsSection: View {
                         .lineLimit(1)
                         .layoutPriority(1)
                     if let alias = word.alias {
-                        secondary("sounds like \(alias)")
+                        secondary(String(localized: "sounds like \(alias)"))
                             .lineLimit(1)
                     }
                     Spacer(minLength: 0)
@@ -1837,7 +1843,7 @@ struct VoiceCustomWordsSection: View {
             message = await capture.removeCustomWord(id: word.id)
             guard message == nil else { return }
             removed = word
-            RascAccessibility.announce("Removed \(word.term). Undo is available.")
+            RascAccessibility.announce(String(localized: "Removed \(word.term). Undo is available."))
         }
     }
 

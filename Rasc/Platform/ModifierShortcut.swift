@@ -34,10 +34,10 @@ enum ModifierShortcut: String, CaseIterable, Codable, Sendable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .option: "Option (⌥)"
-        case .control: "Control (⌃)"
-        case .shift: "Shift (⇧)"
-        case .command: "Command (⌘)"
+        case .option: String(localized: "Option (⌥)")
+        case .control: String(localized: "Control (⌃)")
+        case .shift: String(localized: "Shift (⇧)")
+        case .command: String(localized: "Command (⌘)")
         }
     }
 

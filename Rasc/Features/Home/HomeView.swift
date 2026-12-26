@@ -208,7 +208,9 @@ struct HomeView: View {
                 }
             } else if session.hasUndoableDiscard {
                 homeFeedbackBanner(
-                    session.lastDiscardBatch.count > 1 ? "\(session.lastDiscardBatch.count) thoughts discarded." : discardedNoun + " discarded.",
+                    session.lastDiscardBatch.count > 1
+                        ? String(localized: "\(session.lastDiscardBatch.count) thoughts discarded.")
+                        : discardedMessage,
                     foreground: palette.secondaryText(for: colorScheme)
                 ) {
                     Button("Undo") { Task { await session.undoDiscard() } }
@@ -251,19 +253,19 @@ struct HomeView: View {
         }
         .onChange(of: session.selectedCount) { oldCount, count in
             if count > 0 {
-                RascAccessibility.announce("\(count) selected")
+                RascAccessibility.announce(String(localized: "\(count) selected", comment: "How many thoughts are selected"))
             } else if oldCount > 0 && !session.hasUndoableDiscard {
-                RascAccessibility.announce("Selection cleared")
+                RascAccessibility.announce(String(localized: "Selection cleared"))
             }
         }
         .onChange(of: session.lastDiscard) { _, receipt in
-            if receipt != nil { RascAccessibility.announce("\(discardedNoun) discarded. Undo is available.") }
+            if receipt != nil { RascAccessibility.announce(discardedUndoMessage) }
         }
         .onChange(of: session.lastDiscardBatch) { _, batch in
             guard !batch.isEmpty else { return }
             let message = batch.count == 1
-                ? "\(discardedNoun) discarded. Undo is available."
-                : "\(batch.count) thoughts discarded. Undo is available."
+                ? discardedUndoMessage
+                : String(localized: "\(batch.count) thoughts discarded. Undo is available.")
             RascAccessibility.announce(message)
         }
         .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow], phases: .down) { press in
@@ -349,12 +351,12 @@ struct HomeView: View {
                 RascLogo(size: RascLogo.compactSize)
                     .frame(width: RascLogo.compactSize, height: RascLogo.compactSize)
 
-                Text("Rasc")
+                Text(verbatim: "Rasc")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.primary.opacity(0.92))
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Rasc")
+            .accessibilityLabel(Text(verbatim: "Rasc"))
 
             ThoughtSearchField(
                 text: $session.searchQuery,
@@ -434,20 +436,21 @@ struct HomeView: View {
         guard !session.showsEmptyHome else { return nil }
         if session.isSearching {
             let count = session.searchResults.count
-            return count == 1 ? "1 match" : "\(count) matches"
+            return String(localized: "\(count) matches", comment: "Search results")
         }
         let total = session.noteCount
         guard total > 0 else { return nil }
         if session.browseView == .meetings {
-            return total == 1 ? "1 meeting" : "\(total) meetings"
+            return String(localized: "\(total) meetings")
         }
         if session.browseView == .dictationHistory {
-            return total == 1 ? "1 dictation" : "\(total) dictations"
+            return String(localized: "\(total) dictations")
         }
         if session.keptCount > 0 {
-            return "\(total) \(total == 1 ? "thought" : "thoughts") · \(session.keptCount) kept"
+            let kept = String(localized: "\(session.keptCount) kept", comment: "How many thoughts are Kept; Kept is a product name")
+            return "\(String(localized: "\(total) thoughts")) · \(kept)"
         }
-        return total == 1 ? "1 thought" : "\(total) thoughts"
+        return String(localized: "\(total) thoughts")
     }
 
     private var historyHint: some View {
@@ -704,7 +707,15 @@ struct HomeView: View {
         }
     }
 
-    private var discardedNoun: String { session.browseView == .meetings ? "Meeting" : "Thought" }
+    private var discardedMessage: String {
+        session.browseView == .meetings ? MeetingCopy.discarded : String(localized: "Thought discarded.")
+    }
+
+    private var discardedUndoMessage: String {
+        session.browseView == .meetings
+            ? String(localized: "Meeting discarded. Undo is available.")
+            : String(localized: "Thought discarded. Undo is available.")
+    }
 
     private func noteList(
         for notes: [Note],
@@ -783,12 +794,14 @@ struct HomeView: View {
                 if document.hasImages {
                     let imageCount = document.parts.filter { if case .image = $0 { true } else { false } }.count
                     let imageOnly = imageCount == 1 && document.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    showCopyFeedback(imageOnly ? "Image copied." : "Copied with images. Paste into a rich-text app.")
+                    showCopyFeedback(imageOnly
+                        ? String(localized: "Image copied.")
+                        : String(localized: "Copied with images. Paste into a rich-text app."))
                 } else {
-                    showCopyFeedback("Copied.")
+                    showCopyFeedback(String(localized: "Copied."))
                 }
             } catch {
-                session.actionErrorMessage = "Couldn't copy this thought. Try again."
+                session.actionErrorMessage = String(localized: "Couldn't copy this thought. Try again.")
                 retryAction = { copyNote(noteID) }
             }
         }
@@ -811,7 +824,7 @@ struct HomeView: View {
                 session.actionErrorMessage = nil
                 retryAction = nil
             } catch {
-                session.actionErrorMessage = "Couldn't duplicate this thought. The original is safe."
+                session.actionErrorMessage = String(localized: "Couldn't duplicate this thought. The original is safe.")
                 retryAction = { duplicateNote(noteID) }
             }
         }
@@ -825,7 +838,7 @@ struct HomeView: View {
                 session.actionErrorMessage = nil
                 retryAction = nil
             } catch {
-                session.actionErrorMessage = "Couldn't keep this thought. Try again."
+                session.actionErrorMessage = String(localized: "Couldn't keep this thought. Try again.")
                 retryAction = { keepNote(noteID) }
             }
         }
@@ -839,7 +852,7 @@ struct HomeView: View {
                 session.actionErrorMessage = nil
                 retryAction = nil
             } catch {
-                session.actionErrorMessage = "Couldn't unkeep this thought. Try again."
+                session.actionErrorMessage = String(localized: "Couldn't unkeep this thought. Try again.")
                 retryAction = { unkeepNote(noteID) }
             }
         }
@@ -853,7 +866,7 @@ struct HomeView: View {
                 session.actionErrorMessage = nil
                 retryAction = nil
             } catch {
-                session.actionErrorMessage = "Couldn't discard this thought. It is still available."
+                session.actionErrorMessage = String(localized: "Couldn't discard this thought. It is still available.")
                 retryAction = { discardNote(noteID) }
             }
         }
@@ -874,12 +887,12 @@ struct HomeView: View {
                     .frame(width: 5.5, height: 5.5)
                     .accessibilityHidden(true)
 
-                Text(group.sectionTitle.uppercased())
+                Text(group.sectionTitle.localizedUppercase)
                     .font(.system(size: 10.5, weight: .semibold))
                     .tracking(0.85)
                     .foregroundStyle(palette.keepAccent(for: colorScheme))
 
-                Text("\(session.keptCount)")
+                Text(session.keptCount.formatted())
                     .font(.system(size: 10, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(palette.keepAccent(for: colorScheme))
@@ -887,7 +900,7 @@ struct HomeView: View {
                     .padding(.vertical, 1.5)
                     .background(palette.keepFill(for: colorScheme), in: Capsule(style: .continuous))
             } else {
-                Text(group.sectionTitle.uppercased())
+                Text(group.sectionTitle.localizedUppercase)
                     .font(.system(size: 10.5, weight: .semibold))
                     .tracking(0.85)
                     .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
@@ -899,7 +912,7 @@ struct HomeView: View {
 
 struct ThoughtSearchField: View {
     @Binding var text: String
-    var prompt: String = "Search thoughts…"
+    var prompt = String(localized: "Search thoughts…")
     let isFocused: FocusState<Bool>.Binding
 
     @Environment(\.rascPalette) private var palette
@@ -915,7 +928,7 @@ struct ThoughtSearchField: View {
                     .accessibilityHidden(true)
 
                 TextField(
-                    "",
+                    String(),
                     text: $text,
                     prompt: Text(prompt)
                         .foregroundStyle(palette.metadataText(for: colorScheme))
@@ -940,7 +953,7 @@ struct ThoughtSearchField: View {
                     .accessibilityLabel("Clear search")
                     .help("Clear search")
                 } else if !isFocused.wrappedValue {
-                    Text("⌘F")
+                    Text(verbatim: "⌘F")
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(palette.metadataText(for: colorScheme))
                         .padding(.horizontal, 5)
@@ -1097,7 +1110,7 @@ private struct HomeNoteRowView: View {
                         Circle()
                             .fill(palette.keepAccent(for: colorScheme))
                             .frame(width: 4.5, height: 4.5)
-                        Text("Kept")
+                        Text("Kept", comment: "Kept is a product name; do not translate")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(palette.keepAccent(for: colorScheme))
                     }
@@ -1165,7 +1178,7 @@ private struct HomeNoteRowView: View {
         if note.isKept {
             Button("Unkeep", action: onUnkeep)
         } else if HomeMeetingPresentation.canKeep(note, info: meetingInfo) {
-            Button("Keep", action: onKeep)
+            Button(String(localized: "Keep", comment: "Keep is a product name; do not translate. Button, verb"), action: onKeep)
         }
         Button("Copy", action: onCopy)
         Button("Export Thought…", action: onExport)
@@ -1173,7 +1186,7 @@ private struct HomeNoteRowView: View {
             Button("Duplicate", action: onDuplicate)
                 .disabled(!note.hasMeaningfulContent)
         }
-        Button(note.origin == .meeting ? MeetingCopy.discardCommand : "Discard Note", role: .destructive, action: onDiscard)
+        Button(note.origin == .meeting ? MeetingCopy.discardCommand : String(localized: "Discard Note"), role: .destructive, action: onDiscard)
     }
 
     private func handleClick() {
@@ -1188,10 +1201,10 @@ private struct HomeNoteRowView: View {
     private var accessibilityLabel: String {
         var components = [HomeMeetingPresentation.title(for: note, info: meetingInfo)]
         if note.isKept {
-            components.append("Kept")
+            components.append(String(localized: "Kept", comment: "Kept is a product name; do not translate"))
         }
         if note.origin == .dictation {
-            components.append("Dictated")
+            components.append(String(localized: "Dictated", comment: "This thought was dictated"))
         }
         if let excerpt = rowExcerpt {
             components.append(excerpt)
@@ -1389,33 +1402,33 @@ private extension HomeSession.BrowseView {
 
     var hint: String {
         switch self {
-        case .thoughts: "Show intentionally captured thoughts"
-        case .dictationHistory: "Show automatic dictation history"
-        case .meetings: "Show meeting transcripts"
+        case .thoughts: String(localized: "Show intentionally captured thoughts")
+        case .dictationHistory: String(localized: "Show automatic dictation history")
+        case .meetings: String(localized: "Show meeting transcripts")
         }
     }
 
     var searchPrompt: String {
         switch self {
-        case .thoughts: "Search thoughts…"
-        case .dictationHistory: "Search dictation history…"
-        case .meetings: "Search meetings…"
+        case .thoughts: String(localized: "Search thoughts…")
+        case .dictationHistory: String(localized: "Search dictation history…")
+        case .meetings: String(localized: "Search meetings…")
         }
     }
 
     var noMatches: String {
         switch self {
-        case .thoughts: "No thoughts found."
-        case .dictationHistory: "No dictations found."
-        case .meetings: "No meetings found."
+        case .thoughts: String(localized: "No thoughts found.")
+        case .dictationHistory: String(localized: "No dictations found.")
+        case .meetings: String(localized: "No meetings found.")
         }
     }
 
     var emptyLabel: String {
         switch self {
-        case .thoughts: "Nothing here yet. Your thoughts appear here as you write."
-        case .dictationHistory: "No dictations yet. Local copies of your Dictate transcripts appear here when history saving is enabled in Settings."
-        case .meetings: "No meetings yet. Rasc writes down what you and the others say, on this Mac."
+        case .thoughts: String(localized: "Nothing here yet. Your thoughts appear here as you write.")
+        case .dictationHistory: String(localized: "No dictations yet. Local copies of your Dictate transcripts appear here when history saving is enabled in Settings.")
+        case .meetings: String(localized: "No meetings yet. Rasc writes down what you and the others say, on this Mac.")
         }
     }
 }
@@ -1521,7 +1534,7 @@ private struct HomeViewModeToggle: View {
                 .accessibilityLabel(option.accessibilityLabel)
                 .accessibilityHint("Switch Home between list and card rendering")
                 .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
-                .help(option == .list ? "List view" : "Card view")
+                .help(option.accessibilityLabel)
             }
         }
         .padding(2)
@@ -1730,7 +1743,7 @@ private struct HomeNoteCardView: View {
                     Circle()
                         .fill(palette.keepAccent(for: colorScheme))
                         .frame(width: 4.5, height: 4.5)
-                    Text("Kept")
+                    Text("Kept", comment: "Kept is a product name; do not translate")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(palette.keepAccent(for: colorScheme))
                 }
@@ -1775,7 +1788,7 @@ private struct HomeNoteCardView: View {
         if note.isKept {
             Button("Unkeep", action: onUnkeep)
         } else if HomeMeetingPresentation.canKeep(note, info: meetingInfo) {
-            Button("Keep", action: onKeep)
+            Button(String(localized: "Keep", comment: "Keep is a product name; do not translate. Button, verb"), action: onKeep)
         }
         Button("Copy", action: onCopy)
         Button("Export Thought…", action: onExport)
@@ -1783,7 +1796,7 @@ private struct HomeNoteCardView: View {
             Button("Duplicate", action: onDuplicate)
                 .disabled(!note.hasMeaningfulContent)
         }
-        Button(note.origin == .meeting ? MeetingCopy.discardCommand : "Discard Note", role: .destructive, action: onDiscard)
+        Button(note.origin == .meeting ? MeetingCopy.discardCommand : String(localized: "Discard Note"), role: .destructive, action: onDiscard)
     }
 
     private func handleClick() {
@@ -1798,10 +1811,10 @@ private struct HomeNoteCardView: View {
     private var accessibilityLabel: String {
         var components = [HomeMeetingPresentation.title(for: note, info: meetingInfo)]
         if note.isKept {
-            components.append("Kept")
+            components.append(String(localized: "Kept", comment: "Kept is a product name; do not translate"))
         }
         if note.origin == .dictation {
-            components.append("Dictated")
+            components.append(String(localized: "Dictated", comment: "This thought was dictated"))
         }
         if let excerpt = cardExcerpt {
             components.append(excerpt)
@@ -1889,7 +1902,7 @@ struct HomeBatchActionsBar: View {
             Button("Discard", role: .destructive, action: discardOrConfirm)
             .buttonStyle(HomePillButtonStyle(role: .destructive))
             .disabled(isWorking)
-            Button("Clear") { session.clearSelection() }
+            Button(String(localized: "Clear", comment: "Button, verb: clear the selection")) { session.clearSelection() }
                 .buttonStyle(HomePillButtonStyle())
                 .disabled(isWorking)
         }
@@ -1957,28 +1970,32 @@ struct HomeBatchActionsBar: View {
                     try await NoteHandoff.copy(single)
                     let imageCount = single.parts.filter { if case .image = $0 { true } else { false } }.count
                     let imageOnly = imageCount == 1 && single.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    onCopy(imageOnly ? "Image copied." : "Copied with images. Paste into a rich-text app.")
+                    onCopy(imageOnly
+                        ? String(localized: "Image copied.")
+                        : String(localized: "Copied with images. Paste into a rich-text app."))
                     return
                 }
                 guard !payload.text.isEmpty else {
                     if payload.includesImages {
-                        onError("Selected thoughts contain only images. Copy or export individually.")
+                        onError(String(localized: "Selected thoughts contain only images. Copy or export individually."))
                     }
                     return
                 }
                 let pasteboard = NSPasteboard.general
                 pasteboard.clearContents()
                 guard pasteboard.setString(payload.text, forType: .string) else {
-                    onError("Couldn't copy the selected thoughts.")
+                    onError(String(localized: "Couldn't copy the selected thoughts."))
                     return
                 }
                 if payload.includesImages {
-                    onCopy("Copied text from \(payload.noteCount) thoughts (images omitted).")
+                    onCopy(String(localized: "Copied text from \(payload.noteCount) thoughts (images omitted)."))
                 } else {
-                    onCopy(payload.noteCount == 1 ? "Copied." : "Copied \(payload.noteCount) thoughts.")
+                    onCopy(payload.noteCount == 1
+                        ? String(localized: "Copied.")
+                        : String(localized: "Copied \(payload.noteCount) thoughts."))
                 }
             } catch {
-                onError("Couldn't copy the selected thoughts.")
+                onError(String(localized: "Couldn't copy the selected thoughts."))
             }
         }
     }
@@ -1992,7 +2009,7 @@ struct HomeBatchActionsBar: View {
                 for receipt in receipts { onNoteDiscarded(receipt.noteID) }
                 onDiscardSucceeded()
             } catch {
-                onError("Couldn't discard the selected thoughts. They are still available.")
+                onError(String(localized: "Couldn't discard the selected thoughts. They are still available."))
             }
         }
     }

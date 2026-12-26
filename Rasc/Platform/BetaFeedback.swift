@@ -5,6 +5,7 @@ import Foundation
 enum BetaFeedback {
     static let recipientEmail = "rafaeltorresng@gmail.com"
 
+    /// The subject and the version lines stay English: the maintainer reads them.
     static let subject = "Rasc Feedback"
 
     @MainActor
@@ -14,10 +15,10 @@ enum BetaFeedback {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(recipientEmail, forType: .string)
             let alert = NSAlert()
-            alert.messageText = "Mail app isn't available"
-            alert.informativeText = "Feedback email copied to your clipboard: \(recipientEmail)"
+            alert.messageText = String(localized: "Mail app isn't available")
+            alert.informativeText = String(localized: "Feedback email copied to your clipboard: \(recipientEmail)")
             alert.alertStyle = .informational
-            alert.addButton(withTitle: "OK")
+            alert.addButton(withTitle: String(localized: "OK"))
             alert.runModal()
         }
     }
@@ -42,7 +43,7 @@ enum BetaFeedback {
         var bodyLines = [
             "",
             "---",
-            "Please describe what happened above this line.",
+            String(localized: "Please describe what happened above this line.", comment: "Line in the feedback email the person writes"),
             "",
         ]
 
