@@ -1,6 +1,6 @@
 # Translations
 
-The Mac app is written in English and can be translated into Brazilian Portuguese (`pt-BR`) and Spanish (`es`). Translations are String Catalogs in `Rasc/Resources`:
+The Mac app is written in English and translated into Brazilian Portuguese (`pt-BR`) and Spanish (`es`). Translations are String Catalogs in `Rasc/Resources`:
 
 | Catalog | Holds |
 | --- | --- |
@@ -25,7 +25,7 @@ python3 Scripts/l10n/check.py                      # also run by test-domain.py
 
 `check.py` fails on a visible literal that is not in a catalog, and on placeholders that differ between languages. A literal that is never shown goes into `not-visible.txt` with `--write-allowlist`; review the diff. It does not scan the model prompts and word lists named in `SKIPPED`, and it cannot tell a plain `"Keep"` that was never localized from the key `Keep`.
 
-Missing translations do not fail yet. Check them with `check.py --require-translations`; once both languages have landed, set `REQUIRE_TRANSLATIONS = True` in the script.
+A string without a Portuguese and a Spanish translation fails the check.
 
 ## Vocabulary
 

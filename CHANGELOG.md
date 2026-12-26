@@ -4,8 +4,9 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
-- **Ready for other languages.** Every text in the app can now be translated, and dates, numbers and lists follow your locale. It is still in English until the Portuguese and Spanish translations are added.
+- **Rasc in Portuguese and Spanish.** The whole app follows your Mac's language, with dates, numbers and lists written your way. To use another language only in Rasc, choose it in System Settings → General → Language & Region → Applications.
 - **Clipboard History.** Turn it on in Settings to find what you copied, search it, pin it and paste it back. It is off until you do, stays on this Mac, skips what password managers mark as private, and is kept apart from your thoughts.
+- **Copied and exported transcripts** say You, Others and their headings in the app's language.
 - **Dictate no longer empties a clipboard it may not read.** When macOS withholds the clipboard's contents, the dictated text stays there instead.
 - **A meeting no longer crashes on a long sentence without a pause.** An utterance cut just past 15 seconds could quit Rasc.
 - **Transcribe an audio or video file.** Choose it with **Transcribe File…** (Command Palette, or Home → Meetings) or drop it on Home. WhatsApp voice messages work too. It is read on this Mac and becomes a transcript beside your meetings, named after the file. The audio is never copied or sent.

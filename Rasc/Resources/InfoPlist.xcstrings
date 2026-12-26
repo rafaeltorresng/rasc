@@ -9,6 +9,18 @@
             "state" : "translated",
             "value" : "Rasc transcribes the other people in your call on this Mac. Audio is never saved or sent."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rasc transcribe en este Mac a las otras personas de tu llamada. El audio nunca se guarda ni se envía."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Rasc transcreve as outras pessoas da chamada neste Mac. O áudio nunca é salvo nem enviado."
+          }
         }
       }
     },
@@ -19,6 +31,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rasc uses the microphone when you start Voice Capture or a meeting transcript, to transcribe what you say on this Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rasc usa el micrófono cuando inicias una captura de voz o la transcripción de una reunión, para transcribir en este Mac lo que dices."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Rasc usa o microfone quando você inicia uma captura de voz ou a transcrição de uma reunião, para transcrever o que você diz neste Mac."
           }
         }
       }

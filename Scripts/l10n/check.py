@@ -5,7 +5,7 @@
     python3 Scripts/l10n/check.py --require-translations # also: nothing left to translate
     python3 Scripts/l10n/check.py --write-allowlist      # after reviewing new literals
 
-Missing translations are not an error until REQUIRE_TRANSLATIONS below is True.
+A missing translation is an error, in Portuguese and in Spanish.
 """
 import argparse
 import re
@@ -14,8 +14,7 @@ import sys
 import catalog
 from swift_literals import HOLE, literals
 
-# Turn on once pt-BR and es have landed.
-REQUIRE_TRANSLATIONS = False
+REQUIRE_TRANSLATIONS = True
 
 ALLOWLIST = catalog.ROOT / "Scripts/l10n/not-visible.txt"
 SOURCES = ("Rasc", "Packages/RascCore/Sources", "VoiceModelDownloader")

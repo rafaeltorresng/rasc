@@ -9,6 +9,18 @@
             "state" : "translated",
             "value" : "New Rasc Thought from Selection"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo pensamiento de Rasc con la selección"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novo pensamento no Rasc com a seleção"
+          }
         }
       }
     }
