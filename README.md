@@ -51,6 +51,7 @@ When a call starts, Rasc asks whether to write it down. No bot joins, and no aud
 - Both sides of the call, live, with **You** and **Others** apart and room for your own notes.
 - **Moments** shows each note you wrote with the exact words said around it.
 - Search, correct, copy or export the transcript. There is no summary, only what was said.
+- **Transcribe File…**, or a file dropped on Home, does the same for a recording or a video you already have.
 
 ## Scratchpad and Home
 

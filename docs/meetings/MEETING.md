@@ -45,6 +45,16 @@ Search in Home → Meetings and Quick Search finds a meeting when each word stan
 
 **You** is the microphone and **Others** is this Mac's audio. Click a name to say who it was: for everyone else in the call at any time, or for one paragraph only once it is saved. Rasc does not tell the others apart by voice: tried on recorded conversations, it gave 83–90% of the time to the right person, but merged two people into one in 22–33% of the conversations with two, and in half of those with three. A wrong name is worse than "Others".
 
+## Transcribing a file
+
+**Transcribe File…** (Command Palette, Home → Meetings) or a file dropped on Home. Accepted: m4a, mp3, wav, aiff, caf, flac, mp4, mov, m4v. Only the first of several dropped files is taken, and one file is transcribed at a time: asking again shows the one in progress.
+
+- The result is a meeting with one voice (`meetings.from_file`, migration `v16_meeting_from_file`; segments are stored on the `others` track). It is named after the file, dated when it was transcribed, lasts as long as the file, and no speaker name is shown until one is given. Copy, Export, Find, Correct, Remove Line, Keep, Discard with Undo and search work as on a meeting. An older Rasc refuses a database with this migration, as with every migration before it; backups carry it.
+- `AudioFileReader` reads about a second at a time with `AVAssetReader` as 16 kHz mono, mixing channels and every sound track of a video. Nothing is copied or saved. Segmentation, context, cleanup and Custom Words are the meeting's; there is no echo handling.
+- **Nothing is saved until the whole file has been read.** Cancel, quitting or a crash leave no partial transcript. Closing the window does not stop it. An update waits for it to finish before relaunching.
+- **It gives way.** A meeting started during a file pauses the file until it ends; asking for a file during a meeting says so. It also pauses while Voice records or reads, so a dictation waits at most for the piece being read. When the Mac sleeps it lets go of the model and carries on after waking. Under memory pressure the model is released and loaded again for the next piece, as in a meeting. The model is released when the file ends.
+- A file with no sound, one that cannot be read, protected media and a file with no words each say so. Without the speech model, the window offers the download first.
+
 ## Call detection
 
 `CallTracker` reads, per process, whether it uses the microphone and whether it plays audio (`kAudioProcessPropertyIsRunningInput` / `Output`). That needs no permission and carries no audio, window title or address. Only a fixed list of call apps and browsers counts. `MicrophoneUseObserver` wakes it when a microphone starts being used, so it does nothing while none is.
