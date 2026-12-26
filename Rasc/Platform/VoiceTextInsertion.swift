@@ -607,11 +607,13 @@ enum VoiceTextInsertion {
         }
 
         let shouldKeepCopy = alsoCopyToClipboard && !userChangedClipboard
+        // Nil when the clipboard may not be read: the dictated text then stays, never an empty clipboard.
+        let previous = shouldKeepCopy ? nil : capturePasteboardSnapshot(pasteboard)
         let staged = StagedPaste(
             preparedText,
             on: pasteboard,
             // A kept copy stays without the space or capital that fitted it to the field.
-            restoring: shouldKeepCopy ? .text(cleanText) : .items(capturePasteboardSnapshot(pasteboard)),
+            restoring: previous.map { .items($0) } ?? .text(cleanText),
             isTransient: !shouldKeepCopy
         )
 
@@ -817,8 +819,9 @@ enum VoiceTextInsertion {
     }
 
     @MainActor
-    private static func capturePasteboardSnapshot(_ pasteboard: NSPasteboard) -> [NSPasteboardItem] {
-        (pasteboard.pasteboardItems ?? []).compactMap { item in
+    private static func capturePasteboardSnapshot(_ pasteboard: NSPasteboard) -> [NSPasteboardItem]? {
+        guard let items = pasteboard.pasteboardItems else { return nil }
+        let snapshot: [NSPasteboardItem] = items.compactMap { item in
             let copyItem = NSPasteboardItem()
             for type in item.types {
                 if let data = item.data(forType: type) {
@@ -827,6 +830,8 @@ enum VoiceTextInsertion {
             }
             return copyItem.types.isEmpty ? nil : copyItem
         }
+        // Items listed but none of their data handed over: access was denied.
+        return snapshot.isEmpty && !items.isEmpty ? nil : snapshot
     }
 
     @MainActor

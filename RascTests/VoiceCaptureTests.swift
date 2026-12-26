@@ -2010,6 +2010,41 @@ struct VoiceCaptureTests {
         #expect(pasteboard.data(forType: customType) == Data([0x01, 0x02, 0x03]))
     }
 
+    @Test func atomicPasteNeverEmptiesAClipboardItMayNotRead() async throws {
+        // Lists a type and hands over no data, as a denied read does.
+        final class Withheld: NSObject, NSPasteboardItemDataProvider {
+            func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {}
+        }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let provider = Withheld()
+        let item = NSPasteboardItem()
+        item.setDataProvider(provider, forTypes: [.string])
+        pasteboard.clearContents()
+        pasteboard.writeObjects([item])
+
+        let target = NSRunningApplication.current
+        let result = await VoiceTextInsertion.atomicPaste(
+            cleanText: "ditado",
+            preparedText: " ditado",
+            app: target,
+            pasteboard: pasteboard,
+            alsoCopyToClipboard: false,
+            initialChangeCount: pasteboard.changeCount,
+            isSecureInputEnabled: { false },
+            frontmostApplication: { target },
+            modifierFlagsProvider: { [] },
+            postCommandV: { _ in pasteboard.string(forType: .string) == " ditado" },
+            pasteSettleDelay: .milliseconds(5),
+            modifierPollDelay: .milliseconds(1)
+        )
+        await VoiceTextInsertion.clipboardRestored()
+
+        #expect(result == .inserted)
+        #expect(pasteboard.string(forType: .string)?.isEmpty == false)
+        withExtendedLifetime(provider) {}
+    }
+
     @Test func atomicPasteWithKeepCopyWritesCleanTextAndPreservesUserChanges() async throws {
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
