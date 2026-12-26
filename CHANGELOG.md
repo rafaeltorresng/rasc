@@ -6,6 +6,8 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 - **Clipboard History.** Turn it on in Settings to find what you copied, search it, pin it and paste it back. It is off until you do, stays on this Mac, skips what password managers mark as private, and is kept apart from your thoughts.
 - **Dictate no longer empties a clipboard it may not read.** When macOS withholds the clipboard's contents, the dictated text stays there instead.
+- **A meeting no longer crashes on a long sentence without a pause.** An utterance cut just past 15 seconds could quit Rasc.
+- **Transcribe an audio or video file.** Choose it with **Transcribe File…** (Command Palette, or Home → Meetings) or drop it on Home. WhatsApp voice messages work too. It is read on this Mac and becomes a transcript beside your meetings, named after the file. The audio is never copied or sent.
 
 ## [0.4.2] (build 48) — 2026-12-25
 

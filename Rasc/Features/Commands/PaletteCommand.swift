@@ -21,6 +21,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     case dictationHistory
     case clipboardHistory
     case startMeeting
+    case transcribeFile
     case showTranscript
     case pauseMeeting
     case resumeMeeting
@@ -81,6 +82,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Clipboard History"
         case .startMeeting:
             MeetingCopy.startCommand
+        case .transcribeFile:
+            FileTranscriptionCopy.command
         case .stopMeeting:
             MeetingCopy.stopCommand
         case .showTranscript:
@@ -176,6 +179,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             ["copied", "copy history", "paste", "área de transferência", "histórico", "colar"]
         case .startMeeting:
             ["call", "notetaker", "reunião", "chamada", "ligação"]
+        case .transcribeFile:
+            ["audio", "video", "recording", "import", "mp3", "m4a", "mp4", "arquivo", "gravação", "áudio", "vídeo", "transcrever"]
         case .stopMeeting:
             ["end call", "finish", "encerrar reunião", "parar", "terminar"]
         case .showTranscript:
@@ -248,6 +253,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "doc.on.clipboard"
         case .startMeeting:
             "waveform.and.mic"
+        case .transcribeFile:
+            "doc.badge.arrow.up"
         case .stopMeeting:
             "stop.fill"
         case .showTranscript:
@@ -290,7 +297,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         case .copyNote:
             ""
         case .shareNote, .exportThought, .exportThoughts, .voiceCapture, .dictate, .addToCustomWords, .customWords,
-             .dictationHistory, .startMeeting, .stopMeeting, .showTranscript, .pauseMeeting, .resumeMeeting,
+             .dictationHistory, .startMeeting, .transcribeFile, .stopMeeting, .showTranscript, .pauseMeeting, .resumeMeeting,
              .showOlderThanAWeek, .clipboardHistory:
             ""
         case .discardNote:
@@ -380,6 +387,8 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             "Opens what you copied, or where to turn it on"
         case .startMeeting:
             "Write down this meeting on this Mac"
+        case .transcribeFile:
+            "Choose an audio or video file to write down on this Mac"
         case .stopMeeting:
             "Stop and open the transcript"
         case .showTranscript:
@@ -420,6 +429,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         includesVoiceCapture: Bool = false,
         includesShowOlderThanAWeek: Bool = false,
         includesStartMeeting: Bool = false,
+        includesTranscribeFile: Bool = false,
         includesStopMeeting: Bool = false,
         isMeetingPaused: Bool? = nil,
         includesAddToCustomWords: Bool = false
@@ -470,6 +480,10 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             commands.insert(contentsOf: [.showTranscript] + pause + [.stopMeeting], at: index + 1)
         } else if includesStartMeeting, let index = commands.firstIndex(of: .newScratch) {
             commands.insert(.startMeeting, at: index + 1)
+        }
+        // Beside the meetings, and offered during one too: it then says why it has to wait.
+        if includesTranscribeFile, let index = commands.firstIndex(of: .findNote) {
+            commands.insert(.transcribeFile, at: index)
         }
         return commands
     }

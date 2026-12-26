@@ -379,7 +379,10 @@ actor MeetingTranscriber {
         var heard = conversation[segment.track] ?? []
         if segment.samples.count >= Self.longSamples
             || heard.last.map({ segment.startMs - $0.segment.endMs > Self.conversationGapMs }) == true { heard = [] }
-        while heard.reduce(segment.samples.count, { $0 + $1.segment.samples.count }) > Self.windowSamples { heard.removeFirst() }
+        // A forced cut can return a little more than one window, with nothing left to drop.
+        while !heard.isEmpty, heard.reduce(segment.samples.count, { $0 + $1.segment.samples.count }) > Self.windowSamples {
+            heard.removeFirst()
+        }
         return heard
     }
 

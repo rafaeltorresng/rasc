@@ -58,6 +58,26 @@ final class MeetingWindowController: NSObject, NSWindowDelegate {
         Task { await model.openFinishedMeeting() }
     }
 
+    func transcribe(_ url: URL) {
+        model.transcribe(url)
+        present(takingFocus: true)
+    }
+
+    /// Says why a file has to wait, before one is chosen.
+    func refusesFile() -> Bool {
+        guard model.refusesFile() else { return false }
+        present(takingFocus: true)
+        return true
+    }
+
+    /// Brings back the progress of the file being transcribed. False when there is none.
+    func showFileInProgress() -> Bool {
+        guard model.files?.isRunning == true else { return false }
+        model.showFile()
+        present(takingFocus: true)
+        return true
+    }
+
     func open(noteID: UUID, find: String = "") async {
         await model.open(noteID: noteID, find: find)
         present(takingFocus: true)

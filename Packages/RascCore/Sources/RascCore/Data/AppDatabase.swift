@@ -308,6 +308,13 @@ public enum AppDatabase {
             }
         }
 
+        // Marks the transcript of a file. Every meeting already there was heard live.
+        migrator.registerMigration("v16_meeting_from_file") { database in
+            try database.alter(table: MeetingRecord.databaseTableName) { table in
+                table.add(column: "from_file", .boolean).notNull().defaults(to: false)
+            }
+        }
+
         return migrator
     }
 }

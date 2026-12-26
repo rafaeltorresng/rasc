@@ -116,8 +116,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     /// Between one call's transcript and the next, no meeting is active for a moment.
     private var isStartingNextMeeting = false
     private var meetingHoldsRelaunch: Bool {
-        isStartingNextMeeting || meetingSession.map { MeetingStatus($0).holdsRelaunch } == true
+        isStartingNextMeeting || meetingSession.map { MeetingStatus($0).holdsRelaunch } == true || isTranscribingFile
     }
+    private var isTranscribingFile: Bool { meetingWindow?.model.files?.isRunning == true }
 #if RASC_SPARKLE
     private var updaterController: SPUStandardUpdaterController?
 #endif
@@ -704,14 +705,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             }
         }
         meetingSession = session
-        VoiceCapture.shared.onCustomWordsChanged = { [weak session] in session?.customWordsChanged($0) }
+        VoiceCapture.shared.onCustomWordsChanged = { [weak self, weak session] in
+            session?.customWordsChanged($0)
+            self?.meetingWindow?.model.files?.customWordsChanged($0)
+        }
         VoiceCapture.shared.isMeetingActive = { [weak session] in session?.state.isActive == true }
         let launchedAt = Date()
         Task { [weak self] in
             try? await panel.repository.finishInterruptedMeetings(startedBefore: launchedAt)
             self?.bootstrap.reloadHomeIfVisible()
         }
-        let model = MeetingWindowModel(session: session, repository: panel.repository, voice: VoiceCapture.shared)
+        let files = FileTranscription(repository: panel.repository, decoder: VoiceCapture.shared.makeMeetingDecoder())
+        files.isMeetingActive = { [weak session] in session?.state.isActive == true }
+        files.isVoiceBusy = {
+            switch VoiceCapture.shared.phase {
+            case .checking, .starting, .listening, .finishing, .waitingForModel, .transcribing: true
+            default: false
+            }
+        }
+        files.onSleep = { VoiceCapture.shared.releaseModelWhenSafe() }
+        let model = MeetingWindowModel(
+            session: session, repository: panel.repository, voice: VoiceCapture.shared, files: files
+        )
+        model.onChooseFile = { [weak self] in self?.transcribeFile(nil) }
+        files.onSaved = { [weak model] id in Task { @MainActor in await model?.fileWasSaved(id) } }
+        files.onEnded = { [weak self] in
+            guard let self else { return }
+            self.meetingRelaunchGate.meetingChanged(isActive: self.meetingHoldsRelaunch)
+        }
         model.onChanged = { [weak self] in self?.bootstrap.reloadHomeIfVisible() }
         model.onExport = { [weak self, weak panel] id in
             guard let panel, let window = self?.meetingWindow?.window else { return }
@@ -742,6 +763,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         }
         panel.onStartMeeting = { [weak self] in self?.startMeeting() }
         panel.onStopMeeting = { [weak self] in self?.stopMeeting() }
+        panel.onTranscribeFile = { [weak self] url in self?.transcribeFile(url) }
         panel.discardLiveMeeting = { [weak self, weak session] id in
             guard let session else { return nil }
             return await Self.discard(id, liveIn: session, shownBy: self?.meetingWindow?.model)
@@ -826,6 +848,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         }
     }
 
+    /// Without a file, asks for one; with a file already being transcribed, shows that one.
+    private func transcribeFile(_ url: URL?) {
+        Task { @MainActor [weak self] in
+            guard let self, let panel = await self.bootstrap.awaitPanel() else { return }
+            self.configureMeeting(on: panel)
+            if panel.panel.isVisible { await panel.hide(restorePreviousApplication: false) }
+            guard let window = self.meetingWindow, !window.showFileInProgress(), !window.refusesFile() else { return }
+            if let url {
+                window.transcribe(url)
+            } else {
+                AudioFileChooser.present { window.transcribe($0) }
+            }
+        }
+    }
+
     private func stopMeeting() {
         meetingSession?.stop()
         meetingWindow?.showLive(takingFocus: NSApp.isActive)
@@ -837,7 +874,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         if let announcement = MeetingStatus.announcement(from: old, to: new) {
             RascAccessibility.announce(announcement)
         }
-        meetingRelaunchGate.meetingChanged(isActive: new.holdsRelaunch || isStartingNextMeeting)
+        meetingRelaunchGate.meetingChanged(isActive: new.holdsRelaunch || isStartingNextMeeting || isTranscribingFile)
     }
 }
 

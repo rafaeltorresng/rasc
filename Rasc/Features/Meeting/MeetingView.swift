@@ -34,7 +34,12 @@ struct MeetingView: View {
             MeetingMessageView(text: "This transcript isn't available. It may have been discarded.") { EmptyView() }
         case .needsModel:
             if let voice = model.voice {
-                MeetingModelView(capture: voice, onStart: { model.startAfterDownload() })
+                MeetingModelView(
+                    capture: voice,
+                    title: model.needsModelForFile ? FileTranscriptionCopy.modelTitle : MeetingCopy.modelTitle,
+                    startTitle: model.needsModelForFile ? FileTranscriptionCopy.startAfterDownload : MeetingCopy.startCommand,
+                    onStart: { model.startAfterDownload() }
+                )
             }
         case .discarded:
             MeetingMessageView(text: MeetingCopy.discarded) {
@@ -45,6 +50,8 @@ struct MeetingView: View {
             }
         case .session:
             sessionPage(width)
+        case .file:
+            if let files = model.files { FileTranscriptionView(model: model, files: files) }
         }
     }
 
@@ -683,7 +690,9 @@ struct MeetingSavedTranscriptView: View {
                         Button(MeetingCopy.transcriptExport) { Task { await model.export() } }
                         Divider()
                     }
-                    Button(MeetingCopy.discardCommand, role: .destructive) { discard() }
+                    Button(saved.isFromFile ? FileTranscriptionCopy.discardCommand : MeetingCopy.discardCommand, role: .destructive) {
+                        discard()
+                    }
                 }
             }
         }
@@ -691,6 +700,7 @@ struct MeetingSavedTranscriptView: View {
 
     private var speechWasNotRead: Bool {
         model.session.activeNoteID == saved.noteID && model.session.endedWithFailedTranscription
+            || model.files?.incompleteNoteID == saved.noteID
     }
 
     private var keepButton: some View {
@@ -993,6 +1003,8 @@ struct MeetingTurnRow: View {
 
     @State private var isNaming = false
     @State private var isHovered = false
+    @State private var isRowHovered = false
+    @FocusState private var nameIsFocused: Bool
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -1000,6 +1012,7 @@ struct MeetingTurnRow: View {
     private var time: String { MeetingHeaderFormatting.transcriptTimestamp(milliseconds: Int(turn.startMs)) }
     private var name: String { speakers.name(of: turn.track, speaker: turn.speaker) }
     private var canRename: Bool { turn.track == .others && onRename != nil }
+    private var spoken: String { name.isEmpty ? time : "\(name), \(time)" }
 
     /// Words still being said can change, so they are lighter until the sentence ends.
     private var words: Text {
@@ -1017,7 +1030,7 @@ struct MeetingTurnRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: MeetingLayout.columnGap) {
             VStack(alignment: .leading, spacing: 3) {
-                speaker
+                if !name.isEmpty { speaker }
                 HStack(spacing: 4) {
                     if let onShow {
                         MeetingTimeLink(timeMs: turn.startMs, onShow: onShow)
@@ -1033,10 +1046,16 @@ struct MeetingTurnRow: View {
                         RascInkSpeakerMark(number: number, ink: palette.secondaryText(for: colorScheme))
                     }
                 }
+                if name.isEmpty, canRename {
+                    speaker
+                        .focused($nameIsFocused)
+                        // Not quite zero, which would also hide it from VoiceOver.
+                        .opacity(isRowHovered || nameIsFocused || isNaming ? 1 : 0.001)
+                }
             }
             .frame(width: MeetingLayout.speakerColumn, alignment: .leading)
             if let actions {
-                MeetingWordsView(turn: turn, label: "\(name), \(time)", query: query, actions: actions)
+                MeetingWordsView(turn: turn, label: spoken, query: query, actions: actions)
                     .alignmentGuide(.firstTextBaseline) { _ in MeetingWordsView.firstBaseline }
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -1046,15 +1065,16 @@ struct MeetingTurnRow: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityLabel("\(name), \(time). \(turn.text) \(turn.saying)")
+                    .accessibilityLabel("\(spoken). \(turn.text) \(turn.saying)")
             }
         }
+        .onHover { isRowHovered = $0 }
         .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder
     private var speaker: some View {
-        let label = Text(name)
+        let label = (name.isEmpty ? Text("Name…") : Text(name))
             .font(.system(size: 12.5, weight: .semibold))
             .lineLimit(2)
             .multilineTextAlignment(.leading)
@@ -1065,7 +1085,7 @@ struct MeetingTurnRow: View {
                 .buttonStyle(.plain)
                 .onHover { isHovered = $0 }
                 .help("Name this voice")
-                .accessibilityLabel("\(name). Name this voice")
+                .accessibilityLabel(name.isEmpty ? "Name this voice" : "\(name). Name this voice")
                 .popover(isPresented: $isNaming, arrowEdge: .bottom) {
                     MeetingSpeakerEditor(
                         turn: turn, speakers: speakers, offersSingleLines: offersSingleLines,
@@ -1082,7 +1102,7 @@ struct MeetingTurnRow: View {
     }
 }
 
-private struct MeetingMessageView<Actions: View>: View {
+struct MeetingMessageView<Actions: View>: View {
     let text: String
     var glyph: RascInkGlyph.Kind?
     @ViewBuilder let actions: Actions

@@ -172,6 +172,14 @@ their voice. On speakers, Rasc takes the others' echo out of
 your side itself and leaves the microphone as the call hears it. Everything runs on this Mac, audio is never saved
 or sent, and Refine does not touch a meeting. See [Meetings](meetings/MEETING.md).
 
+### Transcribing a file
+
+**Transcribe File…** in the Command Palette and in Home → **Meetings**, or a file dropped on Home,
+turns an audio or video file (m4a, mp3, wav, aiff, caf, flac, ogg, opus, mp4, mov, m4v) into a transcript
+in the same place and window as meetings. It is named after the file, dated when it was transcribed,
+and its times are times in the file. It has one voice, shown with no name until you give one. Progress
+is shown and can be cancelled. See [Transcribing a file](meetings/MEETING.md#transcribing-a-file).
+
 ## Clipboard History
 
 Off by default; while off there is no timer and no file. Turned on in **Settings → General →
@@ -317,7 +325,7 @@ remain tracked in the [manual checklist](NATIVE-UI-VALIDATION.md).
 
 No notes, clipboard contents or credentials belong in diagnostics. Streaming `16 kHz`
 audio resampling (`VoiceAudio.mono16k()` in `VoiceMicrophone.swift`), fail-closed SQLite
-WAL + `v15_meeting_note_times`, and Developer ID + notarized Sparkle distribution
+WAL + `v16_meeting_from_file`, and Developer ID + notarized Sparkle distribution
 (`Scripts/release/build-signed-release.sh`) are current on
 `main` (earlier `0.1.16` build 22/31 records remain historical provenance in
 [RELEASE.md](RELEASE.md)).
