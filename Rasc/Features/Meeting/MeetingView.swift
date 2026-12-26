@@ -1014,7 +1014,7 @@ struct MeetingTurnRow: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var time: String { MeetingHeaderFormatting.transcriptTimestamp(milliseconds: Int(turn.startMs)) }
-    private var name: String { speakers.shownName(of: turn.track, speaker: turn.speaker) }
+    private var name: String { speakers.name(of: turn.track, speaker: turn.speaker) }
     private var canRename: Bool { turn.track == .others && onRename != nil }
     private var spoken: String { name.isEmpty ? time : "\(name), \(time)" }
 

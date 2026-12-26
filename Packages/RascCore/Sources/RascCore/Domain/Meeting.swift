@@ -54,16 +54,8 @@ public enum MeetingTrack: String, Codable, Equatable, Sendable, CaseIterable {
     case you
     case others
 
-    /// The label inside copied and exported transcripts, the same in every language.
+    /// The label on screen and in copied and exported transcripts, in the interface language.
     public var displayName: String {
-        switch self {
-        case .you: "You"
-        case .others: "Others"
-        }
-    }
-
-    /// The label on screen.
-    public var localizedName: String {
         switch self {
         case .you: String(localized: "You", comment: "Speaker label for the person using this Mac")
         case .others: String(localized: "Others", comment: "Speaker label for everyone else in the call")
@@ -92,15 +84,6 @@ public struct MeetingSpeakers: Equatable, Sendable {
         let speaker = speaker ?? Self.everyoneElse
         // A voice told apart from the others always carries a name; without one it is one of the others.
         return names[speaker] ?? (isSingleVoice ? "" : track.displayName)
-    }
-
-    /// The same for the screen, where the default names follow the interface language.
-    public func shownName(of track: MeetingTrack, speaker: Int?) -> String {
-        if track == .others {
-            if let name = names[speaker ?? Self.everyoneElse] { return name }
-            if isSingleVoice { return "" }
-        }
-        return track.localizedName
     }
 
     public static func normalizedName(_ raw: String) -> String? {
@@ -294,9 +277,9 @@ public enum MeetingTranscriptFormatter {
     ) -> String {
         let notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         var sections: [String] = []
-        if !notes.isEmpty { sections.append("## Notes\n\n\(notes)") }
-        if !moments.isEmpty { sections.append("## Moments\n\n\(MeetingMoments.markdown(for: moments, speakers: speakers))") }
-        if !segments.isEmpty { sections.append("## Transcript\n\n\(plainText(for: segments, speakers: speakers))") }
+        if !notes.isEmpty { sections.append("## \(String(localized: "Notes", comment: "Heading in an exported meeting"))\n\n\(notes)") }
+        if !moments.isEmpty { sections.append("## \(String(localized: "Moments", comment: "Heading in an exported meeting"))\n\n\(MeetingMoments.markdown(for: moments, speakers: speakers))") }
+        if !segments.isEmpty { sections.append("## \(String(localized: "Transcript", comment: "Heading in an exported meeting"))\n\n\(plainText(for: segments, speakers: speakers))") }
         return sections.joined(separator: "\n\n")
     }
 
@@ -332,7 +315,7 @@ public enum MeetingTranscriptFormatter {
     public static func searchSnippet(
         for segment: MeetingSegment, matching query: String, speakers: MeetingSpeakers = .init()
     ) -> String {
-        let name = speakers.shownName(of: segment.track, speaker: segment.speaker)
+        let name = speakers.name(of: segment.track, speaker: segment.speaker)
         return searchSnippet(in: segment.text, matching: query, prefix: linePrefix(name, at: segment.startMs))
     }
 

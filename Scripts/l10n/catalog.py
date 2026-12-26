@@ -7,11 +7,8 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 CATALOG_DIR = ROOT / "Rasc/Resources"
 TABLES = ("Localizable", "InfoPlist", "ServicesMenu", "AppShortcuts")
 LANGUAGES = ("pt-BR", "es")
-# Names of Rasc's own features. They are the same in every language.
-PRODUCT_NAMES = (
-    "Rasc", "Scratchpad", "Keep", "Kept", "Thoughts", "Home", "Refine", "Dictate",
-    "Voice to Scratchpad", "Quick Search", "Command Palette",
-)
+# The same in every language. Names of features are translated: see the vocabulary in docs/LOCALIZATION.md.
+PRODUCT_NAMES = ("Rasc",)
 SPECIFIER = re.compile(r"%(?:(\d+)\$)?[-+ #0]*\d*(?:\.\d+)?(lld|llu|ld|lu|lf|d|u|f|@|s)|%%|\$\{\w+\}")
 
 

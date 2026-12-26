@@ -66,8 +66,9 @@ Voice Capture is off by default. Rasc requests microphone permission when you
 explicitly start a recording, or when you press the permission button in the
 Welcome Guide. It activates the microphone only for a recording, including up to
 a second after Stop so that the last word is heard, and then releases the tap and
-engine. Speech is recognized on this Mac while you record and right after. Rasc caps a recording at **5 minutes (300 seconds)** and
-records microphone input only.
+engine. Speech is recognized on this Mac while you record and right after. Rasc caps a recording at **30 minutes** and
+records microphone input only. The audio is held in memory only; a recording over 5 minutes that
+could not be read stays there until you retry, dismiss it or quit.
 
 Fluid Speech Pro transcribes on this Mac using Core ML. The main app has no
 network client for Voice Capture, no remote fallback and no speech or audio

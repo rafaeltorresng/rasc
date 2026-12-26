@@ -300,13 +300,21 @@ struct ClipboardHistoryTests {
         try await store.add((0..<10_000).map { text("item number \($0) " + String(repeating: "lorem ipsum ", count: 20)) })
         let clock = ContinuousClock()
         var found: [ClipboardEntry] = []
-        let list = try await clock.measure { found = try await store.entries(limit: 200) }
+        // The best of a few: the other suites run at the same time and share the processor.
+        func quickest(_ query: String) async throws -> Duration {
+            var best = Duration.seconds(60)
+            for _ in 0..<10 {
+                best = min(best, try await clock.measure { found = try await store.entries(matching: query, limit: 200) })
+            }
+            return best
+        }
+        let list = try await quickest("")
         #expect(found.count == 200)
-        let search = try await clock.measure { found = try await store.entries(matching: "lorem 99", limit: 200) }
+        let search = try await quickest("lorem 99")
         #expect(!found.isEmpty)
         print("Clipboard history, 10,000 items: list \(list), search \(search)")
-        #expect(list < .milliseconds(500))
-        #expect(search < .milliseconds(500))
+        #expect(list < .milliseconds(100))
+        #expect(search < .milliseconds(100))
     }
 
     // MARK: - On, off, denied

@@ -13,7 +13,7 @@ The Mac app is written in English and can be translated into Brazilian Portugues
 
 ## Writing text
 
-SwiftUI literals (`Text("…")`) are already localized. Elsewhere use `String(localized: "…", comment: "…")`. Pass a count as an `Int` inside one string (`"\(count) thoughts"`), never glue sentences, and format dates, numbers and lists with formatters. Recognition, cleanup, Refine prompts, Custom Words, log text, file names and exported Markdown do not follow the interface language.
+SwiftUI literals (`Text("…")`) are already localized. Elsewhere use `String(localized: "…", comment: "…")`. Pass a count as an `Int` inside one string (`"\(count) thoughts"`), never glue sentences, and format dates, numbers and lists with formatters. The headings and speaker labels in copied and exported meetings follow the interface language. Recognition, cleanup, Refine prompts, Custom Words, log text and file and folder names do not.
 
 Then:
 
@@ -27,6 +27,37 @@ python3 Scripts/l10n/check.py                      # also run by test-domain.py
 
 Missing translations do not fail yet. Check them with `check.py --require-translations`; once both languages have landed, set `REQUIRE_TRANSLATIONS = True` in the script.
 
+## Vocabulary
+
+One name per thing, everywhere. Follow Apple's own wording for anything macOS already names.
+
+| English | Português (pt-BR) | Español (es) |
+| --- | --- | --- |
+| Scratchpad | Rascunho | Borrador |
+| Keep, Kept | Guardar, Guardado | Guardar, Guardado |
+| Thought, Thoughts | Pensamento, Pensamentos | Pensamiento, Pensamientos |
+| Home | Início | Inicio |
+| Quick Search | Busca rápida | Búsqueda rápida |
+| Command Palette | Paleta de comandos | Paleta de comandos |
+| Refine | Refinar | Refinar |
+| Dictate (command), dictation | Ditar, ditado | Dictar, dictado |
+| Voice to Scratchpad | Voz para o Rascunho | Voz al Borrador |
+| Dictation History | Histórico de ditados | Historial de dictados |
+| Meeting, Meetings | Reunião, Reuniões | Reunión, Reuniones |
+| call | chamada | llamada |
+| Clipboard History | Histórico da área de transferência | Historial del portapapeles |
+| Custom Words | Palavras personalizadas | Palabras personalizadas |
+| Settings | Ajustes | Ajustes |
+| System Settings | Ajustes do Sistema | Ajustes del Sistema |
+| speech model | modelo de voz | modelo de voz |
+| shortcut | atalho | atajo |
+| Delete | Apagar | Eliminar |
+| Discard | Descartar | Descartar |
+| Pin, Unpin | Fixar, Desafixar | Fijar, Desfijar |
+| You, Others | Você, Outros | Tú, Otros |
+
+Address people as *você* and *tú*. Spanish is neutral: no *vosotros*, no words only one country uses.
+
 ## Translating
 
 ```bash
@@ -34,7 +65,7 @@ python3 Scripts/l10n/export.py [--missing es]      # .derivedData/l10n/<area>.js
 python3 Scripts/l10n/apply.py es translations.json # {key: translation}
 ```
 
-A translation is a string, `{"one": …, "other": …}` for an entry with `plural`, or a list for a Shortcuts phrase. Keep every placeholder; number them (`%1$@`, `%2$@`) to change their order. Product names stay in English.
+A translation is a string, `{"one": …, "other": …}` for an entry with `plural`, or a list for a Shortcuts phrase. Keep every placeholder; number them (`%1$@`, `%2$@`) to change their order. `Rasc` stays as it is.
 
 ## Looking at it
 

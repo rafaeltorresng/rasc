@@ -1548,7 +1548,7 @@ final class MeetingSession: MeetingSessionControlling {
             isSystemAudioDenied: isSystemAudioDenied
         )
         NotchSurfaceController.shared.setMeetingHoverContext(
-            lastSpeaker: lastLine.map { speakers.shownName(of: $0.speaker == .you ? .you : .others, speaker: nil) },
+            lastSpeaker: lastLine.map { speakers.name(of: $0.speaker == .you ? .you : .others, speaker: nil) },
             lastLine: lastLine?.text,
             warningText: warning
         )

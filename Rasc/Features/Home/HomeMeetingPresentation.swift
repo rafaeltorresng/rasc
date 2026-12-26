@@ -33,7 +33,7 @@ enum HomeMeetingPresentation {
         guard let track = info?.firstTrack, let text = info?.firstText else { return note.displayHomeExcerpt }
         let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !line.isEmpty else { return nil }
-        let name = info?.firstName ?? (info?.fromFile == true ? nil : track.localizedName)
+        let name = info?.firstName ?? (info?.fromFile == true ? nil : track.displayName)
         let excerpt = name.map { "\($0): \(line)" } ?? line
         guard excerpt.count > excerptLimit else { return excerpt }
         return String(excerpt.prefix(excerptLimit - 1)) + "…"

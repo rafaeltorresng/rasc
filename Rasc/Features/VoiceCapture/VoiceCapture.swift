@@ -1008,6 +1008,12 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
+    /// A long recording that could not be read: only Retry or the dismiss button settle it.
+    private var holdsLongRecording: Bool {
+        guard case .issue = phase else { return false }
+        return retryAudio.map { $0.seconds > MicBuffer.shortRecordingSeconds } == true
+    }
+
     private func applyCustomWords(_ words: [VoiceCustomWord]) {
         customWords = words
         // The user's list is what Settings shows. The built-in vocabulary, when on,
@@ -1460,7 +1466,9 @@ final class VoiceCapture: ObservableObject {
     }
 
     func handleResourceConstraint() {
-        stopLivePreview(endingSession: true)
+        // Under memory pressure or going to sleep, a long recording keeps what was already read: letting
+        // it go would mean reading all of it at once at Stop, which takes far more.
+        if buffer.map(Self.isLong) != true { stopLivePreview(endingSession: true) }
         reprepareTask?.cancel()
         reprepareTask = nil
         releasedForResourceConstraint = true
@@ -1843,8 +1851,23 @@ final class VoiceCapture: ObservableObject {
                 do { try await Task.sleep(for: .milliseconds(40)) } catch { return }
             }
             if self.livePreview?.token == token { self.clearLivePartial() }
+            await self.keepReading(audio, owner: token)
         }
         livePreview = (token, task)
+    }
+
+    /// Past 5 minutes Stop cannot read a whole recording in a moment, so after the live words stop, on a
+    /// slow read, its windows are still read, without showing them.
+    private func keepReading(_ audio: MicBuffer, owner token: UUID) async {
+        while owns(token), phase == .listening {
+            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            guard owns(token), phase == .listening else { return }
+            if Self.isLong(audio), await speech.previewLive(token, audio) == nil { return }
+        }
+    }
+
+    private static func isLong(_ audio: MicBuffer) -> Bool {
+        audio.status().elapsedSeconds > MicBuffer.shortRecordingSeconds
     }
 
     private func stopLivePreview(endingSession: Bool) {
@@ -2057,6 +2080,8 @@ final class VoiceCapture: ObservableObject {
         clearDecodeTimers()
         canRetryAudio = retryAudio != nil
         transition(.issue(issue))
+        // Minutes of talk are not dropped on a timer: they wait for Retry or Dismiss.
+        guard !holdsLongRecording else { return }
         audioExpiry = Task {
             // A model that is slow to load, as after a macOS update, may need minutes before Retry works.
             do { try await Task.sleep(for: issue == .modelTimeout ? retryWindow * 5 : retryWindow) } catch { return }
@@ -2409,7 +2434,7 @@ final class VoiceCapture: ObservableObject {
     /// Recordings under `cancelConfirmationThreshold` (30s) cancel immediately;
     /// longer recordings prompt for confirmation without interrupting capture or stealing focus.
     func requestCancel(fromEscape: Bool = false) {
-        if fromEscape && holdsUnsavedText { return }
+        if fromEscape && (holdsUnsavedText || holdsLongRecording) { return }
         if isConfirmingCancel {
             if fromEscape,
                let started = confirmingCancelStartedAt,
@@ -2638,7 +2663,7 @@ final class VoiceCapture: ObservableObject {
             shouldArm = true
         case .copiedFallback, .ready, .issue:
             settled = true
-            shouldArm = !holdsUnsavedText
+            shouldArm = !holdsUnsavedText && !holdsLongRecording
         // A delivered text closes by itself: Escape belongs to the app it went to.
         default:
             shouldArm = false

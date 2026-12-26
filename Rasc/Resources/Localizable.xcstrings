@@ -857,10 +857,7 @@
     },
     "Collapsed" : {},
     "Command (⌘)" : {},
-    "Command Palette" : {
-      "comment" : "Product name; the same in every language.",
-      "shouldTranslate" : false
-    },
+    "Command Palette" : {},
     "Command Palette (%@)" : {},
     "Command palette" : {},
     "Commands" : {},
@@ -1028,10 +1025,7 @@
     "Default shortcut is already used by another action." : {},
     "Delete" : {},
     "Delivery is set to Clipboard — press %@, then paste here with ⌘V." : {},
-    "Dictate" : {
-      "comment" : "Product name; the same in every language.",
-      "shouldTranslate" : false
-    },
+    "Dictate" : {},
     "Dictate anywhere" : {},
     "Dictate into the active app or clipboard without opening Rasc" : {},
     "Dictate is ready · press %@" : {},
@@ -1309,10 +1303,7 @@
     "It reads speech on this Mac, so audio is never sent anywhere. You download it once." : {},
     "Just notes" : {},
     "Just the ink and the time. Point at it for controls." : {},
-    "Keep" : {
-      "comment" : "Product name; the same in every language.",
-      "shouldTranslate" : false
-    },
+    "Keep" : {},
     "Keep %@" : {},
     "Keep (⌘⇧K)" : {},
     "Keep Going" : {},
@@ -1331,10 +1322,7 @@
     },
     "Keep, %@" : {},
     "Keeps your global shortcuts ready in the background." : {},
-    "Kept" : {
-      "comment" : "Product name; the same in every language.",
-      "shouldTranslate" : false
-    },
+    "Kept" : {},
     "Kept. Unkeep" : {},
     "Keyboard Shortcuts" : {},
     "Keyboard-first floating scratchpad, instant retrieval, and optional on-device Refine." : {},
@@ -1753,10 +1741,7 @@
         }
       }
     },
-    "Refine" : {
-      "comment" : "Product name; the same in every language.",
-      "shouldTranslate" : false
-    },
+    "Refine" : {},
     "Refine (optional)" : {},
     "Refine doesn't support this language yet." : {},
     "Refine is currently unavailable on this Mac." : {},
@@ -1904,10 +1889,7 @@
     "Saving thought" : {},
     "Saving thought…" : {},
     "Saving…" : {},
-    "Scratchpad" : {
-      "comment" : "Product name; the same in every language.",
-      "shouldTranslate" : false
-    },
+    "Scratchpad" : {},
     "Scratchpad + Voice & Dictate" : {},
     "Scratchpad only" : {},
     "Scrolls to the newest words" : {},
@@ -2156,10 +2138,7 @@
     "Thought ready in Scratchpad." : {},
     "Thought saved" : {},
     "Thought saved. Open Scratchpad." : {},
-    "Thoughts" : {
-      "comment" : "Product name; the same in every language.",
-      "shouldTranslate" : false
-    },
+    "Thoughts" : {},
     "Thoughts included" : {},
     "Thoughts to export" : {},
     "Today" : {},
@@ -2255,10 +2234,7 @@
     "Voice isn’t ready" : {},
     "Voice requires an Apple silicon Mac with macOS 15 or later." : {},
     "Voice shortcuts stay inactive while Voice is turned off." : {},
-    "Voice to Scratchpad" : {
-      "comment" : "Product name; the same in every language.",
-      "shouldTranslate" : false
-    },
+    "Voice to Scratchpad" : {},
     "Voice to Scratchpad is off. Turn on Voice in Rasc Settings first." : {},
     "Voice to Scratchpad needs macOS 15 or later on a Mac with Apple silicon." : {},
     "Voice to Scratchpad…" : {},

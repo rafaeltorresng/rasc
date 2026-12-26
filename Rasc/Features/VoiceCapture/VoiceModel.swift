@@ -588,7 +588,7 @@ actor VoiceModel {
             finishPrediction(previous.id)
         }
         guard let session = live, session.id == id,
-              let chunk = buffer.liveSamples(from: session.engine.samples.count)
+              let chunk = buffer.liveSamples(from: session.engine.count)
         else { return nil }
         let predictionID = UUID()
         let task = Task<String, Error> {
@@ -618,7 +618,7 @@ actor VoiceModel {
             finishPrediction(previous.id)
         }
         guard let session = live, session.id == id,
-              let chunk = buffer.liveSamples(from: session.engine.samples.count)
+              let chunk = buffer.liveSamples(from: session.engine.count)
         else { return nil }
         let predictionID = UUID()
         let task = Task<VoiceReading, Error> {
@@ -631,14 +631,10 @@ actor VoiceModel {
             }
             guard live?.id == id else { throw CancellationError() }
             live?.engine = engine
-            // The batch path pads a recording shorter than 1 s the same way.
-            var samples = engine.samples
-            if samples.count < 16_000 { samples.append(contentsOf: repeatElement(0, count: 16_000 - samples.count)) }
             var copy = engine
-            guard let text = try await copy.finish(samples, decode: VoiceRecordingTranscription.decoder(session.previews))
-            else { throw CancellationError() }
+            let text = try await copy.finishHeard(decode: VoiceRecordingTranscription.decoder(session.previews))
             guard live?.id == id else { throw CancellationError() }
-            live?.pause = (text, engine.samples.count)
+            live?.pause = (text, engine.count)
             return text
         }
         prediction = (predictionID, { _ = await task.result })
@@ -657,8 +653,8 @@ actor VoiceModel {
         let start = ContinuousClock.now
         guard let session = live, session.id == id, let pause = session.pause, pause.count >= minimumCount,
               let final = try? audio.mono16k(),
-              pause.count <= session.engine.samples.count,
-              VoiceIncrementalTranscription.isPrefix(session.engine.samples, of: final)
+              pause.count <= session.engine.count,
+              session.engine.isPrefix(of: final)
         else { return nil }
         _ = takeLive()
         await session.windows.cleanup()
@@ -981,7 +977,7 @@ enum VoiceRecordingTranscription {
     }
 
     /// Audio read on each side of a cut; both sides together stay within one model window.
-    private static let joinContext = sampleRate * 7
+    static let joinContext = sampleRate * 7
 
     /// Transcribes one utterance of a conversation in the same model window as the ones before it, the
     /// way Dictate hears a whole recording. A few words on their own are misheard, and even taken for
@@ -1243,9 +1239,18 @@ struct VoiceIncrementalTranscription {
     private static let maximum = ASRConstants.maxModelSamples
     private static let frame = ASRConstants.samplesPerEncoderFrame
 
+    /// The audio from `dropped` on: all of it while the recording is short.
     private(set) var samples: [Float] = []
+    /// Samples already read and let go, a whole number of encoder frames so every later cut is unmoved.
+    private(set) var dropped = 0
+    /// Where the next window begins in `samples`.
     private(set) var start = 0
     private(set) var frozen: [VoiceReading] = []
+
+    /// 16 kHz samples of the recording taken in so far.
+    var count: Int { dropped + samples.count }
+    /// Up to this many samples nothing is let go.
+    static let keptWhole = Int(MicBuffer.shortRecordingSeconds) * sampleRate
 
     /// Appends 16 kHz audio and freezes every window whose cut can no longer move.
     mutating func append(_ chunk: [Float], decode: Decode) async throws {
@@ -1257,6 +1262,18 @@ struct VoiceIncrementalTranscription {
             frozen.append(text)
             start = cut
         }
+        releaseReadAudio()
+    }
+
+    /// A long recording would otherwise be held twice, here and by `MicBuffer`, and copied on every read.
+    /// Only the unread part and what a join looks back on is needed again.
+    private mutating func releaseReadAudio() {
+        guard count > Self.keptWhole else { return }
+        let drop = max(0, start - VoiceRecordingTranscription.joinContext) / Self.frame * Self.frame
+        guard drop > 0 else { return }
+        samples = Array(samples[drop...])
+        start -= drop
+        dropped += drop
     }
 
     /// Frozen windows plus a plain decode of the current tail; no retries for previews.
@@ -1278,8 +1295,19 @@ struct VoiceIncrementalTranscription {
     /// The text `VoiceRecordingTranscription.transcribe(final)` returns, or nil when the
     /// audio seen while recording is not an exact prefix of `final`.
     mutating func finish(_ final: [Float], decode: Decode) async throws -> VoiceReading? {
-        guard Self.isPrefix(samples, of: final) else { return nil }
-        samples = final
+        guard isPrefix(of: final) else { return nil }
+        samples = dropped == 0 ? final : Array(final[dropped...])
+        return try await finishSamples(decode: decode)
+    }
+
+    /// `finish` for everything heard so far, when the recording itself is not at hand. A recording
+    /// shorter than 1 s is padded as the batch path pads it.
+    mutating func finishHeard(decode: Decode) async throws -> VoiceReading {
+        if count < Self.sampleRate { samples.append(contentsOf: repeatElement(0, count: Self.sampleRate - count)) }
+        return try await finishSamples(decode: decode)
+    }
+
+    private mutating func finishSamples(decode: Decode) async throws -> VoiceReading {
         // Nothing frozen: the batch path itself, with its short-clip blank retry.
         guard !frozen.isEmpty else { return try await VoiceRecordingTranscription.transcribe(samples, decode: decode) }
         var components = frozen
@@ -1296,11 +1324,17 @@ struct VoiceIncrementalTranscription {
         return VoiceRecordingTranscription.joined(components)
     }
 
-    static func isPrefix(_ prefix: [Float], of whole: [Float]) -> Bool {
-        guard prefix.count <= whole.count else { return false }
+    /// Whether what was taken in is where `whole` begins. Audio already let go is not compared: the
+    /// recorder only ever appends, and the part still held would not match another recording.
+    func isPrefix(of whole: [Float]) -> Bool {
+        Self.isPrefix(samples, of: whole, from: dropped)
+    }
+
+    static func isPrefix(_ prefix: [Float], of whole: [Float], from offset: Int = 0) -> Bool {
+        guard offset + prefix.count <= whole.count else { return false }
         return prefix.withUnsafeBytes { head in
             whole.withUnsafeBytes { body in
-                head.isEmpty || memcmp(head.baseAddress!, body.baseAddress!, head.count) == 0
+                head.isEmpty || memcmp(head.baseAddress!, body.baseAddress! + offset * MemoryLayout<Float>.stride, head.count) == 0
             }
         }
     }

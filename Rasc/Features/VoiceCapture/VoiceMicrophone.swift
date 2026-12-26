@@ -301,6 +301,8 @@ private final class StreamingResampler16k: @unchecked Sendable {
         }
     }
 
+    private var shortOutputFrames: Int { Int(MicBuffer.shortRecordingSeconds * 16_000) + 1_024 }
+
     private func ensureCapacity(forAdditional additional: Int) {
         let needed = output.count + additional
         guard output.capacity < needed else { return }
@@ -308,9 +310,13 @@ private final class StreamingResampler16k: @unchecked Sendable {
         // once a capture crosses 15 s reserve maxOutputFrames once to avoid
         // repeated >1 MiB reallocations stalling in libmalloc's large-region cache.
         let smallStepLimit = min(maxOutputFrames, 240_000)
+        // A recording that stays short reserves what a short one needs; a longer one reserves the rest once.
+        let shortLimit = min(maxOutputFrames, shortOutputFrames)
         let target: Int
         if needed <= smallStepLimit {
             target = max(needed, min(smallStepLimit, output.capacity + 80_000))
+        } else if needed <= shortLimit {
+            target = shortLimit
         } else {
             target = max(needed, maxOutputFrames)
         }
@@ -488,10 +494,10 @@ struct VoiceStopTail: Sendable {
 }
 
 final class MicBuffer: @unchecked Sendable {
-    // Re-checked through 300 s on the Round 5 fixtures (gain stress, loudness-matched, dense,
-    // multilingual, 48 kHz mono/stereo). The earlier six-word loss at 300 s is recovered by
-    // the leveled whole-window retry; see Experiments/VoiceCapture/Round5/REPORT.md.
-    static let defaultMaxDurationSeconds: Double = 300
+    static let defaultMaxDurationSeconds: Double = 1_800
+    /// A recording up to this long is held exactly as when it was the limit. Past it, more memory is
+    /// reserved, the live engine lets go of audio it has read, and the recording is not dropped on its own.
+    static let shortRecordingSeconds: Double = 300
     /// Below this no microphone is sending sound: hardware mute or a virtual device with no source.
     static let noSignal: Float = 0.000_001
 
