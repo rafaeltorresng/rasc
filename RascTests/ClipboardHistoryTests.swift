@@ -247,6 +247,7 @@ struct ClipboardHistoryTests {
         await model.settle()
         #expect(model.selected?.excerpt == "alpha")
         #expect(model.content?.text == "alpha")
+        #expect(model.contentID == model.selected?.id)
         await history.setEnabled(false, deletingSaved: true)
     }
 
@@ -396,7 +397,9 @@ struct ClipboardHistoryTests {
         #expect(try key(36, .shift) == .pastePlain)
         #expect(try key(36, .command) == .copy)
         #expect(try key(47, .command, ".") == .pin)
-        #expect(try key(51, .command) == .delete)
+        #expect(try key(7, .control, "x") == .delete)
+        // Clears the search text, as in any field.
+        #expect(try key(51, .command) == nil)
         #expect(try key(1, .command, "s") == .save)
         #expect(try key(18, .command, "1") == .pasteRow(0))
         #expect(try key(25, .command, "9") == .pasteRow(8))

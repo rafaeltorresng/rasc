@@ -17,7 +17,8 @@ enum ClipboardKey: Equatable {
         case (_, []) where isReturn: self = .paste
         case (_, .shift) where isReturn: self = .pastePlain
         case (_, .command) where isReturn: self = .copy
-        case (51, .command): self = .delete
+        // Not ⌘⌫, which clears the search text: this one cannot be undone.
+        case (_, .control) where event.charactersIgnoringModifiers?.lowercased() == "x": self = .delete
         case (_, .command):
             // The number row by position: some layouts need ⇧ to type a digit.
             let digits: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
@@ -47,7 +48,9 @@ final class ClipboardPanelModel: ObservableObject {
     }
     @Published private(set) var entries: [ClipboardEntry] = []
     @Published private(set) var selection = 0
+    /// What the selected item holds. For a moment after moving, still the item before: `contentID` says whose it is.
     @Published private(set) var content: ClipboardContent?
+    private(set) var contentID: Int64?
     @Published var message: String?
     @Published var focusRequest = 0
 
@@ -123,6 +126,8 @@ final class ClipboardPanelModel: ObservableObject {
     private func loadContent() async {
         let id = selected?.id
         let loaded: ClipboardContent? = if let id { await history.content(id: id) } else { nil }
-        if selected?.id == id { content = loaded }
+        guard selected?.id == id else { return }
+        contentID = id
+        content = loaded
     }
 }

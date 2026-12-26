@@ -168,7 +168,9 @@ final class ClipboardPanelController: NSObject, NSWindowDelegate {
     }
 
     private func save() async {
-        guard let content = model.content, [.text, .link, .color].contains(content.kind), let saveThought else {
+        guard let entry = model.selected, [.text, .link, .color].contains(entry.kind), let saveThought,
+              let content = await history.content(id: entry.id)
+        else {
             NSSound.beep()
             return
         }

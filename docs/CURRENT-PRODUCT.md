@@ -191,7 +191,7 @@ bar. It never appears in Home or Quick Search.
 
 The panel lists pinned items, then the rest newest first, with a preview, the app each came from
 and when, and searches as you type. `↑↓` move, `↩` pastes into the app that was in front, `⇧↩`
-pastes plain text, `⌘↩` only copies, `⌘.` pins, `⌘⌫` deletes, `⌘S` saves text as a thought,
+pastes plain text, `⌘↩` only copies, `⌘.` pins, `⌃X` deletes, `⌘S` saves text as a thought,
 `⌘1`–`⌘9` paste that row and `Esc` closes. The pasted item stays on the clipboard. Password
 fields are refused; without Accessibility permission the item is copied and you press `⌘V`.
 

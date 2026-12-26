@@ -161,7 +161,7 @@ struct ClipboardView: View {
             Group {
                 if let entry = model.selected, let content = model.content {
                     previewBody(entry, content)
-                        .id(entry.id)
+                        .id(model.contentID)
                 } else {
                     Color.clear
                 }
@@ -282,7 +282,7 @@ struct ClipboardView: View {
                 RascKeyboardActionHint(shortcut: "⌘↵", title: String(localized: "Copy"))
                 RascKeyboardActionHint(shortcut: "⌘.", title: String(localized: "Pin"))
                 RascKeyboardActionHint(shortcut: "⌘S", title: String(localized: "Save"))
-                RascKeyboardActionHint(shortcut: "⌘⌫", title: String(localized: "Delete"))
+                RascKeyboardActionHint(shortcut: "⌃X", title: String(localized: "Delete"))
             } else {
                 RascKeyboardActionHint(shortcut: "esc", title: String(localized: "Close"))
             }
