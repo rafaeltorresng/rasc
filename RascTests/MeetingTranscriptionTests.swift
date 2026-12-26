@@ -626,6 +626,17 @@ struct MeetingTranscriptionTests {
         #expect(await transcriber.metrics.failedSegments == 0)
     }
 
+    @Test
+    func anUtteranceALittleLongerThanOneModelWindowIsStillRead() async throws {
+        let transcriber = MeetingTranscriber(decoder: FailingOnceDecoder(), dictionaryLookupProvider: Self.fixedDictionary([]))
+        try await transcriber.start()
+        // A forced cut can end a frame past 15 s.
+        await transcriber.enqueue(MeetingSpeechSegment(
+            track: .others, startMs: 0, endMs: 15_104, samples: Self.speechLikeWave(durationMs: 15_104, amplitude: 0.3, seed: 1)
+        ))
+        #expect(await transcriber.processReady(nowMs: 15_104).map(\.text) == ["Still here."])
+    }
+
     // MARK: - Segmenter
 
     @Test
