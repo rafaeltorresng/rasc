@@ -86,8 +86,7 @@ struct HomeView: View {
 
     private func browseRow(summary: String?) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            HomeBrowseScopeToggle(selection: $session.browseView)
-                .fixedSize()
+            browseTabs
             Spacer(minLength: 8)
             if let summary {
                 Text(summary)
@@ -96,14 +95,23 @@ struct HomeView: View {
                     .foregroundStyle(palette.metadataText(for: colorScheme))
                     .lineLimit(1)
             }
-            if session.browseView == .meetings, !session.showsEmptyHome {
-                Button(FileTranscriptionCopy.command) { onTranscribeFile(nil) }
-                    .buttonStyle(MeetingButtonStyle(isOn: true))
-                    .fixedSize()
-                Button(MeetingCopy.startCommand, action: onStartMeeting)
-                    .buttonStyle(MeetingButtonStyle(isOn: true))
-                    .fixedSize()
-            }
+            meetingActions
+        }
+    }
+
+    private var browseTabs: some View {
+        HomeBrowseScopeToggle(selection: $session.browseView)
+            .fixedSize()
+    }
+
+    @ViewBuilder private var meetingActions: some View {
+        if session.browseView == .meetings, !session.showsEmptyHome {
+            Button(FileTranscriptionCopy.command) { onTranscribeFile(nil) }
+                .buttonStyle(MeetingButtonStyle(isOn: true))
+                .fixedSize()
+            Button(MeetingCopy.startCommand, action: onStartMeeting)
+                .buttonStyle(MeetingButtonStyle(isOn: true))
+                .fixedSize()
         }
     }
 
@@ -116,10 +124,15 @@ struct HomeView: View {
             }
 
             homeContentColumn {
-                // A long translation drops the count before it cuts a tab or a button.
+                // A long translation drops the count, then takes a second line, before it cuts anything.
                 ViewThatFits(in: .horizontal) {
                     browseRow(summary: browseSummaryLabel)
                     browseRow(summary: nil)
+                    VStack(alignment: .leading, spacing: 8) {
+                        browseTabs
+                        HStack(spacing: 12) { meetingActions }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.bottom, 10)
             }

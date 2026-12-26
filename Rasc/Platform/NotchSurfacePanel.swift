@@ -318,9 +318,9 @@ final class NotchSurfaceController {
             ceil((text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight)]).width)
         }
         let words = max(width(title, 12.5, .semibold), width(detail, 11.5, .regular))
-        let buttons = answers.map { width($0, 12, .semibold) + 24 }.reduce(0, +)
+        let buttons = answers.map { width($0, 12, .semibold) + 28 }.reduce(0, +)
         // The mark, the gaps and both insets.
-        return words + buttons + 72
+        return words + buttons + 100
     }
 
     /// The capsule's whole row once its controls are out: what it already said, then the buttons.
