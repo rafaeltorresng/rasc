@@ -1178,6 +1178,39 @@ public actor NoteRepository {
         }
     }
 
+    /// Saves the transcript of a file in one write, so there is never half of one. It is a meeting with one
+    /// voice, dated when it was transcribed, that lasted as long as the file.
+    public func createFileTranscript(
+        title: String,
+        transcribedAt: Date = Date(),
+        duration: TimeInterval,
+        lines: [(startMs: Int64, endMs: Int64, text: String)]
+    ) throws -> UUID {
+        try database.write { database in
+            let note = Note(
+                id: UUID(),
+                content: title,
+                createdAt: transcribedAt,
+                updatedAt: transcribedAt,
+                deletedAt: nil,
+                keptAt: nil,
+                origin: .meeting
+            )
+            try note.insert(database)
+            try MeetingRecord(
+                noteID: note.id, startedAt: transcribedAt,
+                endedAt: transcribedAt.addingTimeInterval(max(0, duration)), fromFile: true
+            ).insert(database)
+            for line in lines {
+                var segment = MeetingSegment(
+                    noteID: note.id, track: .others, startMs: line.startMs, endMs: line.endMs, text: line.text
+                )
+                try segment.insert(database)
+            }
+            return note.id
+        }
+    }
+
     @discardableResult
     public func appendMeetingSegment(_ segment: MeetingSegment) throws -> MeetingSegment {
         #if DEBUG
@@ -1389,6 +1422,13 @@ public actor NoteRepository {
             for row in rows {
                 result[row["note_id"], default: .init()].names[row["speaker"]] = row["name"]
             }
+            for id in try UUID.fetchAll(
+                database,
+                sql: "SELECT note_id FROM meetings WHERE from_file AND note_id IN (\(placeholders))",
+                arguments: StatementArguments(chunk)
+            ) {
+                result[id, default: .init()].isSingleVoice = true
+            }
         }
         return result
     }
@@ -1551,7 +1591,8 @@ public actor NoteRepository {
                         firstText: row["text"],
                         callApp: record.callApp,
                         firstName: row["first_name"],
-                        hasNotes: Self.hasMeaningfulContent(record.notes)
+                        hasNotes: Self.hasMeaningfulContent(record.notes),
+                        fromFile: record.fromFile
                     )
                 }
             }

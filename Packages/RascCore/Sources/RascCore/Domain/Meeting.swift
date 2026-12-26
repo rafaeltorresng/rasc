@@ -11,13 +11,19 @@ public struct MeetingRecord: Codable, Equatable, FetchableRecord, PersistableRec
     public var notes: String
     /// The app the call was in, when Rasc knows it. Names a meeting nobody has named.
     public var callApp: String?
+    /// The transcript of an audio or video file, not of a call: one voice, and no name for it until given one.
+    public var fromFile: Bool
 
-    public init(noteID: UUID, startedAt: Date, endedAt: Date? = nil, notes: String = "", callApp: String? = nil) {
+    public init(
+        noteID: UUID, startedAt: Date, endedAt: Date? = nil, notes: String = "", callApp: String? = nil,
+        fromFile: Bool = false
+    ) {
         self.noteID = noteID
         self.startedAt = startedAt
         self.endedAt = endedAt
         self.notes = notes
         self.callApp = callApp
+        self.fromFile = fromFile
     }
 
     public var duration: TimeInterval? {
@@ -31,6 +37,7 @@ public struct MeetingRecord: Codable, Equatable, FetchableRecord, PersistableRec
         case endedAt = "ended_at"
         case notes
         case callApp = "call_app"
+        case fromFile = "from_file"
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -39,6 +46,7 @@ public struct MeetingRecord: Codable, Equatable, FetchableRecord, PersistableRec
         case endedAt = "ended_at"
         case notes
         case callApp = "call_app"
+        case fromFile = "from_file"
     }
 }
 
@@ -62,16 +70,19 @@ public struct MeetingSpeakers: Equatable, Sendable {
     public static let longestName = 60
 
     public var names: [Int: String]
+    /// A transcribed file has one voice: nothing is shown for it until it is given a name.
+    public var isSingleVoice: Bool
 
-    public init(names: [Int: String] = [:]) {
+    public init(names: [Int: String] = [:], isSingleVoice: Bool = false) {
         self.names = names
+        self.isSingleVoice = isSingleVoice
     }
 
     public func name(of track: MeetingTrack, speaker: Int?) -> String {
         guard track == .others else { return track.displayName }
         let speaker = speaker ?? Self.everyoneElse
         // A voice told apart from the others always carries a name; without one it is one of the others.
-        return names[speaker] ?? track.displayName
+        return names[speaker] ?? (isSingleVoice ? "" : track.displayName)
     }
 
     public static func normalizedName(_ raw: String) -> String? {
@@ -154,10 +165,11 @@ public struct MeetingRowInfo: Equatable, Sendable {
     public let firstName: String?
     /// Whether the person wrote something about the meeting.
     public let hasNotes: Bool
+    public let fromFile: Bool
 
     public init(
         duration: TimeInterval?, firstTrack: MeetingTrack? = nil, firstText: String? = nil, callApp: String? = nil,
-        firstName: String? = nil, hasNotes: Bool = false
+        firstName: String? = nil, hasNotes: Bool = false, fromFile: Bool = false
     ) {
         self.duration = duration
         self.firstTrack = firstTrack
@@ -165,6 +177,7 @@ public struct MeetingRowInfo: Equatable, Sendable {
         self.callApp = callApp
         self.firstName = firstName
         self.hasNotes = hasNotes
+        self.fromFile = fromFile
     }
 }
 
@@ -227,7 +240,12 @@ public enum MeetingTranscriptFormatter {
     }
 
     static func formatTurn(_ turn: MeetingTurn, speakers: MeetingSpeakers) -> String {
-        "\(speakers.name(of: turn.track, speaker: turn.speaker)) \(formatTimestamp(milliseconds: turn.startMs)) — \(turn.text)"
+        linePrefix(speakers.name(of: turn.track, speaker: turn.speaker), at: turn.startMs) + turn.text
+    }
+
+    /// "Marina 00:04 — ", or "00:04 — " for a voice with nothing to call it.
+    private static func linePrefix(_ name: String, at milliseconds: Int64) -> String {
+        "\(name.isEmpty ? "" : name + " ")\(formatTimestamp(milliseconds: milliseconds)) — "
     }
 
     private static func singleLine(_ text: String) -> String {
@@ -297,9 +315,7 @@ public enum MeetingTranscriptFormatter {
         for segment: MeetingSegment, matching query: String, speakers: MeetingSpeakers = .init()
     ) -> String {
         let name = speakers.name(of: segment.track, speaker: segment.speaker)
-        return searchSnippet(
-            in: segment.text, matching: query, prefix: "\(name) \(formatTimestamp(milliseconds: segment.startMs)) — "
-        )
+        return searchSnippet(in: segment.text, matching: query, prefix: linePrefix(name, at: segment.startMs))
     }
 
     static func searchSnippet(in content: String, matching query: String, prefix: String) -> String {
