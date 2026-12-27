@@ -48,7 +48,6 @@ struct HomeView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.undoManager) private var undoManager
-    @ObservedObject private var internalShortcuts = InternalShortcutStore.shared
     private let updaterState = AppUpdaterState.shared
     @FocusState private var searchIsFocused: Bool
     @FocusState private var listIsFocused: Bool
@@ -165,14 +164,6 @@ struct HomeView: View {
                                 }
                                 .frame(height: 0)
 
-                                if session.showsHistoryHint, !session.isSearching {
-                                    historyHint
-                                        .padding(.top, HomeLayout.contentTopPadding)
-                                        .transition(
-                                            RascMotion.headerAccessoryTransition(reduceMotion: reduceMotion)
-                                        )
-                                }
-
                                 VStack(alignment: .leading, spacing: 0) {
                                     if session.showsReturnSection {
                                         returnSection
@@ -233,7 +224,7 @@ struct HomeView: View {
             } else if session.hasUndoableDiscard {
                 homeFeedbackBanner(
                     session.lastDiscardBatch.count > 1
-                        ? String(localized: "\(session.lastDiscardBatch.count) thoughts discarded.")
+                        ? session.browseView.batchDiscarded(session.lastDiscardBatch.count)
                         : discardedMessage,
                     foreground: palette.secondaryText(for: colorScheme)
                 ) {
@@ -263,7 +254,6 @@ struct HomeView: View {
         .onChange(of: viewMode) { _, mode in
             HomeViewModeStore().save(mode)
         }
-        .animation(RascMotion.surface(reduceMotion: reduceMotion), value: session.showsHistoryHint)
         .onChange(of: session.selectedNoteID) { _, selectedID in
             guard let selectedID,
                   let note = session.displayedNotes.first(where: { $0.id == selectedID }) else { return }
@@ -411,7 +401,7 @@ struct HomeView: View {
             HomeViewModeToggle(mode: $viewMode)
 
             if session.hasNotes {
-                HomeSelectionToggle(isOn: session.isSelectionMode) { session.toggleSelectionMode() }
+                HomeSelectionToggle(isOn: session.isSelectionMode, offHelp: session.browseView.selectionHelp) { session.toggleSelectionMode() }
             }
 
             HomeNewScratchButton(style: .header, action: onNewScratch)
@@ -475,45 +465,6 @@ struct HomeView: View {
             return "\(String(localized: "\(total) thoughts")) · \(kept)"
         }
         return String(localized: "\(total) thoughts")
-    }
-
-    private var historyHint: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 6) {
-                Text("Search thoughts in Rasc")
-                ShortcutKeycapView(
-                    label: internalShortcuts.displayString(for: .search),
-                    style: .compact
-                )
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(
-                "Search thoughts in Rasc with \(internalShortcuts.displayString(for: .search))"
-            )
-
-            Spacer(minLength: 8)
-
-            Button {
-                session.dismissHistoryHint()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(palette.secondaryText(for: colorScheme))
-                    .frame(width: 26, height: 26)
-                    .contentShape(Rectangle().inset(by: -3))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss search tip")
-            .help("Dismiss")
-        }
-        .font(.callout)
-        .foregroundStyle(palette.secondaryText(for: colorScheme))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(palette.subtleFill(for: colorScheme))
-        }
     }
 
     private var returnSection: some View {
@@ -601,7 +552,7 @@ struct HomeView: View {
                         .padding(.bottom, 2)
 
                     VStack(spacing: 10) {
-                        Text("Dictation history")
+                        Text("Dictation History")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
                             .accessibilityAddTraits(.isHeader)
@@ -611,7 +562,7 @@ struct HomeView: View {
                                 .font(.system(size: 18, weight: .medium))
                                 .foregroundStyle(.primary.opacity(0.92))
 
-                            Text("Local copies of your Dictate transcripts appear here when history saving is enabled in Settings.")
+                            Text(HomeSession.BrowseView.dictationEmptyText(savesCopies: VoiceCapture.shared.standaloneKeepsHistory))
                                 .font(.system(size: 13))
                                 .foregroundStyle(palette.homeSupportingText(for: colorScheme))
                                 .multilineTextAlignment(.center)
@@ -1210,7 +1161,7 @@ private struct HomeNoteRowView: View {
             Button("Duplicate", action: onDuplicate)
                 .disabled(!note.hasMeaningfulContent)
         }
-        Button(note.origin == .meeting ? MeetingCopy.discardCommand : String(localized: "Discard Note"), role: .destructive, action: onDiscard)
+        Button(note.origin == .meeting ? MeetingCopy.discardCommand : String(localized: "Discard Thought"), role: .destructive, action: onDiscard)
     }
 
     private func handleClick() {
@@ -1415,7 +1366,7 @@ private struct HomeNewScratchButton: View {
 
 /// Discrete Home navigation between intentionally captured Thoughts and automatic Dictation History.
 /// Neutral capsule matching HomeViewModeToggle; copper stays reserved for Keep and Kept.
-private extension HomeSession.BrowseView {
+extension HomeSession.BrowseView {
     var shortcut: KeyEquivalent {
         switch self {
         case .thoughts: "1"
@@ -1448,10 +1399,34 @@ private extension HomeSession.BrowseView {
         }
     }
 
-    var emptyLabel: String {
+    func batchDiscarded(_ count: Int) -> String {
+        self == .meetings
+            ? String(localized: "\(count) meetings discarded.")
+            : String(localized: "\(count) thoughts discarded.")
+    }
+
+    func confirmBatchDiscard(_ count: Int) -> String {
+        self == .meetings
+            ? String(localized: "Discard \(count) meetings?")
+            : String(localized: "Discard \(count) thoughts?")
+    }
+
+    var selectionHelp: String {
+        self == .meetings
+            ? String(localized: "Select multiple meetings")
+            : String(localized: "Select multiple thoughts")
+    }
+
+    /// Names the switch only while it is what keeps the list empty.
+    static func dictationEmptyText(savesCopies: Bool) -> String {
+        let appears = String(localized: "What you dictate appears here.")
+        return savesCopies ? appears : appears + " " + String(localized: "Turn on Save a copy in Rasc in Settings → Voice.")
+    }
+
+    @MainActor var emptyLabel: String {
         switch self {
         case .thoughts: String(localized: "Nothing here yet. Your thoughts appear here as you write.")
-        case .dictationHistory: String(localized: "No dictations yet. Local copies of your Dictate transcripts appear here when history saving is enabled in Settings.")
+        case .dictationHistory: String(localized: "No dictations yet.") + " " + Self.dictationEmptyText(savesCopies: VoiceCapture.shared.standaloneKeepsHistory)
         case .meetings: String(localized: "No meetings yet. Rasc writes down what you and the others say, on this Mac.")
         }
     }
@@ -1820,7 +1795,7 @@ private struct HomeNoteCardView: View {
             Button("Duplicate", action: onDuplicate)
                 .disabled(!note.hasMeaningfulContent)
         }
-        Button(note.origin == .meeting ? MeetingCopy.discardCommand : String(localized: "Discard Note"), role: .destructive, action: onDiscard)
+        Button(note.origin == .meeting ? MeetingCopy.discardCommand : String(localized: "Discard Thought"), role: .destructive, action: onDiscard)
     }
 
     private func handleClick() {
@@ -1854,6 +1829,7 @@ private struct HomeNoteCardView: View {
 /// Explicit selection mode toggle. Neutral, never copper; keyboard-first.
 private struct HomeSelectionToggle: View {
     let isOn: Bool
+    let offHelp: String
     let action: () -> Void
 
     @Environment(\.rascPalette) private var palette
@@ -1881,7 +1857,7 @@ private struct HomeSelectionToggle: View {
         .buttonStyle(.plain)
         .accessibilityLabel(isOn ? "Selection mode on" : "Selection mode")
         .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)
-        .help(isOn ? "Selection mode on. Click to clear." : "Select multiple thoughts")
+        .help(isOn ? String(localized: "Selection mode on. Click to clear.") : offHelp)
     }
 }
 
@@ -1956,7 +1932,7 @@ struct HomeBatchActionsBar: View {
             }
         }
         .alert(
-            "Discard \(confirmingLargeDiscardCount ?? 0) thoughts?",
+            session.browseView.confirmBatchDiscard(confirmingLargeDiscardCount ?? 0),
             isPresented: Binding(
                 get: { confirmingLargeDiscardCount != nil },
                 set: { if !$0 { confirmingLargeDiscardCount = nil } }
@@ -1966,7 +1942,6 @@ struct HomeBatchActionsBar: View {
                 confirmingLargeDiscardCount = nil
                 discardSelected()
             }
-            .keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) {
                 confirmingLargeDiscardCount = nil
             }

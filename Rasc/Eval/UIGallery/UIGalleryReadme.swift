@@ -88,9 +88,7 @@ extension UIGallery {
             let note = try await thoughts.createScratch(content: text)
             if kept { _ = try await thoughts.keep(id: note.id) }
         }
-        let discovery = OnboardingStore(userDefaults: defaults)
-        discovery.dismissHistoryHint()
-        let home = HomeSession(repository: thoughts, discoveryStore: discovery)
+        let home = HomeSession(repository: thoughts, discoveryStore: OnboardingStore(userDefaults: defaults))
         await home.reloadImmediately()
         let view = HomeView(session: home, onOpenNote: { _ in }, onNewScratch: {}, onNoteDiscarded: { _ in }, onNoteUnkept: { _ in }, onExportThought: { _ in })
         try render(view, size: CGSize(width: 760, height: 480), scheme: .light, to: image("home"))
