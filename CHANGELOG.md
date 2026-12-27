@@ -17,6 +17,11 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 - **Rasc says so** when the microphone stopped sending sound before you did, when nothing was heard in a longer hold, and when you press the shortcut while the last dictation is still being transcribed.
 - **Scrolling or clicking while you hold the shortcut** no longer ends a dictation. A key still does.
 - **Locking the Mac ends a dictation at once**, and Clipboard History stops looking, even when Rasc is in the background.
+- **Meetings say when something is at risk:** when transcription has fallen far behind, and when some audio was lost. What you said just before Pause now appears right away, and after Stop the capsule shows Saving instead of looking live.
+- **A file's transcript that could not be saved is kept** until you save or discard it, and quitting while a file is being transcribed asks first.
+- **Discard is no longer the highlighted button** when Rasc asks about losing something.
+- **A speech model download that stopped** offers Retry instead of the full download again.
+- Meeting search results show times as the transcript does (0:34).
 
 ## [0.4.2] (build 48) — 2026-12-25
 

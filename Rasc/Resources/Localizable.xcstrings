@@ -1806,6 +1806,40 @@
         }
       }
     },
+    "A few seconds of audio were lost." : {
+      "comment" : "Warning during a meeting when some audio could not be kept.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se perdieron unos segundos de audio."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguns segundos de áudio foram perdidos."
+          }
+        }
+      }
+    },
+    "A file is being transcribed." : {
+      "comment" : "Quit alert title while an audio or video file is being transcribed.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se está transcribiendo un archivo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um arquivo está sendo transcrito."
+          }
+        }
+      }
+    },
     "A little room to think." : {
       "localizations" : {
         "es" : {
@@ -6522,6 +6556,23 @@
         }
       }
     },
+    "Discard this transcript?" : {
+      "comment" : "Question before giving up a file's transcript that could not be saved.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Descartar esta transcripción?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar esta transcrição?"
+          }
+        }
+      }
+    },
     "Discarded" : {
       "comment" : "Status: the thought was discarded",
       "localizations" : {
@@ -7550,6 +7601,23 @@
         }
       }
     },
+    "Free up disk space, then try again. Until then it exists only in this window." : {
+      "comment" : "Under 'This transcript isn't saved yet.' in the meeting window.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libera espacio en disco e inténtalo de nuevo. Hasta entonces, solo existe en esta ventana."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libere espaço em disco e tente de novo. Até lá, ela existe apenas nesta janela."
+          }
+        }
+      }
+    },
     "Free. Private on this Mac. No account required." : {
       "localizations" : {
         "es" : {
@@ -8519,6 +8587,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continuar"
+          }
+        }
+      }
+    },
+    "Keep Rasc Open" : {
+      "comment" : "Quit alert button, the default: do not quit.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar Rasc abierto"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manter o Rasc aberto"
           }
         }
       }
@@ -12422,6 +12507,23 @@
         }
       }
     },
+    "Quit Anyway" : {
+      "comment" : "Quit alert button: quit although the transcript is not saved.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salir de todos modos"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encerrar mesmo assim"
+          }
+        }
+      }
+    },
     "Quit Rasc" : {
       "localizations" : {
         "es" : {
@@ -12434,6 +12536,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Encerrar o Rasc"
+          }
+        }
+      }
+    },
+    "Quitting now loses it." : {
+      "comment" : "Quit alert detail when a file's transcript is not saved yet.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si sales ahora, se perderá."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se encerrar agora, ela será perdida."
+          }
+        }
+      }
+    },
+    "Quitting stops it, and nothing from this file is saved." : {
+      "comment" : "Quit alert detail while a file is being transcribed.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al salir se detiene, y no se guarda nada de este archivo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encerrar interrompe a transcrição, e nada deste arquivo é salvo."
           }
         }
       }
@@ -14456,6 +14592,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transcrever de novo"
+          }
+        }
+      }
+    },
+    "Retry or discard the recording before quitting Rasc." : {
+      "comment" : "Quit alert, when a Voice recording could not be transcribed and is kept.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintenta o descarta la grabación antes de salir de Rasc."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tente de novo ou descarte a gravação antes de encerrar o Rasc."
           }
         }
       }
@@ -18446,6 +18599,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transcrição pronta. Escolha Copiar para substituir a área de transferência."
+          }
+        }
+      }
+    },
+    "Transcription is behind. Keep Rasc open; it will catch up." : {
+      "comment" : "Warning during a meeting when much speech is still waiting to be transcribed.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcripción va con retraso. Deja Rasc abierto; se pondrá al día."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A transcrição está atrasada. Mantenha o Rasc aberto; ela vai alcançar."
           }
         }
       }
