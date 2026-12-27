@@ -68,7 +68,7 @@ struct PaletteCommandTests {
             "New Scratch",
             "Refine",
             "Keep",
-            "Search thoughts",
+            "Search Thoughts",
             "Command Palette",
             "Settings",
             "Hide Scratchpad",
@@ -78,7 +78,7 @@ struct PaletteCommandTests {
         ])
         #expect(RascShortcutCatalog.insideRasc.allSatisfy { !$0.shortcut.isEmpty })
         #expect(!titles.contains("Unkeep"))
-        #expect(!titles.contains("Copy Note"))
+        #expect(!titles.contains("Copy Thought"))
         #expect(!titles.contains("Toggle Scratchpad"))
         #expect(!titles.contains("Toggle Home"))
     }
@@ -229,6 +229,6 @@ struct PaletteSearchTermTests {
         // One letter only looks at names: synonyms would match nearly everything.
         #expect(!PaletteCommand.filtered(by: "z", in: draft).contains(.discardNote))
         #expect(PaletteCommand.filtered(by: "xyzzy", in: draft).isEmpty)
-        #expect(PaletteCommand.title(.searchTypedText, typed: " milk ") == "Search thoughts for “milk”")
+        #expect(PaletteCommand.title(.searchTypedText, typed: " milk ") == "Search Thoughts for “milk”")
     }
 }

@@ -287,7 +287,7 @@ struct SettingsView: View {
 
                 SettingsRow(
                     title: String(localized: "Note Text Size"),
-                    subtitle: String(localized: "Applied across Scratchpad, Search, and Cards.")
+                    subtitle: String(localized: "Applied across Scratchpad, Home, and Quick Search.")
                 ) {
                     RascSegmentedControl(
                         options: NoteTextSize.allCases,

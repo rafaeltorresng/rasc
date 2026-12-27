@@ -107,7 +107,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         noteRequiringItems.append(newScratchItem)
         menu.addItem(newScratchItem)
         let searchItem = makeItem(
-            title: String(localized: "Search thoughts"),
+            title: String(localized: "Search Thoughts"),
             action: #selector(openSearch),
             keyEquivalent: "p",
             modifierMask: .command

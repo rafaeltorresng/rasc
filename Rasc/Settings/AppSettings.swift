@@ -14,9 +14,9 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         case .system:
             String(localized: "System", comment: "Appearance mode: follow macOS")
         case .rascDark:
-            String(localized: "Rasc Dark")
+            String(localized: "Dark", comment: "Appearance")
         case .rascLight:
-            String(localized: "Rasc Light")
+            String(localized: "Light", comment: "Appearance")
         }
     }
 

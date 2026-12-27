@@ -49,60 +49,6 @@ enum GlobalShortcutFormatting {
     static func hasValidToggleShortcut() -> Bool {
         GlobalShortcutStore.shared.trigger(for: .toggleScratchpad) != nil
     }
-
-    static func hasValidHomeShortcut() -> Bool {
-        GlobalShortcutStore.shared.trigger(for: .toggleHome) != nil
-    }
-}
-
-@MainActor
-enum GlobalShortcutPolicy {
-    static func validation(
-        proposed: KeyboardShortcuts.Shortcut,
-        excluding name: KeyboardShortcuts.Name
-    ) -> KeyboardShortcuts.ValidationResult {
-        let shortcuts: [(KeyboardShortcuts.Name, String)] = [
-            (.toggleScratchpad, GlobalShortcutAction.toggleScratchpad.title),
-            (.toggleHome, GlobalShortcutAction.toggleHome.title),
-            (.voiceCapture, GlobalShortcutAction.voiceScratchpad.title),
-            (.voiceDictate, GlobalShortcutAction.voiceDictate.title),
-            (.clipboardHistory, GlobalShortcutAction.clipboardHistory.title),
-        ]
-        for (other, title) in shortcuts where other != name {
-            if case let .disallow(reason) = validation(proposed: proposed, other: other, otherTitle: title) {
-                return .disallow(reason: reason)
-            }
-        }
-        return .allow
-    }
-
-    static func validation(
-        proposed: KeyboardShortcuts.Shortcut,
-        other: KeyboardShortcuts.Name,
-        otherTitle: String
-    ) -> KeyboardShortcuts.ValidationResult {
-        if KeyboardShortcuts.getShortcut(for: other) == proposed {
-            return .disallow(reason: String(localized: "Already used by \(otherTitle)."))
-        }
-        return .allow
-    }
-
-    @discardableResult
-    static func restoreDefault(_ name: KeyboardShortcuts.Name) -> Bool {
-        guard let initial = name.initialShortcut else {
-            KeyboardShortcuts.setShortcut(nil, for: name)
-            return true
-        }
-        if case .disallow = validation(proposed: initial, excluding: name) {
-            return false
-        }
-        KeyboardShortcuts.reset(name)
-        return true
-    }
-
-    static func isUsingInitialShortcut(_ name: KeyboardShortcuts.Name) -> Bool {
-        KeyboardShortcuts.getShortcut(for: name) == name.initialShortcut
-    }
 }
 
 struct RascShortcutEntry: Identifiable, Equatable {
@@ -133,7 +79,7 @@ enum RascShortcutCatalog {
     )
     static let searchThoughts = RascShortcutEntry(
         id: "search-thoughts",
-        title: String(localized: "Search thoughts"),
+        title: String(localized: "Search Thoughts"),
         shortcut: "⌘P",
         detail: nil
     )
@@ -228,7 +174,7 @@ enum InternalCommand: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .newScratch: String(localized: "New Scratch")
-        case .search: String(localized: "Search thoughts")
+        case .search: String(localized: "Search Thoughts")
         case .refine: String(localized: "Refine", comment: "Refine is a product name; do not translate")
         case .commandPalette: String(localized: "Command Palette", comment: "Command Palette is a product name; do not translate")
         case .keep: String(localized: "Keep", comment: "Keep is a product name; do not translate")
