@@ -1003,7 +1003,7 @@ final class VoiceCapture: ObservableObject {
     }
 
     /// Text that exists nowhere else yet: only an explicit button may discard it.
-    private var holdsUnsavedText: Bool {
+    var holdsUnsavedText: Bool {
         switch phase {
         case .issue(.persistence): pendingTranscript != nil
         case .copiedFallback: fallbackNeedsCopy && heldTranscriptIsOnlyCopy
@@ -1547,7 +1547,6 @@ final class VoiceCapture: ObservableObject {
             // Nothing is being recorded: on a slow Mac someone could start talking without noticing.
             guard fromShortcut, !isStillReading else { return }
             isStillReading = true
-            showStatus()
             if presentWindows { windows.announceStillReading() }
         default:
             break

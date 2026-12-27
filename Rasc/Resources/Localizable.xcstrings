@@ -6533,6 +6533,23 @@
         }
       }
     },
+    "Discard Capture" : {
+      "comment" : "Menu bar item: gives up a transcript that is saved nowhere",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar captura"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar captura"
+          }
+        }
+      }
+    },
     "Discard Esc" : {
       "comment" : "Button: discard. Esc is the key that confirms it",
       "localizations" : {
