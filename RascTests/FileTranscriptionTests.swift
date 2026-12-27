@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import os
+import SQLite3
 import Testing
 @testable import Rasc
 @testable import RascCore
@@ -210,6 +211,78 @@ struct FileTranscriptionTests {
             Issue.record("not saved: \(files.phase)")
             return
         }
+    }
+
+    /// Makes the database refuse, or take again, the lines of a transcript, as a full disk would.
+    private func database(_ sql: String) {
+        var handle: OpaquePointer?
+        #expect(sqlite3_open(root.appending(path: "test.sqlite").path, &handle) == SQLITE_OK)
+        sqlite3_busy_timeout(handle, 5_000)
+        #expect(sqlite3_exec(handle, sql, nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(handle)
+    }
+
+    private func refuseSaving() {
+        database("CREATE TRIGGER refuse BEFORE INSERT ON meeting_segments BEGIN SELECT RAISE(ABORT, 'full'); END")
+    }
+
+    @Test
+    func aTranscriptThatCouldNotBeSavedIsNotReplacedByAnotherFile() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (files, repository) = try make(FileDecoder())
+        refuseSaving()
+        await transcribe(try wave("first.wav"), with: files)
+        #expect(files.phase == .failed(.notSaved))
+        // What holds an update's relaunch and asks before quitting.
+        #expect(files.holdsUnsaved && files.isOccupied)
+
+        let second = try wave("second.wav")
+        await transcribe(second, with: files)
+        let model = MeetingWindowModel(
+            session: StubMeetingSessionController(state: .idle), repository: repository, files: files
+        )
+        model.transcribe(second)
+        await files.waitUntilDone()
+        #expect(model.page == .file)
+        #expect(files.fileName == "first.wav" && files.phase == .failed(.notSaved))
+
+        database("DROP TRIGGER refuse")
+        await files.saveBeforeQuitting()
+        #expect(!files.isOccupied)
+        guard case let .saved(id) = files.phase else {
+            Issue.record("not saved: \(files.phase)")
+            return
+        }
+        #expect(try await repository.fetch(id: id)?.content == "first")
+    }
+
+    @Test
+    func aTranscriptThatCouldNotBeSavedCanBeGivenUp() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (files, repository) = try make(FileDecoder())
+        refuseSaving()
+        await transcribe(try wave("talk.wav"), with: files)
+        var ended = 0
+        files.onEnded = { ended += 1 }
+        // A quit that cannot save is not held up, and keeps the words.
+        await files.saveBeforeQuitting()
+        #expect(files.holdsUnsaved && ended == 1)
+
+        files.discardUnsaved()
+        #expect(!files.isOccupied && ended == 2)
+        #expect(files.phase == .cancelled)
+        #expect(try await repository.fetchAllNonDeleted().isEmpty)
+    }
+
+    @Test
+    func quittingAsksWhatWouldBeLostOfAFileWithTheSafeAnswerFirst() {
+        #expect(MeetingQuit.fileLoss(isRunning: false, holdsUnsaved: false, isSystemQuit: false) == nil)
+        #expect(MeetingQuit.fileLoss(isRunning: true, holdsUnsaved: false, isSystemQuit: false) == .transcription)
+        #expect(MeetingQuit.fileLoss(isRunning: true, holdsUnsaved: true, isSystemQuit: false) == .unsavedTranscript)
+        #expect(MeetingQuit.fileLoss(isRunning: false, holdsUnsaved: true, isSystemQuit: false) == .unsavedTranscript)
+        #expect(MeetingQuit.fileLoss(isRunning: true, holdsUnsaved: true, isSystemQuit: true) == nil)
+        #expect(MeetingQuit.alert(for: .transcription).buttons.map(\.title) == [MeetingQuit.keep, MeetingQuit.stop])
+        #expect(MeetingQuit.alert(for: .unsavedTranscript).buttons.map(\.title) == [MeetingQuit.keepOpen, MeetingQuit.quitAnyway])
     }
 
     @Test

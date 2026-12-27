@@ -70,9 +70,9 @@ final class MeetingWindowController: NSObject, NSWindowDelegate {
         return true
     }
 
-    /// Brings back the progress of the file being transcribed. False when there is none.
+    /// Brings back the file being transcribed, or the one still to be saved. False when there is none.
     func showFileInProgress() -> Bool {
-        guard model.files?.isRunning == true else { return false }
+        guard model.files?.isOccupied == true else { return false }
         model.showFile()
         present(takingFocus: true)
         return true
