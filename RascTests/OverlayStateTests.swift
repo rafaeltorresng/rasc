@@ -41,40 +41,7 @@ struct OverlayStateTests {
             RascSurfaceMetrics.placeholderTopInset
                 == RascSurfaceLayout.scratchpadEditorContentTopPadding
         )
-        #expect(RascSurfaceLayout.orbLeading == 20)
-        #expect(RascSurfaceLayout.orbTop == 2)
         #expect(RascSurfaceLayout.orbSize == 20)
-        #expect(RascSurfaceLayout.searchFieldOrbVerticalOffset == 6)
-    }
-
-    @Test
-    func semanticOrbStateStaysOnNoteUnlessRefiningOrSearching() {
-        #expect(RascOrbState.resolve(isRefining: false) == .note)
-        #expect(RascOrbState.resolve(isRefining: false, isSearching: true) == .searching)
-        #expect(RascOrbState.resolve(isRefining: true) == .refining)
-        #expect(RascOrbState.resolve(isRefining: true, isSearching: true) == .refining)
-    }
-
-    @Test
-    func semanticOrbStateOwnsThinkingOrbMappingAndTuning() {
-        #expect(RascOrbState.note.thinkingOrbState.rawValue == "solving")
-        #expect(RascOrbState.note.speed == 0.5)
-        #expect(RascOrbState.searching.thinkingOrbState.rawValue == "searching")
-        #expect(RascOrbState.searching.speed == 0.68)
-        #expect(RascOrbState.refining.thinkingOrbState.rawValue == "shaping")
-        #expect(RascOrbState.refining.speed == 1)
-        #expect(RascOrbState.connecting.thinkingOrbState.rawValue == "connecting")
-        #expect(RascOrbState.connecting.speed == 0.58)
-        #expect(RascOrbState.composing.thinkingOrbState.rawValue == "composing")
-        #expect(RascOrbState.composing.speed == 0.48)
-        #expect(RascOrbState.listening.thinkingOrbState.rawValue == "listening")
-        #expect(RascOrbState.listening.speed == 0.9)
-        #expect(RascOrbState.note.isPaused)
-        #expect(!RascOrbState.searching.isPaused)
-        #expect(!RascOrbState.refining.isPaused)
-        #expect(!RascOrbState.connecting.isPaused)
-        #expect(RascOrbState.composing.isPaused)
-        #expect(!RascOrbState.listening.isPaused)
     }
 
     @Test

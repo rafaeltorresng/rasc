@@ -6,7 +6,6 @@ enum RascSurfaceLayout {
     static let horizontalInset: CGFloat = 20
     static let topInset: CGFloat = 2
     static let orbSize: CGFloat = 20
-    static let orbToAccessoryGap: CGFloat = 9
     static let scratchpadContentGap: CGFloat = 14
     static let scratchpadEmptySupportingGap: CGFloat = 8
     /// Structural separation between chrome and body — spacing only, no rule line.
@@ -31,22 +30,8 @@ enum RascSurfaceLayout {
         horizontalInset + textContainerHorizontalInset
     }
 
-    /// Top inset for editor text below the scratchpad chrome row.
-    static var scratchpadEditorTopPadding: CGFloat {
-        scratchpadEditorContentTopPadding
-    }
-
     static var scratchpadChromeHeight: CGFloat {
         topInset + orbSize + scratchpadChromeBottomPadding
-    }
-
-    /// Authoritative top-leading orb anchor shared across Scratchpad, Search, and Command Palette.
-    static var orbLeading: CGFloat { horizontalInset }
-    static var orbTop: CGFloat { topInset }
-
-    /// Raises the search field so it centers on the orb; tuned below full geometric centering.
-    static var searchFieldOrbVerticalOffset: CGFloat {
-        (searchFieldHeight - orbSize) / 2 - 3
     }
 }
 
