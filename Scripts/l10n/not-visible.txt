@@ -47,6 +47,8 @@ Rasc/Features/Commands/PaletteCommand.swift	modelo de voz
 Rasc/Features/Commands/PaletteCommand.swift	modo claro
 Rasc/Features/Commands/PaletteCommand.swift	modo escuro
 Rasc/Features/Commands/PaletteCommand.swift	modo oscuro
+Rasc/Features/Commands/PaletteCommand.swift	copy note
+Rasc/Features/Commands/PaletteCommand.swift	discard note
 Rasc/Features/Commands/PaletteCommand.swift	new note
 Rasc/Features/Commands/PaletteCommand.swift	new thought
 Rasc/Features/Commands/PaletteCommand.swift	new version
