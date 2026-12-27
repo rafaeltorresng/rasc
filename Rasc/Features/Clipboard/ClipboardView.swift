@@ -24,8 +24,11 @@ struct ClipboardView: View {
                 damaged
             } else {
                 if history.isPaused { paused }
+                if let failure = history.failureMessage, !model.entries.isEmpty {
+                    quiet(failure).padding(.bottom, 10)
+                }
                 if model.entries.isEmpty {
-                    quiet(model.query.isEmpty ? String(localized: "Nothing copied yet.") : String(localized: "No matching items."))
+                    quiet(history.failureMessage ?? (model.query.isEmpty ? String(localized: "Nothing copied yet.") : String(localized: "No matching items.")))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     HStack(spacing: 0) {
@@ -225,10 +228,11 @@ struct ClipboardView: View {
                                 Text(verbatim: url.lastPathComponent)
                                     .font(.system(size: 13, weight: .medium))
                                     .foregroundStyle(palette.noteText(for: colorScheme))
-                                Text(verbatim: url.deletingLastPathComponent().path)
+                                Text(verbatim: (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(palette.secondaryText(for: colorScheme))
-                                    .lineLimit(2)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -275,13 +279,17 @@ struct ClipboardView: View {
                     .foregroundStyle(palette.noteText(for: colorScheme))
             }
             Spacer(minLength: 0)
-            // Nothing selected, nothing for these keys to act on.
-            if model.selected != nil, !history.isDamaged {
+            // A message takes the hints' place: both do not fit. Nothing selected, nothing for these keys to act on.
+            if model.message != nil {
+                EmptyView()
+            } else if let selected = model.selected, !history.isDamaged {
                 RascKeyboardActionHint(shortcut: "↵", title: String(localized: "Paste"))
                 RascKeyboardActionHint(shortcut: "⇧↵", title: String(localized: "Plain text"))
                 RascKeyboardActionHint(shortcut: "⌘↵", title: String(localized: "Copy"))
-                RascKeyboardActionHint(shortcut: "⌘.", title: String(localized: "Pin"))
-                RascKeyboardActionHint(shortcut: "⌘S", title: String(localized: "Save"))
+                RascKeyboardActionHint(shortcut: "⌘.", title: selected.isPinned ? String(localized: "Unpin") : String(localized: "Pin"))
+                if [.text, .link, .color].contains(selected.kind) {
+                    RascKeyboardActionHint(shortcut: "⌘S", title: String(localized: "Save as Thought"))
+                }
                 RascKeyboardActionHint(shortcut: "⌃X", title: String(localized: "Delete"))
             } else {
                 RascKeyboardActionHint(shortcut: "esc", title: String(localized: "Close"))

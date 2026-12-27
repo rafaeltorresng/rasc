@@ -9,8 +9,10 @@ import SwiftUI
 /// Takes the keyboard without bringing Rasc forward, so the app in front stays in front.
 final class ClipboardPanel: NSPanel {
     var onKey: ((ClipboardKey) -> Void)?
+    /// Only showing a message: the keyboard belongs to whoever gets the paste.
+    var isPassive = false
 
-    override var canBecomeKey: Bool { true }
+    override var canBecomeKey: Bool { !isPassive }
     override var canBecomeMain: Bool { false }
 
     override func sendEvent(_ event: NSEvent) {
@@ -41,15 +43,23 @@ final class ClipboardPanelController: NSObject, NSWindowDelegate {
     static let shared = ClipboardPanelController()
     static let size = NSSize(width: 760, height: 460)
 
-    let history = ClipboardHistory.shared
+    let history: ClipboardHistory
+    private let canPostPaste: () -> Bool
     private(set) lazy var model = ClipboardPanelModel(history: history)
     /// Where ⌘S puts a thought.
     var saveThought: (@MainActor (String) async -> Bool)?
 
-    private var panel: ClipboardPanel?
+    private(set) var panel: ClipboardPanel?
     private var targetApp: NSRunningApplication?
-    private weak var targetWindow: NSWindow?
+    /// The Rasc window that had the keyboard, when it was one.
+    weak var targetWindow: NSWindow?
     private var updates: AnyCancellable?
+    private var passiveClose: Task<Void, Never>?
+
+    init(history: ClipboardHistory = .shared, canPostPaste: @escaping () -> Bool = { AXIsProcessTrusted() }) {
+        self.history = history
+        self.canPostPaste = canPostPaste
+    }
 
     /// At launch: the shortcut opens the panel only while the history is on.
     func installShortcut() {
@@ -72,7 +82,7 @@ final class ClipboardPanelController: NSObject, NSWindowDelegate {
     }
 
     func toggle() {
-        if panel?.isVisible == true { close() } else { open() }
+        if panel?.isVisible == true, panel?.isPassive == false { close() } else { open() }
     }
 
     /// The Command Palette: the panel, or where to turn the history on.
@@ -92,6 +102,8 @@ final class ClipboardPanelController: NSObject, NSWindowDelegate {
         history.refreshAccess()
         let panel = panel ?? makePanel()
         self.panel = panel
+        passiveClose?.cancel()
+        panel.isPassive = false
         place(panel)
         panel.makeKeyAndOrderFront(nil)
         panel.orderFrontRegardless()
@@ -197,16 +209,16 @@ final class ClipboardPanelController: NSObject, NSWindowDelegate {
             copy()
             close()
             window.makeKeyAndOrderFront(nil)
-            window.firstResponder?.tryToPerform(#selector(NSText.paste(_:)), with: nil)
+            if window.firstResponder?.tryToPerform(#selector(NSText.paste(_:)), with: nil) != true {
+                leaveCopied()
+            }
             await used()
             return
         }
-        guard AXIsProcessTrusted(), let app = targetApp, !app.isTerminated else {
+        guard canPostPaste(), let app = targetApp, !app.isTerminated else {
             copy()
-            say(String(localized: "Copied. Press ⌘V to paste."))
+            leaveCopied()
             await used()
-            try? await Task.sleep(for: .seconds(1.6))
-            if model.message != nil { close() }
             return
         }
         close()
@@ -230,7 +242,7 @@ final class ClipboardPanelController: NSObject, NSWindowDelegate {
         copy()
         if NSWorkspace.shared.frontmostApplication != app
             || !VoiceTextInsertion.defaultPostCommandV(to: app, frontmostApplication: { NSWorkspace.shared.frontmostApplication }) {
-            refuse(String(localized: "Copied. Press ⌘V to paste."))
+            leaveCopied()
         }
         await used()
     }
@@ -238,6 +250,22 @@ final class ClipboardPanelController: NSObject, NSWindowDelegate {
     private func say(_ message: String) {
         model.message = message
         RascAccessibility.announce(message)
+    }
+
+    /// Says the item is copied without holding the keyboard, so ⌘V reaches the app or window
+    /// the person came from, then closes.
+    private func leaveCopied() {
+        guard let panel else { return }
+        panel.isPassive = true
+        // Ordering out is what hands the keyboard back.
+        panel.orderOut(nil)
+        panel.orderFrontRegardless()
+        say(String(localized: "Copied. Press ⌘V to paste."))
+        passiveClose?.cancel()
+        passiveClose = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.6))
+            if !Task.isCancelled { self?.close() }
+        }
     }
 
     private func refuse(_ message: String) {
