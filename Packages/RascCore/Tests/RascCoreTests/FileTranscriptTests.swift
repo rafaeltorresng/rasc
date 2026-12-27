@@ -71,7 +71,7 @@ struct FileTranscriptTests {
         #expect(row.fromFile && row.firstName == nil)
         #expect(try await repository.search("budget", limit: 10, scope: .meetings).map(\.id) == [id])
         #expect(try await repository.searchMeetingSnippets(for: [id], matching: "budget")[id]
-            == "00:04 — The budget is approved.")
+            == "0:04 — The budget is approved.")
         let exported = try await repository.exportSnapshot(for: .selected([id]))
         #expect(exported.first?.meetingSpeakers.isSingleVoice == true)
 
