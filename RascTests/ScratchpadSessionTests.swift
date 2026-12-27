@@ -1357,6 +1357,31 @@ struct ScratchpadSessionTests {
     }
 
     @Test
+    func reopeningAfterAFailedSaveKeepsTheTextAndSavesItAgain() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let session = ScratchpadSession(repository: fixture.repository, userDefaults: fixture.userDefaults)
+        session.text = "saved"
+        try await session.flush()
+        let id = try #require(activeNoteID(in: fixture.userDefaults))
+
+        let database = try DatabaseQueue(path: fixture.databaseURL.path)
+        try await database.write { try $0.execute(sql: "CREATE TRIGGER fail_save BEFORE UPDATE ON notes BEGIN SELECT RAISE(ABORT, 'full'); END") }
+        session.text = "saved and then some"
+        await #expect(throws: (any Error).self) { try await session.flush() }
+
+        try await session.restore()
+        #expect(session.text == "saved and then some")
+        #expect(session.saveErrorMessage != nil)
+
+        try await database.write { try $0.execute(sql: "DROP TRIGGER fail_save") }
+        try await session.restore()
+        #expect(session.text == "saved and then some")
+        #expect(session.saveErrorMessage == nil)
+        #expect(try await fixture.repository.fetch(id: id)?.content == "saved and then some")
+    }
+
+    @Test
     func cancelledRefinementDoesNotApplyALateResult() async throws {
         let fixture = try makeFixture()
         defer { fixture.remove() }
