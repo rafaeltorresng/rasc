@@ -5697,17 +5697,18 @@
       }
     },
     "Couldn’t transcribe — recording kept" : {
+      "comment" : "Voice capsule, beside Retry: about 26 characters fit",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo transcribir — grabación guardada"
+            "value" : "Falló. Grabación guardada"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Falha ao transcrever — gravação guardada"
+            "value" : "Falhou. Gravação guardada"
           }
         }
       }
@@ -16642,17 +16643,18 @@
       }
     },
     "Speech is slow — recording kept" : {
+      "comment" : "Voice capsule, beside Retry: about 26 characters fit",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El modelo tardó — grabación guardada"
+            "value" : "Tardó. Grabación guardada"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O modelo demorou — gravação guardada"
+            "value" : "Demorou. Gravação guardada"
           }
         }
       }
