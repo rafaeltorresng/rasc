@@ -34,7 +34,15 @@ jobs:
       - name: Debug build
         run: xcodebuild -project Rasc.xcodeproj -scheme Rasc -configuration Debug -derivedDataPath .derivedData/Rasc CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
       - name: Domain and persistence tests
-        run: python3 Scripts/test-domain.py
+        timeout-minutes: 15
+        # If the tests stall, say where before the step is stopped.
+        run: |
+          (sleep 780; for pid in $(pgrep -f swiftpm-testing-helper); do sample "$pid" 3 -file "/tmp/stall-$pid.txt" >/dev/null 2>&1; sed -n '/Call graph/,/Total number/p' "/tmp/stall-$pid.txt" | head -400; done) &
+          watchdog=$!
+          status=0
+          python3 Scripts/test-domain.py || status=$?
+          kill "$watchdog" 2>/dev/null || true
+          exit "$status"
       - name: Full native test suite
         run: xcodebuild -project Rasc.xcodeproj -scheme Rasc -configuration Debug -derivedDataPath .derivedData/Rasc -destination 'platform=macOS' CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test
       - name: Release build

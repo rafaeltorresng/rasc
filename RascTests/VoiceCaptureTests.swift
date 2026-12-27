@@ -1,3 +1,4 @@
+import Accelerate
 import AppKit
 import AVFoundation
 import Combine
@@ -4549,8 +4550,17 @@ private actor DecodeLog {
 struct VoiceIncrementalTranscriptionTests {
     private static func fakeModel(_ log: DecodeLog?) -> VoiceRecordingTranscription.Decode {
         { samples in
-            var checksum: UInt64 = 1469598103934665603
-            for sample in samples { checksum = (checksum ^ UInt64(sample.bitPattern)) &* 1099511628211 }
+            // Raw bits and an index: iterating millions of samples one by one takes minutes in a debug build.
+            let checksum = samples.withUnsafeBytes { raw in
+                let bits = raw.bindMemory(to: UInt32.self)
+                var checksum: UInt64 = 1469598103934665603
+                var index = 0
+                while index < bits.count {
+                    checksum = (checksum ^ UInt64(bits[index])) &* 1099511628211
+                    index += 1
+                }
+                return checksum
+            }
             await log?.add("\(samples.count):\(checksum)")
             if samples.count < 5 * 16_000, samples.prefix(3_200).contains(where: { $0 != 0 }) {
                 return ASRResult(text: "", confidence: 1, duration: 0, processingTime: 0, tokenTimings: [])
@@ -4558,11 +4568,19 @@ struct VoiceIncrementalTranscriptionTests {
             var words: [String] = []
             var tokens: [TokenTiming] = []
             for block in stride(from: 0, to: samples.count, by: 16_000) {
-                let slice = samples[block..<min(block + 16_000, samples.count)]
-                let power = slice.reduce(Float(0)) { $0 + $1 * $1 } / Float(slice.count)
+                let end = min(block + 16_000, samples.count)
+                let power = samples[block..<end].withUnsafeBufferPointer { vDSP.meanSquare($0) }
                 guard power > 0.0001 else { continue }
-                var hash: UInt32 = 2166136261
-                for sample in slice { hash = (hash ^ sample.bitPattern) &* 16777619 }
+                let hash = samples.withUnsafeBytes { raw in
+                    let bits = raw.bindMemory(to: UInt32.self)
+                    var hash: UInt32 = 2166136261
+                    var index = block
+                    while index < end {
+                        hash = (hash ^ bits[index]) &* 16777619
+                        index += 1
+                    }
+                    return hash
+                }
                 let id = Int(hash % 500)
                 words.append("w\(id)")
                 let time = Double(block) / 16_000
@@ -4630,7 +4648,8 @@ struct VoiceIncrementalTranscriptionTests {
 
     /// Past 5 minutes the engine lets read audio go. The calls to the model, and so the text, stay those of
     /// the batch path, and a decode made at a pause holds the same words.
-    @Test(arguments: [299.0, 372, 960])
+    /// One at a time: side by side they would hold every thread of a small machine.
+    @Test(.serialized, arguments: [299.0, 372, 960])
     func liveEngineReadsALongRecordingLikeTheBatchPath(seconds: Double) async throws {
         let recording = Self.recording(seconds: seconds, seed: UInt64(seconds))
         let batchLog = DecodeLog()
