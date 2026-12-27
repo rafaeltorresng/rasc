@@ -22,6 +22,10 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 - **Discard is no longer the highlighted button** when Rasc asks about losing something.
 - **A speech model download that stopped** offers Retry instead of the full download again.
 - Meeting search results show times as the transcript does (0:34).
+- **Text that could not be saved stays on screen** when the Scratchpad is reopened, and Rasc tries to save it again.
+- **Clipboard History:** after "Press ⌘V to paste", ⌘V goes to your app at once. It says when its file can't be used or deleted, and can be cleared while it is off.
+- **Return no longer discards** a large selection in Home.
+- Fewer things on screen: the Scratchpad's search button and Home's search tip are gone. Search Thoughts stays on ⌘P, in the Command Palette and in the menu.
 
 ## [0.4.2] (build 48) — 2026-12-25
 

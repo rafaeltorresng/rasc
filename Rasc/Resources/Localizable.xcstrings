@@ -976,6 +976,65 @@
         }
       }
     },
+    "%lld meetings discarded." : {
+      "comment" : "Home undo banner",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld meeting discarded."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld meetings discarded."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reunión descartada."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reuniones descartadas."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reunião descartada."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reuniões descartadas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld min" : {
       "comment" : "Duration in minutes, abbreviated",
       "localizations" : {
@@ -2823,18 +2882,19 @@
         }
       }
     },
-    "Applied across Scratchpad, Search, and Cards." : {
+    "Applied across Scratchpad, Home, and Quick Search." : {
+      "comment" : "Subtitle of Note Text Size. Scratchpad, Home and Quick Search are product names",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se aplica en el Borrador, la búsqueda y las tarjetas."
+            "value" : "Se aplica en el Borrador, Inicio y la Búsqueda rápida."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vale para Rascunho, Busca e Cartões."
+            "value" : "Vale para Rascunho, Início e Busca rápida."
           }
         }
       }
@@ -4023,6 +4083,23 @@
         }
       }
     },
+    "Clipboard History couldn't use its file. New copies may not be saved." : {
+      "comment" : "Shown in the clipboard panel and Settings",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Historial del portapapeles no pudo usar su archivo. Puede que las copias nuevas no se guarden."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Histórico da área de transferência não conseguiu usar o arquivo dele. Novas cópias podem não ser salvas."
+          }
+        }
+      }
+    },
     "Clipboard History is paused. Rasc is not allowed to read the clipboard." : {
       "localizations" : {
         "es" : {
@@ -4671,18 +4748,19 @@
         }
       }
     },
-    "Copy Note" : {
+    "Copy Thought" : {
+      "comment" : "Command",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copiar nota"
+            "value" : "Copiar pensamiento"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copiar nota"
+            "value" : "Copiar pensamento"
           }
         }
       }
@@ -4989,6 +5067,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível criar o backup. Suas notas não foram alteradas."
+          }
+        }
+      }
+    },
+    "Couldn't delete the clipboard history. It is still on this Mac." : {
+      "comment" : "Shown in the clipboard panel and Settings",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo eliminar el historial del portapapeles. Sigue en esta Mac."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível apagar o histórico da área de transferência. Ele continua neste Mac."
           }
         }
       }
@@ -6154,22 +6249,6 @@
         }
       }
     },
-    "Dictation history" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Historial de dictados"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Histórico de ditados"
-          }
-        }
-      }
-    },
     "Did the call end?" : {
       "localizations" : {
         "es" : {
@@ -6271,6 +6350,65 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Descartar %lld pensamentos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Discard %lld meetings?" : {
+      "comment" : "Alert title",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Discard %lld meeting?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Discard %lld meetings?"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Descartar %lld reunión?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Descartar %lld reuniones?"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Descartar %lld reunião?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Descartar %lld reuniões?"
                 }
               }
             }
@@ -6423,22 +6561,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descartar reunião"
-          }
-        }
-      }
-    },
-    "Discard Note" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descartar nota"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descartar nota"
           }
         }
       }
@@ -6667,22 +6789,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dispensar status"
-          }
-        }
-      }
-    },
-    "Dismiss search tip" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cerrar consejo de búsqueda"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispensar dica de busca"
           }
         }
       }
@@ -9227,22 +9333,6 @@
         }
       }
     },
-    "Local copies of your Dictate transcripts appear here when history saving is enabled in Settings." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las copias locales de tus transcripciones de Dictar aparecen aquí cuando activas guardar el historial en Ajustes."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cópias locais das transcrições dos seus ditados aparecem aqui quando o histórico está ativado nos Ajustes."
-          }
-        }
-      }
-    },
     "Local storage is unavailable." : {
       "localizations" : {
         "es" : {
@@ -10060,22 +10150,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum ditado ainda."
-          }
-        }
-      }
-    },
-    "No dictations yet. Local copies of your Dictate transcripts appear here when history saving is enabled in Settings." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no hay dictados. Las copias locales de tus transcripciones de Dictar aparecen aquí cuando activas guardar el historial en Ajustes."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum ditado ainda. Cópias locais das transcrições dos seus ditados aparecem aqui quando o histórico está ativado nos Ajustes."
           }
         }
       }
@@ -12586,38 +12660,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se você encerrar o app, a transcrição termina. O que já foi dito fica salvo."
-          }
-        }
-      }
-    },
-    "Rasc Dark" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rasc oscuro"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rasc escuro"
-          }
-        }
-      }
-    },
-    "Rasc Light" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rasc claro"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rasc claro"
           }
         }
       }
@@ -15300,6 +15342,23 @@
         }
       }
     },
+    "Search Thoughts for “%@”" : {
+      "comment" : "Command Palette row; %@ is what was typed",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar “%@” en pensamientos"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar “%@” nos pensamentos"
+          }
+        }
+      }
+    },
     "Search clipboard history" : {
       "localizations" : {
         "es" : {
@@ -15428,54 +15487,6 @@
         }
       }
     },
-    "Search thoughts for “%@”" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar “%@” en pensamientos"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar “%@” nos pensamentos"
-          }
-        }
-      }
-    },
-    "Search thoughts in Rasc" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar pensamientos en Rasc"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar pensamentos no Rasc"
-          }
-        }
-      }
-    },
-    "Search thoughts in Rasc with %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar pensamientos en Rasc con %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar pensamentos no Rasc com %@"
-          }
-        }
-      }
-    },
     "Search thoughts…" : {
       "localizations" : {
         "es" : {
@@ -15536,6 +15547,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Campo seguro ativo"
+          }
+        }
+      }
+    },
+    "Select multiple meetings" : {
+      "comment" : "Tooltip on Home",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionar varias reuniones"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecionar várias reuniões"
           }
         }
       }
@@ -18766,6 +18794,23 @@
         }
       }
     },
+    "Turn on Save a copy in Rasc in Settings → Voice." : {
+      "comment" : "Empty Dictation History while saving copies is off. Save a copy in Rasc is the setting's name",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa Guardar una copia en Rasc en Ajustes → Voz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ative Salvar uma cópia no Rasc em Ajustes → Voz."
+          }
+        }
+      }
+    },
     "Two ways to speak. Audio stays on your Mac, even offline." : {
       "localizations" : {
         "es" : {
@@ -19624,6 +19669,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O que não foi salvo será perdido."
+          }
+        }
+      }
+    },
+    "What you dictate appears here." : {
+      "comment" : "Empty Dictation History",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que dictes aparece aquí."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que você ditar aparece aqui."
           }
         }
       }
