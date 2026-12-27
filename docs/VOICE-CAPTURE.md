@@ -173,7 +173,7 @@ can import that same directory through **Choose Model Folder…**.
   unhurried decode, including where live reading had stopped. Stop→text was 0.2 to 0.4 s on an M3 Pro
   and up to 1.4 s on busy efficiency cores. The rest is about the edges: a microphone that sends nothing
   is said after 1 s and given up after 4 s (it was 850 ms, sooner than macOS may report a changed
-  headset); the model has 90 s to load, and a recording it could not read waits 10 minutes for Retry;
+  headset); the model has 90 s to load, and a recording it could not read waits for Retry or Discard;
   and a modifier tap is timed by when it happened, not by when Rasc got to it. Not
   run on a real M1.
 - Audio capture allocates memory lazily in 5 s chunks up to the capture limit (`MicBuffer`), selects

@@ -4,6 +4,11 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
+## [0.4.3] (build 49) — 2026-12-27
+
+- Developer ID signed and Apple-notarized (`Rasc-0.4.3.dmg`, `6.07 MiB`, `16.95 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
+- Release notes: [v0.4.3](docs/releases/v0.4.3.md)
+
 - **Rasc in Portuguese and Spanish.** The whole app follows your Mac's language, with dates, numbers and lists written your way. To use another language only in Rasc, choose it in System Settings → General → Language & Region → Applications.
 - **Clipboard History.** Turn it on in Settings to find what you copied, search it, pin it and paste it back. It is off until you do, stays on this Mac, skips what password managers mark as private, and is kept apart from your thoughts.
 - **Copied and exported transcripts** say You, Others and their headings in the app's language.
