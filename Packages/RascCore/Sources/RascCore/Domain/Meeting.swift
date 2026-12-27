@@ -246,7 +246,11 @@ public enum MeetingTranscriptFormatter {
 
     /// "Marina 00:04 — ", or "00:04 — " for a voice with nothing to call it.
     private static func linePrefix(_ name: String, at milliseconds: Int64) -> String {
-        "\(name.isEmpty ? "" : name + " ")\(formatTimestamp(milliseconds: milliseconds)) — "
+        linePrefix(name, time: formatTimestamp(milliseconds: milliseconds))
+    }
+
+    private static func linePrefix(_ name: String, time: String) -> String {
+        "\(name.isEmpty ? "" : name + " ")\(time) — "
     }
 
     private static func singleLine(_ text: String) -> String {
@@ -316,7 +320,10 @@ public enum MeetingTranscriptFormatter {
         for segment: MeetingSegment, matching query: String, speakers: MeetingSpeakers = .init()
     ) -> String {
         let name = speakers.name(of: segment.track, speaker: segment.speaker)
-        return searchSnippet(in: segment.text, matching: query, prefix: linePrefix(name, at: segment.startMs))
+        // The time as the transcript window writes it (0:34). Exports keep two digits of minutes.
+        var time = formatTimestamp(milliseconds: segment.startMs)
+        if time.hasPrefix("0") { time.removeFirst() }
+        return searchSnippet(in: segment.text, matching: query, prefix: linePrefix(name, time: time))
     }
 
     static func searchSnippet(in content: String, matching query: String, prefix: String) -> String {

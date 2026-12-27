@@ -334,7 +334,7 @@ struct MeetingModelView: View {
                     .buttonStyle(MeetingButtonStyle(isProminent: true, height: 32))
                     .keyboardShortcut(.defaultAction)
             } else {
-                Button(String(localized: "Download \(Self.megabytes(capture.speechModelBytes))", comment: "Button: download the speech model; the placeholder is its size")) {
+                Button(downloadTitle) {
                     capture.downloadModel(forMeeting: true)
                 }
                 .buttonStyle(MeetingButtonStyle(isProminent: true, height: 32))
@@ -345,6 +345,14 @@ struct MeetingModelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onChange(of: capture.setup) { _, setup in
             if setup == .installed { RascAccessibility.announce(MeetingCopy.modelReady) }
+        }
+    }
+
+    /// A download that stopped carries on where it was, so its full size would be wrong.
+    private var downloadTitle: String {
+        switch capture.setup {
+        case .downloadFailed, .lowDiskSpace: String(localized: "Retry")
+        default: String(localized: "Download \(Self.megabytes(capture.speechModelBytes))", comment: "Button: download the speech model; the placeholder is its size")
         }
     }
 

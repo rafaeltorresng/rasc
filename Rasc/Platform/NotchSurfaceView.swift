@@ -119,8 +119,11 @@ struct NotchSurfaceView: View {
                 surface(state: state, layout: layout)
                 .onHover { model.actions.onHoverChanged?($0) }
                 .onTapGesture {
-                    // Anywhere on a running meeting opens it, not just the mark.
-                    if state.isMeetingState { model.actions.onTapBody?() }
+                    // Anywhere on a running meeting opens it, not just the mark. Also while it starts or saves.
+                    switch state {
+                    case .meetingCompact, .meetingExpanded, .preparing, .transcribing: model.actions.onTapBody?()
+                    default: break
+                    }
                 }
                 .animation(reduceMotion ? nil : motion, value: layout)
                 .animation(motion, value: model.isPresented)
@@ -425,7 +428,12 @@ struct NotchSurfaceView: View {
                     actionButton(secondaryTitle, label: secondaryTitle, action: onSecondary)
                 }
                 if let actionTitle, let onPrimary = model.actions.onPrimaryAction {
-                    actionButton(actionTitle, isProminent: true, label: actionTitle, action: onPrimary)
+                    // A second button means this asks about discarding, which is never the filled one.
+                    if secondaryTitle != nil {
+                        actionButton(actionTitle, isDestructive: true, label: actionTitle, action: onPrimary)
+                    } else {
+                        actionButton(actionTitle, isProminent: true, label: actionTitle, action: onPrimary)
+                    }
                 }
                 if secondaryTitle == nil, let onDismiss = model.actions.onDismiss {
                     iconButton(.cross, label: String(localized: "Dismiss"), action: onDismiss)
@@ -571,19 +579,22 @@ struct NotchSurfaceView: View {
     private func actionButton(
         _ title: String,
         isProminent: Bool = false,
+        isDestructive: Bool = false,
         label: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(isProminent ? inks.prominentLabel : inks.primary)
+                .foregroundStyle(isDestructive
+                    ? palette.destructiveText(for: isNotch ? .dark : scheme)
+                    : isProminent ? inks.prominentLabel : inks.primary)
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, 12)
         }
         .buttonStyle(RascCapsuleButtonStyle(
-            fill: isProminent ? inks.prominent : inks.control,
+            fill: isDestructive ? .clear : isProminent ? inks.prominent : inks.control,
             hoverFill: isProminent ? inks.prominent.opacity(0.84) : inks.controlHover
         ))
         .accessibilityLabel(label)

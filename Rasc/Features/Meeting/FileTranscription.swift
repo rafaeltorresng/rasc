@@ -7,6 +7,7 @@ import RascCore
 enum FileTranscriptionCopy {
     static let command = String(localized: "Transcribe File…")
     static let discardCommand = String(localized: "Discard Transcript")
+    static let discardQuestion = String(localized: "Discard this transcript?")
     static let modelTitle = String(localized: "Files need the speech model")
     static let startAfterDownload = String(localized: "Transcribe File")
     static let duringMeeting = String(localized: "Stop the meeting before transcribing a file.")
@@ -101,16 +102,20 @@ final class FileTranscription {
         self.sleepNotifications = sleepNotifications
     }
 
-    /// Does nothing while another file is being transcribed.
+    /// Words that are only in memory because the database refused them.
+    var holdsUnsaved: Bool { unsaved != nil }
+    /// Another file has to wait: one is being read, or one still has to be saved or discarded.
+    var isOccupied: Bool { isRunning || holdsUnsaved }
+
+    /// Does nothing while another file is being transcribed, or while one is not saved yet.
     func start(_ url: URL) {
-        guard !isRunning else { return }
+        guard !isOccupied else { return }
         generation += 1
         let generation = generation
         let previous = task
         phase = .running
         fileName = url.lastPathComponent
         progress = 0
-        unsaved = nil
         observeSleep()
         task = Task { @MainActor [weak self] in
             // A cancelled file lets go of the model before the next one takes it.
@@ -130,6 +135,22 @@ final class FileTranscription {
         guard phase == .failed(.notSaved), let unsaved else { return }
         phase = .running
         task = Task { @MainActor [weak self] in await self?.save(unsaved) }
+    }
+
+    /// Gives up the words the database refused.
+    func discardUnsaved() {
+        guard phase == .failed(.notSaved) else { return }
+        unsaved = nil
+        end(.cancelled)
+    }
+
+    /// The last chance before quitting: words not saved yet, or on their way, get a bounded wait.
+    func saveBeforeQuitting(within limit: Duration = .seconds(10)) async {
+        retrySaving()
+        let deadline = ContinuousClock.now + limit
+        while isSaving || (isRunning && holdsUnsaved), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     /// A word added meanwhile already counts in the next line, as in a meeting.

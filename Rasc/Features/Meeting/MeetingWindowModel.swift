@@ -272,7 +272,7 @@ final class MeetingWindowModel {
 
     /// True during a meeting, after showing why a file has to wait.
     func refusesFile() -> Bool {
-        guard session.state.isActive, files?.isRunning != true else { return false }
+        guard session.state.isActive, files?.isOccupied != true else { return false }
         leaveSaved()
         loadGeneration += 1
         pendingFile = nil
@@ -288,7 +288,7 @@ final class MeetingWindowModel {
         loadGeneration += 1
         fileRefusal = nil
         pendingFile = nil
-        if files.isRunning {
+        if files.isOccupied {
             page = .file
         } else if let voice, !voice.hasSpeechModel {
             pendingFile = url
@@ -299,9 +299,9 @@ final class MeetingWindowModel {
         }
     }
 
-    /// Back to the file being transcribed, if there is one.
+    /// Back to the file being transcribed or still to be saved, if there is one.
     func showFile() {
-        guard files?.isRunning == true else { return }
+        guard files?.isOccupied == true else { return }
         leaveSaved()
         loadGeneration += 1
         fileRefusal = nil

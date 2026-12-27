@@ -170,7 +170,9 @@ word stands somewhere in it: its name, your notes, any line or a speaker's name.
 line can be removed, both with Undo; the transcript is otherwise not editable. There is no summary, and Rasc does not recognize people by
 their voice. On speakers, Rasc takes the others' echo out of
 your side itself and leaves the microphone as the call hears it. Everything runs on this Mac, audio is never saved
-or sent, and Refine does not touch a meeting. See [Meetings](meetings/MEETING.md).
+or sent, and Refine does not touch a meeting. If much speech is still waiting to be read, Rasc asks you to
+keep it open until it has caught up, and it says so when some audio could not be kept. After Stop the
+capsule shows **Saving…**, with no Stop. See [Meetings](meetings/MEETING.md).
 
 ### Transcribing a file
 
@@ -178,7 +180,8 @@ or sent, and Refine does not touch a meeting. See [Meetings](meetings/MEETING.md
 turns an audio or video file (m4a, mp3, wav, aiff, caf, flac, ogg, opus, mp4, mov, m4v) into a transcript
 in the same place and window as meetings. It is named after the file, dated when it was transcribed,
 and its times are times in the file. It has one voice, shown with no name until you give one. Progress
-is shown and can be cancelled. See [Transcribing a file](meetings/MEETING.md#transcribing-a-file).
+is shown and can be cancelled. Quitting meanwhile asks first. A transcript that could not be saved stays
+in the window with **Try Again** and **Discard…**: another file and an update wait for it, and Quit asks. See [Transcribing a file](meetings/MEETING.md#transcribing-a-file).
 
 ## Clipboard History
 

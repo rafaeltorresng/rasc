@@ -124,6 +124,36 @@ enum MeetingQuit {
             .attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason))?.enumCodeValue
     }
 
+    /// What quitting would lose of a file, if anything.
+    enum FileLoss: Equatable {
+        case unsavedTranscript
+        case transcription
+    }
+
+    static let fileQuestion = String(localized: "A file is being transcribed.")
+    static let fileDetail = String(localized: "Quitting stops it, and nothing from this file is saved.")
+    static let unsavedDetail = String(localized: "Quitting now loses it.")
+    static let keepOpen = String(localized: "Keep Rasc Open")
+    static let quitAnyway = String(localized: "Quit Anyway")
+
+    /// A system quit is never held for a question.
+    static func fileLoss(isRunning: Bool, holdsUnsaved: Bool, isSystemQuit: Bool) -> FileLoss? {
+        if isSystemQuit { return nil }
+        if holdsUnsaved { return .unsavedTranscript }
+        return isRunning ? .transcription : nil
+    }
+
+    @MainActor
+    static func alert(for loss: FileLoss) -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = loss == .transcription ? fileQuestion : MeetingCopy.notSavedTitle
+        alert.informativeText = loss == .transcription ? fileDetail : unsavedDetail
+        // First is the default, as in the meeting's question.
+        alert.addButton(withTitle: loss == .transcription ? keep : keepOpen)
+        alert.addButton(withTitle: loss == .transcription ? stop : quitAnyway)
+        return alert
+    }
+
     @MainActor
     static func alert() -> NSAlert {
         let alert = NSAlert()

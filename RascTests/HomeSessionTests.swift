@@ -26,7 +26,7 @@ struct HomeSessionTests {
         await MainActor.run { session.browseView = .meetings }
         await session.reloadImmediately()
         let found = await MainActor.run { session.transcriptSnippets }
-        #expect(found == [meeting.id: "You 00:00 — Deployment on Friday"])
+        #expect(found == [meeting.id: "You 0:00 — Deployment on Friday"])
 
         await MainActor.run { session.searchQuery = "" }
         await session.reloadImmediately()

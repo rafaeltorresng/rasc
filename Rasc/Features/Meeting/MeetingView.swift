@@ -87,7 +87,7 @@ struct MeetingView: View {
                     .buttonStyle(MeetingButtonStyle(isOn: true))
                     .accessibilityHint("Opens Privacy & Security, Microphone")
                 } else {
-                    Button("Settings") { SettingsWindowPresentation.present() }.buttonStyle(MeetingButtonStyle(isOn: true))
+                    Button("Settings") { SettingsNavigation.revealVoiceCapture() }.buttonStyle(MeetingButtonStyle(isOn: true))
                 }
                 Button("Try Again") { model.start() }.buttonStyle(MeetingButtonStyle(isProminent: true))
             }
@@ -358,7 +358,7 @@ private struct MeetingDock: View {
                 .buttonStyle(MeetingButtonStyle(isOn: true, height: 30))
                 .keyboardShortcut(.cancelAction)
             Button(MeetingCopy.discardConfirm) { model.discardLive() }
-                .buttonStyle(MeetingButtonStyle(isProminent: true, height: 30))
+                .buttonStyle(MeetingButtonStyle(isDestructive: true, height: 30))
         }
     }
 
@@ -782,7 +782,7 @@ struct MeetingUnsavedView: View {
                     RascInkGlyph(kind: .alert, ink: palette.noteText(for: colorScheme), size: 14).padding(.top, 1)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(MeetingCopy.notSavedTitle).font(.system(size: 13, weight: .semibold))
-                        Text(model.retryFailed ? MeetingCopy.retrySaveFailed : MeetingCopy.notSavingWarning)
+                        Text(model.retryFailed ? MeetingCopy.retrySaveFailed : MeetingCopy.notSavedDetail)
                             .font(.system(size: 12))
                             .foregroundStyle(palette.secondaryText(for: colorScheme))
                     }
@@ -814,7 +814,7 @@ struct MeetingUnsavedView: View {
                         Button(MeetingCopy.discardKeep) { model.isConfirmingDiscard = false }
                             .buttonStyle(MeetingButtonStyle(isOn: true))
                         Button(MeetingCopy.discardConfirm) { model.discardLive() }
-                            .buttonStyle(MeetingButtonStyle(isProminent: true))
+                            .buttonStyle(MeetingButtonStyle(isDestructive: true))
                     }
                     .padding(.leading, 24)
                 }
@@ -1141,6 +1141,8 @@ struct MeetingButtonStyle: ButtonStyle {
     var isKeep = false
     var isOn = false
     var isProminent = false
+    /// Destructive red text, never filled.
+    var isDestructive = false
     var isRaised = false
     var height: CGFloat = 28
 
@@ -1169,6 +1171,7 @@ struct MeetingButtonStyle: ButtonStyle {
     /// Copper is for Keep and Kept alone.
     private var label: Color {
         if isKeep { return palette.keepAccent(for: colorScheme) }
+        if isDestructive { return palette.destructiveText(for: colorScheme) }
         return isProminent ? palette.actionPrimaryLabel(for: colorScheme) : palette.noteText(for: colorScheme)
     }
 

@@ -78,12 +78,12 @@ struct MeetingFindingTests {
         #expect(try await fixture.found("contract pricing", limit: 3).count == 3)
 
         let snippets = try await fixture.repository.searchMeetingSnippets(for: [apartOld, together], matching: "pricing contract")
-        #expect(snippets[apartOld] == "Others 00:00 — The contract is ready.")
-        #expect(snippets[together] == "Others 00:00 — The contract has the pricing.")
+        #expect(snippets[apartOld] == "Others 0:00 — The contract is ready.")
+        #expect(snippets[together] == "Others 0:00 — The contract has the pricing.")
         // The longest word is only in the name, so the line shown is one with another.
         try await fixture.repository.update(id: apartOld, content: "Quarterly")
         #expect(try await fixture.repository.searchMeetingSnippets(for: [apartOld], matching: "quarterly pricing")[apartOld]
-            == "You 00:04 — Pricing is not.")
+            == "You 0:04 — Pricing is not.")
     }
 
     @Test

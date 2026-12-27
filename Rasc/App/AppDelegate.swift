@@ -118,7 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     private var meetingHoldsRelaunch: Bool {
         isStartingNextMeeting || meetingSession.map { MeetingStatus($0).holdsRelaunch } == true || isTranscribingFile
     }
-    private var isTranscribingFile: Bool { meetingWindow?.model.files?.isRunning == true }
+    /// Also while its words are not saved yet.
+    private var isTranscribingFile: Bool { meetingWindow?.model.files?.isOccupied == true }
 #if RASC_SPARKLE
     private var updaterController: SPUStandardUpdaterController?
 #endif
@@ -522,7 +523,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         if VoiceCapture.shared.hasUnsavedAudio, !isSystemQuit {
             let alert = NSAlert()
             alert.messageText = String(localized: "Voice Capture is still in progress")
-            alert.informativeText = String(localized: "Finish or cancel the capture before quitting Rasc.")
+            // A failed recording offers Retry and Dismiss, not Finish.
+            if case .issue = VoiceCapture.shared.phase {
+                alert.informativeText = String(localized: "Retry or discard the recording before quitting Rasc.")
+            } else {
+                alert.informativeText = String(localized: "Finish or cancel the capture before quitting Rasc.")
+            }
             alert.runModal()
             return .terminateCancel
         }
@@ -534,7 +540,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             NSApp.activate(ignoringOtherApps: true)
             if MeetingQuit.alert().runModal() == .alertFirstButtonReturn { return .terminateCancel }
         }
+        let files = meetingWindow?.model.files
+        if let loss = MeetingQuit.fileLoss(
+            isRunning: files?.isRunning == true, holdsUnsaved: files?.holdsUnsaved == true, isSystemQuit: isSystemQuit
+        ) {
+            NSApp.activate(ignoringOtherApps: true)
+            if MeetingQuit.alert(for: loss).runModal() == .alertFirstButtonReturn {
+                _ = meetingWindow?.showFileInProgress()
+                return .terminateCancel
+            }
+        }
         Task { @MainActor [weak self] in
+            // A file's words get one more try, never a veto: the question was asked, or the system is leaving.
+            if isSystemQuit { await files?.saveBeforeQuitting() }
             let meetingSaved = await self?.saveMeetingForTermination(bounded: isSystemQuit) ?? true
             let voiceFlushed = await VoiceCapture.shared.flushForTermination(isSystemQuit: isSystemQuit)
             let didFlush = await self?.bootstrap.panelIfReady()?.flushForTermination() ?? true

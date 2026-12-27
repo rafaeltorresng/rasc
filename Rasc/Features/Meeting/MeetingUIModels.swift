@@ -139,6 +139,7 @@ enum MeetingCopy {
     static let callNote = String(localized: "I'm transcribing this call on my Mac. No audio is saved or sent.")
 
     static let notSavedTitle = String(localized: "This transcript isn't saved yet.")
+    static let notSavedDetail = String(localized: "Free up disk space, then try again. Until then it exists only in this window.")
     static let retrySave = String(localized: "Try Again")
     static let retrySaveFailed = String(localized: "Still can't save. Free up disk space, or copy the transcript now.")
 
@@ -160,6 +161,8 @@ enum MeetingCopy {
 
     static let microphoneSilentWarning = String(localized: "Nothing is coming from your microphone. Check that it isn't muted.")
     static let transcriptNotSaved = String(localized: "Rasc couldn't save all of this transcript. Check your free disk space.")
+    static let behindWarning = String(localized: "Transcription is behind. Keep Rasc open; it will catch up.")
+    static let audioLostWarning = String(localized: "A few seconds of audio were lost.")
 
     /// The one warning worth showing. A lost source outranks a permission hint.
     static func activeWarning(
@@ -172,6 +175,8 @@ enum MeetingCopy {
         case .notSaving: notSavingWarning
         case .notTranscribing: notTranscribingWarning
         case .microphoneSilent: microphoneSilentWarning
+        case .behind: behindWarning
+        case .audioLost: audioLostWarning
         case nil where isSystemAudioDenied: systemAudioDeniedBanner
         case nil: nil
         }
@@ -199,6 +204,7 @@ enum MeetingCopy {
         firstRunCancel,
         firstRunAskNote,
         microphoneSilentWarning,
+        behindWarning, audioLostWarning, notSavedDetail,
         paused, pauseButtonTitle, resumeButtonTitle, pauseCommand, resumeCommand, showTranscriptCommand,
         marginTitle, marginPlaceholder, marginTab, showMargin, hideMargin,
         momentsTitle, showInTranscript, noWordsAround, allMatches,
@@ -438,6 +444,10 @@ enum MeetingCaptureWarning: Equatable, Sendable {
     case notTranscribing
     /// The microphone is open and has heard nothing for a long while.
     case microphoneSilent
+    /// Much speech is still waiting to be read, and it is only in memory.
+    case behind
+    /// Audio was overwritten before it could be taken.
+    case audioLost
 }
 
 /// What the meeting window needs from a session. The gallery and UI tests use the in-memory stub below.

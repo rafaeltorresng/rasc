@@ -589,6 +589,20 @@ struct MeetingTranscriptionTests {
     }
 
     @Test
+    func aSentenceAlreadyWaitingIsReadAtPauseNotAtResume() async throws {
+        let decoder = FakeDecoder { _, _, _ in "Até já." }
+        let transcriber = MeetingTranscriber(decoder: decoder, dictionaryLookupProvider: Self.fixedDictionary([]))
+        try await transcriber.start()
+        let speech = Self.speechLikeWave(durationMs: 2_048, amplitude: 0.3, seed: 1)
+        await transcriber.pushAudio(speech + Self.silence(durationMs: 1_500), track: .you, enqueuedAtMs: 3_500)
+        // Still inside the wait for the others, and the clock then stops.
+        #expect(await transcriber.processReady(nowMs: 3_600).isEmpty)
+        #expect(await transcriber.pendingSegmentCount == 1)
+        await transcriber.interrupt(nowMs: 3_600)
+        #expect(await transcriber.processReady(nowMs: 3_600).map(\.text) == ["Até já."])
+    }
+
+    @Test
     func theOthersOnTheSpeakersAreNotShownAsYou() async throws {
         let decoder = FakeDecoder { track, _, _ in track == .you ? "garbled" : "Bom dia" }
         let transcriber = MeetingTranscriber(decoder: decoder, dictionaryLookupProvider: Self.fixedDictionary([]))
