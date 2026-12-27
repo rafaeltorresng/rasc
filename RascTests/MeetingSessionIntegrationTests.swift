@@ -542,6 +542,67 @@ struct MeetingSessionIntegrationTests {
     }
 
     @Test
+    @MainActor
+    func muchSpeechStillWaitingIsSaidSoUntilItIsRead() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let capture = FakeMeetingAudioCapture()
+        let decoder = StalledDecoder()
+        let session = makeSession(repository, defaults, capture: capture, decoder: decoder)
+        #expect(await session.startAndWait())
+        func talk(_ index: Int) {
+            capture.enqueue(MeetingAudioChunk(
+                track: .others, samples: toneSamples(durationMs: 5_000) + silenceSamples(durationMs: 1_000),
+                startHostTimeNs: UInt64(100 + index * 6) * 1_000_000_000, sampleRate: 16_000
+            ))
+        }
+        for index in 0..<3 { talk(index) }
+        #expect(await waitUntil { capture.pendingChunkCount == 0 })
+        #expect(session.captureWarning == nil)
+        for index in 3..<16 { talk(index) }
+        #expect(await waitUntil { session.captureWarning == .behind })
+        await decoder.open()
+        #expect(await waitUntil { session.captureWarning == nil })
+        _ = await session.stopAndWait()
+    }
+
+    @Test
+    @MainActor
+    func audioOverwrittenBeforeItWasTakenIsSaidForTheRestOfTheMeeting() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeSession(repository, defaults, capture: capture)
+        #expect(await session.startAndWait())
+        #expect(session.captureWarning == nil)
+        capture.setMetrics(MeetingAudioCaptureMetrics(
+            micRMS: 0, systemRMS: 0, micSampleRate: 16_000, systemSampleRate: 16_000, systemRateChanges: 0,
+            micOverflows: 0, systemOverflows: 48_000, micDeviceChanges: 0, outputDeviceChanges: 0, aecActive: true
+        ))
+        #expect(await waitUntil { session.captureWarning == .audioLost })
+        #expect(MeetingCopy.activeWarning(capture: .audioLost, isSystemAudioDenied: false) == MeetingCopy.audioLostWarning)
+        _ = await session.stopAndWait()
+    }
+
+    @Test
+    @MainActor
+    func theNotchDoesNotLookLiveBeforeOrAfterListening() throws {
+        for (state, label) in [(MeetingUIState.preparing, MeetingCopy.preparingStatus), (.finishing, MeetingCopy.finishingStatus)] {
+            let waiting = MeetingSession.notchWaiting(for: state, onOpen: {})
+            let (display, actions) = try #require(waiting)
+            #expect(!display.isMeetingState)
+            #expect(display.accessibilityLabel.contains(label.dropLast()))
+            #expect(actions.onPrimaryAction == nil)
+            #expect(actions.onTapBody != nil)
+        }
+        #expect(MeetingSession.notchWaiting(for: .recording, onOpen: {}) == nil)
+    }
+
+    @Test
     func aTrackThatStartsLateOrPausesStaysOnTheSameTimeline() {
         func chunk(_ track: MeetingAudioTrack, at seconds: Double, lasting duration: Double = 1) -> MeetingAudioChunk {
             MeetingAudioChunk(

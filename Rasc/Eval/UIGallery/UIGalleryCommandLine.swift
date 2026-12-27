@@ -89,6 +89,7 @@ enum UIGallery {
             ("error", .error(message: String(localized: "Microphone access needed"), actionTitle: String(localized: "Settings"))),
             ("discard", .error(message: String(localized: "Discard \("0:42")?"), actionTitle: String(localized: "Discard Esc"), secondaryTitle: String(localized: "Resume"))),
             ("meeting", .meetingCompact(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0.7, isMutedOrSilentWarning: false)),
+            ("meeting-finishing", .transcribing(elapsedSeconds: 0, statusLabel: MeetingCopy.finishingStatus)),
             ("meeting-alert", .meetingCompact(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0, isMutedOrSilentWarning: true)),
             ("call-started", MeetingCallWatcher.Prompt.started(CallApp(name: "Zoom")).displayState),
             ("call-ended", MeetingCallWatcher.Prompt.ended(CallApp(name: "Zoom")).displayState),
