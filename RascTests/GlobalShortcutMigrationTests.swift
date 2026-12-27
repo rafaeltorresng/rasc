@@ -27,54 +27,45 @@ struct GlobalShortcutMigrationTests {
 
     @Test
     @MainActor
-    func rejectsAssigningTheSameShortcutToBothGlobals() {
-        withPreservedGlobalShortcuts {
-            let shared = KeyboardShortcuts.Shortcut(.f6, modifiers: [.command, .option, .control])
-            KeyboardShortcuts.setShortcut(shared, for: .toggleHome)
-            let result = GlobalShortcutPolicy.validation(
-                proposed: shared,
-                other: .toggleHome,
-                otherTitle: "Toggle Home"
-            )
-            #expect(result == .disallow(reason: "Already used by Toggle Home."))
-            #expect(
-                GlobalShortcutPolicy.validation(
-                    proposed: KeyboardShortcuts.Shortcut(.f5, modifiers: [.command, .option, .control]),
-                    other: .toggleHome,
-                    otherTitle: "Toggle Home"
-                ) == .allow
-            )
+    func rejectsAssigningTheSameShortcutToBothGlobals() throws {
+        try withShortcutStore { store in
+            let shared = GlobalShortcutTrigger.chord(.init(.f6, modifiers: [.command, .option, .control]))
+            #expect(store.set(shared, for: .toggleHome) == nil)
+            let title = GlobalShortcutAction.toggleHome.title
+            #expect(store.validate(proposed: shared, for: .toggleScratchpad) == .disallow(reason: "Already used by \(title)."))
+            let free = GlobalShortcutTrigger.chord(.init(.f5, modifiers: [.command, .option, .control]))
+            #expect(store.validate(proposed: free, for: .toggleScratchpad) == .allow)
         }
     }
 
     @Test
     @MainActor
-    func customShortcutRoundTripsAndRestoreLeavesTheOtherShortcut() {
-        withPreservedGlobalShortcuts {
-            let scratchpadCustom = KeyboardShortcuts.Shortcut(.f5, modifiers: [.command, .option, .control])
-            let homeCustom = KeyboardShortcuts.Shortcut(.f6, modifiers: [.command, .option, .control])
-            KeyboardShortcuts.setShortcut(scratchpadCustom, for: .toggleScratchpad)
-            KeyboardShortcuts.setShortcut(homeCustom, for: .toggleHome)
+    func customShortcutRoundTripsAndRestoreLeavesTheOtherShortcut() throws {
+        try withShortcutStore { store in
+            let scratchpadCustom = GlobalShortcutTrigger.chord(.init(.f5, modifiers: [.command, .option, .control]))
+            let homeCustom = GlobalShortcutTrigger.chord(.init(.f6, modifiers: [.command, .option, .control]))
+            #expect(store.set(scratchpadCustom, for: .toggleScratchpad) == nil)
+            #expect(store.set(homeCustom, for: .toggleHome) == nil)
 
-            #expect(KeyboardShortcuts.getShortcut(for: .toggleScratchpad) == scratchpadCustom)
-            #expect(GlobalShortcutPolicy.restoreDefault(.toggleScratchpad))
-            #expect(KeyboardShortcuts.getShortcut(for: .toggleScratchpad) == KeyboardShortcuts.Name.toggleScratchpad.initialShortcut)
-            #expect(KeyboardShortcuts.getShortcut(for: .toggleHome) == homeCustom)
+            #expect(store.trigger(for: .toggleScratchpad) == scratchpadCustom)
+            #expect(store.restoreDefault(for: .toggleScratchpad))
+            #expect(store.trigger(for: .toggleScratchpad) == GlobalShortcutAction.toggleScratchpad.defaultTrigger)
+            #expect(store.trigger(for: .toggleHome) == homeCustom)
         }
     }
 
     @Test
     @MainActor
-    func restoreDefaultRefusesWhenTheOtherGlobalUsesThatCombination() {
-        withPreservedGlobalShortcuts {
-            let scratchpadDefault = KeyboardShortcuts.Name.toggleScratchpad.initialShortcut
-            let scratchpadCustom = KeyboardShortcuts.Shortcut(.f5, modifiers: [.command, .option, .control])
-            KeyboardShortcuts.setShortcut(scratchpadCustom, for: .toggleScratchpad)
-            KeyboardShortcuts.setShortcut(scratchpadDefault, for: .toggleHome)
+    func restoreDefaultRefusesWhenTheOtherGlobalUsesThatCombination() throws {
+        try withShortcutStore { store in
+            let scratchpadDefault = GlobalShortcutAction.toggleScratchpad.defaultTrigger
+            let scratchpadCustom = GlobalShortcutTrigger.chord(.init(.f5, modifiers: [.command, .option, .control]))
+            #expect(store.set(scratchpadCustom, for: .toggleScratchpad) == nil)
+            #expect(store.set(scratchpadDefault, for: .toggleHome) == nil)
 
-            #expect(!GlobalShortcutPolicy.restoreDefault(.toggleScratchpad))
-            #expect(KeyboardShortcuts.getShortcut(for: .toggleScratchpad) == scratchpadCustom)
-            #expect(KeyboardShortcuts.getShortcut(for: .toggleHome) == scratchpadDefault)
+            #expect(!store.restoreDefault(for: .toggleScratchpad))
+            #expect(store.trigger(for: .toggleScratchpad) == scratchpadCustom)
+            #expect(store.trigger(for: .toggleHome) == scratchpadDefault)
         }
     }
 
@@ -120,6 +111,14 @@ struct GlobalShortcutMigrationTests {
         #expect(SettingsNavigation.consumeRevealRequest() == SettingsNavigation.keyboardShortcutsID)
         #expect(SettingsNavigation.consumeRevealRequest() == nil)
     }
+}
+
+@MainActor
+private func withShortcutStore(_ body: (GlobalShortcutStore) -> Void) throws {
+    let suite = "GlobalShortcutConflicts.\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    body(GlobalShortcutStore(userDefaults: defaults, chordBacking: .userDefaultsOnly))
 }
 
 @MainActor

@@ -4,7 +4,8 @@ import Testing
 @testable import Rasc
 @testable import RascCore
 
-/// Private named pasteboards and temporary databases only.
+/// Private named pasteboards and temporary databases only. Serialized: the panel tests share the key window.
+@Suite(.serialized)
 @MainActor
 struct ClipboardHistoryTests {
     private final class Fixture {
@@ -359,6 +360,103 @@ struct ClipboardHistoryTests {
         await history.waitForPendingCaptures()
         #expect(await history.entries(matching: "", limit: 10).first?.excerpt == "fresh again")
         await history.setEnabled(false, deletingSaved: true)
+    }
+
+    private func panel(with history: ClipboardHistory) async -> ClipboardPanelController {
+        _ = NSApplication.shared
+        let controller = ClipboardPanelController(history: history, canPostPaste: { false })
+        controller.open()
+        // Not whatever window another test left with the keyboard.
+        controller.targetWindow = nil
+        await controller.model.settle()
+        return controller
+    }
+
+    private func waitUntil(_ done: () -> Bool) async throws {
+        let deadline = Date.now + 30
+        while !done(), Date.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(done())
+    }
+
+    private func historyWithOneCopy(_ fixture: Fixture) async -> ClipboardHistory {
+        let history = fixture.history()
+        await history.setEnabled(true)
+        history.watcher.tick()
+        fixture.copy("alpha")
+        history.watcher.tick()
+        await history.waitForPendingCaptures()
+        return history
+    }
+
+    @Test func copiedMessageGivesUpTheKeyboardAndCloses() async throws {
+        let fixture = try Fixture()
+        let history = await historyWithOneCopy(fixture)
+        let controller = await panel(with: history)
+        controller.handle(.paste)
+        try await waitUntil { controller.model.message != nil }
+        let shown = try #require(controller.panel)
+        #expect(shown.isVisible)
+        #expect(!shown.canBecomeKey)
+        #expect(!shown.isKeyWindow)
+        try await waitUntil { !shown.isVisible }
+        controller.open()
+        #expect(shown.canBecomeKey)
+        controller.close()
+        await history.setEnabled(false, deletingSaved: true)
+    }
+
+    @Test func pastingIntoAWindowWithoutATextFieldSaysItIsCopied() async throws {
+        let fixture = try Fixture()
+        let history = await historyWithOneCopy(fixture)
+        let controller = await panel(with: history)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.orderFront(nil)
+        defer { window.close() }
+        controller.targetWindow = window
+        controller.handle(.paste)
+        try await waitUntil { controller.model.message != nil }
+        #expect(fixture.pasteboard.string(forType: .string) == "alpha")
+        controller.close()
+        await history.setEnabled(false, deletingSaved: true)
+    }
+
+    @Test func aKeptFileCanBeClearedWhileTheHistoryIsOff() async throws {
+        let fixture = try Fixture()
+        let history = await historyWithOneCopy(fixture)
+        await history.setEnabled(false)
+        #expect(history.canClear)
+        await history.clear()
+        #expect(!history.hasSavedFile)
+        #expect(!history.canClear)
+    }
+
+    @Test func aFileThatCannotBeOpenedIsReported() async throws {
+        let fixture = try Fixture()
+        // A folder where the file belongs: it cannot open, and it is not damage.
+        try FileManager.default.createDirectory(at: fixture.url, withIntermediateDirectories: true)
+        let history = fixture.history()
+        await history.setEnabled(true)
+        #expect(await history.entries(matching: "", limit: 10).isEmpty)
+        #expect(history.failure == .use)
+        #expect(!history.isDamaged)
+        await history.setEnabled(false)
+        #expect(history.failure == nil)
+    }
+
+    @Test func aDeleteThatFailsIsReported() async throws {
+        let fixture = try Fixture()
+        let history = await historyWithOneCopy(fixture)
+        await history.setEnabled(false)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: fixture.url.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: fixture.url.path) }
+        await history.clear()
+        #expect(history.failure == .delete)
+        #expect(history.hasSavedFile)
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: fixture.url.path)
+        await history.clear()
+        #expect(history.failure == nil)
+        #expect(!history.hasSavedFile)
     }
 
     @Test func panelKeys() throws {

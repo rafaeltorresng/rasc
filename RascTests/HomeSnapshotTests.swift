@@ -60,7 +60,6 @@ struct HomeSnapshotTests {
             .environment(\.colorScheme, scheme)
             .environment(\.rascPalette, palette)
             .environment(\.noteTextSize, textSize)
-            .rascOrbSnapshotFrozenTime(1.35)
             .rascDrawnFrozenTime(0.78)
             .frame(width: width, height: height)
         )

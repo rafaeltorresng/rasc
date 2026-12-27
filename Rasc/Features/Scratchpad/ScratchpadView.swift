@@ -314,13 +314,6 @@ struct ScratchpadView: View {
                 .accessibilityHidden(true)
 
             ScratchpadChromeIconButton(
-                systemName: "magnifyingglass",
-                action: { onPaletteCommand(.findNote) }
-            )
-            .help("Search thoughts (\(InternalShortcutStore.shared.displayString(for: .search)))")
-            .accessibilityLabel("Search thoughts")
-
-            ScratchpadChromeIconButton(
                 systemName: "command",
                 action: { session.openCommandPalette() }
             )

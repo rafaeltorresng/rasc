@@ -90,7 +90,6 @@ link(ROOT / "RascTests/Fixtures", work / "Tests/RascTests/Fixtures")
 link(ROOT / "Evals", work / "Tests/Evals")
 link(ROOT / "Evals", work / "Evals")
 paths = [checkouts / name for name in ("GRDB.swift", "KeyboardShortcuts", "FluidAudio")]
-paths.append(ROOT / "Vendor/ThinkingOrbsKit")
 dependencies = ",\n".join(f".package(path: {json.dumps(str(path))})" for path in paths)
 (work / "Package.swift").write_text(f'''// swift-tools-version:6.2
 import PackageDescription
@@ -98,7 +97,7 @@ let package = Package(name: "RascDomainVerification", platforms: [.macOS(.v15)],
 {dependencies}
 ], targets: [
 .target(name: "RascCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift")], swiftSettings: [.define("DEBUG", .when(configuration: .debug))]),
-.target(name: "Rasc", dependencies: ["RascCore", .product(name: "GRDB", package: "GRDB.swift"), .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts"), .product(name: "ThinkingOrbsKit", package: "ThinkingOrbsKit"), .product(name: "FluidAudio", package: "FluidAudio")]),
+.target(name: "Rasc", dependencies: ["RascCore", .product(name: "GRDB", package: "GRDB.swift"), .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts"), .product(name: "FluidAudio", package: "FluidAudio")]),
 .testTarget(name: "RascCoreTests", dependencies: ["RascCore", .product(name: "GRDB", package: "GRDB.swift")]),
 .testTarget(name: "RascTests", dependencies: ["Rasc", "RascCore"], resources: [.copy("Fixtures")])
 ])

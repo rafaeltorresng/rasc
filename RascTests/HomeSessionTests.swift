@@ -444,34 +444,18 @@ struct HomeSessionTests {
 
     @Test
     @MainActor
-    func historyHintNeedsEnoughNotesAndHomeVisits() async throws {
-        let repository = try makeRepository()
-        let suite = "RascDiscovery.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let store = OnboardingStore(userDefaults: defaults)
-        let session = HomeSession(repository: repository, discoveryStore: store)
+    func batchDiscardCopyNamesMeetingsOnTheMeetingsTab() {
+        #expect(HomeSession.BrowseView.meetings.batchDiscarded(2).contains("meeting"))
+        #expect(HomeSession.BrowseView.meetings.confirmBatchDiscard(11).contains("meeting"))
+        #expect(HomeSession.BrowseView.meetings.selectionHelp.contains("meeting"))
+        #expect(HomeSession.BrowseView.thoughts.confirmBatchDiscard(11).contains("thought"))
+    }
 
-        _ = try await repository.createScratch(content: "first thought")
-        await session.reloadImmediately()
-        session.recordHomeVisit()
-        #expect(!session.showsHistoryHint)
-
-        _ = try await repository.createScratch(content: "second thought")
-        _ = try await repository.createScratch(content: "third thought")
-        await session.reloadImmediately()
-        #expect(!session.showsHistoryHint)
-
-        session.recordHomeVisit()
-        #expect(session.showsHistoryHint)
-        #expect(store.homeVisitCount == 2)
-
-        session.dismissHistoryHint()
-        #expect(!session.showsHistoryHint)
-        #expect(store.historyHintDismissed)
-
-        await session.reloadImmediately()
-        #expect(!session.showsHistoryHint)
+    @Test
+    @MainActor
+    func dictationHistoryNamesTheSwitchOnlyWhileItIsOff() {
+        #expect(!HomeSession.BrowseView.dictationEmptyText(savesCopies: true).contains("Save a copy"))
+        #expect(HomeSession.BrowseView.dictationEmptyText(savesCopies: false).contains("Save a copy"))
     }
 
     private func makeRepository() throws -> NoteRepository {

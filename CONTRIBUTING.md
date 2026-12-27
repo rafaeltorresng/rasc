@@ -17,7 +17,7 @@ xcodebuild -project Rasc.xcodeproj -scheme Rasc -configuration Debug \
   -derivedDataPath .derivedData/Rasc CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
 ```
 
-Packages are pinned in `Package.resolved`; Sparkle and ThinkingOrbsKit are in `Vendor`. Debug builds
+Packages are pinned in `Package.resolved`; Sparkle is in `Vendor`. Debug builds
 keep their notes in `~/Library/Application Support/Rasc/Development/`, apart from the installed app's.
 
 The **RascMobile** scheme is an iPhone app in development. It is not released.

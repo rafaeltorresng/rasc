@@ -43,6 +43,7 @@ final class ClipboardPanelModel: ObservableObject {
     @Published var query = "" {
         didSet {
             guard query != oldValue else { return }
+            message = nil
             startOver()
         }
     }

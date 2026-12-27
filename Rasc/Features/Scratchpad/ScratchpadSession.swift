@@ -369,6 +369,12 @@ final class ScratchpadSession {
         editorHasMultipleSelections = false
         resetSearchState()
 
+        // Text that could not be saved lives only here: save it again, never read over it.
+        if saveErrorMessage != nil, !isLoadFailure {
+            await retrySave()
+            return
+        }
+
         if !activeNoteStore.hasEstablishedState {
             if let note = try await repository.fetchMostRecent() {
                 try await adoptDisplayedNote(note)

@@ -13,7 +13,7 @@ Private-beta access requests, checkout and licensing are not current priorities.
 ## Lifecycle
 
 - Invoke opens the panel with the current scratch. Capture does not require a title or destination.
-- Autosave persists locally 200 ms after the last key, and every 2 s while typing goes on. Esc hides the panel and preserves the current scratch.
+- Autosave persists locally 200 ms after the last key, and every 2 s while typing goes on. Esc hides the panel and preserves the current scratch. If a save fails, the text stays in the Scratchpad with a warning, reopening it saves again, and the stored version never replaces what you typed.
 - Keep persists a kept timestamp, clears the active scratch and returns to work.
 - Unkeep returns the thought to unfinished status. Copy and Share are explicit handoffs.
 - Export Thought saves a portable Markdown copy with any images. Export Thoughts
@@ -37,8 +37,7 @@ capture, optional Refine, Esc. While the speech model is not usable, the last sc
 **Your notes are ready.** and shows the download, or why it stopped, with **Retry**.
 The Ready screen lists **Open Scratchpad**, **Open Home**, and **Command Palette**
 ("Search, Keep, Voice, and Settings") with live shortcuts, plus **Launch at Login** and
-**Finish**; Refine optionality is presented during capture practice. After at least three
-notes and a second Home visit, Home shows a one-time, dismissible Search tip.
+**Finish**; Refine optionality is presented during capture practice.
 Established installs are migrated as onboarding-complete and never see a forced tour.
 
 ## Voice Capture and Dictate
@@ -188,7 +187,8 @@ in the window with **Try Again** and **Discard…**: another file and an update 
 Off by default; while off there is no timer and no file. Turned on in **Settings → General →
 Clipboard History**, which also sets a global shortcut (empty by default), how long to keep items
 (1, 7, 30 or 90 days; 30 by default), ignored apps and **Clear…**. Turning it off asks whether to
-delete what is saved. It opens in its own panel, which does not bring Rasc forward, from the
+delete what is saved; a file you kept can still be removed with **Clear…** while it is off. If the
+file cannot be written or deleted, the panel or Settings says so. It opens in its own panel, which does not bring Rasc forward, from the
 shortcut, the Command Palette (which opens Settings while it is off) and, only while on, the menu
 bar. It never appears in Home or Quick Search.
 
@@ -196,7 +196,9 @@ The panel lists pinned items, then the rest newest first, with a preview, the ap
 and when, and searches as you type. `↑↓` move, `↩` pastes into the app that was in front, `⇧↩`
 pastes plain text, `⌘↩` only copies, `⌘.` pins, `⌃X` deletes, `⌘S` saves text as a thought,
 `⌘1`–`⌘9` paste that row and `Esc` closes. The pasted item stays on the clipboard. Password
-fields are refused; without Accessibility permission the item is copied and you press `⌘V`.
+fields are refused. When Rasc cannot paste for you (no Accessibility permission, or a Rasc window
+with no text field), the item is copied, the panel lets go of the keyboard so your `⌘V` reaches
+where you were, and it closes by itself.
 
 It keeps text (with its rich form), links, colors, file references (not the files) and images up
 to 10 MB, 500 MB in all, dropping the oldest unpinned first. A repeat moves to the top. See
@@ -293,7 +295,7 @@ the card view; there is no horizontal wrap. Search-field caret editing stays
 distinct from list navigation; Down or Return transfers focus to results.
 
 Home supports multi-selection (`⌘`-click, `Shift`-click/arrows, `⌘A`) with batch Copy,
-Export…, Discard (asking confirmation above 10 items), and Clear. With the list focused, `⌘C`
+Export…, Discard (asking confirmation above 10 items, which Return does not accept), and Clear. With the list focused, `⌘C`
 copies and `⌘⌫` discards the selected thought, Keep keeps it, and the next thought is selected after a
 discard. The same actions are in the Edit menu, gray when nothing can act, and in VoiceOver's actions. Home Search
 scopes to the active view (**Thoughts** or **Dictation History**). Both retrieval
@@ -303,13 +305,13 @@ when the query is empty and searches globally across **Thoughts** and **Dictatio
 History** once you type, showing a dictated marker on dictation results.
 Snippets prefer context around an actual query term. Quick Search shows up to 12 results
 with a truncation hint; Home Search shows up to 500 with a hint to narrow the query. The
-visible action is Search thoughts (`⌘P`); the Command Palette also matches
+visible action is Search Thoughts (`⌘P`); the Command Palette also matches
 hidden everyday words in English and Portuguese, title matches first and Discard last. With no match
-it offers **Search thoughts for “…”** and **New Scratch with “…”**; Quick Search offers the second.
+it offers **Search Thoughts for “…”** and **New Scratch with “…”**; Quick Search offers the second.
 
 ## Presentation
 
-Graphite Paper is the default, with warm paper, neutral graphite, and copper for Keep and Kept. Settings → Appearance offers Graphite Paper, Slate, Porcelain, and Custom in System, Rasc Light, or Rasc Dark mode. Custom has independent Background and Note Text colors for Light and Dark, a live preview, and a palette reset. Apply saves the chosen colors after the palette passes contrast checks. Restore Default Theme switches to System and Graphite Paper and retains the saved Custom palette.
+Graphite Paper is the default, with warm paper, neutral graphite, and copper for Keep and Kept. Settings → Appearance offers Graphite Paper, Slate, Porcelain, and Custom in System, Light, or Dark mode. Custom has independent Background and Note Text colors for Light and Dark, a live preview, and a palette reset. Apply saves the chosen colors after the palette passes contrast checks. Restore Default Theme switches to System and Graphite Paper and retains the saved Custom palette.
 
 Note Text Size offers Small, Default, and Large for Scratchpad, Refine comparisons, and Home and Search note content and search fields. The default Scratchpad body is 16 pt. See the [design system](DESIGN-SYSTEM.md) and [brand](BRAND.md).
 

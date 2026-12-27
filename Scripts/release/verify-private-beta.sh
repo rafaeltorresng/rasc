@@ -148,7 +148,7 @@ if [[ ! -f "${THIRD_PARTY_NOTICES}" ]]; then
   echo "error: ThirdPartyNotices.txt not found in app bundle" >&2
   exit 1
 fi
-for dependency in ThinkingOrbsKit GRDB KeyboardShortcuts; do
+for dependency in GRDB KeyboardShortcuts; do
   if ! grep -q "${dependency}" "${THIRD_PARTY_NOTICES}"; then
     echo "error: ThirdPartyNotices.txt is missing ${dependency} attribution" >&2
     exit 1

@@ -54,7 +54,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         case .unkeep:
             LocalizedStringResource("Unkeep", comment: "Command: undo Keep")
         case .copyNote:
-            "Copy Note"
+            "Copy Thought"
         case .shareNote:
             "Share…"
         case .exportThought:
@@ -62,11 +62,11 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
         case .exportThoughts:
             "Export Thoughts…"
         case .discardNote:
-            "Discard Note"
+            "Discard Thought"
         case .newScratch:
             "New Scratch"
         case .findNote, .searchTypedText:
-            "Search thoughts"
+            "Search Thoughts"
         case .openHome:
             LocalizedStringResource("Open Home", comment: "Menu command. Home is a product name")
         case .showOlderThanAWeek:
@@ -133,7 +133,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
     static func title(_ command: PaletteCommand, typed query: String) -> String {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return switch command {
-        case .searchTypedText: String(localized: "Search thoughts for “\(text)”")
+        case .searchTypedText: String(localized: "Search Thoughts for “\(text)”")
         case .newScratchWithTypedText: String(localized: "New Scratch with “\(text)”")
         default: command.title
         }
@@ -150,7 +150,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             ["unpin", "unsave", "unfinished", "desafixar", "desmarcar",
              "desfijar"]
         case .copyNote:
-            ["clipboard", "duplicate text", "copiar", "área de transferência",
+            ["copy note", "clipboard", "duplicate text", "copiar", "área de transferência",
              "portapapeles"]
         case .shareNote:
             ["send to", "airdrop", "compartilhar", "enviar",
@@ -162,7 +162,7 @@ enum PaletteCommand: String, CaseIterable, Identifiable, Equatable {
             ["save as files", "markdown", "text files", "exportar", "salvar arquivos", "baixar",
              "guardar archivos", "descargar"]
         case .discardNote:
-            ["delete", "remove", "trash", "throw away", "excluir", "apagar", "deletar", "remover", "lixeira", "descartar",
+            ["discard note", "delete", "remove", "trash", "throw away", "excluir", "apagar", "deletar", "remover", "lixeira", "descartar",
              "eliminar", "borrar", "suprimir", "papelera"]
         case .newScratch:
             ["new note", "new thought", "create", "add", "write", "nova nota", "novo", "criar", "escrever",

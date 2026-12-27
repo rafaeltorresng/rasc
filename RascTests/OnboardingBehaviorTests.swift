@@ -65,8 +65,6 @@ struct OnboardingBehaviorTests {
                 == RascSurfaceLayout.horizontalInset
                     + RascSurfaceLayout.textContainerHorizontalInset
         )
-        #expect(RascSurfaceMetrics.previewCornerRadius > RascSurfaceMetrics.feedbackCornerRadius)
-        #expect(RascSurfaceMetrics.inlineOrbSize == 20)
         #expect(RascTransientPanelSizing.paletteHeight(commandCount: 4) == 266)
         #expect(RascTransientPanelSizing.paletteHeight(commandCount: 4) < 360)
     }
@@ -304,9 +302,6 @@ struct OnboardingBehaviorTests {
 
         let store = OnboardingStore(userDefaults: defaults)
         store.markCompletedForExistingUser()
-        store.recordHomeVisit()
-        store.recordHomeVisit()
-        let beforeVisits = store.homeVisitCount
 
         let coordinator = OnboardingCoordinator(
             store: store,
@@ -323,8 +318,6 @@ struct OnboardingBehaviorTests {
         #expect(coordinator.presentedStep == .welcome)
         #expect(store.isCompleted)
         #expect(store.migrationApplied)
-        #expect(store.historyHintDismissed)
-        #expect(store.homeVisitCount == beforeVisits)
 
         // Advance replay through steps and finish/dismiss without clearing established flags.
         coordinator.continueFromWelcome()
@@ -339,8 +332,6 @@ struct OnboardingBehaviorTests {
         #expect(!coordinator.isReplaying)
         #expect(store.isCompleted)
         #expect(store.migrationApplied)
-        #expect(store.historyHintDismissed)
-        #expect(store.homeVisitCount == beforeVisits)
         #expect(shortcuts.trigger(for: .toggleScratchpad) == .modifier(.option))
         let notes = try await fixture.repository.fetchAllNonDeleted()
         #expect(notes.map(\.content) == ["Nota já salva"])

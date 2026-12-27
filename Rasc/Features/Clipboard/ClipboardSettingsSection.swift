@@ -74,6 +74,12 @@ struct ClipboardSettingsSection: View {
                 }
                 SettingsRowDivider()
                 ignoredApps
+            }
+            if let failure = history.failureMessage {
+                SettingsRowDivider()
+                SettingsRow(title: failure) { EmptyView() }
+            }
+            if history.canClear {
                 SettingsRowDivider()
                 SettingsRow(title: String(localized: "Saved Items")) {
                     Button("Clear…") { isConfirmingClear = true }

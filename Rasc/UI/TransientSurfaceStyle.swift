@@ -4,12 +4,6 @@ import SwiftUI
 
 enum RascSurfaceMetrics {
     static let editorHorizontalPadding = RascSurfaceLayout.horizontalInset
-    static let editorPadding = editorHorizontalPadding
-    static let inlineOrbSize = RascSurfaceLayout.orbSize
-    static let anchorLeadingInset = RascSurfaceLayout.horizontalInset
-    static let anchorTopInset = RascSurfaceLayout.topInset
-    static let anchorContentGap = RascSurfaceLayout.scratchpadContentGap
-    static let anchorBandHeight: CGFloat = RascSurfaceLayout.topInset + RascSurfaceLayout.orbSize
     static let searchFieldHeight = RascSurfaceLayout.searchFieldHeight
     static let searchFieldCornerRadius = RascSurfaceLayout.searchFieldCornerRadius
     static let editorTopPadding = RascSurfaceLayout.scratchpadEditorContentTopPadding
@@ -20,18 +14,9 @@ enum RascSurfaceMetrics {
     static let scratchpadChromeToBodyGap = RascSurfaceLayout.scratchpadChromeToBodyGap
     static let scratchpadEmptySupportingGap = RascSurfaceLayout.scratchpadEmptySupportingGap
     static let scratchpadChromeHeight = RascSurfaceLayout.scratchpadChromeHeight
-    static let commandRowSpacing = RascSurfaceLayout.listRowSpacing
-    static let commandRowVerticalPadding = RascSurfaceLayout.listRowVerticalPadding
-    static let commandRowCornerRadius = RascSurfaceLayout.listRowCornerRadius
-    static let commandRowTextHeight: CGFloat = 14.5
-    static let commandRowHeight = RascSurfaceLayout.commandRowMinHeight
-    static let searchRowSpacing = RascSurfaceLayout.listRowSpacing
-    static let searchRowVerticalPadding = RascSurfaceLayout.listRowVerticalPadding
-    static let searchRowCornerRadius = RascSurfaceLayout.listRowCornerRadius
     static let searchTitleFontSize: CGFloat = 14.5
     static let searchSnippetFontSize: CGFloat = 13
     static let searchTimestampFontSize: CGFloat = 11.5
-
 
     static let noteFontSize: CGFloat = 16
     static let scratchpadPlaceholderFontSize = noteFontSize
@@ -41,8 +26,6 @@ enum RascSurfaceMetrics {
     static let noteLineSpacing: CGFloat = 4.5
 
     static let previewCornerRadius: CGFloat = 14
-    static let transientCornerRadius: CGFloat = 12
-    static let feedbackCornerRadius: CGFloat = 10
 }
 
 struct RascSurfacePalette: Equatable {
@@ -310,34 +293,9 @@ extension View {
         modifier(ScratchpadCanvasModifier())
     }
 
-    func scratchpadOverlayBackground() -> some View {
-        modifier(ScratchpadOverlayBackgroundModifier())
-    }
-
-    @ViewBuilder
-    func transientSurfaceBackground() -> some View {
-        modifier(TransientSurfaceBackgroundModifier(
-            cornerRadius: RascSurfaceMetrics.transientCornerRadius
-        ))
-    }
-
     @ViewBuilder
     func refinementPreviewSurface() -> some View {
         modifier(RefinementPreviewSurfaceModifier())
-    }
-
-    func processingIndicatorSurface() -> some View {
-        modifier(QuietRaisedSurfaceModifier(
-            cornerRadius: RascSurfaceMetrics.feedbackCornerRadius,
-            shadowOpacity: 0.08
-        ))
-    }
-
-    func confirmationSurface() -> some View {
-        modifier(QuietRaisedSurfaceModifier(
-            cornerRadius: RascSurfaceMetrics.feedbackCornerRadius,
-            shadowOpacity: 0.045
-        ))
     }
 
     func onboardingFeatureSurface() -> some View {
@@ -468,18 +426,6 @@ private struct RascWindowSurfaceModifier: ViewModifier {
     }
 }
 
-private struct ScratchpadOverlayBackgroundModifier: ViewModifier {
-    @Environment(\.rascPalette) private var palette
-    @Environment(\.colorScheme) private var colorScheme
-
-    func body(content: Content) -> some View {
-        content.background {
-            palette.canvas(for: colorScheme)
-                .ignoresSafeArea()
-        }
-    }
-}
-
 private struct ScratchpadCanvasModifier: ViewModifier {
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
@@ -528,31 +474,6 @@ private struct QuietRaisedSurfaceModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(palette.border(for: colorScheme), lineWidth: 1)
             }
-    }
-}
-
-private struct TransientSurfaceBackgroundModifier: ViewModifier {
-    let cornerRadius: CGFloat
-
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.rascPalette) private var palette
-    @Environment(\.colorScheme) private var colorScheme
-
-    func body(content: Content) -> some View {
-        if reduceTransparency {
-            content.background {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(palette.canvas(for: colorScheme))
-            }
-        } else if #available(macOS 26.0, *) {
-            content.background {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(.clear)
-                    .glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
-            }
-        } else {
-            content.background(.ultraThinMaterial)
-        }
     }
 }
 

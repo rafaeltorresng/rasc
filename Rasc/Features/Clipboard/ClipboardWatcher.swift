@@ -75,8 +75,10 @@ final class ClipboardWatcher {
 
     func tick() {
         let count = pasteboard.changeCount
-        let apps = frontApps + (frontApp().map { [$0] } ?? [])
-        frontApps = frontApp().map { [$0] } ?? []
+        // One read: an app activated after it is added by the activation observer.
+        let front = frontApp().map { [$0] } ?? []
+        let apps = frontApps + front
+        frontApps = front
         guard count != lastCount else { return }
         lastCount = count
         onChange(apps)

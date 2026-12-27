@@ -13,6 +13,8 @@ extension KeyboardShortcuts.Name {
 final class ClipboardHistory: ObservableObject {
     static let shared = ClipboardHistory()
 
+    enum Failure { case use, delete }
+
     static let enabledKey = "clipboardHistoryEnabled"
     static let daysKey = "clipboardHistoryDays"
     static let ignoredKey = "clipboardHistoryIgnoredApps"
@@ -24,6 +26,8 @@ final class ClipboardHistory: ObservableObject {
     /// macOS will not let Rasc read the clipboard, or would ask each time.
     @Published private(set) var isPaused = false
     @Published private(set) var isDamaged = false
+    /// What last went wrong with the file, until something works again.
+    @Published private(set) var failure: Failure?
     /// Grows with every change to what is stored.
     @Published private(set) var revision = 0
 
@@ -69,6 +73,7 @@ final class ClipboardHistory: ObservableObject {
 
     func setEnabled(_ enabled: Bool, deletingSaved: Bool = false) async {
         isEnabled = enabled
+        failure = nil
         defaults.set(enabled, forKey: Self.enabledKey)
         if enabled {
             start()
@@ -154,17 +159,17 @@ final class ClipboardHistory: ObservableObject {
     }
 
     func delete(id: Int64) async {
-        await perform { try await $0.delete(id: id); return true }
+        await perform(failing: .delete) { try await $0.delete(id: id); return true }
     }
 
     /// Everything, pinned items too. A damaged file is removed.
     func clear() async {
         if isDamaged || store == nil {
             await deleteFile()
-            isDamaged = false
+            if failure != .delete { isDamaged = false }
             revision += 1
         } else {
-            await perform { try await $0.clear(); return true }
+            await perform(failing: .delete) { try await $0.clear(); return true }
         }
     }
 
@@ -172,12 +177,26 @@ final class ClipboardHistory: ObservableObject {
         (try? databaseURL()).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
     }
 
-    private func perform(_ change: (ClipboardStore) async throws -> Bool) async {
-        if await read(change) == true { revision += 1 }
+    /// Clearing shows while off too, as long as there is a file to remove.
+    var canClear: Bool { isEnabled || hasSavedFile }
+
+    var failureMessage: String? {
+        switch failure {
+        case nil: nil
+        case .use: String(localized: "Clipboard History couldn't use its file. New copies may not be saved.")
+        case .delete: String(localized: "Couldn't delete the clipboard history. It is still on this Mac.")
+        }
+    }
+
+    private func perform(failing: Failure = .use, _ change: (ClipboardStore) async throws -> Bool) async {
+        if await read(failing: failing, change) == true {
+            failure = nil
+            revision += 1
+        }
     }
 
     /// Nothing is read or written while off. Errors are never logged: they could name what was copied.
-    private func read<T>(_ body: (ClipboardStore) async throws -> T) async -> T? {
+    private func read<T>(failing: Failure = .use, _ body: (ClipboardStore) async throws -> T) async -> T? {
         guard isEnabled else { return nil }
         do {
             if store == nil {
@@ -191,6 +210,7 @@ final class ClipboardHistory: ObservableObject {
             if !isDamaged { isDamaged = true }
             return nil
         } catch {
+            if failure != failing { failure = failing }
             return nil
         }
     }
@@ -207,5 +227,6 @@ final class ClipboardHistory: ObservableObject {
         for suffix in ["", "-journal", "-wal", "-shm"] {
             try? FileManager.default.removeItem(atPath: url.path + suffix)
         }
+        failure = FileManager.default.fileExists(atPath: url.path) ? .delete : nil
     }
 }
