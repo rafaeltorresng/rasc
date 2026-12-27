@@ -18,6 +18,10 @@ actor AudioFileReader {
         url.isFileURL && extensions.contains(url.pathExtension.lowercased())
     }
 
+    /// Reading waits for Core Media, which must not hold one of the few threads that every task shares.
+    private let queue = DispatchSerialQueue(label: "app.rasc.audio-file-reader", qos: .userInitiated)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
     private let url: URL
     private var reader: AVAssetReader?
     private var output: AVAssetReaderOutput?

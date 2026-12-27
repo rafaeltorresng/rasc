@@ -100,6 +100,29 @@ struct FileTranscriptionTests {
         #expect(files.progress > 0.99)
     }
 
+    /// Reading once held a shared thread while it waited, and enough files at once stopped every task.
+    @Test func moreFilesThanProcessorsAreReadAtOnce() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = try wave("many.wav", rate: 48_000)
+        let count = ProcessInfo.processInfo.activeProcessorCount * 2
+        let lengths = try await withThrowingTaskGroup(of: Int.self) { group in
+            for _ in 0..<count {
+                group.addTask {
+                    let reader = AudioFileReader(url: url)
+                    _ = try await reader.open()
+                    var samples = 0
+                    while let piece = try await reader.read() { samples += piece.count }
+                    return samples
+                }
+            }
+            var lengths: [Int] = []
+            for try await length in group { lengths.append(length) }
+            return lengths
+        }
+        #expect(lengths.count == count)
+        #expect(Set(lengths).count == 1 && lengths[0] > 0)
+    }
+
     @Test
     func theFileIsReadInPiecesOfAboutASecond() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
