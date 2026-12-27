@@ -142,6 +142,8 @@ Rasc/Platform/PanelController.swift	Height
 Rasc/Platform/PanelController.swift	Rasc
 Rasc/Platform/PanelController.swift	Width
 Rasc/Platform/PanelController.swift	Window Server
+Rasc/Platform/ScreenLockObserver.swift	Locked
+Rasc/Platform/ScreenLockObserver.swift	Unlocked
 Rasc/Platform/SettingsWindowPresentation.swift	NSWindow Frame {}
 Rasc/Platform/VoiceTextInsertion.swift	Chromium Embedded Framework.framework
 Rasc/Platform/VoiceTextInsertion.swift	Chromium Framework.framework

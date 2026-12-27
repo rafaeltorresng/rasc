@@ -432,6 +432,39 @@ enum UIGallery {
         for _ in 0..<300 where missing.phase != .issue(.speechModelNeeded) { try await Task.sleep(for: .milliseconds(10)) }
         try save("voice-model-needed", CGSize(width: 472, height: 78)) { VoiceStatusView(capture: missing) }
         missing.cancel()
+
+        // A recording that could not be read, and the shortcut pressed while one is being read.
+        for fails in [true, false] {
+            let reading = VoiceCapture(
+                preferences: defaults, supported: true,
+                input: .init(authorization: { .authorized }, requestAccess: { true }, start: { _, _ in
+                    let buffer = MicBuffer(rate: 16_000)
+                    [Float](repeating: 0.2, count: 16_000).withUnsafeBufferPointer { buffer.append($0) }
+                    return buffer
+                }, stop: { _ in }),
+                presentWindows: false,
+                speech: .init(assetsAvailable: { true }, prepare: {}, transcribe: { _, ready in
+                    await ready()
+                    if fails { throw VoiceAudioIssue.conversion }
+                    try await Task.sleep(for: .seconds(600))
+                    return ""
+                }, release: {})
+            )
+            reading.setEnabled(true)
+            reading.connect(repository: repository)
+            reading.setRecorderStyle(.full)
+            reading.activate(intent: .dictate)
+            for _ in 0..<300 where reading.phase != .listening { try await Task.sleep(for: .milliseconds(10)) }
+            reading.finish()
+            for _ in 0..<300 where reading.phase == .listening || reading.phase == .finishing { try await Task.sleep(for: .milliseconds(10)) }
+            if fails {
+                for _ in 0..<300 where !reading.canRetryAudio { try await Task.sleep(for: .milliseconds(10)) }
+            } else {
+                reading.activate(intent: .dictate, fromShortcut: true)
+            }
+            try save(fails ? "voice-recording-kept" : "voice-still-reading", CGSize(width: 472, height: 78)) { VoiceStatusView(capture: reading) }
+            reading.cancel()
+        }
         return count
     }
 

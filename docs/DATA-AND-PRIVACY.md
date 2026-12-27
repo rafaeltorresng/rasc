@@ -67,8 +67,8 @@ explicitly start a recording, or when you press the permission button in the
 Welcome Guide. It activates the microphone only for a recording, including up to
 a second after Stop so that the last word is heard, and then releases the tap and
 engine. Speech is recognized on this Mac while you record and right after. Rasc caps a recording at **30 minutes** and
-records microphone input only. The audio is held in memory only; a recording over 5 minutes that
-could not be read stays there until you retry, dismiss it or quit.
+records microphone input only. The audio is held in memory only; a recording that could not be read
+stays there until you retry, discard it or quit.
 
 Fluid Speech Pro transcribes on this Mac using Core ML. The main app has no
 network client for Voice Capture, no remote fallback and no speech or audio
@@ -86,9 +86,8 @@ transcription runs completely offline, and you can remove the installed model
 from Settings to reclaim storage. A manual **Choose Model Folder…** import path
 also remains available. Model preparation can occur without microphone access.
 
-Audio stays in memory. After a recognition failure it can be retried for up to
-two minutes (ten if the speech model timed out), or discarded immediately. Audio recovery ends when Rasc quits or
-crashes. For **Voice Capture**, Rasc saves the text as a regular unfinished thought
+Audio stays in memory. After a recognition failure it waits until you retry or discard it, however long
+that takes. Audio recovery ends when Rasc quits or crashes. For **Voice Capture**, Rasc saves the text as a regular unfinished thought
 (`origin = .scratch`) in SQLite and opens it in Scratchpad. For **Dictate**, Rasc
 requests Accessibility permission only when explicitly needed, writes to the focused
 field via a verified `AXSelectedText` replacement (falling back to a verified

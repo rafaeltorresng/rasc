@@ -341,6 +341,8 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var timeLimitWarningSeconds: Int?
     /// Something about the microphone the person should know while still talking.
     @Published private(set) var microphoneNotice: MicrophoneNotice?
+    /// The shortcut was pressed while the last recording is still being read.
+    @Published private(set) var isStillReading = false
     @Published private(set) var lastFallbackReason: VoiceTextInsertion.Reason?
     @Published private(set) var fallbackNeedsCopy = false
     /// Custom Words, loaded from the notes database. Empty means transcripts are not changed.
@@ -367,7 +369,7 @@ final class VoiceCapture: ObservableObject {
     private let accessibilitySettingsOpener: @MainActor @Sendable () -> Void
     private let issueDismissDelay: Duration
     /// How long a recording Rasc could not read stays in memory for Retry.
-    private let retryWindow: Duration
+    private let readingTimeout: Duration
     private let escapeReleaseDelay: Duration
     private let pasteboard: NSPasteboard
     private let insertText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result)?
@@ -391,7 +393,8 @@ final class VoiceCapture: ObservableObject {
     private var pressure: DispatchSourceMemoryPressure?
     private var sleepObserver: (any NSObjectProtocol)?
     private var wakeObserver: (any NSObjectProtocol)?
-    private var lockObservers: [(center: NotificationCenter, token: any NSObjectProtocol)] = []
+    private var screenLockObserver: ScreenLockObserver?
+    private var sessionObserver: (any NSObjectProtocol)?
     private var releasedForResourceConstraint = false
     private var operation: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
@@ -402,7 +405,6 @@ final class VoiceCapture: ObservableObject {
     private var liveSessionToken: UUID?
     /// The speech end the latest pause decode of this recording was started for.
     private var pauseDecodedSpeechEnd: (token: UUID, speechEnd: Int)?
-    private var audioExpiry: Task<Void, Never>?
     private var cancelConfirmationTimeoutTask: Task<Void, Never>?
     private var id: UUID?
     private var decodeID: UUID?
@@ -476,7 +478,7 @@ final class VoiceCapture: ObservableObject {
             ModifierShortcutAccess.openSettings()
         },
         issueDismissDelay: Duration = .seconds(4),
-        retryWindow: Duration = .seconds(120),
+        readingTimeout: Duration = .seconds(30),
         escapeReleaseDelay: Duration = .seconds(4),
         pasteboard: NSPasteboard = .general,
         insertText: (@MainActor @Sendable (String, NSRunningApplication?, NSPasteboard) -> VoiceTextInsertion.Result)? = nil,
@@ -519,7 +521,7 @@ final class VoiceCapture: ObservableObject {
         self.accessibilityTrusted = accessibilityTrusted
         self.accessibilityPrompt = accessibilityPrompt
         self.issueDismissDelay = issueDismissDelay
-        self.retryWindow = retryWindow
+        self.readingTimeout = readingTimeout
         self.escapeReleaseDelay = escapeReleaseDelay
         self.accessibilitySettingsOpener = accessibilitySettingsOpener
         self.pasteboard = pasteboard
@@ -680,8 +682,9 @@ final class VoiceCapture: ObservableObject {
             sleepObserver = nil
             if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
             wakeObserver = nil
-            for observer in lockObservers { observer.center.removeObserver(observer.token) }
-            lockObservers = []
+            screenLockObserver = nil
+            if let sessionObserver { NSWorkspace.shared.notificationCenter.removeObserver(sessionObserver) }
+            sessionObserver = nil
             pressure?.cancel()
             pressure = nil
             modifierMonitor.stop()
@@ -1008,10 +1011,11 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    /// A long recording that could not be read: only Retry or the dismiss button settle it.
+    /// A recording that could not be read and is long enough to ask before discarding it: Escape,
+    /// meant for another app, does not settle it.
     private var holdsLongRecording: Bool {
         guard case .issue = phase else { return false }
-        return retryAudio.map { $0.seconds > MicBuffer.shortRecordingSeconds } == true
+        return retryAudio.map { .seconds($0.seconds) >= cancelConfirmationThreshold } == true
     }
 
     private func applyCustomWords(_ words: [VoiceCustomWord]) {
@@ -1438,14 +1442,13 @@ final class VoiceCapture: ObservableObject {
             }
         }
         // The microphone never stays open behind a locked screen or another person's session.
-        let locks: [(NotificationCenter, Notification.Name)] = [
-            (DistributedNotificationCenter.default(), .init("com.apple.screenIsLocked")),
-            (NSWorkspace.shared.notificationCenter, NSWorkspace.sessionDidResignActiveNotification),
-        ]
-        lockObservers = locks.map { center, name in
-            (center, center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in self?.handleSessionLocked() }
-            })
+        screenLockObserver = ScreenLockObserver { [weak self] isLocked in
+            if isLocked { self?.handleSessionLocked() }
+        }
+        sessionObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.handleSessionLocked() }
         }
     }
 
@@ -1540,6 +1543,12 @@ final class VoiceCapture: ObservableObject {
             dismiss()
             activeIntent = resolvedIntent
             begin()
+        case .finishing, .waitingForModel, .transcribing:
+            // Nothing is being recorded: on a slow Mac someone could start talking without noticing.
+            guard fromShortcut, !isStillReading else { return }
+            isStillReading = true
+            showStatus()
+            if presentWindows { windows.announceStillReading() }
         default:
             break
         }
@@ -1950,12 +1959,13 @@ final class VoiceCapture: ObservableObject {
             ) {
                 do { try await Task.sleep(for: .milliseconds(8)) } catch { return }
             }
+            let ending = interrupted ? interruption : Self.interruption(in: buffer.status(), stoppedAt: stoppedAt)
             await input.stop(token)
             guard owns(token) else { return }
             let audio = buffer.audio()
             self.buffer = nil
             recordedAudioDuration = max(recordedAudioDuration, .seconds(audio.activitySeconds))
-            interruptionReason = interruption
+            interruptionReason = ending
             // Only digital silence is settled here. Speech can be quieter than any fixed level,
             // so whether words were said is for the model to tell.
             guard audio.peak > MicBuffer.noSignal else {
@@ -1970,18 +1980,21 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    /// The recording holds no words. A push-to-talk hold with nothing said is not worth an error.
+    /// What Stop has to say about sound said before it that never arrived.
+    static func interruption(in status: MicBuffer.Status, stoppedAt: ContinuousClock.Instant) -> VoiceCaptureInterruptionReason {
+        if status.isSwitching { return .hardwareInterrupted }
+        guard !status.full, let heardUntil = status.heardUntil else { return .none }
+        return heardUntil.duration(to: stoppedAt) > .milliseconds(500) ? .inputSilence : .none
+    }
+
+    /// The recording holds no words. A short push-to-talk hold with nothing said is not worth an error.
     private func nothingHeard(quietly: Bool) {
         clearCancelConfirmation()
         switch interruptionReason {
-        case .none where quietly: dismiss()
+        case .none where quietly && recordedAudioDuration < .seconds(3): dismiss()
         case .none, .timeLimit, .sleep: transition(.issue(.noSpeech))
         case .inputSilence, .hardwareInterrupted: transition(.issue(.microphone))
         }
-    }
-
-    static func transcriptionTimeoutSeconds(forAudioSeconds seconds: Double) -> Double {
-        max(30.0, seconds * 0.5 + 15.0)
     }
 
     /// `minimumCount`: commit the decode made at the pause when it covers at least that
@@ -1993,11 +2006,9 @@ final class VoiceCapture: ObservableObject {
         if liveSessionToken == token { liveSessionToken = nil }
         let attempt = UUID()
         decodeID = attempt
-        audioExpiry?.cancel()
         retryAudio = audio
         canRetryAudio = false
         recordedAudioDuration = max(recordedAudioDuration, .seconds(audio.activitySeconds))
-        let audioSeconds = audio.seconds
         transition(.finishing)
         let start = ContinuousClock.now
         slowPreparation = Task {
@@ -2013,7 +2024,7 @@ final class VoiceCapture: ObservableObject {
                     reading = kept
                 } else {
                     reading = try await speech.transcribe(audio) { [weak self] in
-                        await self?.didPrepareModel(owner: token, attempt: attempt, audioSeconds: audioSeconds)
+                        await self?.modelIsWorking(owner: token, attempt: attempt)
                     }
                 }
                 guard owns(token), decodeID == attempt else { return }
@@ -2057,19 +2068,22 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    private func didPrepareModel(owner token: UUID, attempt: UUID, audioSeconds: Double) {
+    /// The model has loaded, or has read one more piece. Only silence from it counts as stuck, so a slow
+    /// Mac may take as long as it needs.
+    private func modelIsWorking(owner token: UUID, attempt: UUID) {
         guard owns(token), decodeID == attempt else { return }
         slowPreparation?.cancel()
         slowPreparation = nil
         if setup == .failed || setup == .lowDiskSpace { setup = .installed }
-        transition(.transcribing)
-        armDeadline(.seconds(Self.transcriptionTimeoutSeconds(forAudioSeconds: audioSeconds)), owner: token, attempt: attempt, issue: .transcription)
+        if phase != .transcribing { transition(.transcribing) }
+        armDeadline(readingTimeout, owner: token, attempt: attempt, issue: .transcription)
     }
 
     private func armDeadline(_ duration: Duration, owner token: UUID, attempt: UUID, issue: Issue) {
         watchdog?.cancel()
         watchdog = Task {
-            do { try await Task.sleep(for: duration) } catch { return }
+            // Time asleep does not count.
+            do { try await Task.sleep(for: duration, clock: .suspending) } catch { return }
             guard owns(token), decodeID == attempt else { return }
             operation?.cancel()
             transcriptionFailed(token, issue: issue)
@@ -2079,17 +2093,8 @@ final class VoiceCapture: ObservableObject {
     private func transcriptionFailed(_ token: UUID, issue: Issue) {
         clearDecodeTimers()
         canRetryAudio = retryAudio != nil
+        // What was said is not dropped on a timer: it waits for Retry or for the person to discard it.
         transition(.issue(issue))
-        // Minutes of talk are not dropped on a timer: they wait for Retry or Dismiss.
-        guard !holdsLongRecording else { return }
-        audioExpiry = Task {
-            // A model that is slow to load, as after a macOS update, may need minutes before Retry works.
-            do { try await Task.sleep(for: issue == .modelTimeout ? retryWindow * 5 : retryWindow) } catch { return }
-            guard id == token else { return }
-            releaseAudio()
-            // With the recording gone there is nothing left to retry, so the error leaves too.
-            if case .issue = phase { dismiss() }
-        }
     }
 
     func recover() {
@@ -2625,8 +2630,6 @@ final class VoiceCapture: ObservableObject {
     }
 
     private func releaseAudio() {
-        audioExpiry?.cancel()
-        audioExpiry = nil
         retryAudio = nil
         canRetryAudio = false
     }
@@ -2635,6 +2638,10 @@ final class VoiceCapture: ObservableObject {
         deliveryDismissTask?.cancel()
         phase = next
         updateEscapeInterceptor(for: next)
+        switch next {
+        case .finishing, .waitingForModel, .transcribing: break
+        default: if isStillReading { isStillReading = false }
+        }
         switch next {
         case .idle:
             if releaseAfterCapture { releaseModelWhenSafe() }

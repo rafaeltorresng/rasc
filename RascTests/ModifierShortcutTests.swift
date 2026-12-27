@@ -254,6 +254,20 @@ struct ModifierShortcutTests {
         }
     }
 
+    /// Scrolling to what one is dictating about does not cut a push-to-talk short; a key still does.
+    @Test func scrollingWellIntoAHoldDoesNotEndIt() {
+        var recognizer = makeHoldRecognizer()
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0))
+        _ = recognizer.process(.holdTimerElapsed, at: at(300))
+        #expect(recognizer.process(.otherInput, at: at(1_500)) == .none)
+        #expect(recognizer.isHolding)
+        #expect(recognizer.process(.modifierReleased(.option, otherModifiersDown: false), at: at(5_000)) == .holdEnded)
+
+        _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(9_000))
+        _ = recognizer.process(.holdTimerElapsed, at: at(9_400))
+        #expect(recognizer.process(.otherKeyDown, at: at(12_000)) == .holdInterrupted)
+    }
+
     @Test func escapeDuringHoldCancels() {
         var recognizer = makeHoldRecognizer()
         _ = recognizer.process(.modifierPressed(.option, otherModifiersDown: false), at: at(0))

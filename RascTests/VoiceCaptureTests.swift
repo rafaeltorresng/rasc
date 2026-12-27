@@ -1541,10 +1541,97 @@ struct VoiceCaptureTests {
         #expect(recorded.peak == 0.25)
     }
 
-    @Test func transcriptionTimeoutScalesWithRecordingDuration() {
-        #expect(VoiceCapture.transcriptionTimeoutSeconds(forAudioSeconds: 10) == 30)
-        #expect(VoiceCapture.transcriptionTimeoutSeconds(forAudioSeconds: 120) == 75)
-        #expect(VoiceCapture.transcriptionTimeoutSeconds(forAudioSeconds: 300) == 165)
+    /// A slow Mac takes as long as it needs: only a model that stops reading is given up on.
+    @Test func aSlowTranscriptionGoesOnWhileItMakesProgress() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(speech: .init(
+            assetsAvailable: { true }, prepare: {},
+            transcribe: { _, sign in
+                for _ in 0..<10 { await sign(); try await Task.sleep(for: .milliseconds(100)) }
+                return "Slow but whole."
+            }, release: {}
+        ), readingTimeout: .milliseconds(600))
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .idle }
+        #expect(try await fixture.repository.fetchAllNonDeleted().map(\.content) == ["Slow but whole."])
+    }
+
+    @Test func aModelThatStopsReadingKeepsTheRecording() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(speech: .init(
+            assetsAvailable: { true }, prepare: {},
+            transcribe: { _, sign in await sign(); try await Task.sleep(for: .seconds(60)); return "" }, release: {}
+        ), readingTimeout: .milliseconds(200))
+        capture.activate()
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        try await wait { capture.phase == .issue(.transcription) }
+        #expect(capture.canRetryAudio)
+        #expect(VoiceHUDPresentation.closeTitle(issue: .transcription, canRetryAudio: true) == "Discard recording")
+    }
+
+    @Test func theShortcutPressedWhileTheLastDictationIsReadSaysSo() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let gate = DecodeGate()
+        let capture = fixture.capture(speech: .init(
+            assetsAvailable: { true }, prepare: {},
+            transcribe: { _, ready in await ready(); return VoiceReading(await gate.wait()) }, release: {}
+        ))
+        capture.activate(intent: .dictate)
+        try await wait { capture.phase == .listening }
+        capture.finish()
+        await gate.waitUntilEntered()
+        try await wait { capture.phase == .transcribing }
+        #expect(!capture.isStillReading)
+        try await Task.sleep(for: .milliseconds(250)) // shortcut debounce
+        capture.shortcutPressed(intent: .dictate)
+        #expect(capture.isStillReading)
+        #expect(capture.phase == .transcribing)
+        #expect(await fixture.input.starts == 1)
+        await gate.release()
+        try await wait { capture.phase != .transcribing }
+        #expect(!capture.isStillReading)
+    }
+
+    /// Long enough to have been talk, a hold in which nothing was heard is not dropped in silence.
+    @Test func aLongHoldInWhichNothingWasHeardSaysSo() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capture = fixture.capture(input: Self.microphone(holding: 12), decode: { _ in "" })
+        capture.setOutput(.clipboard)
+        let pressed = ContinuousClock.now
+        capture.shortcutPressed(intent: .dictate, at: pressed)
+        try await wait { capture.phase == .listening }
+        capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(900)))
+        try await wait { capture.phase == .issue(.noSpeech) }
+    }
+
+    @Test func stopSaysWhenTheMicrophoneHadStoppedSendingSound() {
+        let stop = ContinuousClock.now
+        func reason(_ heard: Duration?, switching: Bool = false, full: Bool = false) -> VoiceCaptureInterruptionReason {
+            VoiceCapture.interruption(in: .init(
+                count: 1, rms: 0, first: nil, last: nil, heardUntil: heard.map { stop.advanced(by: $0) }, full: full,
+                elapsedSeconds: 1, remainingSeconds: 1, deadSeconds: 0, isSwitching: switching
+            ), stoppedAt: stop)
+        }
+        #expect(reason(.milliseconds(120)) == .none)
+        #expect(reason(.milliseconds(-300)) == .none)
+        #expect(reason(.seconds(-2)) == .inputSilence)
+        #expect(reason(.seconds(-2), full: true) == .none)
+        #expect(reason(.milliseconds(0), switching: true) == .hardwareInterrupted)
+        #expect(reason(nil) == .none)
+    }
+
+    @Test func softSoundAfterThePauseDecodeIsNotSkipped() {
+        let soft = [Float](repeating: 0.004, count: 3 * 16_000)
+        #expect(VoicePauseReuse.leavesSoundUnread(soft[...]))
+        #expect(!VoicePauseReuse.leavesSoundUnread(soft[..<16_000]))
+        #expect(!VoicePauseReuse.leavesSoundUnread([Float](repeating: 0.0001, count: 5 * 16_000)[...]))
     }
 
     @Test func levelQuietBlocksBoostsUltraSoftSpeechUnderHighGainContrast() {
@@ -2877,11 +2964,11 @@ struct VoiceCaptureTests {
         #expect(capture.canRetryAudio)
     }
 
-    @Test func errorLeavesOnceItsRecordingIsGone() async throws {
+    @Test func aFewSecondsThatCouldNotBeReadLeaveOnlyWhenDismissed() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let capture = fixture.capture(
-            retryWindow: .milliseconds(300),
+            issueDismissDelay: .milliseconds(50),
             decode: { _ in throw VoiceModel.PreparationError.unavailable }
         )
         capture.activate()
@@ -2889,8 +2976,10 @@ struct VoiceCaptureTests {
             if capture.phase == .listening { capture.finish() }
             return capture.phase == .issue(.modelUnavailable)
         }
+        try await Task.sleep(for: .milliseconds(300))
         #expect(capture.canRetryAudio)
-        try await wait { capture.phase == .idle }
+        capture.requestCancel(fromEscape: true)
+        #expect(capture.phase == .idle)
         #expect(!capture.canRetryAudio)
     }
 
@@ -2909,12 +2998,13 @@ struct VoiceCaptureTests {
         )
     }
 
-    @Test func aLongRecordingThatCouldNotBeReadIsNotDroppedByATimerOrEscape() async throws {
+    @Test(arguments: [40, 400])
+    func aRecordingThatCouldNotBeReadIsNotDroppedByATimerOrEscape(seconds: Int) async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let capture = fixture.capture(
-            input: Self.microphone(holding: 400),
-            retryWindow: .milliseconds(100),
+            input: Self.microphone(holding: seconds),
+            issueDismissDelay: .milliseconds(100),
             decode: { _ in throw VoiceModel.PreparationError.unavailable }
         )
         capture.activate()
@@ -3773,7 +3863,7 @@ struct VoiceCaptureTests {
             escapeConfirmGuard: Duration = .milliseconds(400),
             cancelConfirmationTimeout: Duration = .seconds(6),
             issueDismissDelay: Duration = .seconds(60),
-            retryWindow: Duration = .seconds(120),
+            readingTimeout: Duration = .seconds(30),
             escapeReleaseDelay: Duration = .seconds(60),
             accessibilityTrusted: Bool = false,
             pasteboard: NSPasteboard = .general,
@@ -3812,7 +3902,7 @@ struct VoiceCaptureTests {
                 cancelConfirmationTimeout: cancelConfirmationTimeout,
                 accessibilityTrusted: resolvedAccessibilityTrusted,
                 issueDismissDelay: issueDismissDelay,
-                retryWindow: retryWindow,
+                readingTimeout: readingTimeout,
                 escapeReleaseDelay: escapeReleaseDelay,
                 pasteboard: pasteboard,
                 insertText: resolvedInsertText,
@@ -4644,6 +4734,29 @@ struct VoiceIncrementalTranscriptionTests {
         let batchCalls = await batchLog.calls
         #expect(liveCalls == batchCalls)
         if seconds > 30 { #expect(batchCalls.count > Int(seconds / 15)) }
+    }
+
+    /// A sentence said more softly than the one before it gets no tokens the first time.
+    @Test func aSoftSentenceInAShortRecordingIsReadAgain() async throws {
+        func talk(_ level: Float, _ seconds: Int) -> [Float] {
+            let step: Double = 2 * .pi * 220 / 16_000
+            return (0..<(seconds * 16_000)).map { index -> Float in level * Float(sin(step * Double(index))) }
+        }
+        var recording: [Float] = talk(0.1, 5)
+        recording += [Float](repeating: 0, count: 8_000)
+        recording += talk(0.006, 4)
+        let log = DecodeLog()
+        let read = try await VoiceRecordingTranscription.transcribe(recording, decode: Self.fakeModel(log))
+        let once = try await Self.fakeModel(nil)(recording)
+        #expect(await log.calls.count > 1)
+        #expect(read.text.split(separator: " ").count > once.text.split(separator: " ").count)
+        var engine = VoiceIncrementalTranscription()
+        try await engine.append(recording, decode: Self.fakeModel(nil))
+        #expect(try await engine.finish(recording, decode: Self.fakeModel(nil)) == read)
+        // Nothing said, nothing read again.
+        let quiet = DecodeLog()
+        _ = try await VoiceRecordingTranscription.transcribe(talk(0.1, 9), decode: Self.fakeModel(quiet))
+        #expect(await quiet.calls.count == 1)
     }
 
     /// Past 5 minutes the engine lets read audio go. The calls to the model, and so the text, stay those of

@@ -50,7 +50,7 @@ shortcuts or cursor insertion). The menu bar can also start, finish, or dismiss 
 A quick tap of a Voice shortcut starts recording and the next tap finishes it; holding the shortcut is push-to-talk (a single-key shortcut begins after
   250 ms, or 400 ms if you typed in the last 2 seconds or moved the pointer; a release before 400 ms
   is still a tap), recording while held and finishing on
-release (a hold with nothing said is dismissed quietly; a release before the microphone
+release (a hold of under 3 seconds with nothing said is dismissed quietly; a release before the microphone
 is listening counts as a tap, so recording continues until the next press). Settings → Voice → **Microphone** chooses the input device (default: **System
 default**); a saved device that is disconnected falls back to the system default.
 

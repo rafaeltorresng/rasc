@@ -1080,13 +1080,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "resta %lld min"
+                  "value" : "Resta %lld min"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "restam %lld min"
+                  "value" : "Restam %lld min"
                 }
               }
             }
@@ -5567,6 +5567,22 @@
         }
       }
     },
+    "Couldn’t transcribe — recording kept" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo transcribir — grabación guardada"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha ao transcrever — gravação guardada"
+          }
+        }
+      }
+    },
     "Create" : {
       "comment" : "Keyboard hint, verb: start a new scratch",
       "localizations" : {
@@ -6228,7 +6244,7 @@
         }
       }
     },
-    "Discard %lld second recording? Press Escape again to discard, or choose Resume." : {
+    "Discard %lld second recording? Press Escape again to discard, or choose %@." : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -6236,13 +6252,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Discard %lld second recording? Press Escape again to discard, or choose Resume."
+                  "value" : "Discard %1$lld second recording? Press Escape again to discard, or choose %2$@."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Discard %lld second recording? Press Escape again to discard, or choose Resume."
+                  "value" : "Discard %1$lld second recording? Press Escape again to discard, or choose %2$@."
                 }
               }
             }
@@ -6254,13 +6270,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "¿Descartar la grabación de %lld segundo? Presiona Escape otra vez para descartar o elige Reanudar."
+                  "value" : "¿Descartar la grabación de %1$lld segundo? Presiona Escape otra vez para descartar o elige %2$@."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "¿Descartar la grabación de %lld segundos? Presiona Escape otra vez para descartar o elige Reanudar."
+                  "value" : "¿Descartar la grabación de %1$lld segundos? Presiona Escape otra vez para descartar o elige %2$@."
                 }
               }
             }
@@ -6272,13 +6288,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Descartar a gravação de %lld segundo? Pressione Esc de novo para descartar ou escolha Retomar."
+                  "value" : "Descartar a gravação de %1$lld segundo? Pressione Esc de novo para descartar ou escolha %2$@."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Descartar a gravação de %lld segundos? Pressione Esc de novo para descartar ou escolha Retomar."
+                  "value" : "Descartar a gravação de %1$lld segundos? Pressione Esc de novo para descartar ou escolha %2$@."
                 }
               }
             }
@@ -6393,6 +6409,22 @@
         }
       }
     },
+    "Discard Recording" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar grabación"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar gravação"
+          }
+        }
+      }
+    },
     "Discard Thought" : {
       "comment" : "Name of the action in Edit ▸ Undo\nName of the undoable action in Edit > Undo",
       "localizations" : {
@@ -6438,6 +6470,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descartar captura"
+          }
+        }
+      }
+    },
+    "Discard recording" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar grabación"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar gravação"
           }
         }
       }
@@ -6601,6 +6649,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "Don’t Discard" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No descartar"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não descartar"
+          }
+        }
+      }
+    },
+    "Don’t discard the recording" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No descartar la grabación"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não descartar a gravação"
           }
         }
       }
@@ -16380,6 +16460,22 @@
         }
       }
     },
+    "Speech is slow — recording kept" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modelo tardó — grabación guardada"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O modelo demorou — gravação guardada"
+          }
+        }
+      }
+    },
     "Speech is taking too long" : {
       "localizations" : {
         "es" : {
@@ -16757,6 +16853,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ainda transcrevendo"
+          }
+        }
+      }
+    },
+    "Still transcribing…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún transcribiendo…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda transcrevendo…"
           }
         }
       }

@@ -202,14 +202,15 @@ private final class StreamingResampler16k: @unchecked Sendable {
     private let queue = DispatchQueue(label: "app.rasc.voice.resample", qos: .userInitiated)
     private let poolLock = NSLock()
     private var spareChunks: [ReusableChunk] = []
-    private let resampler: PCMResampler
+    private var resampler: PCMResampler
+    private let makeResampler: () throws -> PCMResampler
     private let outputPerInputRatio: Double
     private let maxOutputFrames: Int
     private var output: [Float] = []
-    private var failed = false
 
     init(inputRate: Double, maxBlockFrames: Int, maxOutputFrames: Int) throws {
-        resampler = try PCMResampler(inputRate: inputRate, maxBlockFrames: maxBlockFrames)
+        makeResampler = { try PCMResampler(inputRate: inputRate, maxBlockFrames: maxBlockFrames) }
+        resampler = try makeResampler()
         outputPerInputRatio = 16_000.0 / inputRate
         self.maxOutputFrames = max(1_600, maxOutputFrames)
     }
@@ -235,7 +236,7 @@ private final class StreamingResampler16k: @unchecked Sendable {
         }
     }
 
-    func finalize(trailingChunks: inout [[Float]]) -> [Float]? {
+    func finalize(trailingChunks: inout [[Float]]) -> [Float] {
         var holders: [ReusableChunk] = []
         holders.reserveCapacity(trailingChunks.count)
         for index in trailingChunks.indices where !trailingChunks[index].isEmpty {
@@ -251,27 +252,19 @@ private final class StreamingResampler16k: @unchecked Sendable {
                 holder.samples = []
             }
             poolLock.withLock { spareChunks = [] }
-            guard !failed else {
-                output = []
-                return nil
-            }
-            do {
-                ensureCapacity(forAdditional: 1_024)
-                try resampler.finish(into: &output)
-            } catch {
-                output = []
-                return nil
-            }
+            ensureCapacity(forAdditional: 1_024)
+            // Only the filter's last few milliseconds are left in it.
+            try? resampler.finish(into: &output)
             var result: [Float] = []
             swap(&result, &output)
             return result
         }
     }
 
-    /// Output produced so far after `offset`; nil after a failure or once finalized.
+    /// Output produced so far after `offset`; nil once finalized.
     func output(from offset: Int) -> [Float]? {
         queue.sync {
-            guard !failed, offset <= output.count else { return nil }
+            guard offset <= output.count else { return nil }
             return Array(output[offset...])
         }
     }
@@ -288,17 +281,19 @@ private final class StreamingResampler16k: @unchecked Sendable {
     }
 
     private func appendSync(_ chunk: [Float]) {
-        guard !failed else { return }
         let expectedAdd = Int(ceil(Double(chunk.count) * outputPerInputRatio)) + 128
         ensureCapacity(forAdditional: expectedAdd)
-        do {
-            try chunk.withUnsafeBufferPointer { source in
-                try resampler.append(source, into: &output)
+        let count = output.count
+        for attempt in 0..<2 {
+            do {
+                // A converter that failed is replaced: one block must not cost the recording.
+                if attempt > 0 { resampler = try makeResampler() }
+                return try chunk.withUnsafeBufferPointer { try resampler.append($0, into: &output) }
+            } catch {
+                output.removeLast(output.count - count)
             }
-        } catch {
-            failed = true
-            output = []
         }
+        output.append(contentsOf: repeatElement(0, count: Int(Double(chunk.count) * outputPerInputRatio)))
     }
 
     private var shortOutputFrames: Int { Int(MicBuffer.shortRecordingSeconds * 16_000) + 1_024 }
@@ -461,6 +456,12 @@ enum VoicePauseReuse {
     static func requiredCount(_ sealed: VoicePauseDetector.Snapshot) -> Int? {
         guard sealed.reliable, let end = sealed.speechEnd else { return nil }
         return end + minimumTrailing
+    }
+
+    /// The model hears speech too soft for the detector. A long stretch after the decode made at the
+    /// pause is read too, unless it is silent.
+    static func leavesSoundUnread(_ rest: ArraySlice<Float>) -> Bool {
+        rest.count > 2 * 16_000 && VoiceRecordingTranscription.signalFrames(in: Array(rest)) >= 10
     }
 }
 

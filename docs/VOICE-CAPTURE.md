@@ -57,7 +57,8 @@ can import that same directory through **Choose Model Folder…**.
   limit) it was a tap and the capture keeps recording until the next press; held longer
   while `listening`, release finishes it. A release while still `checking`/`starting` is
   treated as a tap, so a slow keypress on a cold start never cancels. A held capture in
-  which the model finds no words is dismissed without the No Speech issue. Stop rejects a
+  which the model finds no words is dismissed without the No Speech issue when it is under 3 s;
+  a longer one says that no speech was heard. Stop rejects a
   recording by itself only when it is digital silence; anything louder goes to the model,
   because speech near -60 dBFS is transcribed as well as louder speech. Chords
   use the `KeyboardShortcuts` key-up event. Modifier-only triggers cannot start on press
@@ -67,8 +68,8 @@ can import that same directory through **Choose Model Folder…**.
   400 ms otherwise, because Option also types accents and picks up drags. While a recording
   runs it is always 400 ms. A release before 400 ms is still a tap even if the hold had
   begun, so a slow tap keeps recording; input during the hold interrupts
-  it, discarding a capture younger than 1.5 s and otherwise finishing it (quietly if
-  silent). While a hold is active the monitor polls `NSEvent.modifierFlags` every 250 ms
+  it, discarding a capture younger than 1.5 s. After that only a key or another modifier finishes it:
+  a click or scroll does not, so one can look around while talking. While a hold is active the monitor polls `NSEvent.modifierFlags` every 250 ms
   and ends the hold if the release was missed. Esc during a modifier hold cancels through the usual
   confirmation rules. A press while recording still finishes, and all starts go through
   the same `activate` path, so Secure Input refusal and per-start
@@ -283,7 +284,8 @@ can import that same directory through **Choose Model Folder…**.
   latency measured separately in the earlier study. Path and configuration
   affect Core ML's device-specific cache. [Apple Core ML lifecycle](https://developer.apple.com/videos/play/wwdc2023/10049/)
 - Audio up to 15 s uses one Fluid Speech Pro window, of up to 600 tokens (the library stops at 150,
-  which cut the end off fast speech). Longer audio decodes in contiguous
+  which cut the end off fast speech). It gets the same gap retry as the windows of a longer
+  recording, so a soft second sentence is not dropped. Longer audio decodes in contiguous
   windows chosen near pauses, in recording order. A bounded retry can recover a gap
   that contains audio energy. The retry adjusts gain only for wide level differences
   and is accepted only when it accounts for more audio and retains most earlier token IDs.
@@ -414,9 +416,11 @@ the model and the memory held are those of before.
 - **Memory pressure and sleep** keep the live session of a recording over 300 s: dropping it would mean
   decoding everything at once at Stop. A slow live read stops the live words as before, and windows
   are then still read every 10 s without showing them.
-- **A failed decode** of a recording over 300 s does not expire. It waits for Retry or the dismiss
-  button; Escape and the next shortcut leave it, and quitting Rasc is refused. A log out or restart
-  does not wait for it, as before.
+- **A failed decode**, of any length, does not expire: it waits for Retry or Discard. The shortcut tries
+  it again, Escape leaves one of 30 s or more where it is, and quitting Rasc is refused. A log out or
+  restart does not wait for it, as before.
+- **A slow Mac** is not given up on. The 30 s limit counts from the last sign of work (the model loaded,
+  or one more piece read), not from Stop, and not while the Mac sleeps.
 - **A forgotten recording** ends at 30 minutes like any other and delivers its text. No reminder was
   added: the capsule and the macOS microphone indicator stay visible, and a locked screen ends it.
 

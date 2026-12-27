@@ -86,13 +86,17 @@ enum VoiceHUDPresentation {
         accessibilitySetupGuidance: Bool,
         awaitingMicrophonePermission: Bool,
         modelDownloadPercent: Int? = nil,
-        microphoneNotice: VoiceCapture.MicrophoneNotice? = nil
+        microphoneNotice: VoiceCapture.MicrophoneNotice? = nil,
+        canRetryAudio: Bool = false,
+        isStillReading: Bool = false
     ) -> String {
         if showsConfirmation {
             return String(localized: "Discard \(formattedDuration(confirmCancelDurationSeconds))?")
         }
         let reachedLimit = interruptionReason == .timeLimit
         switch phase {
+        case .finishing where isStillReading, .waitingForModel where isStillReading, .transcribing where isStillReading:
+            return String(localized: "Still transcribing…")
         case .checking where awaitingMicrophonePermission:
             return String(localized: "Allow microphone access")
         case .idle, .checking, .starting:
@@ -138,11 +142,11 @@ enum VoiceHUDPresentation {
         case .issue(.modelUnavailable):
             return String(localized: "Speech model unavailable")
         case .issue(.modelTimeout):
-            return String(localized: "Speech is taking too long")
+            return canRetryAudio ? String(localized: "Speech is slow — recording kept") : String(localized: "Speech is taking too long")
         case .issue(.lowDiskSpace):
             return String(localized: "Free up disk space")
         case .issue(.transcription):
-            return String(localized: "Couldn’t transcribe")
+            return canRetryAudio ? String(localized: "Couldn’t transcribe — recording kept") : String(localized: "Couldn’t transcribe")
         case .issue(.persistence):
             return String(localized: "Couldn’t save thought")
         case .issue(.blocked):
@@ -153,6 +157,16 @@ enum VoiceHUDPresentation {
             if let modelDownloadPercent { return String(localized: "Downloading speech model, \(modelDownloadPercent)%") }
             return String(localized: "Speech model needed")
         }
+    }
+
+    /// The answer to "Discard 0:42?" that keeps it. After Stop the microphone is closed: nothing resumes.
+    static func keepTitle(phase: VoiceCapture.Phase) -> String {
+        phase == .listening ? String(localized: "Resume") : String(localized: "Don’t Discard")
+    }
+
+    static func closeTitle(issue: VoiceCapture.Issue, canRetryAudio: Bool) -> String {
+        if canRetryAudio { return String(localized: "Discard recording") }
+        return issue == .persistence ? String(localized: "Discard capture") : String(localized: "Dismiss")
     }
 
     static func accessibilityFallbackAction(
@@ -531,7 +545,8 @@ final class VoiceCaptureWindows {
             accessibilitySetupGuidance: capture.accessibilitySetupGuidance,
             canRetryAudio: capture.canRetryAudio,
             awaitingMicrophonePermission: capture.awaitingMicrophonePermission,
-            modelDownloadPercent: capture.modelDownloadPercent
+            modelDownloadPercent: capture.modelDownloadPercent,
+            isStillReading: capture.isStillReading
         )
 
         let capture = self.capture
@@ -643,13 +658,27 @@ final class VoiceCaptureWindows {
         )
     }
 
-    func announceCancelConfirmation(seconds: Int) {
+    func announceStillReading() {
         guard isStatusSurfaceVisible, let app = NSApp else { return }
+        syncNotchSurface()
         NSAccessibility.post(
             element: app,
             notification: .announcementRequested,
             userInfo: [
-                .announcement: String(localized: "Discard \(seconds) second recording? Press Escape again to discard, or choose Resume."),
+                .announcement: String(localized: "Still transcribing…"),
+                .priority: NSAccessibilityPriorityLevel.high.rawValue
+            ]
+        )
+    }
+
+    func announceCancelConfirmation(seconds: Int) {
+        guard isStatusSurfaceVisible, let app = NSApp else { return }
+        let keep = VoiceHUDPresentation.keepTitle(phase: capture.phase)
+        NSAccessibility.post(
+            element: app,
+            notification: .announcementRequested,
+            userInfo: [
+                .announcement: String(localized: "Discard \(seconds) second recording? Press Escape again to discard, or choose \(keep)."),
                 .priority: NSAccessibilityPriorityLevel.high.rawValue
             ]
         )
@@ -707,7 +736,7 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
     /// Minimal shows only ink and time from start to transcript, until the pointer rests on it.
     private var isCollapsed: Bool {
         capture.recorderStyle == .minimal && isDrawnActive && !capture.awaitingMicrophonePermission && !isHovered
-            && capture.microphoneNotice == nil
+            && capture.microphoneNotice == nil && !capture.isStillReading
     }
 
     private var showsConfirmation: Bool {
@@ -745,7 +774,7 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
     }
 
     private var surfaceAnimationKey: String {
-        "\(showsConfirmation)-\(capture.phase)-\(capture.fallbackNeedsCopy)-\(isCompact)-\(isHovered)-\(livePartial == nil)-\(capture.microphoneNotice == nil)"
+        "\(showsConfirmation)-\(capture.phase)-\(capture.fallbackNeedsCopy)-\(isCompact)-\(isHovered)-\(livePartial == nil)-\(capture.microphoneNotice == nil)-\(capture.isStillReading)"
     }
 
     private var actionSlotTransition: AnyTransition { NotchSurfaceMotion.swap }
@@ -860,8 +889,9 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
         if showsConfirmation {
             Group {
                 action(
-                    String(localized: "Resume"),
-                    accessibilityLabel: String(localized: "Resume recording"),
+                    VoiceHUDPresentation.keepTitle(phase: capture.phase),
+                    accessibilityLabel: capture.phase == .listening
+                        ? String(localized: "Resume recording") : String(localized: "Don’t discard the recording"),
                     restingFill: palette.subtleFill(for: scheme)
                 ) {
                     capture.keepRecording()
@@ -947,7 +977,7 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
                     }
                     .transition(actionSlotTransition)
                 }
-                action(issue == .persistence ? String(localized: "Discard capture") : String(localized: "Dismiss"), icon: .cross) { capture.cancel() }
+                action(VoiceHUDPresentation.closeTitle(issue: issue, canRetryAudio: capture.canRetryAudio), icon: .cross) { capture.cancel() }
                     .id("voice-hud-close")
             case .idle, .checking, .starting, .finishing, .waitingForModel, .transcribing:
                 if !isCollapsed {
@@ -1014,7 +1044,9 @@ private struct VoiceStatusCapsule: View, @MainActor Equatable {
             accessibilitySetupGuidance: capture.accessibilitySetupGuidance,
             awaitingMicrophonePermission: capture.awaitingMicrophonePermission,
             modelDownloadPercent: capture.modelDownloadPercent,
-            microphoneNotice: capture.microphoneNotice
+            microphoneNotice: capture.microphoneNotice,
+            canRetryAudio: capture.canRetryAudio,
+            isStillReading: capture.isStillReading
         )
     }
 

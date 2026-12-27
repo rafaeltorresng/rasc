@@ -15,6 +15,7 @@ final class ClipboardWatcher {
     private var frontApps: [String] = []
     private var pauses: Set<Pause> = []
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+    private var screenLockObserver: ScreenLockObserver?
     private(set) var isRunning = false
 
     var isPolling: Bool { timer != nil }
@@ -39,9 +40,9 @@ final class ClipboardWatcher {
         observe(workspace, NSWorkspace.screensDidWakeNotification) { $0.resume(.screen) }
         observe(workspace, NSWorkspace.sessionDidResignActiveNotification) { $0.pause(.session) }
         observe(workspace, NSWorkspace.sessionDidBecomeActiveNotification) { $0.resume(.session) }
-        let distributed = DistributedNotificationCenter.default()
-        observe(distributed, Notification.Name("com.apple.screenIsLocked")) { $0.pause(.lock) }
-        observe(distributed, Notification.Name("com.apple.screenIsUnlocked")) { $0.resume(.lock) }
+        screenLockObserver = ScreenLockObserver { [weak self] isLocked in
+            isLocked ? self?.pause(.lock) : self?.resume(.lock)
+        }
         // A password manager may be left before the next look, so every app passed through counts.
         observe(workspace, NSWorkspace.didActivateApplicationNotification) { watcher in
             if let app = watcher.frontApp() { watcher.frontApps.append(app) }
@@ -57,6 +58,7 @@ final class ClipboardWatcher {
         pauses = []
         observers.forEach { $0.0.removeObserver($0.1) }
         observers = []
+        screenLockObserver = nil
     }
 
     /// What is on the clipboard now is not recorded: it was copied before anyone asked for history.

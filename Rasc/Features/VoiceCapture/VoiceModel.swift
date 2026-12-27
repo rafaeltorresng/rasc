@@ -471,6 +471,7 @@ actor VoiceModel {
         throw PreparationError.unavailable
     }
 
+    /// `modelReady` is called when the model has loaded and again after each piece read, as a sign of life.
     func transcribe(_ audio: VoiceAudio, modelReady: @escaping @Sendable () async -> Void) async throws -> VoiceReading {
         // A canceled Core ML prediction may still be executing. Drain it before another starts.
         while let previous = prediction {
@@ -495,6 +496,14 @@ actor VoiceModel {
                 try Task.checkCancellation()
                 let session = takeLive()
                 await session?.previews.cleanup()
+                let decoder: @Sendable (AsrManager) -> VoiceRecordingTranscription.Decode = { manager in
+                    let decode = VoiceRecordingTranscription.decoder(manager)
+                    return { samples in
+                        let result = try await decode(samples)
+                        await modelReady()
+                        return result
+                    }
+                }
                 var manager = session?.windows ?? VoiceRecordingTranscription.makeManager()
                 let start = ContinuousClock.now
                 do {
@@ -504,7 +513,7 @@ actor VoiceModel {
                     var liveWindows = 0
                     if var engine = session?.engine {
                         liveWindows = engine.frozen.count
-                        liveText = try await engine.finish(samples, decode: VoiceRecordingTranscription.decoder(manager))
+                        liveText = try await engine.finish(samples, decode: decoder(manager))
                         if liveText == nil {
                             // The audio seen while recording is not this recording's prefix:
                             // decode all of it on a fresh manager, exactly as without previews.
@@ -517,7 +526,7 @@ actor VoiceModel {
                     let text: VoiceReading = if let liveText {
                         liveText
                     } else {
-                        try await VoiceRecordingTranscription.transcribe(samples, using: manager)
+                        try await VoiceRecordingTranscription.transcribe(samples, decode: decoder(manager))
                     }
                     let inferred = ContinuousClock.now
                     try Task.checkCancellation()
@@ -654,7 +663,8 @@ actor VoiceModel {
         guard let session = live, session.id == id, let pause = session.pause, pause.count >= minimumCount,
               let final = try? audio.mono16k(),
               pause.count <= session.engine.count,
-              session.engine.isPrefix(of: final)
+              session.engine.isPrefix(of: final),
+              !VoicePauseReuse.leavesSoundUnread(final[pause.count...])
         else { return nil }
         _ = takeLive()
         await session.windows.cleanup()
@@ -921,7 +931,13 @@ enum VoiceRecordingTranscription {
 
     static func transcribe(_ samples: [Float], decode: Decode) async throws -> VoiceReading {
         if samples.count <= maximum {
-            return try await recoveringBlank(VoiceReading(decode(samples)), in: samples, decode: decode)
+            let result = try await decode(samples)
+            // `recoveringBlank` pads by a second, so it has no room past 14 s.
+            if !hasWords(result.text), samples.count + sampleRate <= maximum {
+                return try await recoveringBlank(VoiceReading(result), in: samples, decode: decode)
+            }
+            // A sentence said more softly than the one before it can be missing here too.
+            return try await recoveringGap(in: samples, range: 0..<samples.count, result: result, decode: decode)
         }
 
         // Decode contiguous single-model windows. The library's overlapping path
@@ -1021,7 +1037,12 @@ enum VoiceRecordingTranscription {
     /// One window of the multi-window path, with its gap-recovery retry.
     static func window(_ range: Range<Int>, in samples: [Float], decode: Decode) async throws -> VoiceReading {
         try Task.checkCancellation()
-        let result = try await decode(Array(samples[range]))
+        let crop = Array(samples[range])
+        let result = try await decode(crop)
+        // Too short for the gap retry: a blank one is read as a short clip is.
+        if range.count < shortestGapRetry, !hasWords(result.text) {
+            return try await recoveringBlank(VoiceReading(result), in: crop, decode: decode)
+        }
         return try await recoveringGap(in: samples, range: range, result: result, decode: decode)
     }
 
@@ -1032,7 +1053,7 @@ enum VoiceRecordingTranscription {
     private static func recoveringBlank(
         _ text: VoiceReading, in samples: [Float], decode: Decode
     ) async throws -> VoiceReading {
-        guard !text.text.contains(where: { $0.isLetter || $0.isNumber }),
+        guard !hasWords(text.text),
               samples.count + sampleRate <= maximum,
               signalFrames(in: samples) >= 3
         else { return text }
@@ -1099,10 +1120,14 @@ enum VoiceRecordingTranscription {
         return cut
     }
 
+    private static let shortestGapRetry = 4 * sampleRate
+
+    private static func hasWords(_ text: String) -> Bool { text.contains { $0.isLetter || $0.isNumber } }
+
     private static func recoveringGap(
         in samples: [Float], range: Range<Int>, result: ASRResult, decode: Decode
     ) async throws -> VoiceReading {
-        guard range.count >= 4 * sampleRate else { return VoiceReading(result) }
+        guard range.count >= shortestGapRetry else { return VoiceReading(result) }
         var bestText = result.text
         var bestTokens = result.tokenTimings ?? []
         var bestUncovered = uncoveredFrames(in: samples[range], tokenStarts: bestTokens.map(\.startTime))

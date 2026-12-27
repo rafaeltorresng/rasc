@@ -466,6 +466,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             cancelItem.title = String(localized: "Confirm Discard Recording")
         } else if phase == .copiedFallback {
             cancelItem.title = String(localized: "Dismiss Status")
+        } else if case .issue = phase {
+            cancelItem.title = capture.canRetryAudio ? String(localized: "Discard Recording") : String(localized: "Dismiss Status")
         } else {
             cancelItem.title = String(localized: "Cancel Recording")
         }

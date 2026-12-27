@@ -11,6 +11,12 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 - **A meeting no longer crashes on a long sentence without a pause.** An utterance cut just past 15 seconds could quit Rasc.
 - **Transcribe an audio or video file.** Choose it with **Transcribe File…** (Command Palette, or Home → Meetings) or drop it on Home. WhatsApp voice messages work too. It is read on this Mac and becomes a transcript beside your meetings, named after the file. The audio is never copied or sent.
 - **Dictate and Voice to Scratchpad record up to 30 minutes** (it was 5). Recordings up to 5 minutes work as before. In a longer one, what you say is still read while you speak.
+- **A softer second sentence is kept.** In a dictation of up to 15 seconds, a sentence said more quietly than the one before it could be left out. Rasc now notices the gap and reads it again.
+- **A recording that could not be read is not lost.** It used to be dropped after two minutes. It now waits until you choose Retry or Discard.
+- **Slow Macs get the time they need.** Rasc gives up only when the speech model stops making progress, not after a fixed time.
+- **Rasc says so** when the microphone stopped sending sound before you did, when nothing was heard in a longer hold, and when you press the shortcut while the last dictation is still being transcribed.
+- **Scrolling or clicking while you hold the shortcut** no longer ends a dictation. A key still does.
+- **Locking the Mac ends a dictation at once**, and Clipboard History stops looking, even when Rasc is in the background.
 
 ## [0.4.2] (build 48) — 2026-12-25
 

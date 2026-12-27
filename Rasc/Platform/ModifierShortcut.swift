@@ -172,6 +172,9 @@ struct ModifierTapRecognizer: Equatable {
             return interfere()
 
         case .otherInput:
+            // Scrolling or clicking around while talking does not end a hold that is clearly push-to-talk.
+            if isHolding, let candidateStartedAt,
+               candidateStartedAt.duration(to: now) >= VoiceShortcutHold.accidentalWindow { return .none }
             return interfere()
 
         case .escapeKeyDown:
