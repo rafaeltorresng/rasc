@@ -51,6 +51,7 @@ When a call starts, Rasc asks whether to write it down. No bot joins, and no aud
 - Both sides of the call, live, with **You** and **Others** apart and room for your own notes.
 - **Moments** shows each note you wrote with the exact words said around it.
 - Search, correct, copy or export the transcript. There is no summary, only what was said.
+- **Transcribe File…**, or a file dropped on Home, does the same for a recording or a video you already have.
 
 ## Scratchpad and Home
 
@@ -73,6 +74,10 @@ When a call starts, Rasc asks whether to write it down. No bot joins, and no aud
 
 <img src="docs/images/refine.jpg" width="100%" alt="A Refine preview with three changes marked word by word, and the choice to use the original or accept the suggestion.">
 
+## Clipboard History
+
+Off until you turn it on in Settings. It keeps what you copy on this Mac, in a file apart from your notes, so you can search it, pin it and paste it back. Items that password managers mark as private are skipped, but some secrets may still be saved.
+
 ## Private by construction
 
 - Speech, search and Refine run on your Mac. Notes live in a SQLite file that you can open, back up and export.
@@ -88,12 +93,20 @@ Rasc does not encrypt the database itself. With FileVault on, it is encrypted wi
 2. Open it and drag **Rasc** to Applications.
 3. Open Rasc. It lives in the menu bar and starts with a short setup.
 
+Or with [Homebrew](https://github.com/rafaeltorresng/homebrew-tap):
+
+```sh
+brew tap rafaeltorresng/tap
+brew trust rafaeltorresng/tap
+brew install --cask rasc
+```
+
 Updates are offered in the app and installed only when you confirm. The [install guide](docs/INSTALL.md) covers checksums, updates and older builds.
 
 | | Needs |
 | --- | --- |
 | **Rasc** | macOS 15 or later on Apple silicon |
-| **Dictate, Voice to Scratchpad, Meetings** | A speech model of about 650 MB, downloaded once if you want voice. Dictations run up to 5 minutes, meetings up to 4 hours |
+| **Dictate, Voice to Scratchpad, Meetings** | A speech model of about 650 MB, downloaded once if you want voice. Dictations run up to 30 minutes, meetings up to 4 hours |
 | **Refine** | macOS 26 or later with Apple Intelligence turned on |
 
 ## Shortcuts

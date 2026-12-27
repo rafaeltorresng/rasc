@@ -78,7 +78,7 @@ struct ScratchpadView: View {
                         Button("Dismiss") { session.dismissRefinementMessage() }
                     }
                 } else if session.lastDiscard != nil {
-                    feedbackRow("Thought discarded.") {
+                    feedbackRow(String(localized: "Thought discarded.")) {
                         Button("Undo") {
                             Task {
                                 await session.undoDiscard()
@@ -97,9 +97,9 @@ struct ScratchpadView: View {
                 ListTextView.closeAllPreviews()
             }
             if surface == .refinementPreview {
-                RascAccessibility.announce("Refinement preview. Compare the suggestion with your original before accepting.")
+                RascAccessibility.announce(String(localized: "Refinement preview. Compare the suggestion with your original before accepting."))
             } else if surface == .refining {
-                RascAccessibility.announce("Refining")
+                RascAccessibility.announce(String(localized: "Refining"))
             }
         }
         .onChange(of: session.previewMode) { _, _ in
@@ -120,7 +120,7 @@ struct ScratchpadView: View {
             if let feedback { RascAccessibility.announce(feedback) }
         }
         .onChange(of: session.lastDiscard) { _, receipt in
-            if receipt != nil { RascAccessibility.announce("Thought discarded. Undo is available.") }
+            if receipt != nil { RascAccessibility.announce(String(localized: "Thought discarded. Undo is available.")) }
         }
         .onChange(of: session.discardRestoreErrorMessage) { _, error in
             if let error { RascAccessibility.announce(error) }
@@ -216,7 +216,7 @@ struct ScratchpadView: View {
                     .layoutPriority(1)
             } else if session.surface == .refining {
                 ScratchpadChromeButton(
-                    title: "Cancel",
+                    title: String(localized: "Cancel"),
                     shortcut: "Esc",
                     action: handleEscape
                 )
@@ -238,7 +238,7 @@ struct ScratchpadView: View {
 
     @ViewBuilder
     private func statusBadge(for text: String) -> some View {
-        let isKept = text == "Kept"
+        let isKept = text == ScratchpadSession.keptStatus
         HStack(spacing: 5) {
             if isKept {
                 Circle()
@@ -270,7 +270,7 @@ struct ScratchpadView: View {
         let showsActionDivider = showsNewAction || showsRefineAction || showsThoughtCompletionAction
         HStack(spacing: 3) {
             reservedChromeButton(
-                title: "New",
+                title: String(localized: "New", comment: "Button: start a new scratch"),
                 shortcut: InternalShortcutStore.shared.displayString(for: .newScratch),
                 isVisible: showsNewAction,
                 action: { onPaletteCommand(.newScratch) }
@@ -281,7 +281,7 @@ struct ScratchpadView: View {
 
             if session.document?.hasImages != true {
                 reservedChromeButton(
-                    title: "Refine",
+                    title: String(localized: "Refine", comment: "Refine is a product name; do not translate"),
                     shortcut: InternalShortcutStore.shared.displayString(for: .refine),
                     isVisible: showsRefineAction,
                     action: { session.startRefinement() }
@@ -291,7 +291,9 @@ struct ScratchpadView: View {
             }
 
             reservedChromeButton(
-                title: session.isActiveNoteKept ? "Unkeep" : "Keep",
+                title: session.isActiveNoteKept
+                    ? String(localized: "Unkeep", comment: "Button: undo Keep")
+                    : String(localized: "Keep", comment: "Keep is a product name; do not translate"),
                 shortcut: session.isActiveNoteKept ? nil : InternalShortcutStore.shared.displayString(for: .keep),
                 isPrimary: !session.isActiveNoteKept,
                 isVisible: showsThoughtCompletionAction,
@@ -310,13 +312,6 @@ struct ScratchpadView: View {
                 .padding(.horizontal, 3)
                 .opacity(showsActionDivider ? 1 : 0)
                 .accessibilityHidden(true)
-
-            ScratchpadChromeIconButton(
-                systemName: "magnifyingglass",
-                action: { onPaletteCommand(.findNote) }
-            )
-            .help("Search thoughts (\(InternalShortcutStore.shared.displayString(for: .search)))")
-            .accessibilityLabel("Search thoughts")
 
             ScratchpadChromeIconButton(
                 systemName: "command",
@@ -408,11 +403,13 @@ struct ScratchpadView: View {
     }
 
     private var refinementPreviewHeading: String {
-        let heading = session.refinementPreview?.request.scope == .selection
-            ? "Refine selection preview"
-            : "Refine preview"
-        guard let instruction = session.refinementPreview?.request.instruction else { return heading }
-        return "\(heading): \(instruction.text)"
+        let isSelection = session.refinementPreview?.request.scope == .selection
+        guard let instruction = session.refinementPreview?.request.instruction else {
+            return isSelection ? String(localized: "Refine selection preview") : String(localized: "Refine preview")
+        }
+        return isSelection
+            ? String(localized: "Refine selection preview: \(instruction.text)")
+            : String(localized: "Refine preview: \(instruction.text)")
     }
 
     private var refinementComparisonPicker: some View {
@@ -438,7 +435,7 @@ struct ScratchpadView: View {
                 Button {
                     _ = session.handleEscape()
                 } label: {
-                    RefinementActionLabel(title: "Use original", shortcut: RascShortcutCatalog.keepOriginal.shortcut)
+                    RefinementActionLabel(title: String(localized: "Use original"), shortcut: RascShortcutCatalog.keepOriginal.shortcut)
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.cancelAction)
@@ -451,7 +448,7 @@ struct ScratchpadView: View {
                         try? await session.acceptRefinement(undoManager: undoManager)
                     }
                 } label: {
-                    RefinementActionLabel(title: "Accept suggestion", shortcut: RascShortcutCatalog.acceptSuggestion.shortcut, isPrimary: true)
+                    RefinementActionLabel(title: String(localized: "Accept suggestion"), shortcut: RascShortcutCatalog.acceptSuggestion.shortcut, isPrimary: true)
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.defaultAction)
@@ -521,27 +518,25 @@ struct ScratchpadView: View {
     private var refinementChangeCountLabel: String {
         switch refinementChangeCount {
         case 0:
-            "· No changes"
-        case 1:
-            "· 1 change"
+            String(localized: "· No changes")
         case let count:
-            "· \(count) changes"
+            String(localized: "· \(count) changes")
         }
     }
 
     private var refinementPreviewAccessibilityLabel: String {
         switch session.previewMode {
         case .suggested:
-            "Refine preview, suggested refinement"
+            String(localized: "Refine preview, suggested refinement")
         case .original:
-            "Refine preview, original note"
+            String(localized: "Refine preview, original note")
         case .changes:
-            "Refine preview, changes diff, \(refinementChangeCount) changes. Removed words struck through, added words bold and underlined"
+            String(localized: "Refine preview, changes diff, \(refinementChangeCount) changes. Removed words struck through, added words bold and underlined")
         }
     }
 
     private func statusColor(for text: String) -> Color {
-        text == "Kept"
+        text == ScratchpadSession.keptStatus
             ? palette.keepAccent(for: colorScheme)
             : palette.secondaryText(for: colorScheme)
     }
@@ -549,16 +544,16 @@ struct ScratchpadView: View {
     private var statusText: String? {
         switch session.surface {
         case .refining:
-            "Refining…"
+            String(localized: "Refining…")
         case .refinementPreview:
             nil
         case .message:
-            session.message == .alreadyUseful ? "Already useful" : (session.message?.isTransient == true ? session.message?.text : nil)
+            session.message == .alreadyUseful ? String(localized: "Already useful", comment: "Short status: Refine found nothing to change") : (session.message?.isTransient == true ? session.message?.text : nil)
         case .editor, .search, .commandPalette:
             if let transientFeedback = session.transientFeedback {
                 transientFeedback
             } else if session.isActiveNoteKept {
-                "Kept"
+                ScratchpadSession.keptStatus
             } else {
                 nil
             }
@@ -607,9 +602,9 @@ private struct ScratchEditor: NSViewRepresentable {
         editor.delegate = context.coordinator
         editor.escapeAction = onEscape
         editor.imagePaste = { [weak coordinator = context.coordinator] source in coordinator?.pasteImage(source) }
-        editor.imagePasteFailure = { session.reportImageImportFailure("Couldn't paste this mixed content. Try copying the image separately.") }
-        editor.imageBoundaryFailure = { session.reportImageImportFailure("Images stay on separate lines. Select an image to remove it.") }
-        editor.imageCopyFailure = { session.reportImageImportFailure("Couldn't copy images. Select one range and try again.") }
+        editor.imagePasteFailure = { session.reportImageImportFailure(String(localized: "Couldn't paste this mixed content. Try copying the image separately.")) }
+        editor.imageBoundaryFailure = { session.reportImageImportFailure(String(localized: "Images stay on separate lines. Select an image to remove it.")) }
+        editor.imageCopyFailure = { session.reportImageImportFailure(String(localized: "Couldn't copy images. Select one range and try again.")) }
         editor.imageCopySuccess = { session.reportImageCopy($0) }
         editor.isRichText = true
         editor.allowsUndo = true
@@ -622,8 +617,8 @@ private struct ScratchEditor: NSViewRepresentable {
         editor.autoresizingMask = [.width]
         editor.textContainer?.widthTracksTextView = true
         editor.textContainer?.containerSize = NSSize(width: scroll.contentSize.width, height: .greatestFiniteMagnitude)
-        editor.setAccessibilityLabel("Scratchpad")
-        editor.setAccessibilityHelp("Write an unfinished thought. Select an image and press Space to open a larger preview. Refine is optional; Keep finishes it.")
+        editor.setAccessibilityLabel(String(localized: "Scratchpad", comment: "Scratchpad is a product name; do not translate"))
+        editor.setAccessibilityHelp(String(localized: "Write an unfinished thought. Select an image and press Space to open a larger preview. Refine is optional; Keep finishes it."))
         scroll.documentView = editor
         context.coordinator.editor = editor
         return scroll
@@ -642,9 +637,9 @@ private struct ScratchEditor: NSViewRepresentable {
         if editor.isSelectable != isEditable { editor.isSelectable = isEditable }
         editor.escapeAction = onEscape
         editor.imagePaste = { [weak coordinator = context.coordinator] source in coordinator?.pasteImage(source) }
-        editor.imagePasteFailure = { session.reportImageImportFailure("Couldn't paste this mixed content. Try copying the image separately.") }
-        editor.imageBoundaryFailure = { session.reportImageImportFailure("Images stay on separate lines. Select an image to remove it.") }
-        editor.imageCopyFailure = { session.reportImageImportFailure("Couldn't copy images. Select one range and try again.") }
+        editor.imagePasteFailure = { session.reportImageImportFailure(String(localized: "Couldn't paste this mixed content. Try copying the image separately.")) }
+        editor.imageBoundaryFailure = { session.reportImageImportFailure(String(localized: "Images stay on separate lines. Select an image to remove it.")) }
+        editor.imageCopyFailure = { session.reportImageImportFailure(String(localized: "Couldn't copy images. Select one range and try again.")) }
         editor.imageCopySuccess = { session.reportImageCopy($0) }
         updateTypography(editor)
         if editor.string != session.text || context.coordinator.renderedDocument != session.document {
@@ -713,24 +708,24 @@ private struct ScratchEditor: NSViewRepresentable {
         @MainActor func pasteImage(_ sources: [NoteImageImport.Source]) {
             guard let editor else { return }
             guard editor.selectedRanges.count == 1 else {
-                session.reportImageImportFailure("Select one insertion point for images.")
+                session.reportImageImportFailure(String(localized: "Select one insertion point for images."))
                 return
             }
             let selection = editor.selectedRange()
             let epoch = session.editorEpoch
             let old = session.document ?? NoteDocument(parts: [.text(session.text)])
             guard let importTask = session.beginImageImports(sources, selection: selection) else {
-                session.reportImageImportFailure("Wait for the current image to finish importing.")
+                session.reportImageImportFailure(String(localized: "Wait for the current image to finish importing."))
                 return
             }
             Task { @MainActor in
                 do {
                     guard let caret = try await importTask.value else {
-                        session.reportImageImportFailure("The thought changed. Paste the image again.")
+                        session.reportImageImportFailure(String(localized: "The thought changed. Paste the image again."))
                         return
                     }
                     guard session.editorEpoch == epoch else {
-                        session.reportImageImportFailure("The thought changed. Paste the image again.")
+                        session.reportImageImportFailure(String(localized: "The thought changed. Paste the image again."))
                         return
                     }
                     pendingCaret = caret
@@ -742,11 +737,11 @@ private struct ScratchEditor: NSViewRepresentable {
                         registerImageUndo(undo, restoring: old, inverse: current)
                     }
                 } catch NoteImageImport.ImportError.tooLarge {
-                    session.reportImageImportFailure("Images larger than 128 MB can't be pasted.")
+                    session.reportImageImportFailure(String(localized: "Images larger than 128 MB can't be pasted."))
                 } catch NoteImageImport.ImportError.tooMuchContent {
-                    session.reportImageImportFailure("This thought can't contain more than 256 MB of images.")
+                    session.reportImageImportFailure(String(localized: "This thought can't contain more than 256 MB of images."))
                 } catch {
-                    session.reportImageImportFailure("Couldn't import this image. Try another image.")
+                    session.reportImageImportFailure(String(localized: "Couldn't import this image. Try another image."))
                 }
             }
         }
@@ -758,7 +753,7 @@ private struct ScratchEditor: NSViewRepresentable {
                 self.registerImageUndo(undo, restoring: inverse, inverse: restoring)
                 target.replaceDocumentFromEditor(restoring)
             }
-            undo.setActionName("Paste Image")
+            undo.setActionName(String(localized: "Paste Image"))
         }
 
         @MainActor private func updateSelection(_ editor: NSTextView) {
@@ -1075,13 +1070,13 @@ final class ListTextView: NSTextView {
             point.y -= textContainerOrigin.y
             let index = layout.characterIndex(for: point, in: container, fractionOfDistanceBetweenInsertionPoints: nil)
             if let attachment = imageAttachment(at: index) {
-                let item = NSMenuItem(title: "Open Image", action: #selector(openImageFromMenu(_:)), keyEquivalent: "")
+                let item = NSMenuItem(title: String(localized: "Open Image", comment: "Menu command: show the image larger"), action: #selector(openImageFromMenu(_:)), keyEquivalent: "")
                 item.representedObject = attachment
                 items.append(item)
             }
         }
         if customWordSelection != nil, voiceCapture().enabled {
-            items.append(NSMenuItem(title: "Add to Custom Words…", action: #selector(addSelectionToCustomWords(_:)), keyEquivalent: ""))
+            items.append(NSMenuItem(title: String(localized: "Add to Custom Words…"), action: #selector(addSelectionToCustomWords(_:)), keyEquivalent: ""))
         }
         guard !items.isEmpty else { return base }
         let menu = (base?.copy() as? NSMenu) ?? NSMenu()
@@ -1169,7 +1164,7 @@ final class ListTextView: NSTextView {
             let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1000, height: 700)
             let size = NSSize(width: min(1000, visible.width * 0.85), height: min(700, visible.height * 0.85))
             let window = RascImagePreviewWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-            window.title = "Image"
+            window.title = String(localized: "Image", comment: "Title of the image preview window")
             window.level = self.window?.level ?? .normal
             window.isReleasedWhenClosed = false
             let imageSize = NSSize(width: image.width, height: image.height)
@@ -1182,7 +1177,7 @@ final class ListTextView: NSTextView {
             view.image = NSImage(cgImage: image, size: imageSize)
             view.imageScaling = .scaleProportionallyDown
             view.autoresizingMask = [.width, .height]
-            view.setAccessibilityLabel("Image preview")
+            view.setAccessibilityLabel(String(localized: "Image preview"))
             window.contentView = view
             window.setContentSize(fittedSize)
             window.center()
@@ -1310,7 +1305,7 @@ final class ListTextView: NSTextView {
             let imageWidth = min(CGFloat(preview.width), width)
             let size = NSSize(width: imageWidth, height: imageWidth * CGFloat(preview.height) / CGFloat(preview.width))
             let image = NSImage(cgImage: preview, size: size)
-            image.accessibilityDescription = "Image. Select it and press Space to open a larger preview."
+            image.accessibilityDescription = String(localized: "Image. Select it and press Space to open a larger preview.")
             attachment.attachmentCell = RascImageAttachmentCell(imageCell: image)
             return
         }
@@ -1339,7 +1334,7 @@ final class ListTextView: NSTextView {
             let width = min(CGFloat(preview.width), max(1, bounds.width - 12))
             let size = NSSize(width: width, height: width * CGFloat(preview.height) / CGFloat(preview.width))
             let image = NSImage(cgImage: preview, size: size)
-            image.accessibilityDescription = "Image. Select it and press Space to open a larger preview."
+            image.accessibilityDescription = String(localized: "Image. Select it and press Space to open a larger preview.")
             attachment.attachmentCell = RascImageAttachmentCell(imageCell: image)
         }
         layoutManager?.invalidateLayout(forCharacterRange: NSRange(location: 0, length: storage.length), actualCharacterRange: nil)
@@ -1592,13 +1587,13 @@ struct AddCustomWordView: View {
                 .focused($focused)
                 .onSubmit { Task { problem = await onSave(spelling) } }
                 .accessibilityLabel("Spell it as")
-            note("Rasc heard: \(heard)")
+            note(String(localized: "Rasc heard: \(heard)"))
             if let alias = replacedAlias(spelling), alias.localizedCaseInsensitiveCompare(heard) != .orderedSame {
-                note("Replaces “\(alias)” as how it sounds.")
+                note(String(localized: "Replaces “\(alias)” as how it sounds."))
             }
             if let everyday = VoiceCustomWord.everydayWordNote(alias: heard, term: spelling) { note(everyday) }
             if let problem { note(problem) }
-            note("Return saves to Custom Words.")
+            note(String(localized: "Return saves to Custom Words.", comment: "Return is the key; Custom Words is a feature name"))
         }
         .padding(14)
         .frame(width: 260, alignment: .leading)
@@ -1693,13 +1688,13 @@ private struct ScratchpadEmptyState: View {
 
         switch (voiceTrigger, dictateTrigger) {
         case let (voice?, dictate?):
-            return "Or press \(voice) to speak here · \(dictate) to dictate anywhere"
+            return String(localized: "Or press \(voice) to speak here · \(dictate) to dictate anywhere")
         case let (voice?, nil):
-            return "Or press \(voice) to speak a thought"
+            return String(localized: "Or press \(voice) to speak a thought")
         case let (nil, dictate?):
-            return "Press \(dictate) to dictate anywhere"
+            return String(localized: "Press \(dictate) to dictate anywhere")
         case (nil, nil):
-            return "Voice is ready — assign a shortcut in Settings → Voice"
+            return String(localized: "Voice is ready — assign a shortcut in Settings → Voice", comment: "Settings → Voice is a path in the app")
         }
     }
 }
@@ -1823,7 +1818,7 @@ private struct RefinementComparisonToggle: View {
                 Button {
                     selection = mode
                 } label: {
-                    Text(mode.rawValue)
+                    Text(mode.title)
                         .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
                         .foregroundStyle(
                             isSelected
@@ -1848,7 +1843,7 @@ private struct RefinementComparisonToggle: View {
                         .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(mode.rawValue)
+                .accessibilityLabel(mode.title)
                 .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
             }
         }

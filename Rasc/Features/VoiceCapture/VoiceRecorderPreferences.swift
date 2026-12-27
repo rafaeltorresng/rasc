@@ -11,8 +11,8 @@ enum VoiceRecorderPosition: String, CaseIterable, Identifiable, Sendable {
 
     func title(hasNotch: Bool) -> String {
         switch self {
-        case .top: hasNotch ? "Notch" : "Top"
-        case .bottom: "Bottom"
+        case .top: hasNotch ? String(localized: "Notch", comment: "Recorder position: the MacBook camera notch") : String(localized: "Top")
+        case .bottom: String(localized: "Bottom")
         }
     }
 }
@@ -26,8 +26,8 @@ enum VoiceRecorderStyle: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .full: "Full"
-        case .minimal: "Minimal"
+        case .full: String(localized: "Full", comment: "Recorder style that shows everything")
+        case .minimal: String(localized: "Minimal")
         }
     }
 }

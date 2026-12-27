@@ -7,13 +7,17 @@ enum VoiceReadyNotice {
     static let duration: Duration = .seconds(6)
 
     static func label(dictate: GlobalShortcutTrigger?, isTrusted: Bool) -> String {
-        guard let dictate, isTrusted || !dictate.needsAccessibilityPermission else { return "Voice is ready" }
-        return "Dictate is ready · \(verb(dictate).lowercased()) \(dictate.displayString)"
+        guard let dictate, isTrusted || !dictate.needsAccessibilityPermission else { return String(localized: "Voice is ready") }
+        return dictate.asModifier == nil
+            ? String(localized: "Dictate is ready · press \(dictate.displayString)")
+            : String(localized: "Dictate is ready · tap \(dictate.displayString)")
     }
 
     static func announcement(dictate: GlobalShortcutTrigger?, isTrusted: Bool) -> String {
-        guard let dictate, isTrusted || !dictate.needsAccessibilityPermission else { return "Voice is ready." }
-        return "Dictate is ready. \(verb(dictate)) \(dictate.accessibilityLabel)."
+        guard let dictate, isTrusted || !dictate.needsAccessibilityPermission else { return String(localized: "Voice is ready.") }
+        return dictate.asModifier == nil
+            ? String(localized: "Dictate is ready. Press \(dictate.accessibilityLabel).")
+            : String(localized: "Dictate is ready. Tap \(dictate.accessibilityLabel).")
     }
 
     static func present(for capture: VoiceCapture, showsCapsule: Bool) {
@@ -28,9 +32,5 @@ enum VoiceReadyNotice {
             try? await Task.sleep(for: duration)
             surface.hide(owner: .notice)
         }
-    }
-
-    private static func verb(_ trigger: GlobalShortcutTrigger) -> String {
-        trigger.asModifier == nil ? "Press" : "Tap"
     }
 }

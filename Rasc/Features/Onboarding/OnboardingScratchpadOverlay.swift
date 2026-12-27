@@ -44,13 +44,13 @@ struct OnboardingScratchpadOverlay: View {
                     if guidance.canShowRefineHint && guidance.showRefineHint {
                         hintRow(
                             symbol: InternalShortcutStore.shared.displayString(for: .refine),
-                            text: "Refine (optional)"
+                            text: String(localized: "Refine (optional)")
                         )
                     }
                     if guidance.showEscapeHint {
                         hintRow(
                             symbol: RascShortcutCatalog.hideScratchpad.shortcut,
-                            text: "Autosaved — hide and continue later"
+                            text: String(localized: "Autosaved — hide and continue later")
                         )
                     }
                 }
@@ -129,7 +129,7 @@ struct OnboardingScratchpadOverlay: View {
 
                 hintRow(
                     symbol: RascShortcutCatalog.hideScratchpad.shortcut,
-                    text: "Park & save"
+                    text: String(localized: "Park & save")
                 )
             }
         }
@@ -192,7 +192,7 @@ struct OnboardingScratchpadOverlay: View {
                 .foregroundStyle(palette.secondaryText(for: colorScheme))
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(text), \(symbol)")
+        .accessibilityLabel(Text(verbatim: "\(text), \(symbol)"))
     }
 
     private func scheduleEmptyHintIfNeeded() {

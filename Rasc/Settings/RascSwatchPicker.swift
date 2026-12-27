@@ -8,6 +8,8 @@ struct RascSwatchPicker: View {
     let title: String
     let swatches: [CustomThemeSwatch]
     @Binding var selection: ThemeColor
+    let customHelp: String
+    let customLabel: String
 
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
@@ -23,7 +25,7 @@ struct RascSwatchPicker: View {
     }
 
     private var activeLabel: String {
-        selectedSwatch?.name ?? "Custom"
+        selectedSwatch?.name ?? String(localized: "Custom", comment: "A theme or color chosen by the person")
     }
 
     private var ringAnimation: Animation? {
@@ -44,7 +46,7 @@ struct RascSwatchPicker: View {
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
 
-                    Text("·")
+                    Text(verbatim: "·")
                         .font(.system(size: 11))
                         .foregroundStyle(palette.tertiaryText(for: colorScheme))
                         .accessibilityHidden(true)
@@ -79,7 +81,8 @@ struct RascSwatchPicker: View {
                     .accessibilityHidden(true)
 
                 CustomFreeformSwatchSlot(
-                    title: title,
+                    help: customHelp,
+                    label: customLabel,
                     selection: $selection,
                     isSelected: isCustomSelected,
                     ringColor: palette.noteText(for: colorScheme),
@@ -148,14 +151,15 @@ private struct SwatchCircleButton: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isHovered)
-        .help("\(swatch.name) (\(swatch.color.hexString))")
-        .accessibilityLabel("\(swatch.name), \(swatch.color.hexString)")
+        .help(Text(verbatim: "\(swatch.name) (\(swatch.color.hexString))"))
+        .accessibilityLabel(Text(verbatim: "\(swatch.name), \(swatch.color.hexString)"))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
     }
 }
 
 private struct CustomFreeformSwatchSlot: View {
-    let title: String
+    let help: String
+    let label: String
     @Binding var selection: ThemeColor
     let isSelected: Bool
     let ringColor: Color
@@ -227,8 +231,9 @@ private struct CustomFreeformSwatchSlot: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isHovered)
-        .help("Choose any custom \(title.lowercased()) color")
-        .accessibilityLabel("Custom \(title.lowercased()) color, \(selection.hexString)")
+        .help(help)
+        .accessibilityLabel(label)
+        .accessibilityValue(selection.hexString)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
     }
 }

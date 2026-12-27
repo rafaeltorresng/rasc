@@ -54,11 +54,11 @@ enum MeetingAudioCaptureError: Error, LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .microphoneDenied:
-            "Rasc needs Microphone access to transcribe your voice on this Mac."
+            String(localized: "Rasc needs Microphone access to transcribe your voice on this Mac.")
         case .microphoneUnavailable:
-            "Rasc couldn't open your microphone. Check your audio input, then try again."
+            String(localized: "Rasc couldn't open your microphone. Check your audio input, then try again.")
         case .systemTapFailed:
-            "Rasc couldn't start listening to this Mac's audio. Try again."
+            String(localized: "Rasc couldn't start listening to this Mac's audio. Try again.")
         }
     }
 }

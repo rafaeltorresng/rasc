@@ -5,6 +5,15 @@ enum HomeTemporalSection: String, CaseIterable, Sendable {
     case today = "Today"
     case yesterday = "Yesterday"
     case earlier = "Earlier"
+
+    /// The heading on screen. The raw value only identifies the section.
+    var title: String {
+        switch self {
+        case .today: String(localized: "Today")
+        case .yesterday: String(localized: "Yesterday")
+        case .earlier: String(localized: "Earlier", comment: "Home section: thoughts from before yesterday")
+        }
+    }
 }
 
 struct HomeTemporalGroup: Identifiable, Equatable, Sendable {
@@ -81,7 +90,7 @@ enum HomeNoteTimestampFormatter {
             return formatter(template: "jm", calendar: calendar).string(from: date)
         }
         if date >= startOfYesterday {
-            return "Yesterday"
+            return String(localized: "Yesterday")
         }
         return formatter(template: dateTemplate, calendar: calendar).string(from: date)
     }

@@ -119,8 +119,11 @@ struct NotchSurfaceView: View {
                 surface(state: state, layout: layout)
                 .onHover { model.actions.onHoverChanged?($0) }
                 .onTapGesture {
-                    // Anywhere on a running meeting opens it, not just the mark.
-                    if state.isMeetingState { model.actions.onTapBody?() }
+                    // Anywhere on a running meeting opens it, not just the mark. Also while it starts or saves.
+                    switch state {
+                    case .meetingCompact, .meetingExpanded, .preparing, .transcribing: model.actions.onTapBody?()
+                    default: break
+                    }
                 }
                 .animation(reduceMotion ? nil : motion, value: layout)
                 .animation(motion, value: model.isPresented)
@@ -425,10 +428,15 @@ struct NotchSurfaceView: View {
                     actionButton(secondaryTitle, label: secondaryTitle, action: onSecondary)
                 }
                 if let actionTitle, let onPrimary = model.actions.onPrimaryAction {
-                    actionButton(actionTitle, isProminent: true, label: actionTitle, action: onPrimary)
+                    // A second button means this asks about discarding, which is never the filled one.
+                    if secondaryTitle != nil {
+                        actionButton(actionTitle, isDestructive: true, label: actionTitle, action: onPrimary)
+                    } else {
+                        actionButton(actionTitle, isProminent: true, label: actionTitle, action: onPrimary)
+                    }
                 }
                 if secondaryTitle == nil, let onDismiss = model.actions.onDismiss {
-                    iconButton(.cross, label: "Dismiss", action: onDismiss)
+                    iconButton(.cross, label: String(localized: "Dismiss"), action: onDismiss)
                 }
             }
         case let .callPrompt(title, detail, decline, accept):
@@ -465,11 +473,11 @@ struct NotchSurfaceView: View {
                     )
                     .transition(Self.swap)
                 } else if let onOpen = model.actions.onTapBody {
-                    actionButton("Open", label: "Open transcript", action: onOpen)
+                    actionButton(String(localized: "Open", comment: "Button: opens the meeting transcript"), label: String(localized: "Open transcript"), action: onOpen)
                         .transition(Self.swap)
                 }
                 if let onStop = model.actions.onPrimaryAction {
-                    actionButton("Stop", isProminent: onResume == nil, label: MeetingCopy.stopCommand, action: onStop)
+                    actionButton(String(localized: "Stop", comment: "Button: stops the meeting"), isProminent: onResume == nil, label: MeetingCopy.stopCommand, action: onStop)
                 }
             }
         default:
@@ -481,10 +489,10 @@ struct NotchSurfaceView: View {
         let isDone = if case .confirmation = state { true } else { false }
         return HStack(spacing: 8) {
             if let onDismiss = model.actions.onDismiss {
-                iconButton(.cross, label: isDone ? "Dismiss" : "Cancel recording", action: onDismiss)
+                iconButton(.cross, label: isDone ? String(localized: "Dismiss") : String(localized: "Cancel recording"), action: onDismiss)
             }
             if let title = state.controlTitle, let action = isDone ? model.actions.onTapBody : model.actions.onPrimaryAction {
-                actionButton(title, isProminent: true, label: isDone ? "Open thought" : "Finish recording", action: action)
+                actionButton(title, isProminent: true, label: isDone ? String(localized: "Open thought") : String(localized: "Finish recording"), action: action)
             }
         }
     }
@@ -527,7 +535,7 @@ struct NotchSurfaceView: View {
                 text
             }
         } else if model.isMeetingPaused {
-            Text("\(MeetingCopy.paused). Nothing is being heard.")
+            Text("Paused. Nothing is being heard.")
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(inks.primary)
         } else if let line, !line.isEmpty {
@@ -571,19 +579,22 @@ struct NotchSurfaceView: View {
     private func actionButton(
         _ title: String,
         isProminent: Bool = false,
+        isDestructive: Bool = false,
         label: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(isProminent ? inks.prominentLabel : inks.primary)
+                .foregroundStyle(isDestructive
+                    ? palette.destructiveText(for: isNotch ? .dark : scheme)
+                    : isProminent ? inks.prominentLabel : inks.primary)
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, 12)
         }
         .buttonStyle(RascCapsuleButtonStyle(
-            fill: isProminent ? inks.prominent : inks.control,
+            fill: isDestructive ? .clear : isProminent ? inks.prominent : inks.control,
             hoverFill: isProminent ? inks.prominent.opacity(0.84) : inks.controlHover
         ))
         .accessibilityLabel(label)

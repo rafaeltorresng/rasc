@@ -14,6 +14,33 @@ struct AppReliabilityScaleTests {
         let autosaveMs: Double
     }
 
+    /// Timed only where nothing else runs: Xcode runs every suite at once, on as few as three cores.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil))
+    func tenThousandClipboardItemsListAndSearchQuickly() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let store = try ClipboardStore(url: fixture.databaseURL)
+        try await store.add((0..<10_000).map {
+            ClipboardCapture(kind: .text, text: "item number \($0) " + String(repeating: "lorem ipsum ", count: 20))
+        })
+        let clock = ContinuousClock()
+        var found: [ClipboardEntry] = []
+        func quickest(_ query: String) async throws -> Duration {
+            var best = Duration.seconds(60)
+            for _ in 0..<10 {
+                best = min(best, try await clock.measure { found = try await store.entries(matching: query, limit: 200) })
+            }
+            return best
+        }
+        let list = try await quickest("")
+        #expect(found.count == 200)
+        let search = try await quickest("lorem 99")
+        #expect(!found.isEmpty)
+        print("Clipboard history, 10,000 items: list \(list), search \(search)")
+        #expect(list < .milliseconds(100))
+        #expect(search < .milliseconds(100))
+    }
+
     @Test(arguments: [10, 100, 1_000])
     @MainActor
     func scaleBenchmarksMeetLocalThresholds(noteCount: Int) async throws {

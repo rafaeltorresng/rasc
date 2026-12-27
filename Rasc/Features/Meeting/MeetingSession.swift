@@ -126,13 +126,18 @@ final class MeetingSession: MeetingSessionControlling {
     private var sourceWarning: MeetingCaptureWarning?
     private var isNotTranscribing = false
     private var isMicrophoneSilent = false
+    private var isBehind = false
+    private var didLoseAudio = false
     /// The database refused the meeting itself. Listening goes on, and it is asked again.
     private var isWithoutNote = false
     var captureWarning: MeetingCaptureWarning? {
         if let sourceWarning { return sourceWarning }
         if hasUnsavedLines || isWithoutNote { return .notSaving }
         if isNotTranscribing { return .notTranscribing }
-        return isMicrophoneSilent ? .microphoneSilent : nil
+        if isMicrophoneSilent { return .microphoneSilent }
+        if isBehind { return .behind }
+        // Stays for the rest of the meeting, so it gives way to everything that can still be acted on.
+        return didLoseAudio && !isSystemAudioDenied ? .audioLost : nil
     }
     /// Words or typed notes are only in memory. After Stop the state is `.failed` until `retrySaving()` succeeds.
     var hasUnsavedLines: Bool { !unsavedLineIDs.isEmpty || notesNotSaved }
@@ -179,6 +184,9 @@ final class MeetingSession: MeetingSessionControlling {
     /// Utterances in a row, each tried twice, before saying so.
     private static let failuresBeforeWarning = 3
     private static let ticksBetweenSaveRetries = 5
+    /// Waiting speech before saying that reading is behind, and the less it takes to stop saying it.
+    private static let behindAfterSeconds = 60
+    private static let caughtUpUnderSeconds = 15
     /// Without a place to keep them, words wait in memory, so not for longer than about a minute.
     private static let noteCreationTries = 12
 
@@ -619,6 +627,8 @@ final class MeetingSession: MeetingSessionControlling {
         warningEventCount = 0
         sourceWarning = nil
         isNotTranscribing = false
+        isBehind = false
+        didLoseAudio = false
         isWithoutNote = false
         failedNoteCreations = 0
         unheardSource = nil
@@ -792,7 +802,7 @@ final class MeetingSession: MeetingSessionControlling {
     /// Nothing can be kept, so nothing is read: this lets go of the model and the sound.
     private func giveUpWithoutNote() async {
         await activeTranscriber?.handleSystemSleep()
-        failStart(message: "Couldn't save a new transcript on this Mac.")
+        failStart(message: String(localized: "Couldn't save a new transcript on this Mac."))
     }
 
     /// The speech model never loaded, so the meeting has no words. What was typed goes to the next try.
@@ -979,6 +989,8 @@ final class MeetingSession: MeetingSessionControlling {
 
         if activeNoteID == nil, activeTranscriber != nil, let token = activeSessionToken {
             await createNote(token: token)
+            // That may have been a try already under way, refused before the database came back.
+            if activeNoteID == nil { await createNote(token: token) }
             if activeNoteID == nil {
                 await giveUpWithoutNote()
                 if discardWhenStopped {
@@ -1343,6 +1355,12 @@ final class MeetingSession: MeetingSessionControlling {
             syncNotchSurface()
         }
 
+        if !didLoseAudio, metrics.micOverflows > 0 || metrics.systemOverflows > 0 {
+            didLoseAudio = true
+            Self.logger.error("meeting audio overwritten before it was read")
+            syncNotchSurface()
+        }
+
         // Real audio is the best proof there is.
         if metrics.systemRMS > 1e-5, isSystemAudioDenied { setSystemAudio(denied: false) }
 
@@ -1377,6 +1395,17 @@ final class MeetingSession: MeetingSessionControlling {
             }
             await transcriber.pushAudio(samples, track: speaker, enqueuedAtMs: nowMs)
         }
+        await checkBacklog(transcriber)
+    }
+
+    /// Not while the model loads: everything waits then, and the window already says so.
+    private func checkBacklog(_ transcriber: MeetingTranscriber) async {
+        let waiting = await transcriber.waitingSeconds
+        guard canReadSpeech, activeTranscriber === transcriber else { return }
+        let behind = waiting > (isBehind ? Self.caughtUpUnderSeconds : Self.behindAfterSeconds)
+        guard behind != isBehind else { return }
+        isBehind = behind
+        syncNotchSurface()
     }
 
     /// Decoding can wait behind Dictate or a model being loaded; listening never waits for it, or the
@@ -1386,6 +1415,8 @@ final class MeetingSession: MeetingSessionControlling {
         processingTask = Task { @MainActor [weak self] in
             guard let self else { return }
             _ = await transcriber.processReady(nowMs: self.currentElapsedMs())
+            // While paused nothing else looks.
+            await self.checkBacklog(transcriber)
             let failing = await transcriber.consecutiveFailures >= Self.failuresBeforeWarning
             if self.activeTranscriber === transcriber, failing != self.isNotTranscribing {
                 self.isNotTranscribing = failing
@@ -1542,6 +1573,11 @@ final class MeetingSession: MeetingSessionControlling {
             return
         }
 
+        if let waiting = Self.notchWaiting(for: state, onOpen: { [weak self] in self?.onShowTranscript?(true) }) {
+            NotchSurfaceController.shared.update(displayState: waiting.0, actions: waiting.1, owner: .meeting)
+            return
+        }
+
         let lastLine = transcriptLines.last
         let warning = MeetingCopy.activeWarning(
             capture: captureWarning,
@@ -1572,6 +1608,19 @@ final class MeetingSession: MeetingSessionControlling {
             }
         }
         NotchSurfaceController.shared.update(displayState: display, actions: actions, owner: .meeting)
+    }
+
+    /// Before the microphone opens and after it closes: nothing that looks live, and no Stop.
+    static func notchWaiting(
+        for state: MeetingUIState, onOpen: @escaping @MainActor () -> Void
+    ) -> (NotchSurfaceDisplayState, NotchSurfaceActions)? {
+        let display: NotchSurfaceDisplayState
+        switch state {
+        case .preparing: display = .preparing(statusLabel: MeetingCopy.preparingStatus)
+        case .finishing: display = .transcribing(elapsedSeconds: 0, statusLabel: MeetingCopy.finishingStatus)
+        default: return nil
+        }
+        return (display, NotchSurfaceActions(onTapBody: onOpen))
     }
 
     private func hideNotchSurface() {
@@ -1614,11 +1663,11 @@ final class MeetingSession: MeetingSessionControlling {
     private static func friendlyModelError(_ error: Error) -> String {
         switch error as? VoiceModel.PreparationError {
         case .lowDiskSpace:
-            "Free up disk space before transcribing a meeting."
+            String(localized: "Free up disk space before transcribing a meeting.")
         case .unavailable:
-            "Download the local speech model in Settings → Voice first."
+            String(localized: "Download the local speech model in Settings → Voice first.")
         case nil:
-            "Couldn't load the local speech model."
+            String(localized: "Couldn't load the local speech model.")
         }
     }
 }

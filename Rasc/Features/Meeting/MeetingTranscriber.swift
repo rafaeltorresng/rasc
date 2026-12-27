@@ -132,6 +132,10 @@ actor MeetingTranscriber {
     var echoReferenceSampleCount: Int { echoGuard.referenceSampleCount }
     var echoReferenceCapacity: Int { echoGuard.referenceCapacity }
     var pendingSegmentCount: Int { othersQueue.count + youQueue.count }
+    /// Speech heard and still waiting to be read.
+    var waitingSeconds: Int {
+        (othersQueue.reduce(0) { $0 + $1.samples.count } + youQueue.reduce(0) { $0 + $1.samples.count }) / config.sampleRate
+    }
     var bufferedSegmenterSampleCount: Int {
         youSegmenter.bufferedSampleCount + othersSegmenter.bufferedSampleCount
     }
@@ -293,7 +297,8 @@ actor MeetingTranscriber {
             echoGuard.recordOthersAudio(segment.samples, startMs: segment.startMs)
             othersQueue.append(segment)
         }
-        // Already past their deferral: the meeting's clock stands still while it is paused.
+        // Past their deferral, those already waiting too: the meeting's clock stands still while it is paused.
+        youQueue = youQueue.map { $0.enqueued(atMs: min($0.enqueuedAtMs, nowMs - config.youDeferralMs)) }
         youQueue += youSegmenter.cut(enqueuedAtMs: nowMs - config.youDeferralMs)
         previews.removeAll()
     }
@@ -379,7 +384,10 @@ actor MeetingTranscriber {
         var heard = conversation[segment.track] ?? []
         if segment.samples.count >= Self.longSamples
             || heard.last.map({ segment.startMs - $0.segment.endMs > Self.conversationGapMs }) == true { heard = [] }
-        while heard.reduce(segment.samples.count, { $0 + $1.segment.samples.count }) > Self.windowSamples { heard.removeFirst() }
+        // A forced cut can return a little more than one window, with nothing left to drop.
+        while !heard.isEmpty, heard.reduce(segment.samples.count, { $0 + $1.segment.samples.count }) > Self.windowSamples {
+            heard.removeFirst()
+        }
         return heard
     }
 

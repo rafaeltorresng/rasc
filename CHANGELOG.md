@@ -4,6 +4,29 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
+- **Rasc in Portuguese and Spanish.** The whole app follows your Mac's language, with dates, numbers and lists written your way. To use another language only in Rasc, choose it in System Settings → General → Language & Region → Applications.
+- **Clipboard History.** Turn it on in Settings to find what you copied, search it, pin it and paste it back. It is off until you do, stays on this Mac, skips what password managers mark as private, and is kept apart from your thoughts.
+- **Copied and exported transcripts** say You, Others and their headings in the app's language.
+- **Dictate no longer empties a clipboard it may not read.** When macOS withholds the clipboard's contents, the dictated text stays there instead.
+- **A meeting no longer crashes on a long sentence without a pause.** An utterance cut just past 15 seconds could quit Rasc.
+- **Transcribe an audio or video file.** Choose it with **Transcribe File…** (Command Palette, or Home → Meetings) or drop it on Home. WhatsApp voice messages work too. It is read on this Mac and becomes a transcript beside your meetings, named after the file. The audio is never copied or sent.
+- **Dictate and Voice to Scratchpad record up to 30 minutes** (it was 5). Recordings up to 5 minutes work as before. In a longer one, what you say is still read while you speak.
+- **A softer second sentence is kept.** In a dictation of up to 15 seconds, a sentence said more quietly than the one before it could be left out. Rasc now notices the gap and reads it again.
+- **A recording that could not be read is not lost.** It used to be dropped after two minutes. It now waits until you choose Retry or Discard.
+- **Slow Macs get the time they need.** Rasc gives up only when the speech model stops making progress, not after a fixed time.
+- **Rasc says so** when the microphone stopped sending sound before you did, when nothing was heard in a longer hold, and when you press the shortcut while the last dictation is still being transcribed.
+- **Scrolling or clicking while you hold the shortcut** no longer ends a dictation. A key still does.
+- **Locking the Mac ends a dictation at once**, and Clipboard History stops looking, even when Rasc is in the background.
+- **Meetings say when something is at risk:** when transcription has fallen far behind, and when some audio was lost. What you said just before Pause now appears right away, and after Stop the capsule shows Saving instead of looking live.
+- **A file's transcript that could not be saved is kept** until you save or discard it, and quitting while a file is being transcribed asks first.
+- **Discard is no longer the highlighted button** when Rasc asks about losing something.
+- **A speech model download that stopped** offers Retry instead of the full download again.
+- Meeting search results show times as the transcript does (0:34).
+- **Text that could not be saved stays on screen** when the Scratchpad is reopened, and Rasc tries to save it again.
+- **Clipboard History:** after "Press ⌘V to paste", ⌘V goes to your app at once. It says when its file can't be used or deleted, and can be cleared while it is off.
+- **Return no longer discards** a large selection in Home.
+- Fewer things on screen: the Scratchpad's search button and Home's search tip are gone. Search Thoughts stays on ⌘P, in the Command Palette and in the menu.
+
 ## [0.4.2] (build 48) — 2026-12-25
 
 - Developer ID signed and Apple-notarized (`Rasc-0.4.2.dmg`, `5.91 MiB`, `15.97 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.

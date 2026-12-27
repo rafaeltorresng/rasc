@@ -52,7 +52,8 @@ struct HomeReturnSection: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 8) {
-            Text("OLDER THAN A WEEK")
+            Text("Older than a week")
+                .textCase(.uppercase)
                 .font(.system(size: 10.5, weight: .semibold))
                 .tracking(0.85)
                 .foregroundStyle(palette.homeSectionLabel(for: colorScheme))
@@ -155,7 +156,7 @@ private struct HomeReturnRow: View {
 
             HStack(spacing: 10) {
                 Button(action: onKeep) {
-                    Text("Keep")
+                    Text("Keep", comment: "Keep is a product name; do not translate. Button, verb")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(palette.keepAccent(for: colorScheme))
                         .padding(.horizontal, 8)
@@ -169,9 +170,9 @@ private struct HomeReturnRow: View {
                 .accessibilityLabel("Keep \(title)")
                 .help("Keep")
 
-                actionButton("Refine", action: onRefine)
-                actionButton("Discard", role: .destructive, action: onDiscard)
-                actionButton("Not now", action: onNotNow)
+                actionButton(String(localized: "Refine", comment: "Refine is a product name; do not translate"), action: onRefine)
+                actionButton(String(localized: "Discard"), role: .destructive, action: onDiscard)
+                actionButton(String(localized: "Not now"), action: onNotNow)
                 Spacer(minLength: 0)
             }
         }
@@ -198,7 +199,7 @@ private struct HomeReturnRow: View {
         }
         .buttonStyle(.plain)
         .focusable(true, interactions: .activate)
-        .accessibilityLabel("\(actionTitle) \(title)")
+        .accessibilityLabel(Text(verbatim: "\(actionTitle) \(title)"))
         .help(actionTitle)
     }
 }

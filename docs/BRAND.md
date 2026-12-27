@@ -38,23 +38,8 @@ symbol; the editor has no persistent character or state indicator.
 
 ## Orb (historical)
 
-The Orb is no longer used in the interface. The following describes the retained historical asset.
-
-Rasc wraps the vendored engine in `RascOrb`; product views do not depend directly
-on engine vocabulary. The retained `RascOrbPalette` used a violet-led / warm-accent identity:
-
-- Light: periwinkle highlight → `117/100/216` family → `199/74/20` accent.
-- Dark: luminous violet (historical palette) → brand violet → bright orange accent for graphite legibility.
-- Optional soft violet shadow for presence; omit when Reduce Transparency is on.
-- Former editor/writing state: Composing.
-- Former Quick Search state: Searching.
-- Former Refine state: Shaping (`.refining` in the wrapper).
-- Former empty Home state: Connecting, an idle invitation rather than a network claim.
-- Former Command Palette state: Note/Solving.
-
-Earlier Breathing guidance is superseded. Reduce Motion stops continuous motion
-in the vendored renderer. The gradient, speeds and engine geometry are unchanged
-by the native UI quality work.
+The Orb is no longer used in the interface, and its code and vendored engine were
+removed. Git history keeps both.
 
 ## Colors and motion
 

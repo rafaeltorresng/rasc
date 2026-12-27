@@ -19,9 +19,10 @@ struct SavedMeetingTranscript: Equatable, Sendable {
     let speakers: MeetingSpeakers
     let callApp: String?
     let isKept: Bool
+    let isFromFile: Bool
 
     var turns: [MeetingTurn] { MeetingTranscriptFormatter.turns(for: segments) }
-    var defaultTitle: String { MeetingTitle.derived(callApp: callApp, startedAt: startedAt) }
+    var defaultTitle: String { MeetingTitle.derived(callApp: callApp, startedAt: startedAt, fromFile: isFromFile) }
 
     var dateLine: String {
         let day = startedAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
@@ -43,6 +44,7 @@ struct SavedMeetingTranscript: Equatable, Sendable {
         moments = MeetingMoments.moments(for: self.notes, in: segments)
         callApp = record?.callApp
         isKept = note.isKept
+        isFromFile = record?.fromFile == true
         // A meeting cut short by a crash has no end time, but its last words do.
         durationSeconds = record?.duration.map { Int($0.rounded()) } ?? Int((segments.map(\.endMs).max() ?? 0) / 1_000)
         let text = note.content.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -118,6 +120,8 @@ final class MeetingWindowModel {
         /// A meeting was asked for and the speech model is not on this Mac.
         case needsModel
         case discarded(NoteDiscardReceipt)
+        /// A file being transcribed, or why it could not be.
+        case file
     }
 
     static let marginCollapsedKey = "meeting.marginCollapsed"
@@ -126,6 +130,13 @@ final class MeetingWindowModel {
     let session: any MeetingSessionControlling
     /// Holds the speech model. `nil` when nothing has to be downloaded, as in tests of the window.
     let voice: VoiceCapture?
+    /// `nil` where files cannot be transcribed, as in tests of the window.
+    let files: FileTranscription?
+    /// Why a file was not taken at all.
+    private(set) var fileRefusal: String?
+    @ObservationIgnored private var pendingFile: URL?
+    /// Asks for a file to transcribe.
+    @ObservationIgnored var onChooseFile: @MainActor () -> Void = {}
     private(set) var page: Page = .session
     /// The last meeting ended without a word, so there is no transcript to show.
     private(set) var endedWithoutSpeech = false
@@ -167,18 +178,19 @@ final class MeetingWindowModel {
 
     init(
         session: any MeetingSessionControlling, repository: NoteRepository,
-        voice: VoiceCapture? = nil, defaults: UserDefaults = .standard
+        voice: VoiceCapture? = nil, files: FileTranscription? = nil, defaults: UserDefaults = .standard
     ) {
         self.session = session
         self.repository = repository
         self.voice = voice
+        self.files = files
         self.defaults = defaults
         isMarginCollapsed = defaults.bool(forKey: Self.marginCollapsedKey)
     }
 
     var showsReturnToLive: Bool {
         switch page {
-        case .saved, .unavailable, .discarded: session.state.isActive
+        case .saved, .unavailable, .discarded, .file: session.state.isActive
         case .session, .needsModel: false
         }
     }
@@ -243,6 +255,7 @@ final class MeetingWindowModel {
             leaveSaved()
             loadGeneration += 1
             pendingCallApp = callApp
+            pendingFile = nil
             page = .needsModel
             return
         }
@@ -251,7 +264,57 @@ final class MeetingWindowModel {
     }
 
     /// The button on the missing-model page, once the download is done.
-    func startAfterDownload() { start(callApp: pendingCallApp) }
+    func startAfterDownload() {
+        if let pendingFile { transcribe(pendingFile) } else { start(callApp: pendingCallApp) }
+    }
+
+    var needsModelForFile: Bool { pendingFile != nil }
+
+    /// True during a meeting, after showing why a file has to wait.
+    func refusesFile() -> Bool {
+        guard session.state.isActive, files?.isOccupied != true else { return false }
+        leaveSaved()
+        loadGeneration += 1
+        pendingFile = nil
+        fileRefusal = FileTranscriptionCopy.duringMeeting
+        page = .file
+        return true
+    }
+
+    /// Transcribes an audio or video file. One at a time, and never during a meeting.
+    func transcribe(_ url: URL) {
+        guard let files, !refusesFile() else { return }
+        leaveSaved()
+        loadGeneration += 1
+        fileRefusal = nil
+        pendingFile = nil
+        if files.isOccupied {
+            page = .file
+        } else if let voice, !voice.hasSpeechModel {
+            pendingFile = url
+            page = .needsModel
+        } else {
+            page = .file
+            files.start(url)
+        }
+    }
+
+    /// Back to the file being transcribed or still to be saved, if there is one.
+    func showFile() {
+        guard files?.isOccupied == true else { return }
+        leaveSaved()
+        loadGeneration += 1
+        fileRefusal = nil
+        page = .file
+    }
+
+    /// The transcript takes the place of its progress; a page the person moved to stays.
+    func fileWasSaved(_ noteID: UUID) async {
+        onChanged()
+        if page == .file { await open(noteID: noteID) }
+    }
+
+    func cancelFile() { files?.cancel() }
 
     /// Follows the session: a finished meeting becomes its own saved transcript, in place.
     func sessionChanged(from old: MeetingUIState, to new: MeetingUIState) async {

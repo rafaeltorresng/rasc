@@ -36,10 +36,10 @@ public struct VoiceCustomWord: Codable, Equatable, Identifiable, FetchableRecord
 
         public var message: String {
             switch self {
-            case .empty: "Type a word or phrase with at least one letter or number."
-            case .tooLong: "Keep each entry to \(VoiceCustomWord.maximumLength) characters or fewer."
-            case .duplicate(let term): "“\(term)” is already in your list."
-            case .limitReached: "You can save up to \(VoiceCustomWord.maximumCount) custom words."
+            case .empty: String(localized: "Type a word or phrase with at least one letter or number.")
+            case .tooLong: String(localized: "Keep each entry to \(VoiceCustomWord.maximumLength) characters or fewer.", comment: "Keep here is a plain verb, not the Keep command")
+            case .duplicate(let term): String(localized: "“\(term)” is already in your list.")
+            case .limitReached: String(localized: "You can save up to \(VoiceCustomWord.maximumCount) custom words.")
             }
         }
     }

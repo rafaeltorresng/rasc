@@ -278,7 +278,7 @@ struct MeetingPersistenceTests {
             matching: "orcamento"
         )
         let snippet = try #require(snippets[meetingNote.id])
-        #expect(snippet.contains("00:05"))
+        #expect(snippet.contains(" 0:05 — "))
         #expect(snippet.contains("orçamento"))
         #expect(snippets[bodyNote.id] == nil)
 
@@ -573,7 +573,7 @@ struct MeetingPersistenceTests {
         }
 
         let snippets = try await repository.searchMeetingSnippets(for: [typed.id, spoken.id], matching: "budg")
-        #expect(snippets == [spoken.id: "Others 00:01 — The budget is approved"])
+        #expect(snippets == [spoken.id: "Others 0:01 — The budget is approved"])
         // A match that exists only in the transcript of a meeting with typed notes is still shown.
         let other = try await repository.searchMeetingSnippets(for: [typed.id], matching: "approved")
         #expect(other[typed.id] != nil)

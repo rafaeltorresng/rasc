@@ -39,7 +39,7 @@ extension VoiceCustomWord {
         guard key.count > 1, !alias.contains(" "), key != VoiceGlossary.letters(term),
               VoiceGlossary.dictionaryLookup(for: alias)(alias.lowercased())
         else { return nil }
-        return "“\(alias)” is an everyday word. Every use of it will change."
+        return String(localized: "“\(alias)” is an everyday word. Every use of it will change.")
     }
 
     private static func normalized(_ text: String) -> String {

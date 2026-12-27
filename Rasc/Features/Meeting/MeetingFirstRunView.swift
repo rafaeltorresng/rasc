@@ -53,7 +53,7 @@ struct MeetingFirstRunView: View {
                     title: MeetingCopy.permissionMicrophone,
                     state: permissionStatus.microphone,
                     settingsURL: MeetingUIConstants.microphoneSettingsURL,
-                    accessibilityHint: "Opens Privacy & Security, Microphone"
+                    accessibilityHint: String(localized: "Opens Privacy & Security, Microphone")
                 )
 
                 Rectangle()
@@ -65,7 +65,7 @@ struct MeetingFirstRunView: View {
                     title: MeetingCopy.permissionSystemAudio,
                     state: permissionStatus.systemAudio,
                     settingsURL: MeetingUIConstants.systemAudioSettingsURL,
-                    accessibilityHint: "Opens Privacy & Security, Screen & System Audio Recording"
+                    accessibilityHint: String(localized: "Opens Privacy & Security, Screen & System Audio Recording")
                 )
             }
             .background {
@@ -146,7 +146,7 @@ struct MeetingFirstRunView: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(MeetingCopy.openSettingsButton) for \(title)")
+                .accessibilityLabel(String(localized: "Open Settings for \(title)", comment: "VoiceOver; the placeholder is a permission name"))
                 .accessibilityHint(accessibilityHint)
             }
         }

@@ -8,9 +8,9 @@ enum VoiceAudioIssue: LocalizedError {
     case noInput, noFrames, conversion
     var errorDescription: String? {
         switch self {
-        case .noInput: "Rasc couldn’t open a microphone. Check the input in System Settings."
-        case .noFrames: "Rasc didn’t receive any microphone audio."
-        case .conversion: "Rasc couldn’t prepare this recording for transcription."
+        case .noInput: String(localized: "Rasc couldn’t open a microphone. Check the input in System Settings.")
+        case .noFrames: String(localized: "Rasc didn’t receive any microphone audio.")
+        case .conversion: String(localized: "Rasc couldn’t prepare this recording for transcription.")
         }
     }
 }
@@ -202,14 +202,15 @@ private final class StreamingResampler16k: @unchecked Sendable {
     private let queue = DispatchQueue(label: "app.rasc.voice.resample", qos: .userInitiated)
     private let poolLock = NSLock()
     private var spareChunks: [ReusableChunk] = []
-    private let resampler: PCMResampler
+    private var resampler: PCMResampler
+    private let makeResampler: () throws -> PCMResampler
     private let outputPerInputRatio: Double
     private let maxOutputFrames: Int
     private var output: [Float] = []
-    private var failed = false
 
     init(inputRate: Double, maxBlockFrames: Int, maxOutputFrames: Int) throws {
-        resampler = try PCMResampler(inputRate: inputRate, maxBlockFrames: maxBlockFrames)
+        makeResampler = { try PCMResampler(inputRate: inputRate, maxBlockFrames: maxBlockFrames) }
+        resampler = try makeResampler()
         outputPerInputRatio = 16_000.0 / inputRate
         self.maxOutputFrames = max(1_600, maxOutputFrames)
     }
@@ -235,7 +236,7 @@ private final class StreamingResampler16k: @unchecked Sendable {
         }
     }
 
-    func finalize(trailingChunks: inout [[Float]]) -> [Float]? {
+    func finalize(trailingChunks: inout [[Float]]) -> [Float] {
         var holders: [ReusableChunk] = []
         holders.reserveCapacity(trailingChunks.count)
         for index in trailingChunks.indices where !trailingChunks[index].isEmpty {
@@ -251,27 +252,19 @@ private final class StreamingResampler16k: @unchecked Sendable {
                 holder.samples = []
             }
             poolLock.withLock { spareChunks = [] }
-            guard !failed else {
-                output = []
-                return nil
-            }
-            do {
-                ensureCapacity(forAdditional: 1_024)
-                try resampler.finish(into: &output)
-            } catch {
-                output = []
-                return nil
-            }
+            ensureCapacity(forAdditional: 1_024)
+            // Only the filter's last few milliseconds are left in it.
+            try? resampler.finish(into: &output)
             var result: [Float] = []
             swap(&result, &output)
             return result
         }
     }
 
-    /// Output produced so far after `offset`; nil after a failure or once finalized.
+    /// Output produced so far after `offset`; nil once finalized.
     func output(from offset: Int) -> [Float]? {
         queue.sync {
-            guard !failed, offset <= output.count else { return nil }
+            guard offset <= output.count else { return nil }
             return Array(output[offset...])
         }
     }
@@ -288,18 +281,22 @@ private final class StreamingResampler16k: @unchecked Sendable {
     }
 
     private func appendSync(_ chunk: [Float]) {
-        guard !failed else { return }
         let expectedAdd = Int(ceil(Double(chunk.count) * outputPerInputRatio)) + 128
         ensureCapacity(forAdditional: expectedAdd)
-        do {
-            try chunk.withUnsafeBufferPointer { source in
-                try resampler.append(source, into: &output)
+        let count = output.count
+        for attempt in 0..<2 {
+            do {
+                // A converter that failed is replaced: one block must not cost the recording.
+                if attempt > 0 { resampler = try makeResampler() }
+                return try chunk.withUnsafeBufferPointer { try resampler.append($0, into: &output) }
+            } catch {
+                output.removeLast(output.count - count)
             }
-        } catch {
-            failed = true
-            output = []
         }
+        output.append(contentsOf: repeatElement(0, count: Int(Double(chunk.count) * outputPerInputRatio)))
     }
+
+    private var shortOutputFrames: Int { Int(MicBuffer.shortRecordingSeconds * 16_000) + 1_024 }
 
     private func ensureCapacity(forAdditional additional: Int) {
         let needed = output.count + additional
@@ -308,9 +305,13 @@ private final class StreamingResampler16k: @unchecked Sendable {
         // once a capture crosses 15 s reserve maxOutputFrames once to avoid
         // repeated >1 MiB reallocations stalling in libmalloc's large-region cache.
         let smallStepLimit = min(maxOutputFrames, 240_000)
+        // A recording that stays short reserves what a short one needs; a longer one reserves the rest once.
+        let shortLimit = min(maxOutputFrames, shortOutputFrames)
         let target: Int
         if needed <= smallStepLimit {
             target = max(needed, min(smallStepLimit, output.capacity + 80_000))
+        } else if needed <= shortLimit {
+            target = shortLimit
         } else {
             target = max(needed, maxOutputFrames)
         }
@@ -456,6 +457,12 @@ enum VoicePauseReuse {
         guard sealed.reliable, let end = sealed.speechEnd else { return nil }
         return end + minimumTrailing
     }
+
+    /// The model hears speech too soft for the detector. A long stretch after the decode made at the
+    /// pause is read too, unless it is silent.
+    static func leavesSoundUnread(_ rest: ArraySlice<Float>) -> Bool {
+        rest.count > 2 * 16_000 && VoiceRecordingTranscription.signalFrames(in: Array(rest)) >= 10
+    }
 }
 
 /// When the microphone may close after Stop. Sound arrives late, at least 100 ms at a time and later
@@ -488,10 +495,10 @@ struct VoiceStopTail: Sendable {
 }
 
 final class MicBuffer: @unchecked Sendable {
-    // Re-checked through 300 s on the Round 5 fixtures (gain stress, loudness-matched, dense,
-    // multilingual, 48 kHz mono/stereo). The earlier six-word loss at 300 s is recovered by
-    // the leveled whole-window retry; see Experiments/VoiceCapture/Round5/REPORT.md.
-    static let defaultMaxDurationSeconds: Double = 300
+    static let defaultMaxDurationSeconds: Double = 1_800
+    /// A recording up to this long is held exactly as when it was the limit. Past it, more memory is
+    /// reserved, the live engine lets go of audio it has read, and the recording is not dropped on its own.
+    static let shortRecordingSeconds: Double = 300
     /// Below this no microphone is sending sound: hardware mute or a virtual device with no source.
     static let noSignal: Float = 0.000_001
 

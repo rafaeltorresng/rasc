@@ -43,64 +43,11 @@ enum GlobalShortcutFormatting {
         if chordActive, let chord, !chord.isEmpty {
             parts.append(chord)
         }
-        return parts.joined(separator: " or ")
+        return parts.formatted(.list(type: .or))
     }
 
     static func hasValidToggleShortcut() -> Bool {
         GlobalShortcutStore.shared.trigger(for: .toggleScratchpad) != nil
-    }
-
-    static func hasValidHomeShortcut() -> Bool {
-        GlobalShortcutStore.shared.trigger(for: .toggleHome) != nil
-    }
-}
-
-@MainActor
-enum GlobalShortcutPolicy {
-    static func validation(
-        proposed: KeyboardShortcuts.Shortcut,
-        excluding name: KeyboardShortcuts.Name
-    ) -> KeyboardShortcuts.ValidationResult {
-        let shortcuts: [(KeyboardShortcuts.Name, String)] = [
-            (.toggleScratchpad, GlobalShortcutAction.toggleScratchpad.title),
-            (.toggleHome, GlobalShortcutAction.toggleHome.title),
-            (.voiceCapture, GlobalShortcutAction.voiceScratchpad.title),
-            (.voiceDictate, GlobalShortcutAction.voiceDictate.title),
-        ]
-        for (other, title) in shortcuts where other != name {
-            if case let .disallow(reason) = validation(proposed: proposed, other: other, otherTitle: title) {
-                return .disallow(reason: reason)
-            }
-        }
-        return .allow
-    }
-
-    static func validation(
-        proposed: KeyboardShortcuts.Shortcut,
-        other: KeyboardShortcuts.Name,
-        otherTitle: String
-    ) -> KeyboardShortcuts.ValidationResult {
-        if KeyboardShortcuts.getShortcut(for: other) == proposed {
-            return .disallow(reason: "Already used by \(otherTitle).")
-        }
-        return .allow
-    }
-
-    @discardableResult
-    static func restoreDefault(_ name: KeyboardShortcuts.Name) -> Bool {
-        guard let initial = name.initialShortcut else {
-            KeyboardShortcuts.setShortcut(nil, for: name)
-            return true
-        }
-        if case .disallow = validation(proposed: initial, excluding: name) {
-            return false
-        }
-        KeyboardShortcuts.reset(name)
-        return true
-    }
-
-    static func isUsingInitialShortcut(_ name: KeyboardShortcuts.Name) -> Bool {
-        KeyboardShortcuts.getShortcut(for: name) == name.initialShortcut
     }
 }
 
@@ -114,61 +61,61 @@ struct RascShortcutEntry: Identifiable, Equatable {
 enum RascShortcutCatalog {
     static let newScratch = RascShortcutEntry(
         id: "new-scratch",
-        title: "New Scratch",
+        title: String(localized: "New Scratch"),
         shortcut: "⌘N",
         detail: nil
     )
     static let refine = RascShortcutEntry(
         id: "refine",
-        title: "Refine",
+        title: String(localized: "Refine", comment: "Refine is a product name; do not translate"),
         shortcut: "⌘J",
         detail: nil
     )
     static let keep = RascShortcutEntry(
         id: "keep",
-        title: "Keep",
+        title: String(localized: "Keep", comment: "Keep is a product name; do not translate"),
         shortcut: "⇧⌘K",
         detail: nil
     )
     static let searchThoughts = RascShortcutEntry(
         id: "search-thoughts",
-        title: "Search thoughts",
+        title: String(localized: "Search Thoughts"),
         shortcut: "⌘P",
         detail: nil
     )
     static let commandPalette = RascShortcutEntry(
         id: "command-palette",
-        title: "Command Palette",
+        title: String(localized: "Command Palette", comment: "Command Palette is a product name; do not translate"),
         shortcut: "⌘K",
         detail: nil
     )
     static let settings = RascShortcutEntry(
         id: "settings",
-        title: "Settings",
+        title: String(localized: "Settings"),
         shortcut: "⌘,",
         detail: nil
     )
     static let hideScratchpad = RascShortcutEntry(
         id: "hide-scratchpad",
-        title: "Hide Scratchpad",
+        title: String(localized: "Hide Scratchpad"),
         shortcut: "Esc",
         detail: nil
     )
     static let keepOriginal = RascShortcutEntry(
         id: "keep-original",
-        title: "Use original",
+        title: String(localized: "Use original"),
         shortcut: "Esc",
-        detail: "Refinement preview"
+        detail: String(localized: "Refinement preview")
     )
     static let acceptSuggestion = RascShortcutEntry(
         id: "accept-suggestion",
-        title: "Accept suggestion",
+        title: String(localized: "Accept suggestion"),
         shortcut: "↵",
-        detail: "Refinement preview"
+        detail: String(localized: "Refinement preview")
     )
     static let quit = RascShortcutEntry(
         id: "quit",
-        title: "Quit Rasc",
+        title: String(localized: "Quit Rasc"),
         shortcut: "⌘Q",
         detail: nil
     )
@@ -226,11 +173,11 @@ enum InternalCommand: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .newScratch: "New Scratch"
-        case .search: "Search thoughts"
-        case .refine: "Refine"
-        case .commandPalette: "Command Palette"
-        case .keep: "Keep"
+        case .newScratch: String(localized: "New Scratch")
+        case .search: String(localized: "Search Thoughts")
+        case .refine: String(localized: "Refine", comment: "Refine is a product name; do not translate")
+        case .commandPalette: String(localized: "Command Palette", comment: "Command Palette is a product name; do not translate")
+        case .keep: String(localized: "Keep", comment: "Keep is a product name; do not translate")
         }
     }
 
@@ -364,20 +311,20 @@ final class InternalShortcutStore: ObservableObject {
 
     func rejectionReason(for shortcut: InternalShortcut, ignoring command: InternalCommand) -> String? {
         guard shortcut.includesChordModifier else {
-            return "Use ⌘, ⌥, or ⌃."
+            return String(localized: "Use ⌘, ⌥, or ⌃.")
         }
         let reserved = Set([
             "cmd+q", "cmd+w", "cmd+,", "cmd+h", "cmd+m",
             "cmd+c", "cmd+v", "cmd+x", "cmd+z", "shift+cmd+z", "cmd+a",
         ])
         if reserved.contains(canonical(shortcut)) || shortcut.key == "\u{1b}" {
-            return "That shortcut belongs to macOS."
+            return String(localized: "That shortcut belongs to macOS.")
         }
         if let other = InternalCommand.allCases.first(where: { $0 != command && self.shortcut(for: $0) == shortcut }) {
-            return "Already used by \(other.title)."
+            return String(localized: "Already used by \(other.title).")
         }
         if let global = conflictingGlobalTitle(shortcut) {
-            return "Already used by \(global)."
+            return String(localized: "Already used by \(global).")
         }
         return nil
     }

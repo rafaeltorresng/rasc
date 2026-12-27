@@ -105,6 +105,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     var onVoiceCapture: (() -> Void)?
     var onVoiceDictate: (() -> Void)?
     var onStartMeeting: (() -> Void)?
+    /// `nil` asks for the file first.
+    var onTranscribeFile: ((URL?) -> Void)?
     var discardLiveMeeting: (@MainActor (UUID) async -> NoteDiscardReceipt?)?
     var onStopMeeting: (() -> Void)?
     var onMeetingCommand: ((MeetingMenuState.Command) -> Void)?
@@ -1101,9 +1103,16 @@ final class PanelController: NSObject, NSWindowDelegate {
         case .dictationHistory:
             session.closeCommandPalette()
             onOpenDictationHistory?()
+        case .clipboardHistory:
+            session.closeCommandPalette()
+            focusActiveSurface()
+            ClipboardPanelController.shared.openFromPalette()
         case .startMeeting:
             session.closeCommandPalette()
             onStartMeeting?()
+        case .transcribeFile:
+            session.closeCommandPalette()
+            onTranscribeFile?(nil)
         case .stopMeeting:
             session.closeCommandPalette()
             onStopMeeting?()

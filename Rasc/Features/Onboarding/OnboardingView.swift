@@ -8,7 +8,7 @@ private enum OnboardingLayout {
     static let cardMaxWidth: CGFloat = 480
     static let completionMaxWidth: CGFloat = 500
     static let ctaMinWidth: CGFloat = 176
-    static let commandTitleWidth: CGFloat = 138
+    static let commandTitleWidth: CGFloat = 180
 }
 
 struct OnboardingView: View {
@@ -219,7 +219,7 @@ struct OnboardingView: View {
             VStack(spacing: 14) {
                 RascLogo(size: 56)
 
-                Text("Rasc")
+                Text(verbatim: "Rasc")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.noteText(for: colorScheme))
 
@@ -257,9 +257,9 @@ struct OnboardingView: View {
 
                 HStack(spacing: 8) {
                     Text("Free")
-                    Text("·")
+                    Text(verbatim: "·")
                     Text("Private on this Mac")
-                    Text("·")
+                    Text(verbatim: "·")
                     Text("No account")
                 }
                 .font(.system(size: 11.5, weight: .medium))
@@ -277,16 +277,16 @@ struct OnboardingView: View {
     private var welcomeChoices: some View {
         HStack(alignment: .top, spacing: 12) {
             welcomeChoice(
-                title: "Start with Voice",
+                title: String(localized: "Start with Voice"),
                 detail: speechModelIsHere
-                    ? "The speech model is here.\nSpeech stays on this Mac."
-                    : "One download of \(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)).\nSpeech stays on this Mac.",
+                    ? String(localized: "The speech model is here.\nSpeech stays on this Mac.")
+                    : String(localized: "One download of \(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)).\nSpeech stays on this Mac."),
                 target: .welcomeVoice
             ) { coordinator.startWithVoice() }
 
             welcomeChoice(
-                title: "Just notes",
-                detail: "Nothing to download.\nAdd Voice later in Settings.",
+                title: String(localized: "Just notes"),
+                detail: String(localized: "Nothing to download.\nAdd Voice later in Settings."),
                 target: .welcomeNotes
             ) { coordinator.startWithNotes() }
         }
@@ -340,9 +340,9 @@ struct OnboardingView: View {
 
     private var welcomeSubtitle: String {
         if coordinator.environment.isVoiceSupported {
-            return "Write or speak in a quick floating scratchpad, or dictate into any app."
+            return String(localized: "Write or speak in a quick floating scratchpad, or dictate into any app.")
         }
-        return "Summon a quiet floating scratchpad over anything you’re working on, and pick up anytime."
+        return String(localized: "Summon a quiet floating scratchpad over anything you’re working on, and pick up anytime.")
     }
 
     // MARK: - Scratchpad Practice
@@ -400,9 +400,9 @@ struct OnboardingView: View {
 
                 if coordinator.needsAccessibilityForScratchpadShortcut {
                     contextualPermissionRow(
-                        title: "Single-modifier triggers need Accessibility access outside Rasc.",
-                        buttonTitle: "Allow Accessibility…",
-                        secondaryTitle: "Settings…",
+                        title: String(localized: "Single-modifier triggers need Accessibility access outside Rasc."),
+                        buttonTitle: String(localized: "Allow Accessibility…"),
+                        secondaryTitle: String(localized: "Settings…"),
                         action: { coordinator.requestAccessibilityPermission() },
                         secondaryAction: { coordinator.openAccessibilitySettings() }
                     )
@@ -503,30 +503,30 @@ struct OnboardingView: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 completionCommandRow(
-                    title: "Keep in Home",
-                    detail: "Mark a finished thought so it stands out from rough scraps",
+                    title: String(localized: "Keep in Home"),
+                    detail: String(localized: "Mark a finished thought so it stands out from rough scraps"),
                     shortcut: keepShortcut,
                     isAccent: true
                 )
 
                 if coordinator.environment.isRefineAvailable {
                     completionCommandRow(
-                        title: "Refine writing",
-                        detail: "Light on-device polish with a word-level diff before applying",
+                        title: String(localized: "Refine writing"),
+                        detail: String(localized: "Light on-device polish with a word-level diff before applying"),
                         shortcut: refineShortcut
                     )
                 }
 
                 if coordinator.environment.isVoiceSupported, globalShortcuts.trigger(for: .voiceScratchpad) != nil {
                     completionCommandRow(
-                        title: "Voice to Scratchpad",
-                        detail: "Speak a thought directly into a fresh scratch anytime",
+                        title: String(localized: "Voice to Scratchpad", comment: "Voice to Scratchpad is a product name; do not translate"),
+                        detail: String(localized: "Speak a thought directly into a fresh scratch anytime"),
                         shortcut: voiceScratchShortcut
                     )
                 } else {
                     completionCommandRow(
-                        title: "Command Palette",
-                        detail: "Search notes, switch Voice, or open Settings",
+                        title: String(localized: "Command Palette", comment: "Command Palette is a product name; do not translate"),
+                        detail: String(localized: "Search notes, switch Voice, or open Settings"),
                         shortcut: InternalShortcutStore.shared.displayString(for: .commandPalette)
                     )
                 }
@@ -580,29 +580,29 @@ struct OnboardingView: View {
                 Divider().overlay(palette.border(for: colorScheme).opacity(0.45))
 
                 voiceModeRow(
-                    title: "Voice to Scratchpad",
-                    subtitle: "Speak a rough thought and open it in Rasc to revisit or Keep.",
+                    title: String(localized: "Voice to Scratchpad", comment: "Voice to Scratchpad is a product name; do not translate"),
+                    subtitle: String(localized: "Speak a rough thought and open it in Rasc to revisit or Keep."),
                     action: .voiceScratchpad
                 )
 
                 voiceModeRow(
-                    title: "Dictate anywhere",
-                    subtitle: "Types at your cursor in any app and keeps a copy in Dictation History.",
+                    title: String(localized: "Dictate anywhere"),
+                    subtitle: String(localized: "Types at your cursor in any app and keeps a copy in Dictation History."),
                     action: .voiceDictate
                 )
 
                 if voiceCapture.enabled && !coordinator.environment.isMicrophoneAuthorized {
                     if coordinator.environment.isMicrophoneDenied {
                         contextualPermissionRow(
-                            title: "Microphone access is off in System Settings. Allow Rasc under Privacy & Security → Microphone.",
-                            buttonTitle: "Open Microphone Settings…",
+                            title: String(localized: "Microphone access is off in System Settings. Allow Rasc under Privacy & Security → Microphone."),
+                            buttonTitle: String(localized: "Open Microphone Settings…"),
                             action: { coordinator.openMicrophoneSettings() }
                         )
                     } else {
                         contextualPermissionRow(
-                            title: "Allow Microphone so Rasc can listen when you press a voice shortcut.",
-                            buttonTitle: coordinator.isRequestingMicrophone ? "Waiting…" : "Allow Microphone…",
-                            secondaryTitle: "Settings…",
+                            title: String(localized: "Allow Microphone so Rasc can listen when you press a voice shortcut."),
+                            buttonTitle: coordinator.isRequestingMicrophone ? String(localized: "Waiting…") : String(localized: "Allow Microphone…"),
+                            secondaryTitle: String(localized: "Settings…"),
                             action: {
                                 Task { await coordinator.requestMicrophonePermission() }
                             },
@@ -613,9 +613,9 @@ struct OnboardingView: View {
 
                 if coordinator.needsAccessibilityForVoiceSetup {
                     contextualPermissionRow(
-                        title: "Allow Accessibility so Dictate can type at your cursor or respond to one-key triggers.",
-                        buttonTitle: "Allow Accessibility…",
-                        secondaryTitle: "Settings…",
+                        title: String(localized: "Allow Accessibility so Dictate can type at your cursor or respond to one-key triggers."),
+                        buttonTitle: String(localized: "Allow Accessibility…"),
+                        secondaryTitle: String(localized: "Settings…"),
                         action: { coordinator.requestAccessibilityPermission() },
                         secondaryAction: { coordinator.openAccessibilitySettings() }
                     )
@@ -719,8 +719,8 @@ struct OnboardingView: View {
 
                 if globalShortcuts.trigger(for: .voiceDictate) == nil {
                     voiceModeRow(
-                        title: "Dictate anywhere",
-                        subtitle: "Pick a shortcut so you can dictate right here.",
+                        title: String(localized: "Dictate anywhere"),
+                        subtitle: String(localized: "Pick a shortcut so you can dictate right here."),
                         action: .voiceDictate
                     )
                 }
@@ -728,17 +728,17 @@ struct OnboardingView: View {
                 if !coordinator.environment.isMicrophoneAuthorized {
                     if coordinator.environment.isMicrophoneDenied {
                         contextualPermissionRow(
-                            title: "Microphone access is off in System Settings. Allow Rasc under Privacy & Security → Microphone.",
-                            buttonTitle: "Open Microphone Settings…",
+                            title: String(localized: "Microphone access is off in System Settings. Allow Rasc under Privacy & Security → Microphone."),
+                            buttonTitle: String(localized: "Open Microphone Settings…"),
                             action: { coordinator.openMicrophoneSettings() }
                         )
                     } else {
                         contextualPermissionRow(
                             title: globalShortcuts.trigger(for: .voiceDictate) != nil
-                                ? "Allow Microphone so Rasc can hear you when you press \(dictateShortcut)."
-                                : "Allow Microphone so Rasc can hear you when you speak.",
-                            buttonTitle: coordinator.isRequestingMicrophone ? "Waiting…" : "Allow Microphone…",
-                            secondaryTitle: "Settings…",
+                                ? String(localized: "Allow Microphone so Rasc can hear you when you press \(dictateShortcut).")
+                                : String(localized: "Allow Microphone so Rasc can hear you when you speak."),
+                            buttonTitle: coordinator.isRequestingMicrophone ? String(localized: "Waiting…") : String(localized: "Allow Microphone…"),
+                            secondaryTitle: String(localized: "Settings…"),
                             action: {
                                 Task { await coordinator.requestMicrophonePermission() }
                             },
@@ -749,9 +749,9 @@ struct OnboardingView: View {
 
                 if coordinator.needsAccessibilityForVoiceSetup {
                     contextualPermissionRow(
-                        title: "Allow Accessibility so Dictate can insert text right here.",
-                        buttonTitle: "Allow Accessibility…",
-                        secondaryTitle: "Settings…",
+                        title: String(localized: "Allow Accessibility so Dictate can insert text right here."),
+                        buttonTitle: String(localized: "Allow Accessibility…"),
+                        secondaryTitle: String(localized: "Settings…"),
                         action: { coordinator.requestAccessibilityPermission() },
                         secondaryAction: { coordinator.openAccessibilitySettings() }
                     )
@@ -852,12 +852,12 @@ struct OnboardingView: View {
 
     private var dictatePlaygroundPlaceholder: String {
         if globalShortcuts.trigger(for: .voiceDictate) == nil {
-            return "Set a Dictate shortcut above, then click here and speak."
+            return String(localized: "Set a Dictate shortcut above, then click here and speak.")
         }
         if voiceCapture.setup != .installed {
-            return "Your words appear here once the speech model is ready."
+            return String(localized: "Your words appear here once the speech model is ready.")
         }
-        return "Try English, Português, Español, Français, Deutsch…\nYour words appear right here."
+        return String(localized: "Try English, Português, Español, Français, Deutsch…\nYour words appear right here.", comment: "Keep the language names in their own language")
     }
 
     private var isDictatePlaygroundReadyForFocus: Bool {
@@ -918,7 +918,7 @@ struct OnboardingView: View {
 
                 switch voiceCapture.setup {
                 case .installed:
-                    statusCapsule(voiceCapture.enabled ? "Ready" : "Installed")
+                    statusCapsule(voiceCapture.enabled ? String(localized: "Ready", comment: "Status of the speech model and Voice") : String(localized: "Installed", comment: "Status of the speech model"))
                 case .missing where voiceCapture.enabled:
                     Button("Download (\(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)))") {
                         coordinator.downloadVoiceModel()
@@ -948,12 +948,12 @@ struct OnboardingView: View {
 
     private var voiceModelStatusSubtitle: String? {
         switch voiceCapture.setup {
-        case .installed: "The speech model is on this Mac."
-        case .downloading: "Downloading the speech model. You can keep going."
+        case .installed: String(localized: "The speech model is on this Mac.")
+        case .downloading: String(localized: "Downloading the speech model. You can keep going.")
         case .missing, .unchecked:
             voiceCapture.enabled && voiceCapture.setup == .unchecked
-                ? "Checking for the speech model…"
-                : "Needs the speech model, a one-time \(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)) download."
+                ? String(localized: "Checking for the speech model…")
+                : String(localized: "Needs the speech model, a one-time \(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)) download.")
         case .importing, .preparing, .downloadFailed, .failed, .lowDiskSpace: nil
         }
     }
@@ -985,6 +985,7 @@ struct OnboardingView: View {
                         .foregroundStyle(secondaryText)
                 }
             }
+            .fixedSize()
         }
         .padding(10)
         .background(palette.subtleFill(for: colorScheme), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -1030,8 +1031,8 @@ struct OnboardingView: View {
                         .foregroundStyle(palette.noteText(for: colorScheme))
                     if voiceCapture.setup == .missing {
                         contextualPermissionRow(
-                            title: "The speech model is not on this Mac.",
-                            buttonTitle: "Download (\(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)))",
+                            title: String(localized: "The speech model is not on this Mac."),
+                            buttonTitle: String(localized: "Download (\(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)))"),
                             action: { coordinator.downloadVoiceModel() }
                         )
                     } else {
@@ -1045,32 +1046,32 @@ struct OnboardingView: View {
 
             VStack(spacing: 10) {
                 completionCommandRow(
-                    title: "Open Scratchpad",
-                    detail: voiceIsReady ? "Write or speak, then Esc to park" : "Capture anywhere and Esc to park",
+                    title: String(localized: "Open Scratchpad"),
+                    detail: voiceIsReady ? String(localized: "Write or speak, then Esc to park") : String(localized: "Capture anywhere and Esc to park"),
                     shortcut: GlobalShortcutFormatting.currentToggleShortcutDisplay()
                 )
 
                 if voiceIsReady, globalShortcuts.trigger(for: .voiceScratchpad) != nil {
                     completionCommandRow(
-                        title: "Voice to Scratchpad",
-                        detail: "Speak a rough thought straight into Rasc",
+                        title: String(localized: "Voice to Scratchpad", comment: "Voice to Scratchpad is a product name; do not translate"),
+                        detail: String(localized: "Speak a rough thought straight into Rasc"),
                         shortcut: globalShortcuts.displayString(for: .voiceScratchpad)
                     )
                 }
 
                 if voiceIsReady, globalShortcuts.trigger(for: .voiceDictate) != nil {
                     completionCommandRow(
-                        title: "Dictate",
-                        detail: "Speak into any text field at your cursor",
+                        title: String(localized: "Dictate", comment: "Dictate is a product name; do not translate"),
+                        detail: String(localized: "Speak into any text field at your cursor"),
                         shortcut: globalShortcuts.displayString(for: .voiceDictate)
                     )
                 }
 
                 completionCommandRow(
-                    title: "Open Home",
+                    title: String(localized: "Open Home"),
                     detail: voiceCapture.enabled
-                        ? "Browse thoughts and Dictation History"
-                        : "Browse Kept notes and unfinished drafts",
+                        ? String(localized: "Browse thoughts and Dictation History")
+                        : String(localized: "Browse Kept notes and unfinished drafts"),
                     shortcut: GlobalShortcutFormatting.currentHomeShortcutDisplay()
                 )
             }
@@ -1147,10 +1148,10 @@ struct OnboardingView: View {
 
     private var completionSubtitle: String {
         if coordinator.practiceWasKept {
-            return "Your first thought is Kept in Home."
+            return String(localized: "Your first thought is Kept in Home.")
         }
         let keepShortcut = InternalShortcutStore.shared.displayString(for: .keep)
-        return "Your draft stays saved. Press \(keepShortcut) anytime to Keep a thought."
+        return String(localized: "Your draft stays saved. Press \(keepShortcut) anytime to Keep a thought.")
     }
 
     private var voiceIsReady: Bool {
@@ -1233,19 +1234,19 @@ struct OnboardingView: View {
         let message: String
         switch coordinator.presentedStep {
         case .welcome:
-            message = "Welcome to Rasc. Put it into words."
+            message = String(localized: "Welcome to Rasc. Put it into words.")
         case .shortcut, .capturePractice, .refinePractice:
             if coordinator.captureSubstep == .waitingToResume {
-                message = "Draft parked and saved automatically. Continue when ready."
+                message = String(localized: "Draft parked and saved automatically. Continue when ready.")
             } else if coordinator.captureSubstep == .waitingForShortcut {
-                message = "Summon Scratchpad anywhere with \(GlobalShortcutFormatting.currentToggleShortcutDisplay())."
+                message = String(localized: "Summon Scratchpad anywhere with \(GlobalShortcutFormatting.currentToggleShortcutDisplay()).")
             } else {
                 return
             }
         case .voiceSetup:
-            message = "Voice, where you need it."
+            message = String(localized: "Voice, where you need it.")
         case .dictatePractice:
-            message = "Speak naturally, in 25 languages."
+            message = String(localized: "Speak naturally, in 25 languages.")
         case .completion:
             message = coordinator.completionTitle
         case .finished:

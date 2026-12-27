@@ -3,6 +3,7 @@
 import argparse
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -89,7 +90,6 @@ link(ROOT / "RascTests/Fixtures", work / "Tests/RascTests/Fixtures")
 link(ROOT / "Evals", work / "Tests/Evals")
 link(ROOT / "Evals", work / "Evals")
 paths = [checkouts / name for name in ("GRDB.swift", "KeyboardShortcuts", "FluidAudio")]
-paths.append(ROOT / "Vendor/ThinkingOrbsKit")
 dependencies = ",\n".join(f".package(path: {json.dumps(str(path))})" for path in paths)
 (work / "Package.swift").write_text(f'''// swift-tools-version:6.2
 import PackageDescription
@@ -97,11 +97,12 @@ let package = Package(name: "RascDomainVerification", platforms: [.macOS(.v15)],
 {dependencies}
 ], targets: [
 .target(name: "RascCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift")], swiftSettings: [.define("DEBUG", .when(configuration: .debug))]),
-.target(name: "Rasc", dependencies: ["RascCore", .product(name: "GRDB", package: "GRDB.swift"), .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts"), .product(name: "ThinkingOrbsKit", package: "ThinkingOrbsKit"), .product(name: "FluidAudio", package: "FluidAudio")]),
+.target(name: "Rasc", dependencies: ["RascCore", .product(name: "GRDB", package: "GRDB.swift"), .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts"), .product(name: "FluidAudio", package: "FluidAudio")]),
 .testTarget(name: "RascCoreTests", dependencies: ["RascCore", .product(name: "GRDB", package: "GRDB.swift")]),
 .testTarget(name: "RascTests", dependencies: ["Rasc", "RascCore"], resources: [.copy("Fixtures")])
 ])
 ''')
+localization_status = subprocess.call([sys.executable, str(ROOT / "Scripts/l10n/check.py")])
 print("Running actual sources and domain tests. Five native window suites require Xcode.", flush=True)
 # Swift Testing schedules independent suites concurrently. Keep the wall-clock
 # benchmarks in their own process so unrelated tests cannot consume their budget.
@@ -111,4 +112,4 @@ functional_status = subprocess.call(command + ["--skip", "AppReliabilityScaleTes
 benchmark_status = subprocess.call(
     command + ["--skip-build", "--filter", "AppReliabilityScaleTests"], cwd=ROOT
 )
-raise SystemExit(functional_status or benchmark_status)
+raise SystemExit(localization_status or functional_status or benchmark_status)

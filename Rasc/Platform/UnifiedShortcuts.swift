@@ -15,28 +15,32 @@ enum GlobalShortcutAction: String, CaseIterable, Codable, Sendable, Identifiable
     case toggleHome
     case voiceScratchpad
     case voiceDictate
+    case clipboardHistory
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .toggleScratchpad: "Open Scratchpad"
-        case .toggleHome: "Open Home"
-        case .voiceScratchpad: "Voice to Scratchpad"
-        case .voiceDictate: "Dictate"
+        case .toggleScratchpad: String(localized: "Open Scratchpad")
+        case .toggleHome: String(localized: "Open Home")
+        case .voiceScratchpad: String(localized: "Voice to Scratchpad", comment: "Voice to Scratchpad is a product name; do not translate")
+        case .voiceDictate: String(localized: "Dictate", comment: "Dictate is a product name; do not translate")
+        case .clipboardHistory: String(localized: "Open Clipboard History")
         }
     }
 
     var subtitle: String {
         switch self {
         case .toggleScratchpad:
-            "Show or hide the floating scratchpad anywhere."
+            String(localized: "Show or hide the floating scratchpad anywhere.")
         case .toggleHome:
-            "Open your library of kept thoughts."
+            String(localized: "Open your library of kept thoughts.")
         case .voiceScratchpad:
-            "Record speech and open it as a new thought in Scratchpad."
+            String(localized: "Record speech and open it as a new thought in Scratchpad.")
         case .voiceDictate:
-            "Record speech and type or copy it without opening Rasc."
+            String(localized: "Record speech and type or copy it without opening Rasc.")
+        case .clipboardHistory:
+            String(localized: "Show what you copied.")
         }
     }
 
@@ -46,6 +50,7 @@ enum GlobalShortcutAction: String, CaseIterable, Codable, Sendable, Identifiable
         case .toggleHome: .toggleHome
         case .voiceScratchpad: .voiceCapture
         case .voiceDictate: .voiceDictate
+        case .clipboardHistory: .clipboardHistory
         }
     }
 
@@ -59,7 +64,7 @@ enum GlobalShortcutAction: String, CaseIterable, Codable, Sendable, Identifiable
             .chord(KeyboardShortcuts.Shortcut(.backslash, modifiers: [.option]))
         case .toggleHome:
             .chord(KeyboardShortcuts.Shortcut(.backslash, modifiers: [.command, .option]))
-        case .voiceScratchpad, .voiceDictate:
+        case .voiceScratchpad, .voiceDictate, .clipboardHistory:
             nil
         }
     }
@@ -233,14 +238,14 @@ final class GlobalShortcutStore: ObservableObject {
             }
             for other in GlobalShortcutAction.allCases where other != action {
                 if trigger(for: other) == .chord(shortcut) {
-                    return .disallow(reason: "Already used by \(other.title).")
+                    return .disallow(reason: String(localized: "Already used by \(other.title)."))
                 }
             }
             let normalized = shortcut.description.replacingOccurrences(of: " ", with: "")
             let internals = internalStore ?? (defaults === UserDefaults.standard ? InternalShortcutStore.shared : nil)
             if let internals {
                 for command in InternalCommand.allCases where internals.shortcut(for: command).displayString == normalized {
-                    return .disallow(reason: "Already used inside Rasc by \(command.title).")
+                    return .disallow(reason: String(localized: "Already used inside Rasc by \(command.title)."))
                 }
             }
             return .allow
@@ -248,7 +253,7 @@ final class GlobalShortcutStore: ObservableObject {
         case let .modifier(modifier):
             for other in GlobalShortcutAction.allCases where other != action {
                 if trigger(for: other) == .modifier(modifier) {
-                    return .disallow(reason: "Already used by \(other.title).")
+                    return .disallow(reason: String(localized: "Already used by \(other.title)."))
                 }
             }
             return .allow
@@ -423,13 +428,13 @@ final class GlobalShortcutStore: ObservableObject {
         let mods = shortcut.modifiers.intersection([.command, .option, .control, .shift])
         let isFunctionKey = Self.isFunctionKeyCode(shortcut.carbonKeyCode)
         if !isFunctionKey && mods.subtracting(.shift).isEmpty {
-            return "Include ⌘, ⌥, or ⌃, or choose a function key."
+            return String(localized: "Include ⌘, ⌥, or ⌃, or choose a function key.")
         }
         if shortcut.carbonKeyCode == kVK_Escape && mods.subtracting([.option, .command]).isEmpty {
-            return "Escape is reserved by macOS and Rasc."
+            return String(localized: "Escape is reserved by macOS and Rasc.")
         }
         if Self.reservedSystemChords.contains(shortcut) || shortcut.isTakenBySystem {
-            return "That shortcut is reserved by macOS."
+            return String(localized: "That shortcut is reserved by macOS.")
         }
         return nil
     }
@@ -878,7 +883,7 @@ final class UnifiedShortcutRecorderModel: ObservableObject {
             return true
         }
 
-        errorMessage = "Include ⌘, ⌥, or ⌃, or choose a function key."
+        errorMessage = String(localized: "Include ⌘, ⌥, or ⌃, or choose a function key.")
         NSSound.beep()
         endRecordingAfterCommit()
         return true
@@ -1057,7 +1062,7 @@ struct UnifiedShortcutRow: View {
                         Button("Reset") {
                             model.errorMessage = nil
                             if !store.restoreDefault(for: action) {
-                                model.errorMessage = "Default shortcut is already used by another action."
+                                model.errorMessage = String(localized: "Default shortcut is already used by another action.")
                             }
                             onRestore?()
                         }
@@ -1125,10 +1130,10 @@ private struct UnifiedShortcutControl: View {
                     model.attachAnchor(view)
                 })
                 .accessibilityLabel("\(action.title) shortcut")
-                .accessibilityValue(currentTrigger?.accessibilityLabel ?? "None")
+                .accessibilityValue(currentTrigger?.accessibilityLabel ?? String(localized: "None", comment: "No keyboard shortcut set"))
                 .accessibilityHint(model.isRecording
-                    ? "Press a key shortcut, tap a modifier key, Delete to clear, or Escape to cancel"
-                    : "Activate to record a shortcut or single modifier")
+                    ? String(localized: "Press a key shortcut, tap a modifier key, Delete to clear, or Escape to cancel")
+                    : String(localized: "Activate to record a shortcut or single modifier"))
 
                 if showsClear {
                     Button {
@@ -1154,7 +1159,7 @@ private struct UnifiedShortcutControl: View {
         }
         .onChange(of: model.isRecording) { _, recording in
             if recording {
-                RascAccessibility.announce("Press shortcut, tap a modifier key, Delete to clear, or Escape to cancel.")
+                RascAccessibility.announce(String(localized: "Press shortcut, tap a modifier key, Delete to clear, or Escape to cancel."))
             }
         }
         .onChange(of: model.errorMessage) { _, message in
@@ -1172,9 +1177,9 @@ private struct UnifiedShortcutControl: View {
             if let pending = model.pendingModifier {
                 return "\(pending.displayString) …"
             }
-            return "Press shortcut…"
+            return String(localized: "Press shortcut…")
         }
-        return currentTrigger?.displayString ?? "Record Shortcut"
+        return currentTrigger?.displayString ?? String(localized: "Record Shortcut")
     }
 
     private var labelColor: Color {

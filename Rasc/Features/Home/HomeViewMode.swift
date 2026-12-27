@@ -13,15 +13,15 @@ enum HomeViewMode: String, CaseIterable, Identifiable, Sendable {
 
     var displayName: String {
         switch self {
-        case .list: "List"
-        case .cards: "Cards"
+        case .list: String(localized: "List", comment: "Home layout: one row per thought")
+        case .cards: String(localized: "Cards", comment: "Home layout: a grid of cards")
         }
     }
 
     var accessibilityLabel: String {
         switch self {
-        case .list: "List view"
-        case .cards: "Card view"
+        case .list: String(localized: "List view")
+        case .cards: String(localized: "Card view")
         }
     }
 }

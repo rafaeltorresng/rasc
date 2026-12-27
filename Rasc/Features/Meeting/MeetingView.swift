@@ -31,10 +31,15 @@ struct MeetingView: View {
         case let .saved(saved):
             MeetingSavedTranscriptView(model: model, saved: saved, width: width).id(saved.noteID)
         case .unavailable:
-            MeetingMessageView(text: "This transcript isn't available. It may have been discarded.") { EmptyView() }
+            MeetingMessageView(text: String(localized: "This transcript isn't available. It may have been discarded.")) { EmptyView() }
         case .needsModel:
             if let voice = model.voice {
-                MeetingModelView(capture: voice, onStart: { model.startAfterDownload() })
+                MeetingModelView(
+                    capture: voice,
+                    title: model.needsModelForFile ? FileTranscriptionCopy.modelTitle : MeetingCopy.modelTitle,
+                    startTitle: model.needsModelForFile ? FileTranscriptionCopy.startAfterDownload : MeetingCopy.startCommand,
+                    onStart: { model.startAfterDownload() }
+                )
             }
         case .discarded:
             MeetingMessageView(text: MeetingCopy.discarded) {
@@ -45,6 +50,8 @@ struct MeetingView: View {
             }
         case .session:
             sessionPage(width)
+        case .file:
+            if let files = model.files { FileTranscriptionView(model: model, files: files) }
         }
     }
 
@@ -80,7 +87,7 @@ struct MeetingView: View {
                     .buttonStyle(MeetingButtonStyle(isOn: true))
                     .accessibilityHint("Opens Privacy & Security, Microphone")
                 } else {
-                    Button("Settings") { SettingsWindowPresentation.present() }.buttonStyle(MeetingButtonStyle(isOn: true))
+                    Button("Settings") { SettingsNavigation.revealVoiceCapture() }.buttonStyle(MeetingButtonStyle(isOn: true))
                 }
                 Button("Try Again") { model.start() }.buttonStyle(MeetingButtonStyle(isProminent: true))
             }
@@ -120,7 +127,7 @@ struct MeetingView: View {
             MeetingVoiceLine(session: model.session, level: \.loudest, weight: 1.5)
             .frame(width: 34, height: 16)
             .accessibilityHidden(true)
-            Text(model.session.isPaused ? "Meeting paused" : MeetingCopy.returnToLive)
+            Text(model.session.isPaused ? String(localized: "Meeting paused") : MeetingCopy.returnToLive)
                 .font(.system(size: 12, weight: .medium))
                 .lineLimit(1)
             Text(MeetingHeaderFormatting.elapsed(model.session.elapsedSeconds))
@@ -128,7 +135,7 @@ struct MeetingView: View {
                 .monospacedDigit()
                 .foregroundStyle(palette.metadataText(for: colorScheme))
             Spacer(minLength: 8)
-            Button("Show") { model.showSession() }.buttonStyle(MeetingButtonStyle(isOn: true))
+            Button(String(localized: "Show", comment: "Button, verb: show the running meeting")) { model.showSession() }.buttonStyle(MeetingButtonStyle(isOn: true))
         }
         .foregroundStyle(palette.noteText(for: colorScheme))
         .padding(.leading, MeetingLayout.horizontal)
@@ -249,9 +256,11 @@ private struct MeetingDock: View {
             if isPaused {
                 HStack(spacing: 7) {
                     RascInkGlyph(kind: .pause, ink: palette.noteText(for: colorScheme), size: 13)
-                    Text(MeetingCopy.paused).font(.system(size: 13.5, weight: .semibold)).fixedSize()
+                    // The narrow bar has no room for the word: the glyph, the dashes and Resume say it.
+                    if !width.isCompact { Text(MeetingCopy.paused).font(.system(size: 13.5, weight: .semibold)).fixedSize() }
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(MeetingCopy.paused)
             }
             ViewThatFits(in: .horizontal) {
                 voices(lineWidth: 54)
@@ -286,7 +295,7 @@ private struct MeetingDock: View {
         }
         .buttonStyle(MeetingButtonStyle(isOn: !model.isMarginCollapsed, height: 30))
         .keyboardShortcut("n", modifiers: [.command, .option])
-        .help("\(model.isMarginCollapsed ? MeetingCopy.showMargin : MeetingCopy.hideMargin) (⌥⌘N)")
+        .help(Text(verbatim: "\(model.isMarginCollapsed ? MeetingCopy.showMargin : MeetingCopy.hideMargin) (⌥⌘N)"))
         .accessibilityLabel(model.isMarginCollapsed ? MeetingCopy.showMargin : MeetingCopy.hideMargin)
     }
 
@@ -343,13 +352,13 @@ private struct MeetingDock: View {
                         .foregroundStyle(palette.secondaryText(for: colorScheme))
                 }
             }
-            .lineLimit(1)
+            .lineLimit(width.isCompact ? 2 : 1)
             Spacer(minLength: 0)
             Button(MeetingCopy.discardKeep) { model.isConfirmingDiscard = false }
                 .buttonStyle(MeetingButtonStyle(isOn: true, height: 30))
                 .keyboardShortcut(.cancelAction)
             Button(MeetingCopy.discardConfirm) { model.discardLive() }
-                .buttonStyle(MeetingButtonStyle(isProminent: true, height: 30))
+                .buttonStyle(MeetingButtonStyle(isDestructive: true, height: 30))
         }
     }
 
@@ -513,7 +522,7 @@ struct MeetingSavedTranscriptView: View {
             } margin: {
                 MeetingMarginView(
                     notes: model.draft, onEdit: { model.editNotes($0) }, onShow: { model.show(atMs: $0) },
-                    error: model.notesError ? "Couldn't save your notes. Keep this window open and try again." : nil
+                    error: model.notesError ? String(localized: "Couldn't save your notes. Keep this window open and try again.") : nil
                 )
             }
         }
@@ -525,7 +534,7 @@ struct MeetingSavedTranscriptView: View {
         if saved.segments.isEmpty, saved.olderNotes == nil {
             centered(speechWasNotRead ? MeetingCopy.speechNotRead : MeetingCopy.nothingSaved)
         } else if visibleTurns.isEmpty, showsMatches {
-            centered("No matches.")
+            centered(String(localized: "No matches."))
         } else {
             VStack(spacing: 0) {
                 if speechWasNotRead {
@@ -585,7 +594,7 @@ struct MeetingSavedTranscriptView: View {
             VStack(alignment: .leading, spacing: 5) {
                 Group {
                     if saved.olderNotes == nil {
-                        TextField("", text: $model.titleDraft)
+                        TextField(String(), text: $model.titleDraft)
                         .textFieldStyle(.plain)
                         .background(alignment: .leading) {
                             if model.titleDraft.isEmpty {
@@ -613,7 +622,7 @@ struct MeetingSavedTranscriptView: View {
                 .font(.system(size: 21, weight: .semibold))
                 .foregroundStyle(palette.noteText(for: colorScheme))
 
-                Text(model.titleError ? "Couldn't save the name. Try again." : metadata)
+                Text(model.titleError ? String(localized: "Couldn't save the name. Try again.") : metadata)
                     .font(.system(size: 12.5))
                     .monospacedDigit()
                     .foregroundStyle(palette.metadataText(for: colorScheme))
@@ -625,11 +634,11 @@ struct MeetingSavedTranscriptView: View {
             // The shortcuts outlive the buttons, which make room for the search field.
             .background {
                 Group {
-                    Button("") { copy() }.keyboardShortcut("c", modifiers: [.command, .shift])
-                    Button("") { beginSearch() }.keyboardShortcut("f", modifiers: .command)
-                    Button("") { Task { await model.toggleKeep() } }.keyboardShortcut("k", modifiers: [.command, .shift])
+                    Button(String()) { copy() }.keyboardShortcut("c", modifiers: [.command, .shift])
+                    Button(String()) { beginSearch() }.keyboardShortcut("f", modifiers: .command)
+                    Button(String()) { Task { await model.toggleKeep() } }.keyboardShortcut("k", modifiers: [.command, .shift])
                     if !width.fitsMargin {
-                        Button("") { model.toggleNotes(isWide: false) }.keyboardShortcut("n", modifiers: [.command, .option])
+                        Button(String()) { model.toggleNotes(isWide: false) }.keyboardShortcut("n", modifiers: [.command, .option])
                     }
                 }
                 .buttonStyle(.plain)
@@ -646,14 +655,14 @@ struct MeetingSavedTranscriptView: View {
     private var actions: some View {
         HStack(spacing: width.isCompact ? 4 : 8) {
             if model.isFinding {
-                ThoughtSearchField(text: $model.findQuery, prompt: "Find in transcript…", isFocused: $searchIsFocused)
+                ThoughtSearchField(text: $model.findQuery, prompt: String(localized: "Find in transcript…"), isFocused: $searchIsFocused)
                     .onExitCommand { endSearch() }
                 if model.findShowsAll {
                     Button(MeetingCopy.allMatches) { model.findShowsAll = false }
                         .buttonStyle(MeetingButtonStyle(isOn: true))
                         .help("Show only the matches again")
                 }
-                Button("Done") { endSearch() }.buttonStyle(MeetingButtonStyle())
+                Button(String(localized: "Done", comment: "Button: leave the search")) { endSearch() }.buttonStyle(MeetingButtonStyle())
             } else {
                 Button(didCopy ? MeetingCopy.transcriptCopied : MeetingCopy.transcriptCopy) { copy() }
                     .buttonStyle(MeetingButtonStyle(isProminent: true))
@@ -664,7 +673,7 @@ struct MeetingSavedTranscriptView: View {
                         .buttonStyle(MeetingButtonStyle(isOn: true))
                         .help("Save the transcript as a Markdown file")
                 }
-                Button("Find") { beginSearch() }
+                Button(String(localized: "Find", comment: "Button, verb: search in the transcript")) { beginSearch() }
                     .buttonStyle(MeetingButtonStyle(isOn: true))
                     .help("Find in transcript (⌘F)")
                 keepButton
@@ -675,7 +684,7 @@ struct MeetingSavedTranscriptView: View {
                     }
                     .buttonStyle(MeetingButtonStyle(isOn: !model.isMarginCollapsed, height: 30))
                     .keyboardShortcut("n", modifiers: [.command, .option])
-                    .help("\(model.isMarginCollapsed ? MeetingCopy.showMargin : MeetingCopy.hideMargin) (⌥⌘N)")
+                    .help(Text(verbatim: "\(model.isMarginCollapsed ? MeetingCopy.showMargin : MeetingCopy.hideMargin) (⌥⌘N)"))
                     .accessibilityLabel(model.isMarginCollapsed ? MeetingCopy.showMargin : MeetingCopy.hideMargin)
                 }
                 MeetingMoreMenu {
@@ -683,7 +692,9 @@ struct MeetingSavedTranscriptView: View {
                         Button(MeetingCopy.transcriptExport) { Task { await model.export() } }
                         Divider()
                     }
-                    Button(MeetingCopy.discardCommand, role: .destructive) { discard() }
+                    Button(saved.isFromFile ? FileTranscriptionCopy.discardCommand : MeetingCopy.discardCommand, role: .destructive) {
+                        discard()
+                    }
                 }
             }
         }
@@ -691,6 +702,7 @@ struct MeetingSavedTranscriptView: View {
 
     private var speechWasNotRead: Bool {
         model.session.activeNoteID == saved.noteID && model.session.endedWithFailedTranscription
+            || model.files?.incompleteNoteID == saved.noteID
     }
 
     private var keepButton: some View {
@@ -699,7 +711,9 @@ struct MeetingSavedTranscriptView: View {
                 if saved.isKept {
                     Circle().fill(palette.keepAccent(for: colorScheme)).frame(width: 5, height: 5)
                 }
-                Text(saved.isKept ? "Kept" : "Keep")
+                Text(saved.isKept
+                    ? String(localized: "Kept", comment: "Kept is a product name; do not translate")
+                    : String(localized: "Keep", comment: "Keep is a product name; do not translate. Button, verb"))
             }
         }
         .buttonStyle(MeetingButtonStyle(isKeep: true, isOn: saved.isKept))
@@ -738,7 +752,7 @@ struct MeetingSavedTranscriptView: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         didCopy = true
-        RascAccessibility.announce("Transcript copied")
+        RascAccessibility.announce(String(localized: "Transcript copied"))
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1.6))
             didCopy = false
@@ -748,7 +762,7 @@ struct MeetingSavedTranscriptView: View {
     private func discard() {
         Task {
             await model.discardSaved()
-            if case .discarded = model.page { RascAccessibility.announce("\(MeetingCopy.discarded) Undo is available.") }
+            if case .discarded = model.page { RascAccessibility.announce(String(localized: "\(MeetingCopy.discarded) Undo is available.", comment: "VoiceOver: what just changed, then that it can be undone")) }
         }
     }
 }
@@ -768,7 +782,7 @@ struct MeetingUnsavedView: View {
                     RascInkGlyph(kind: .alert, ink: palette.noteText(for: colorScheme), size: 14).padding(.top, 1)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(MeetingCopy.notSavedTitle).font(.system(size: 13, weight: .semibold))
-                        Text(model.retryFailed ? MeetingCopy.retrySaveFailed : MeetingCopy.notSavingWarning)
+                        Text(model.retryFailed ? MeetingCopy.retrySaveFailed : MeetingCopy.notSavedDetail)
                             .font(.system(size: 12))
                             .foregroundStyle(palette.secondaryText(for: colorScheme))
                     }
@@ -783,11 +797,11 @@ struct MeetingUnsavedView: View {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(model.unsavedCopyText(), forType: .string)
                             didCopy = true
-                            RascAccessibility.announce("Transcript copied")
+                            RascAccessibility.announce(String(localized: "Transcript copied"))
                         }
                         .buttonStyle(MeetingButtonStyle(isOn: true))
                         Spacer(minLength: 0)
-                        Button(MeetingCopy.discardConfirm + "…") { model.isConfirmingDiscard = true }
+                        Button(MeetingCopy.discardConfirmEllipsis) { model.isConfirmingDiscard = true }
                             .buttonStyle(MeetingButtonStyle())
                     }
                     .padding(.leading, 24)
@@ -800,7 +814,7 @@ struct MeetingUnsavedView: View {
                         Button(MeetingCopy.discardKeep) { model.isConfirmingDiscard = false }
                             .buttonStyle(MeetingButtonStyle(isOn: true))
                         Button(MeetingCopy.discardConfirm) { model.discardLive() }
-                            .buttonStyle(MeetingButtonStyle(isProminent: true))
+                            .buttonStyle(MeetingButtonStyle(isDestructive: true))
                     }
                     .padding(.leading, 24)
                 }
@@ -993,6 +1007,8 @@ struct MeetingTurnRow: View {
 
     @State private var isNaming = false
     @State private var isHovered = false
+    @State private var isRowHovered = false
+    @FocusState private var nameIsFocused: Bool
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -1000,6 +1016,7 @@ struct MeetingTurnRow: View {
     private var time: String { MeetingHeaderFormatting.transcriptTimestamp(milliseconds: Int(turn.startMs)) }
     private var name: String { speakers.name(of: turn.track, speaker: turn.speaker) }
     private var canRename: Bool { turn.track == .others && onRename != nil }
+    private var spoken: String { name.isEmpty ? time : "\(name), \(time)" }
 
     /// Words still being said can change, so they are lighter until the sentence ends.
     private var words: Text {
@@ -1017,7 +1034,7 @@ struct MeetingTurnRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: MeetingLayout.columnGap) {
             VStack(alignment: .leading, spacing: 3) {
-                speaker
+                if !name.isEmpty { speaker }
                 HStack(spacing: 4) {
                     if let onShow {
                         MeetingTimeLink(timeMs: turn.startMs, onShow: onShow)
@@ -1033,10 +1050,16 @@ struct MeetingTurnRow: View {
                         RascInkSpeakerMark(number: number, ink: palette.secondaryText(for: colorScheme))
                     }
                 }
+                if name.isEmpty, canRename {
+                    speaker
+                        .focused($nameIsFocused)
+                        // Not quite zero, which would also hide it from VoiceOver.
+                        .opacity(isRowHovered || nameIsFocused || isNaming ? 1 : 0.001)
+                }
             }
             .frame(width: MeetingLayout.speakerColumn, alignment: .leading)
             if let actions {
-                MeetingWordsView(turn: turn, label: "\(name), \(time)", query: query, actions: actions)
+                MeetingWordsView(turn: turn, label: spoken, query: query, actions: actions)
                     .alignmentGuide(.firstTextBaseline) { _ in MeetingWordsView.firstBaseline }
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -1046,15 +1069,16 @@ struct MeetingTurnRow: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityLabel("\(name), \(time). \(turn.text) \(turn.saying)")
+                    .accessibilityLabel(Text(verbatim: "\(spoken). \(turn.text) \(turn.saying)"))
             }
         }
+        .onHover { isRowHovered = $0 }
         .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder
     private var speaker: some View {
-        let label = Text(name)
+        let label = (name.isEmpty ? Text("Name…") : Text(name))
             .font(.system(size: 12.5, weight: .semibold))
             .lineLimit(2)
             .multilineTextAlignment(.leading)
@@ -1065,7 +1089,7 @@ struct MeetingTurnRow: View {
                 .buttonStyle(.plain)
                 .onHover { isHovered = $0 }
                 .help("Name this voice")
-                .accessibilityLabel("\(name). Name this voice")
+                .accessibilityLabel(name.isEmpty ? "Name this voice" : "\(name). Name this voice")
                 .popover(isPresented: $isNaming, arrowEdge: .bottom) {
                     MeetingSpeakerEditor(
                         turn: turn, speakers: speakers, offersSingleLines: offersSingleLines,
@@ -1082,7 +1106,7 @@ struct MeetingTurnRow: View {
     }
 }
 
-private struct MeetingMessageView<Actions: View>: View {
+struct MeetingMessageView<Actions: View>: View {
     let text: String
     var glyph: RascInkGlyph.Kind?
     @ViewBuilder let actions: Actions
@@ -1103,7 +1127,10 @@ private struct MeetingMessageView<Actions: View>: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 340)
-            HStack(spacing: 8) { actions }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { actions }
+                VStack(spacing: 8) { actions }
+            }
         }
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1114,6 +1141,8 @@ struct MeetingButtonStyle: ButtonStyle {
     var isKeep = false
     var isOn = false
     var isProminent = false
+    /// Destructive red text, never filled.
+    var isDestructive = false
     var isRaised = false
     var height: CGFloat = 28
 
@@ -1142,6 +1171,7 @@ struct MeetingButtonStyle: ButtonStyle {
     /// Copper is for Keep and Kept alone.
     private var label: Color {
         if isKeep { return palette.keepAccent(for: colorScheme) }
+        if isDestructive { return palette.destructiveText(for: colorScheme) }
         return isProminent ? palette.actionPrimaryLabel(for: colorScheme) : palette.noteText(for: colorScheme)
     }
 

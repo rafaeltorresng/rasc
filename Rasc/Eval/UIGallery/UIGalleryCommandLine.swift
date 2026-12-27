@@ -6,8 +6,8 @@ import SwiftUI
 /// DEBUG-only renderer for eye-checking transient surfaces and meetings without a call,
 /// a microphone or the note database.
 ///
-/// `Rasc.app/Contents/MacOS/Rasc --ui-gallery <output dir> [meetings|readme] [contrast]` writes one PNG per state and
-/// exits. `meetings` renders only the meeting window's moments; `readme` only the surfaces in the README; `contrast` renders with Increase Contrast.
+/// `Rasc.app/Contents/MacOS/Rasc --ui-gallery <output dir> [meetings|readme|clipboard|languages] [contrast]` writes one PNG per state and
+/// exits. `meetings` renders only the meeting window's moments; `readme` only the surfaces in the README; `clipboard` only Clipboard History; `languages` only Settings, onboarding, the palette and Quick Search; `contrast` renders with Increase Contrast.
 /// Every string is a fixture; nothing personal is read.
 enum UIGalleryCommandLine {
     static let launchArgument = "--ui-gallery"
@@ -28,8 +28,16 @@ enum UIGalleryCommandLine {
                     print("Rendered \(try await UIGallery.renderReadme(to: output)) images to \(output.path)")
                     exit(0)
                 }
+                if options.contains("clipboard") {
+                    print("Rendered \(try await UIGallery.renderClipboard(to: output)) images to \(output.path)")
+                    exit(0)
+                }
                 if options.contains("meetings") {
                     print("Rendered \(try await UIGallery.renderMoments(to: output)) images to \(output.path)")
+                    exit(0)
+                }
+                if options.contains("languages") {
+                    print("Rendered \(try await UIGallery.renderLanguages(to: output)) images to \(output.path)")
                     exit(0)
                 }
                 var count = try UIGallery.renderAll(to: output)
@@ -76,18 +84,19 @@ enum UIGallery {
         let notchStates: [(String, NotchSurfaceDisplayState)] = [
             ("listening", .listening(modeLabel: "Dictating", elapsedSeconds: 12, level: 0.6, liveText: nil, isSecureInput: false)),
             ("live", .listening(modeLabel: "Dictating", elapsedSeconds: 12, level: 0.6, liveText: "vamos mandar a proposta revisada ainda hoje e marcar a conversa com o time na quinta de manhã", isSecureInput: false)),
-            ("transcribing", .transcribing(elapsedSeconds: 12, statusLabel: "Transcribing…")),
-            ("done", .confirmation(label: "Inserted")),
-            ("error", .error(message: "Microphone access needed", actionTitle: "Settings")),
-            ("discard", .error(message: "Discard 0:42?", actionTitle: "Discard Esc", secondaryTitle: "Keep")),
+            ("transcribing", .transcribing(elapsedSeconds: 12, statusLabel: String(localized: "Transcribing"))),
+            ("done", .confirmation(label: String(localized: "Inserted"))),
+            ("error", .error(message: String(localized: "Microphone access needed"), actionTitle: String(localized: "Settings"))),
+            ("discard", .error(message: String(localized: "Discard \("0:42")?"), actionTitle: String(localized: "Discard Esc"), secondaryTitle: String(localized: "Resume"))),
             ("meeting", .meetingCompact(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0.7, isMutedOrSilentWarning: false)),
+            ("meeting-finishing", .transcribing(elapsedSeconds: 0, statusLabel: MeetingCopy.finishingStatus)),
             ("meeting-alert", .meetingCompact(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0, isMutedOrSilentWarning: true)),
             ("call-started", MeetingCallWatcher.Prompt.started(CallApp(name: "Zoom")).displayState),
             ("call-ended", MeetingCallWatcher.Prompt.ended(CallApp(name: "Zoom")).displayState),
             ("call-next", MeetingCallWatcher.Prompt.next(CallApp(name: "Zoom")).displayState),
-            ("meeting-hover", .meetingExpanded(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0.7, lastSpeakerLabel: "Others", lastLine: "Perfeito. E o orçamento de janeiro, ficou em quanto?", warningText: nil)),
+            ("meeting-hover", .meetingExpanded(elapsedSeconds: 724, youLevel: 0.2, othersLevel: 0.7, lastSpeakerLabel: MeetingCopy.speakerOthers, lastLine: "Perfeito. E o orçamento de janeiro, ficou em quanto?", warningText: nil)),
             ("meeting-paused", .meetingCompact(elapsedSeconds: 724, isMutedOrSilentWarning: false)),
-            ("meeting-paused-hover", .meetingExpanded(elapsedSeconds: 724, lastSpeakerLabel: "Others", lastLine: "Perfeito.", warningText: nil)),
+            ("meeting-paused-hover", .meetingExpanded(elapsedSeconds: 724, lastSpeakerLabel: MeetingCopy.speakerOthers, lastLine: "Perfeito.", warningText: nil)),
             ("meeting-warning", .meetingExpanded(elapsedSeconds: 724, youLevel: 0.5, othersLevel: 0, lastSpeakerLabel: nil, lastLine: nil, warningText: MeetingCopy.systemAudioDeniedBanner)),
         ]
         for (name, state) in notchStates {
@@ -424,6 +433,39 @@ enum UIGallery {
         for _ in 0..<300 where missing.phase != .issue(.speechModelNeeded) { try await Task.sleep(for: .milliseconds(10)) }
         try save("voice-model-needed", CGSize(width: 472, height: 78)) { VoiceStatusView(capture: missing) }
         missing.cancel()
+
+        // A recording that could not be read, and the shortcut pressed while one is being read.
+        for fails in [true, false] {
+            let reading = VoiceCapture(
+                preferences: defaults, supported: true,
+                input: .init(authorization: { .authorized }, requestAccess: { true }, start: { _, _ in
+                    let buffer = MicBuffer(rate: 16_000)
+                    [Float](repeating: 0.2, count: 16_000).withUnsafeBufferPointer { buffer.append($0) }
+                    return buffer
+                }, stop: { _ in }),
+                presentWindows: false,
+                speech: .init(assetsAvailable: { true }, prepare: {}, transcribe: { _, ready in
+                    await ready()
+                    if fails { throw VoiceAudioIssue.conversion }
+                    try await Task.sleep(for: .seconds(600))
+                    return ""
+                }, release: {})
+            )
+            reading.setEnabled(true)
+            reading.connect(repository: repository)
+            reading.setRecorderStyle(.full)
+            reading.activate(intent: .dictate)
+            for _ in 0..<300 where reading.phase != .listening { try await Task.sleep(for: .milliseconds(10)) }
+            reading.finish()
+            for _ in 0..<300 where reading.phase == .listening || reading.phase == .finishing { try await Task.sleep(for: .milliseconds(10)) }
+            if fails {
+                for _ in 0..<300 where !reading.canRetryAudio { try await Task.sleep(for: .milliseconds(10)) }
+            } else {
+                reading.activate(intent: .dictate, fromShortcut: true)
+            }
+            try save(fails ? "voice-recording-kept" : "voice-still-reading", CGSize(width: 472, height: 78)) { VoiceStatusView(capture: reading) }
+            reading.cancel()
+        }
         return count
     }
 

@@ -116,8 +116,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
     /// Between one call's transcript and the next, no meeting is active for a moment.
     private var isStartingNextMeeting = false
     private var meetingHoldsRelaunch: Bool {
-        isStartingNextMeeting || meetingSession.map { MeetingStatus($0).holdsRelaunch } == true
+        isStartingNextMeeting || meetingSession.map { MeetingStatus($0).holdsRelaunch } == true || isTranscribingFile
     }
+    /// Also while its words are not saved yet.
+    private var isTranscribingFile: Bool { meetingWindow?.model.files?.isOccupied == true }
 #if RASC_SPARKLE
     private var updaterController: SPUStandardUpdaterController?
 #endif
@@ -261,6 +263,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
 
         ChordPress.register(.toggleScratchpad) { [weak self] in self?.triggerScratchpadShortcut() }
         ChordPress.register(.toggleHome) { [weak self] in self?.triggerHomeShortcut() }
+        ClipboardPanelController.shared.installShortcut()
+        ClipboardPanelController.shared.saveThought = { [weak self] in await self?.bootstrap.saveThought($0) ?? false }
+        ClipboardHistory.shared.start()
 
         globalShortcutObserver = NotificationCenter.default.addObserver(
             forName: GlobalShortcutStore.didChange,
@@ -323,6 +328,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 return true
             case .voiceScratchpad, .voiceDictate:
                 return VoiceCapture.shared.enabled
+            case .clipboardHistory:
+                return ClipboardHistory.shared.isEnabled
             }
         }
         GlobalModifierDispatcher.shared.sync(bindings: bindings, onTrigger: { [weak self] action in
@@ -335,6 +342,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 VoiceCapture.shared.activate(intent: .scratchpad, fromShortcut: true)
             case .voiceDictate:
                 VoiceCapture.shared.activate(intent: .dictate, fromShortcut: true)
+            case .clipboardHistory:
+                ClipboardPanelController.shared.toggle()
             }
         }, onHold: { action, event in
             VoiceCapture.shared.handleModifierHold(event, intent: action == .voiceDictate ? .dictate : .scratchpad)
@@ -513,8 +522,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         let isSystemQuit = MeetingQuit.isSystemQuit(reason: MeetingQuit.currentReason)
         if VoiceCapture.shared.hasUnsavedAudio, !isSystemQuit {
             let alert = NSAlert()
-            alert.messageText = "Voice Capture is still in progress"
-            alert.informativeText = "Finish or cancel the capture before quitting Rasc."
+            alert.messageText = String(localized: "Voice Capture is still in progress")
+            // A failed recording offers Retry and Dismiss, not Finish.
+            if case .issue = VoiceCapture.shared.phase {
+                alert.informativeText = String(localized: "Retry or discard the recording before quitting Rasc.")
+            } else {
+                alert.informativeText = String(localized: "Finish or cancel the capture before quitting Rasc.")
+            }
             alert.runModal()
             return .terminateCancel
         }
@@ -526,7 +540,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             NSApp.activate(ignoringOtherApps: true)
             if MeetingQuit.alert().runModal() == .alertFirstButtonReturn { return .terminateCancel }
         }
+        let files = meetingWindow?.model.files
+        if let loss = MeetingQuit.fileLoss(
+            isRunning: files?.isRunning == true, holdsUnsaved: files?.holdsUnsaved == true, isSystemQuit: isSystemQuit
+        ) {
+            NSApp.activate(ignoringOtherApps: true)
+            if MeetingQuit.alert(for: loss).runModal() == .alertFirstButtonReturn {
+                _ = meetingWindow?.showFileInProgress()
+                return .terminateCancel
+            }
+        }
         Task { @MainActor [weak self] in
+            // A file's words get one more try, never a veto: the question was asked, or the system is leaving.
+            if isSystemQuit { await files?.saveBeforeQuitting() }
             let meetingSaved = await self?.saveMeetingForTermination(bounded: isSystemQuit) ?? true
             let voiceFlushed = await VoiceCapture.shared.flushForTermination(isSystemQuit: isSystemQuit)
             let didFlush = await self?.bootstrap.panelIfReady()?.flushForTermination() ?? true
@@ -535,8 +561,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
                 sender.reply(toApplicationShouldTerminate: true)
             } else {
                 let alert = NSAlert()
-                alert.messageText = "Rasc couldn't save your latest changes."
-                alert.informativeText = "The app will remain open so you can retry."
+                alert.messageText = String(localized: "Rasc couldn't save your latest changes.")
+                alert.informativeText = String(localized: "The app will remain open so you can retry.")
                 alert.alertStyle = .critical
                 alert.runModal()
                 sender.reply(toApplicationShouldTerminate: false)
@@ -599,11 +625,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         }
         #endif
         let alert = NSAlert()
-        alert.messageText = "Automatic updates aren't available in this copy."
-        alert.informativeText = "Check rasc.app for the latest version of Rasc."
+        alert.messageText = String(localized: "Automatic updates aren't available in this copy.")
+        alert.informativeText = String(localized: "Check rasc.app for the latest version of Rasc.")
         alert.alertStyle = .informational
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Open rasc.app")
+        alert.addButton(withTitle: String(localized: "OK"))
+        alert.addButton(withTitle: String(localized: "Open rasc.app", comment: "Button that opens the website"))
         if alert.runModal() == .alertSecondButtonReturn, let url = URL(string: "https://rasc.app") {
             NSWorkspace.shared.open(url)
         }
@@ -697,14 +723,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             }
         }
         meetingSession = session
-        VoiceCapture.shared.onCustomWordsChanged = { [weak session] in session?.customWordsChanged($0) }
+        VoiceCapture.shared.onCustomWordsChanged = { [weak self, weak session] in
+            session?.customWordsChanged($0)
+            self?.meetingWindow?.model.files?.customWordsChanged($0)
+        }
         VoiceCapture.shared.isMeetingActive = { [weak session] in session?.state.isActive == true }
         let launchedAt = Date()
         Task { [weak self] in
             try? await panel.repository.finishInterruptedMeetings(startedBefore: launchedAt)
             self?.bootstrap.reloadHomeIfVisible()
         }
-        let model = MeetingWindowModel(session: session, repository: panel.repository, voice: VoiceCapture.shared)
+        let files = FileTranscription(repository: panel.repository, decoder: VoiceCapture.shared.makeMeetingDecoder())
+        files.isMeetingActive = { [weak session] in session?.state.isActive == true }
+        files.isVoiceBusy = {
+            switch VoiceCapture.shared.phase {
+            case .checking, .starting, .listening, .finishing, .waitingForModel, .transcribing: true
+            default: false
+            }
+        }
+        files.onSleep = { VoiceCapture.shared.releaseModelWhenSafe() }
+        let model = MeetingWindowModel(
+            session: session, repository: panel.repository, voice: VoiceCapture.shared, files: files
+        )
+        model.onChooseFile = { [weak self] in self?.transcribeFile(nil) }
+        files.onSaved = { [weak model] id in Task { @MainActor in await model?.fileWasSaved(id) } }
+        files.onEnded = { [weak self] in
+            guard let self else { return }
+            self.meetingRelaunchGate.meetingChanged(isActive: self.meetingHoldsRelaunch)
+        }
         model.onChanged = { [weak self] in self?.bootstrap.reloadHomeIfVisible() }
         model.onExport = { [weak self, weak panel] id in
             guard let panel, let window = self?.meetingWindow?.window else { return }
@@ -735,6 +781,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         }
         panel.onStartMeeting = { [weak self] in self?.startMeeting() }
         panel.onStopMeeting = { [weak self] in self?.stopMeeting() }
+        panel.onTranscribeFile = { [weak self] url in self?.transcribeFile(url) }
         panel.discardLiveMeeting = { [weak self, weak session] id in
             guard let session else { return nil }
             return await Self.discard(id, liveIn: session, shownBy: self?.meetingWindow?.model)
@@ -819,6 +866,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         }
     }
 
+    /// Without a file, asks for one; with a file already being transcribed, shows that one.
+    private func transcribeFile(_ url: URL?) {
+        Task { @MainActor [weak self] in
+            guard let self, let panel = await self.bootstrap.awaitPanel() else { return }
+            self.configureMeeting(on: panel)
+            if panel.panel.isVisible { await panel.hide(restorePreviousApplication: false) }
+            guard let window = self.meetingWindow, !window.showFileInProgress(), !window.refusesFile() else { return }
+            if let url {
+                window.transcribe(url)
+            } else {
+                AudioFileChooser.present { window.transcribe($0) }
+            }
+        }
+    }
+
     private func stopMeeting() {
         meetingSession?.stop()
         meetingWindow?.showLive(takingFocus: NSApp.isActive)
@@ -830,7 +892,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
         if let announcement = MeetingStatus.announcement(from: old, to: new) {
             RascAccessibility.announce(announcement)
         }
-        meetingRelaunchGate.meetingChanged(isActive: new.holdsRelaunch || isStartingNextMeeting)
+        meetingRelaunchGate.meetingChanged(isActive: new.holdsRelaunch || isStartingNextMeeting || isTranscribingFile)
     }
 }
 

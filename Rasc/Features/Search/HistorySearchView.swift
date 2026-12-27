@@ -22,13 +22,13 @@ struct HistorySearchInputField: View {
                     text: $session.searchQuery,
                     isFocused: $isFocused,
                     focusRequest: session.searchFocusRequest,
-                    placeholder: "Search thoughts…",
-                    accessibilityLabel: "Search thoughts",
+                    placeholder: String(localized: "Search thoughts…"),
+                    accessibilityLabel: String(localized: "Search thoughts"),
                     fontSize: noteTextSize.points(15),
                     onCommand: handleSearchCommand
                 )
                 if !session.searchQuery.isEmpty {
-                    RascClearInputButton(label: "Clear search") {
+                    RascClearInputButton(label: String(localized: "Clear search")) {
                         session.searchQuery = ""
                         session.requestSearchFocus()
                     }
@@ -109,8 +109,8 @@ struct HistorySearchView: View {
         .onChange(of: session.searchResults.map(\.id)) { _, _ in
             if session.searchResults.isEmpty {
                 let emptyLabel = session.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    ? "No thoughts yet."
-                    : "No matching thoughts. Press Return to start a new scratch with what you typed."
+                    ? String(localized: "No thoughts yet.")
+                    : String(localized: "No matching thoughts. Press Return to start a new scratch with what you typed.")
                 RascAccessibility.announce(emptyLabel)
             } else if session.searchResults.indices.contains(session.selectedSearchIndex) {
                 RascAccessibility.announce(title(of: session.searchResults[session.selectedSearchIndex]))
@@ -157,10 +157,10 @@ struct HistorySearchView: View {
                 }
             } else if session.searchResults.isEmpty {
                 if session.searchQuery.isEmpty {
-                    quietStateLabel("No previous thoughts.")
+                    quietStateLabel(String(localized: "No previous thoughts."))
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
-                        quietStateLabel("No thoughts found.")
+                        quietStateLabel(String(localized: "No thoughts found."))
                         newScratchRow
                     }
                 }
@@ -172,7 +172,7 @@ struct HistorySearchView: View {
     }
 
     private var recentSectionHeader: some View {
-        Text("Recent")
+        Text("Recent", comment: "Heading over the latest thoughts")
             .font(.system(size: 11.5, weight: .medium))
             .foregroundStyle(palette.metadataText(for: colorScheme))
             .accessibilityAddTraits(.isHeader)
@@ -192,7 +192,7 @@ struct HistorySearchView: View {
                     .font(.system(size: noteTextSize.points(RascSurfaceMetrics.searchTitleFontSize), weight: .medium))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                RascKeyboardActionHint(shortcut: "↵", title: "Create")
+                RascKeyboardActionHint(shortcut: "↵", title: String(localized: "Create", comment: "Keyboard hint, verb: start a new scratch"))
             }
             .foregroundStyle(palette.noteText(for: colorScheme))
             .rascTransientListRow(isSelected: true, minHeight: RascSurfaceLayout.commandRowMinHeight)
@@ -223,7 +223,8 @@ struct HistorySearchView: View {
                         .buttonStyle(.plain)
                         .id(note.id)
                         .accessibilityLabel(resultAccessibilityLabel(for: note))
-                        .accessibilityHint(index == session.selectedSearchIndex ? "Press Return to open, or Command Return to copy" : "")
+                        .accessibilityHint(index == session.selectedSearchIndex
+                            ? Text("Press Return to open, or Command Return to copy") : Text(verbatim: ""))
                         .accessibilityAddTraits(index == session.selectedSearchIndex ? .isSelected : [])
                     }
                 }
@@ -276,7 +277,7 @@ struct HistorySearchView: View {
                             .accessibilityLabel("Dictated")
                     }
                     if note.isKept {
-                        Text("Kept")
+                        Text("Kept", comment: "Kept is a product name; do not translate")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(palette.keepAccent(for: colorScheme))
                             .padding(.horizontal, 6)
@@ -301,8 +302,8 @@ struct HistorySearchView: View {
 
                 if isSelected {
                     HStack(spacing: 10) {
-                        RascKeyboardActionHint(shortcut: "⌘↵", title: "Copy")
-                        RascKeyboardActionHint(shortcut: "↵", title: "Open")
+                        RascKeyboardActionHint(shortcut: "⌘↵", title: String(localized: "Copy", comment: "Keyboard hint, verb"))
+                        RascKeyboardActionHint(shortcut: "↵", title: String(localized: "Open", comment: "Keyboard hint, verb: open the thought"))
                     }
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 2)))
                 }
@@ -321,10 +322,10 @@ struct HistorySearchView: View {
     private func resultAccessibilityLabel(for note: Note) -> String {
         var components = [title(of: note)]
         if note.isKept {
-            components.append("Kept")
+            components.append(String(localized: "Kept", comment: "Kept is a product name; do not translate"))
         }
         if note.origin == .dictation {
-            components.append("Dictated")
+            components.append(String(localized: "Dictated", comment: "This thought was dictated"))
         }
         if let snippet = excerpt(for: note) {
             components.append(snippet)
@@ -354,7 +355,7 @@ struct HistorySearchView: View {
 private func copySelectedResultSafely(in session: ScratchpadSession) async {
     do {
         try await session.copySelectedSearchResult()
-        RascAccessibility.announce("Copied")
+        RascAccessibility.announce(String(localized: "Copied"))
     } catch {
         NSSound.beep()
     }

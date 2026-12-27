@@ -14,26 +14,26 @@ enum ThemePreset: String, CaseIterable, Identifiable, Sendable {
     var displayName: String {
         switch self {
         case .graphitePaper:
-            "Graphite Paper"
+            String(localized: "Graphite Paper")
         case .slate:
-            "Slate"
+            String(localized: "Slate")
         case .porcelain:
-            "Porcelain"
+            String(localized: "Porcelain")
         case .custom:
-            "Custom"
+            String(localized: "Custom", comment: "A theme or color chosen by the person")
         }
     }
 
     var caption: String {
         switch self {
         case .graphitePaper:
-            "The default. Warm paper and graphite."
+            String(localized: "The default. Warm paper and graphite.")
         case .slate:
-            "Cool blue-gray neutrals."
+            String(localized: "Cool blue-gray neutrals.")
         case .porcelain:
-            "True neutral with crisper contrast."
+            String(localized: "True neutral with crisper contrast.")
         case .custom:
-            "Choose colors for Light and Dark appearances."
+            String(localized: "Choose colors for Light and Dark appearances.")
         }
     }
 }
@@ -157,9 +157,9 @@ enum NoteTextSize: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .small: "Small"
-        case .standard: "Default"
-        case .large: "Large"
+        case .small: String(localized: "Small", comment: "Note text size")
+        case .standard: String(localized: "Default", comment: "Note text size")
+        case .large: String(localized: "Large", comment: "Note text size")
         }
     }
 
@@ -253,11 +253,11 @@ struct CustomThemeColors: Codable, Equatable {
         let canvas = background.nsColor
         if !Self.chromeIsReadable(over: canvas, scheme: scheme) {
             return scheme == .dark
-                ? "Dark needs a darker background."
-                : "Light needs a lighter background."
+                ? String(localized: "Dark needs a darker background.")
+                : String(localized: "Light needs a lighter background.")
         }
         if ThemeColor.contrast(canvas, noteText.nsColor) < 4.5 {
-            return scheme == .dark ? "Dark needs more text contrast." : "Light needs more text contrast."
+            return scheme == .dark ? String(localized: "Dark needs more text contrast.") : String(localized: "Light needs more text contrast.")
         }
         return nil
     }
@@ -400,23 +400,23 @@ struct CustomThemeSwatch: Identifiable, Equatable {
         switch scheme {
         case .light:
             [
-                swatch("graphite-paper", "Graphite Paper", ThemePalette.graphiteLight.canvas),
-                swatch("warm-sand", "Warm Sand", rgb(0.9373, 0.8784, 0.7608)),
-                swatch("apricot-paper", "Apricot", rgb(0.9569, 0.8667, 0.8196)),
-                swatch("sage-paper", "Sage", rgb(0.8353, 0.8980, 0.8157)),
-                swatch("sky-blueprint", "Sky Paper", rgb(0.8235, 0.8941, 0.9569)),
-                swatch("lilac-paper", "Lilac", rgb(0.8941, 0.8627, 0.9569)),
-                swatch("stone-gray", "Stone", rgb(0.8667, 0.8627, 0.8431)),
+                swatch("graphite-paper", String(localized: "Graphite Paper"), ThemePalette.graphiteLight.canvas),
+                swatch("warm-sand", String(localized: "Warm Sand", comment: "Color name"), rgb(0.9373, 0.8784, 0.7608)),
+                swatch("apricot-paper", String(localized: "Apricot", comment: "Color name"), rgb(0.9569, 0.8667, 0.8196)),
+                swatch("sage-paper", String(localized: "Sage", comment: "Color name"), rgb(0.8353, 0.8980, 0.8157)),
+                swatch("sky-blueprint", String(localized: "Sky Paper", comment: "Color name"), rgb(0.8235, 0.8941, 0.9569)),
+                swatch("lilac-paper", String(localized: "Lilac", comment: "Color name"), rgb(0.8941, 0.8627, 0.9569)),
+                swatch("stone-gray", String(localized: "Stone", comment: "Color name"), rgb(0.8667, 0.8627, 0.8431)),
             ]
         case .dark:
             [
-                swatch("graphite", "Graphite", ThemePalette.graphiteDark.canvas),
-                swatch("oled-black", "True Black", rgb(0.0510, 0.0510, 0.0549)),
-                swatch("deep-navy", "Deep Navy", rgb(0.0784, 0.1373, 0.2353)),
-                swatch("pine-forest", "Pine Forest", rgb(0.0745, 0.1804, 0.1412)),
-                swatch("warm-cocoa", "Warm Cocoa", rgb(0.2000, 0.1294, 0.0980)),
-                swatch("deep-plum", "Deep Plum", rgb(0.1647, 0.0941, 0.2196)),
-                swatch("oxblood", "Oxblood", rgb(0.2196, 0.0863, 0.1176)),
+                swatch("graphite", String(localized: "Graphite", comment: "Color name"), ThemePalette.graphiteDark.canvas),
+                swatch("oled-black", String(localized: "True Black", comment: "Color name"), rgb(0.0510, 0.0510, 0.0549)),
+                swatch("deep-navy", String(localized: "Deep Navy", comment: "Color name"), rgb(0.0784, 0.1373, 0.2353)),
+                swatch("pine-forest", String(localized: "Pine Forest", comment: "Color name"), rgb(0.0745, 0.1804, 0.1412)),
+                swatch("warm-cocoa", String(localized: "Warm Cocoa", comment: "Color name"), rgb(0.2000, 0.1294, 0.0980)),
+                swatch("deep-plum", String(localized: "Deep Plum", comment: "Color name"), rgb(0.1647, 0.0941, 0.2196)),
+                swatch("oxblood", String(localized: "Oxblood", comment: "Color name"), rgb(0.2196, 0.0863, 0.1176)),
             ]
         @unknown default:
             backgroundSwatches(for: .light)
@@ -427,23 +427,23 @@ struct CustomThemeSwatch: Identifiable, Equatable {
         switch scheme {
         case .light:
             [
-                swatch("graphite-ink", "Graphite Ink", ThemePalette.graphiteLight.actionPrimaryFill),
-                swatch("pure-black", "Pure Black", rgb(0.0667, 0.0667, 0.0667)),
-                swatch("cobalt-blue", "Cobalt Blue", rgb(0.0902, 0.2667, 0.5804)),
-                swatch("emerald-ink", "Emerald", rgb(0.0745, 0.3569, 0.2275)),
-                swatch("burnt-sienna", "Burnt Sienna", rgb(0.5608, 0.1804, 0.0784)),
-                swatch("royal-plum", "Royal Plum", rgb(0.3608, 0.1333, 0.4706)),
-                swatch("crimson-ink", "Crimson", rgb(0.5529, 0.1059, 0.1765)),
+                swatch("graphite-ink", String(localized: "Graphite Ink", comment: "Color name"), ThemePalette.graphiteLight.actionPrimaryFill),
+                swatch("pure-black", String(localized: "Pure Black", comment: "Color name"), rgb(0.0667, 0.0667, 0.0667)),
+                swatch("cobalt-blue", String(localized: "Cobalt Blue", comment: "Color name"), rgb(0.0902, 0.2667, 0.5804)),
+                swatch("emerald-ink", String(localized: "Emerald", comment: "Color name"), rgb(0.0745, 0.3569, 0.2275)),
+                swatch("burnt-sienna", String(localized: "Burnt Sienna", comment: "Color name"), rgb(0.5608, 0.1804, 0.0784)),
+                swatch("royal-plum", String(localized: "Royal Plum", comment: "Color name"), rgb(0.3608, 0.1333, 0.4706)),
+                swatch("crimson-ink", String(localized: "Crimson", comment: "Color name"), rgb(0.5529, 0.1059, 0.1765)),
             ]
         case .dark:
             [
-                swatch("paper-white", "Paper White", ThemePalette.graphiteDark.actionPrimaryFill),
-                swatch("warm-amber", "Warm Amber", rgb(0.9608, 0.7882, 0.4824)),
-                swatch("coral-peach", "Coral", rgb(0.9569, 0.6353, 0.5490)),
-                swatch("mint-green", "Mint", rgb(0.5451, 0.8784, 0.6902)),
-                swatch("sky-cyan", "Sky Cyan", rgb(0.5373, 0.7686, 0.9725)),
-                swatch("electric-lavender", "Lavender", rgb(0.7804, 0.6588, 0.9686)),
-                swatch("lemon-cream", "Lemon", rgb(0.9176, 0.8902, 0.5333)),
+                swatch("paper-white", String(localized: "Paper White", comment: "Color name"), ThemePalette.graphiteDark.actionPrimaryFill),
+                swatch("warm-amber", String(localized: "Warm Amber", comment: "Color name"), rgb(0.9608, 0.7882, 0.4824)),
+                swatch("coral-peach", String(localized: "Coral", comment: "Color name"), rgb(0.9569, 0.6353, 0.5490)),
+                swatch("mint-green", String(localized: "Mint", comment: "Color name"), rgb(0.5451, 0.8784, 0.6902)),
+                swatch("sky-cyan", String(localized: "Sky Cyan", comment: "Color name"), rgb(0.5373, 0.7686, 0.9725)),
+                swatch("electric-lavender", String(localized: "Lavender", comment: "Color name"), rgb(0.7804, 0.6588, 0.9686)),
+                swatch("lemon-cream", String(localized: "Lemon", comment: "Color name"), rgb(0.9176, 0.8902, 0.5333)),
             ]
         @unknown default:
             noteTextSwatches(for: .light)

@@ -13,7 +13,10 @@ enum HomeMeetingPresentation {
         timeZone: TimeZone = .autoupdatingCurrent
     ) -> String {
         guard note.origin == .meeting, !note.hasMeaningfulContent else { return note.displayTitle }
-        return MeetingTitle.derived(callApp: info?.callApp, startedAt: note.createdAt, locale: locale, timeZone: timeZone)
+        return MeetingTitle.derived(
+            callApp: info?.callApp, startedAt: note.createdAt, fromFile: info?.fromFile == true,
+            locale: locale, timeZone: timeZone
+        )
     }
 
     static func metadata(for info: MeetingRowInfo?) -> String? {
@@ -30,7 +33,8 @@ enum HomeMeetingPresentation {
         guard let track = info?.firstTrack, let text = info?.firstText else { return note.displayHomeExcerpt }
         let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !line.isEmpty else { return nil }
-        let excerpt = "\(info?.firstName ?? track.displayName): \(line)"
+        let name = info?.firstName ?? (info?.fromFile == true ? nil : track.displayName)
+        let excerpt = name.map { "\($0): \(line)" } ?? line
         guard excerpt.count > excerptLimit else { return excerpt }
         return String(excerpt.prefix(excerptLimit - 1)) + "…"
     }

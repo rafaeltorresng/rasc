@@ -547,3 +547,59 @@ struct RascDrawnBadgeGlyph: View {
         .accessibilityHidden(true)
     }
 }
+
+// Retained NSHostingViews can keep servicing TimelineView after orderOut.
+// Observe the actual AppKit window instead of assuming SwiftUI pauses it.
+struct OrbWindowVisibilityReader: NSViewRepresentable {
+    @Binding var isVisible: Bool
+
+    func makeNSView(context: Context) -> OrbWindowVisibilityView {
+        let view = OrbWindowVisibilityView()
+        view.onVisibilityChange = { isVisible = $0 }
+        return view
+    }
+
+    func updateNSView(_ view: OrbWindowVisibilityView, context: Context) {
+        view.onVisibilityChange = { isVisible = $0 }
+    }
+}
+
+final class OrbWindowVisibilityView: NSView {
+    var onVisibilityChange: ((Bool) -> Void)?
+    private var visibilityObservation: NSKeyValueObservation?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        NotificationCenter.default.removeObserver(self)
+        visibilityObservation?.invalidate()
+        visibilityObservation = nil
+        if let window {
+            visibilityObservation = window.observe(\.isVisible, options: [.new]) { [weak self] _, _ in
+                Task { @MainActor [weak self] in self?.reportVisibility() }
+            }
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(windowVisibilityChanged),
+                name: NSWindow.didChangeOcclusionStateNotification,
+                object: window
+            )
+        }
+        reportVisibility()
+    }
+
+    @objc private func windowVisibilityChanged(_ notification: Notification) {
+        reportVisibility()
+    }
+
+    private func reportVisibility() {
+        // Avoid mutating SwiftUI state during NSViewRepresentable attachment.
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            onVisibilityChange?(window?.isVisible == true && window?.occlusionState.contains(.visible) == true)
+        }
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+}

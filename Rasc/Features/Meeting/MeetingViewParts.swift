@@ -73,7 +73,11 @@ struct MeetingSplit<Main: View, Margin: View>: View {
             Text(title)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(isSelected ? palette.noteText(for: colorScheme) : palette.secondaryText(for: colorScheme))
-                .frame(width: 96, height: 24)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 8)
+                .frame(minWidth: 96)
+                .frame(height: 24)
                 .background(isSelected ? palette.raisedFill(for: colorScheme) : .clear, in: Capsule(style: .continuous))
                 .overlay {
                     if isSelected { Capsule(style: .continuous).strokeBorder(palette.border(for: colorScheme), lineWidth: 1) }
@@ -225,7 +229,7 @@ struct MeetingSpeakerEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextField("", text: $name)
+            TextField(String(), text: $name)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .background(alignment: .leading) {
@@ -258,13 +262,13 @@ struct MeetingSpeakerEditor: View {
             }
 
             if offersSingleLines {
-                HStack(spacing: 6) {
-                    scopeButton(isNumbered ? "All their lines" : "Everyone else", .sameVoice)
-                    scopeButton("Only here", .onlyHere)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { scopeButtons }
+                    VStack(alignment: .leading, spacing: 6) { scopeButtons }
                 }
             }
 
-            Text("Leave empty to show Others.")
+            Text(speakers.isSingleVoice ? "Leave empty to show no name." : "Leave empty to show Others.")
                 .font(.system(size: 11))
                 .foregroundStyle(palette.metadataText(for: colorScheme))
         }
@@ -272,6 +276,15 @@ struct MeetingSpeakerEditor: View {
         .padding(12)
         .frame(width: 244)
         .onAppear { DispatchQueue.main.async { isFocused = true } }
+    }
+
+    @ViewBuilder private var scopeButtons: some View {
+        scopeButton(
+            isNumbered ? String(localized: "All their lines")
+                : speakers.isSingleVoice ? String(localized: "All lines") : String(localized: "Everyone else"),
+            .sameVoice
+        )
+        scopeButton(String(localized: "Only here", comment: "Rename only this paragraph"), .onlyHere)
     }
 
     private func scopeButton(_ title: String, _ value: MeetingSpeakerScope) -> some View {
@@ -291,6 +304,8 @@ struct MeetingSpeakerEditor: View {
 /// A meeting was asked for without the speech model: get it here, then start.
 struct MeetingModelView: View {
     @ObservedObject var capture: VoiceCapture
+    var title = MeetingCopy.modelTitle
+    var startTitle = MeetingCopy.startCommand
     let onStart: () -> Void
 
     @Environment(\.rascPalette) private var palette
@@ -300,7 +315,7 @@ struct MeetingModelView: View {
         VStack(spacing: 14) {
             RascDrawnVignette(kind: .voiceWaves)
             VStack(spacing: 6) {
-                Text(MeetingCopy.modelTitle)
+                Text(title)
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(palette.noteText(for: colorScheme))
                     .accessibilityAddTraits(.isHeader)
@@ -315,11 +330,11 @@ struct MeetingModelView: View {
             if case let .downloading(downloaded, total) = capture.setup {
                 progress(downloaded: downloaded, total: total)
             } else if capture.hasSpeechModel {
-                Button(MeetingCopy.startCommand, action: onStart)
+                Button(startTitle, action: onStart)
                     .buttonStyle(MeetingButtonStyle(isProminent: true, height: 32))
                     .keyboardShortcut(.defaultAction)
             } else {
-                Button("\(MeetingCopy.modelDownload) \(Self.megabytes(capture.speechModelBytes))") {
+                Button(downloadTitle) {
                     capture.downloadModel(forMeeting: true)
                 }
                 .buttonStyle(MeetingButtonStyle(isProminent: true, height: 32))
@@ -330,6 +345,14 @@ struct MeetingModelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onChange(of: capture.setup) { _, setup in
             if setup == .installed { RascAccessibility.announce(MeetingCopy.modelReady) }
+        }
+    }
+
+    /// A download that stopped carries on where it was, so its full size would be wrong.
+    private var downloadTitle: String {
+        switch capture.setup {
+        case .downloadFailed, .lowDiskSpace: String(localized: "Retry")
+        default: String(localized: "Download \(Self.megabytes(capture.speechModelBytes))", comment: "Button: download the speech model; the placeholder is its size")
         }
     }
 

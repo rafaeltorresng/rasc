@@ -45,6 +45,16 @@ Search in Home → Meetings and Quick Search finds a meeting when each word stan
 
 **You** is the microphone and **Others** is this Mac's audio. Click a name to say who it was: for everyone else in the call at any time, or for one paragraph only once it is saved. Rasc does not tell the others apart by voice: tried on recorded conversations, it gave 83–90% of the time to the right person, but merged two people into one in 22–33% of the conversations with two, and in half of those with three. A wrong name is worse than "Others".
 
+## Transcribing a file
+
+**Transcribe File…** (Command Palette, Home → Meetings) or a file dropped on Home. Accepted: m4a, mp3, wav, aiff, caf, flac, ogg, opus, mp4, mov, m4v. Only the first of several dropped files is taken, and one file is transcribed at a time: asking again shows the one in progress.
+
+- The result is a meeting with one voice (`meetings.from_file`, migration `v16_meeting_from_file`; segments are stored on the `others` track). It is named after the file, dated when it was transcribed, lasts as long as the file, and no speaker name is shown until one is given. Copy, Export, Find, Correct, Remove Line, Keep, Discard with Undo and search work as on a meeting. An older Rasc refuses a database with this migration, as with every migration before it; backups carry it.
+- `AudioFileReader` reads about a second at a time with `AVAssetReader` as 16 kHz mono, mixing channels and every sound track of a video. Nothing is copied or saved. Segmentation, context, cleanup and Custom Words are the meeting's; there is no echo handling.
+- **Nothing is saved until the whole file has been read.** Cancel, quitting or a crash leave no partial transcript, and quitting asks first. Closing the window does not stop it. An update waits for it to finish before relaunching. A transcript the database refuses stays in memory with **Try Again** and **Discard…**: another file waits for it, so does an update, and Quit asks (logging out or shutting down tries once more, for up to 10 s).
+- **It gives way.** A meeting started during a file pauses the file until it ends; asking for a file during a meeting says so. It also pauses while Voice records or reads, so a dictation waits at most for the piece being read. When the Mac sleeps it lets go of the model and carries on after waking. Under memory pressure the model is released and loaded again for the next piece, as in a meeting. The model is released when the file ends.
+- A file with no sound, one that cannot be read, protected media and a file with no words each say so. Without the speech model, the window offers the download first.
+
 ## Call detection
 
 `CallTracker` reads, per process, whether it uses the microphone and whether it plays audio (`kAudioProcessPropertyIsRunningInput` / `Output`). That needs no permission and carries no audio, window title or address. Only a fixed list of call apps and browsers counts. `MicrophoneUseObserver` wakes it when a microphone starts being used, so it does nothing while none is.
@@ -135,6 +145,7 @@ Nothing said may be lost on the way:
 - This Mac's audio that cannot be opened at first does not stop the meeting: your side goes on, Rasc says that the others can't be heard, and it tries again. A tap that delivers nothing for 5 s while an app plays sound is taken afresh.
 - When the database refuses the meeting itself, listening goes on and it is asked again for about a minute.
 - A device read at the wrong rate is noticed after about 2 s, and the time it added is given back in a pause, never by cutting words.
+- When more than 60 s of speech is waiting to be read, Rasc says it is behind and to keep it open, until less than 15 s is left. Audio overwritten in the capture buffers before it was taken is said too, for the rest of the meeting.
 - After a crash, a meeting ends with its last saved words, and an empty one is discarded.
 
 Word error on sixteen simulated conversations (FLEURS clips cut into phrases with pauses, 5,080 words). Six of them imitate a call: every clip is another person, up to 22 dB apart, through Opus at 24 kbit/s with room noise. Others and You are the two tracks, which treat quiet sounds differently:

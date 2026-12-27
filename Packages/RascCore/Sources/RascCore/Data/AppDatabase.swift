@@ -9,9 +9,9 @@ public enum AppDatabaseError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .newerSchemaVersion:
-            "This notes database was created by a newer version of Rasc."
+            String(localized: "This notes database was created by a newer version of Rasc.")
         case .integrityCheckFailed:
-            "Rasc’s local notes database failed an integrity check."
+            String(localized: "Rasc’s local notes database failed an integrity check.")
         }
     }
 }
@@ -305,6 +305,13 @@ public enum AppDatabase {
                 table.column("line", .integer).notNull()
                 table.column("time_ms", .integer).notNull()
                 table.primaryKey(["note_id", "line"])
+            }
+        }
+
+        // Marks the transcript of a file. Every meeting already there was heard live.
+        migrator.registerMigration("v16_meeting_from_file") { database in
+            try database.alter(table: MeetingRecord.databaseTableName) { table in
+                table.add(column: "from_file", .boolean).notNull().defaults(to: false)
             }
         }
 

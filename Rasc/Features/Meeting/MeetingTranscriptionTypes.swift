@@ -92,6 +92,10 @@ struct MeetingSpeechSegment: Equatable, Sendable {
         self.enqueuedAtMs = enqueuedAtMs
     }
 
+    func enqueued(atMs: Int) -> MeetingSpeechSegment {
+        MeetingSpeechSegment(track: track, startMs: startMs, endMs: endMs, samples: samples, rms: rms, enqueuedAtMs: atMs)
+    }
+
     /// The same moment, heard differently.
     func replacing(_ samples: [Float]) -> MeetingSpeechSegment {
         MeetingSpeechSegment(track: track, startMs: startMs, endMs: endMs, samples: samples, enqueuedAtMs: enqueuedAtMs)

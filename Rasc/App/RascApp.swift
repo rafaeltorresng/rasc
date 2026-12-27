@@ -38,7 +38,7 @@ struct RascApp: App {
                     appDelegate.openHome()
                 }
 
-                Button("Search thoughts") {
+                Button("Search Thoughts") {
                     appDelegate.openSearch()
                 }
                 .keyboardShortcut(
@@ -98,7 +98,7 @@ private struct NoteMenuItems: View {
         )
         .disabled(!menu.actions.keep)
 
-        Button("Copy Note") {
+        Button("Copy Thought") {
             appDelegate.copyActiveNote()
         }
         .disabled(!menu.actions.copy)
@@ -108,7 +108,7 @@ private struct NoteMenuItems: View {
         }
         .disabled(!menu.actions.share)
 
-        Button("Discard Note") {
+        Button("Discard Thought") {
             appDelegate.discardActiveNote()
         }
         .disabled(!menu.actions.discard)

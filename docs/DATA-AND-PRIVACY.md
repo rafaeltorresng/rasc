@@ -43,14 +43,32 @@ the separate sandboxed `VoiceModelDownloader.xpc` helper.
   labels rather than text. Historical eval tools can write synthetic input/output
   locally; they are DEBUG-only and excluded from the Release entry points.
 
+## Clipboard History
+
+Off by default. While off, Rasc runs no timer and creates no file. While on, it looks at the
+clipboard's change count twice a second (not while the Mac sleeps, is locked or belongs to another
+user) and saves what was copied in `clipboard.sqlite`, beside the notes database: owner-only
+permissions, excluded from Time Machine, never part of **Back Up Database…**, deleted rows and
+search terms overwritten. It is **not encrypted**. Nothing is sent anywhere or logged. Copying the
+whole `Rasc` folder by hand copies this file too.
+
+Skipped from the declared types, before any data is read: items marked concealed, transient or
+auto-generated (nspasteboard.org and the older password-manager types), what Rasc writes while
+pasting and restoring the clipboard, items from other devices, and copies made while a password
+manager, Keychain Access, Passwords or an ignored app was in front. After reading, text that is
+clearly a private key, a well-known API token or a card number is dropped. These rules cannot
+recognise every secret. If macOS does not let Rasc read the clipboard, or would ask each time,
+the history pauses and says so.
+
 ## Voice Capture and Dictate
 
 Voice Capture is off by default. Rasc requests microphone permission when you
 explicitly start a recording, or when you press the permission button in the
 Welcome Guide. It activates the microphone only for a recording, including up to
 a second after Stop so that the last word is heard, and then releases the tap and
-engine. Speech is recognized on this Mac while you record and right after. Rasc caps a recording at **5 minutes (300 seconds)** and
-records microphone input only.
+engine. Speech is recognized on this Mac while you record and right after. Rasc caps a recording at **30 minutes** and
+records microphone input only. The audio is held in memory only; a recording that could not be read
+stays there until you retry, discard it or quit.
 
 Fluid Speech Pro transcribes on this Mac using Core ML. The main app has no
 network client for Voice Capture, no remote fallback and no speech or audio
@@ -68,9 +86,8 @@ transcription runs completely offline, and you can remove the installed model
 from Settings to reclaim storage. A manual **Choose Model Folder…** import path
 also remains available. Model preparation can occur without microphone access.
 
-Audio stays in memory. After a recognition failure it can be retried for up to
-two minutes (ten if the speech model timed out), or discarded immediately. Audio recovery ends when Rasc quits or
-crashes. For **Voice Capture**, Rasc saves the text as a regular unfinished thought
+Audio stays in memory. After a recognition failure it waits until you retry or discard it, however long
+that takes. Audio recovery ends when Rasc quits or crashes. For **Voice Capture**, Rasc saves the text as a regular unfinished thought
 (`origin = .scratch`) in SQLite and opens it in Scratchpad. For **Dictate**, Rasc
 requests Accessibility permission only when explicitly needed, writes to the focused
 field via a verified `AXSelectedText` replacement (falling back to a verified
@@ -98,6 +115,8 @@ applied on-device to the final transcript text; nothing about them leaves the Ma
 ## Meetings
 
 While a meeting is being transcribed, Rasc uses the microphone and this Mac's audio. Audio stays in memory and is never saved or sent; the transcript, your own notes beside it and when each line of them was written, the names you give and the name of the call app are stored in the local database, unencrypted like your thoughts, and are part of its backups. Pausing closes both sources. No bot joins the call, so telling the others is up to you. To offer a transcript when a call starts, Rasc reads which call apps are using the microphone. That gives it no audio, no window titles and no addresses, and nothing about it is stored or logged. See [Meeting](meetings/MEETING.md).
+
+A transcribed audio or video file is stored the same way: its words, its name, its length and when it was transcribed. The file is only read, in pieces held in memory; its audio is never copied, saved or sent, and its location is not stored.
 
 ## Inbound integrations
 

@@ -88,7 +88,10 @@ public struct Note: Codable, Equatable, FetchableRecord, PersistableRecord, Send
 
     public var displayTitle: String {
         let title = Self.truncate(meaningfulLines.first ?? "", to: 80)
-        return title.isEmpty ? (hasImages ? "Image" : "Empty thought") : title
+        if !title.isEmpty { return title }
+        return hasImages
+            ? String(localized: "Image", comment: "Title of a note that holds only an image")
+            : String(localized: "Empty thought", comment: "Title of a note with no text")
     }
 
     public var displaySnippet: String? {
@@ -452,10 +455,10 @@ public enum NoteBrowseScope: String, CaseIterable, Equatable, Sendable {
 
     public var title: String {
         switch self {
-        case .thoughts: "Thoughts"
-        case .dictationHistory: "Dictation History"
-        case .meetings: "Meetings"
-        case .all: "All"
+        case .thoughts: String(localized: "Thoughts", comment: "Thoughts is a product name; do not translate")
+        case .dictationHistory: String(localized: "Dictation History")
+        case .meetings: String(localized: "Meetings")
+        case .all: String(localized: "All", comment: "Filter showing every note")
         }
     }
 

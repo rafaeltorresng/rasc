@@ -1,0 +1,134 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "New thought in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "New thought in ${applicationName}",
+              "Capture a thought in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Nuevo pensamiento en ${applicationName}",
+              "Capturar un pensamiento en ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Novo pensamento no ${applicationName}",
+              "Capturar um pensamento no ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Open ${applicationName} Scratchpad" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Open ${applicationName} Scratchpad",
+              "Open Scratchpad in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Abrir el Borrador de ${applicationName}",
+              "Abrir el Borrador en ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Abrir o Rascunho do ${applicationName}",
+              "Abrir Rascunho no ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Search thoughts in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Search thoughts in ${applicationName}",
+              "Search ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Buscar pensamientos en ${applicationName}",
+              "Buscar en ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Buscar pensamentos no ${applicationName}",
+              "Buscar no ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Start Voice to Scratchpad in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Start Voice to Scratchpad in ${applicationName}",
+              "Record a thought in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Iniciar Voz al Borrador en ${applicationName}",
+              "Grabar un pensamiento en ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Iniciar Voz para o Rascunho no ${applicationName}",
+              "Gravar um pensamento no ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -74,7 +74,7 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         isSecureInput: Bool,
         timeLimitWarningSeconds: Int? = nil
     )
-    case transcribing(elapsedSeconds: Int, statusLabel: String = "Transcribing")
+    case transcribing(elapsedSeconds: Int, statusLabel: String = String(localized: "Transcribing"))
     case confirmation(label: String)
     case error(message: String, actionTitle: String?, secondaryTitle: String? = nil)
     /// A question about a call: two short lines and two answers.
@@ -184,8 +184,8 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
     /// The filled button that hover brings out.
     var controlTitle: String? {
         switch self {
-        case .listening: "Finish"
-        case .confirmation: "Open"
+        case .listening: String(localized: "Finish", comment: "Button: finishes the recording")
+        case .confirmation: String(localized: "Open", comment: "Button: opens the captured thought")
         default: nil
         }
     }
@@ -226,7 +226,7 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         else {
             return self
         }
-        let resolvedWarning = warningText ?? (isMutedOrSilentWarning ? "Check the meeting" : nil)
+        let resolvedWarning = warningText ?? (isMutedOrSilentWarning ? String(localized: "Check the meeting") : nil)
         return .meetingExpanded(
             elapsedSeconds: elapsedSeconds,
             youLevel: youLevel,
@@ -265,7 +265,7 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         case .idle:
             return ""
         case let .listening(modeLabel, _, _, _, isSecureInput, _):
-            return isSecureInput ? "\(modeLabel), secure input active" : modeLabel
+            return isSecureInput ? String(localized: "\(modeLabel), secure input active") : modeLabel
         case let .preparing(statusLabel), let .transcribing(_, statusLabel):
             return statusLabel
         case let .confirmation(label):
@@ -275,9 +275,9 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         case let .callPrompt(title, _, _, _):
             return title
         case let .meetingCompact(_, _, _, isMutedOrSilentWarning):
-            return isMutedOrSilentWarning ? "Transcribing meeting, warning" : "Transcribing meeting"
+            return isMutedOrSilentWarning ? String(localized: "Transcribing meeting, warning") : String(localized: "Transcribing meeting")
         case .meetingExpanded:
-            return "Transcribing meeting"
+            return String(localized: "Transcribing meeting")
         }
     }
 
@@ -302,12 +302,12 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return ""
         case let .listening(_, elapsedSeconds, _, _, isSecureInput, warningSeconds):
             let duration = if let warningSeconds {
-                "\(max(0, warningSeconds)) seconds remaining"
+                String(localized: "\(max(0, warningSeconds)) seconds remaining")
             } else {
                 Self.spokenDuration(elapsedSeconds)
             }
             if isSecureInput {
-                return "\(duration), live text hidden"
+                return String(localized: "\(duration), live text hidden")
             }
             return duration
         case let .transcribing(elapsedSeconds, _):
@@ -316,7 +316,7 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
             return ""
         case let .error(_, actionTitle, secondaryTitle):
             let titles = [actionTitle, secondaryTitle].compactMap { $0 }
-            return titles.isEmpty ? "" : "Action available: \(titles.joined(separator: ", "))"
+            return titles.isEmpty ? "" : String(localized: "Action available: \(titles.joined(separator: ", "))")
         case let .callPrompt(_, detail, _, _):
             return detail
         case let .meetingCompact(elapsedSeconds, _, _, _):
@@ -337,7 +337,9 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         }
     }
 
-    static func remainingLabel(_ seconds: Int) -> String { "\(max(0, seconds))s left" }
+    static func remainingLabel(_ seconds: Int) -> String {
+        String(localized: "\(max(0, seconds))s left", comment: "Seconds of recording left; s is the abbreviation for seconds")
+    }
 
     static func formattedElapsed(_ seconds: Int) -> String {
         let clamped = max(0, seconds)
@@ -355,13 +357,14 @@ enum NotchSurfaceDisplayState: Equatable, Sendable {
         let hours = clamped / 3600
         let minutes = (clamped % 3600) / 60
         let secs = clamped % 60
+        // Each unit is its own plural, so "1 minute" and its translations come out right.
         if hours > 0 {
-            return "\(hours) hours \(minutes) minutes"
+            return "\(String(localized: "\(hours) hours")) \(String(localized: "\(minutes) minutes"))"
         }
         if minutes > 0 {
-            return "\(minutes) minutes \(secs) seconds"
+            return "\(String(localized: "\(minutes) minutes")) \(String(localized: "\(secs) seconds"))"
         }
-        return "\(secs) seconds"
+        return String(localized: "\(secs) seconds")
     }
 }
 
@@ -422,7 +425,7 @@ enum NotchSurfacePresentation {
             return (
                 .transcribing(
                     elapsedSeconds: max(0, Int(elapsed.rounded(.down))),
-                    statusLabel: "Transcribing"
+                    statusLabel: String(localized: "Transcribing")
                 ),
                 .none
             )
@@ -493,7 +496,8 @@ enum NotchSurfaceVoiceMapper {
         accessibilitySetupGuidance: Bool,
         canRetryAudio: Bool,
         awaitingMicrophonePermission: Bool,
-        modelDownloadPercent: Int? = nil
+        modelDownloadPercent: Int? = nil,
+        isStillReading: Bool = false
     ) -> NotchSurfaceDisplayState {
         let showsConfirmation = VoiceHUDPresentation.showsConfirmation(
             phase: phase,
@@ -510,7 +514,9 @@ enum NotchSurfaceVoiceMapper {
             fallbackNeedsCopy: fallbackNeedsCopy,
             accessibilitySetupGuidance: accessibilitySetupGuidance,
             awaitingMicrophonePermission: awaitingMicrophonePermission,
-            modelDownloadPercent: modelDownloadPercent
+            modelDownloadPercent: modelDownloadPercent,
+            canRetryAudio: canRetryAudio,
+            isStillReading: isStillReading
         )
         let primaryAction = VoiceHUDPresentation.primaryAction(
             phase: phase,
@@ -524,7 +530,7 @@ enum NotchSurfaceVoiceMapper {
         )
 
         if showsConfirmation {
-            return .error(message: title, actionTitle: primaryAction?.title, secondaryTitle: "Resume")
+            return .error(message: title, actionTitle: primaryAction?.title, secondaryTitle: VoiceHUDPresentation.keepTitle(phase: phase))
         }
 
         switch phase {

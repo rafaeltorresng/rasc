@@ -9,7 +9,7 @@ final class DiscardUndoRegistration {
     private let actionName: String
     private let perform: @MainActor () -> Void
 
-    init(manager: UndoManager, actionName: String = "Discard Thought", perform: @escaping @MainActor () -> Void) {
+    init(manager: UndoManager, actionName: String = String(localized: "Discard Thought", comment: "Name of the undoable action in Edit > Undo"), perform: @escaping @MainActor () -> Void) {
         self.manager = manager
         self.actionName = actionName
         self.perform = perform

@@ -40,7 +40,6 @@ final class HomeSession {
             guard browseView != oldValue else { return }
             clearSelection()
             selectedNoteID = nil
-            showsHistoryHint = false
             reloadTask?.cancel()
             reloadTask = Task { [weak self] in
                 await self?.performReload()
@@ -77,7 +76,6 @@ final class HomeSession {
     private var discardUndoOrder: [UUID] = []
     private(set) var hasMoreSearchResults = false
 
-    private(set) var showsHistoryHint = false
     private(set) var focusSearchRequestID: Int = 0
     private(set) var actionRequest: ActionRequest?
     /// Thoughts never Kept and older than a week, after dismissal and the visible cap.
@@ -149,16 +147,6 @@ final class HomeSession {
 
     var noteCount: Int {
         browseGroups.reduce(0) { $0 + $1.notes.count }
-    }
-
-    func recordHomeVisit() {
-        discoveryStore.recordHomeVisit()
-        refreshHistoryHint()
-    }
-
-    func dismissHistoryHint() {
-        discoveryStore.dismissHistoryHint()
-        showsHistoryHint = false
     }
 
     func requestSearchFocus() {
@@ -389,7 +377,8 @@ final class HomeSession {
         lastDiscard = nil
         scheduleDiscardBannerDismiss()
         if let undoManager {
-            let actionName = receipts.count == 1 ? "Discard Thought" : "Discard \(receipts.count) Thoughts"
+            let actionName = receipts.count == 1 ? String(localized: "Discard Thought", comment: "Name of the action in Edit ▸ Undo")
+                    : String(localized: "Discard \(receipts.count) Thoughts", comment: "Name of the action in Edit ▸ Undo")
             let registration = DiscardUndoRegistration(manager: undoManager, actionName: actionName) { [weak self] in
                 Task { await self?.undoDiscardBatch(receipts) }
             }
@@ -421,7 +410,7 @@ final class HomeSession {
             isSelectionMode = !restored.isEmpty
             await reloadImmediately()
         } catch {
-            actionErrorMessage = "Couldn't restore these thoughts. Try Undo again."
+            actionErrorMessage = String(localized: "Couldn't restore these thoughts. Try Undo again.")
         }
     }
 
@@ -481,7 +470,7 @@ final class HomeSession {
             if selectionAnchorID == id { selectionAnchorID = nil }
             if let undoManager {
                 let registration = DiscardUndoRegistration(
-                    manager: undoManager, actionName: isMeeting ? MeetingCopy.discardCommand : "Discard Thought"
+                    manager: undoManager, actionName: isMeeting ? MeetingCopy.discardCommand : String(localized: "Discard Thought", comment: "Name of the action in Edit ▸ Undo")
                 ) { [weak self] in
                     Task { await self?.undoDiscard(receipt) }
                 }
@@ -509,7 +498,7 @@ final class HomeSession {
             if note.isKept { showsAllKept = true }
             await reloadImmediately()
         } catch {
-            actionErrorMessage = "Couldn't restore this thought. Try Undo again."
+            actionErrorMessage = String(localized: "Couldn't restore this thought. Try Undo again.")
         }
     }
 
@@ -633,11 +622,6 @@ final class HomeSession {
                 )
                 searchResults = []
                 hasMoreSearchResults = false
-                if browseView == .thoughts {
-                    refreshHistoryHint()
-                } else {
-                    showsHistoryHint = false
-                }
             } else {
                 let results = try await repository.search(query, limit: Self.searchResultLimit + 1, scope: scope)
                 let page = Array(results.prefix(Self.searchResultLimit))
@@ -664,7 +648,7 @@ final class HomeSession {
             searchResults = []
             returnNotes = []
             selectedNoteID = nil
-            loadErrorMessage = "Couldn't load notes."
+            loadErrorMessage = String(localized: "Couldn't load notes.")
             isLoading = false
         }
     }
@@ -708,14 +692,6 @@ final class HomeSession {
         let ids = notes.filter { $0.origin == .meeting }.map(\.id)
         guard !ids.isEmpty else { return [:] }
         return (try? await repository.searchMeetingSnippets(for: ids, matching: query)) ?? [:]
-    }
-
-    private func refreshHistoryHint() {
-        showsHistoryHint = FeatureDiscoveryPolicy.shouldShowHistoryHint(
-            noteCount: noteCount,
-            homeVisitCount: discoveryStore.homeVisitCount,
-            dismissed: discoveryStore.historyHintDismissed
-        )
     }
 
     private func reconcileSelection() {

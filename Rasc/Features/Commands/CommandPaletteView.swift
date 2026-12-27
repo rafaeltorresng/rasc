@@ -59,14 +59,14 @@ struct CommandPaletteView: View {
         }
         .onChange(of: session.commandPaletteQuery) { _, _ in
             if session.paletteHasNoMatches {
-                RascAccessibility.announce("No matching commands. \(session.selectedCommand().map(title) ?? "")")
+                RascAccessibility.announce(String(localized: "No matching commands. \(session.selectedCommand().map(title) ?? "")"))
             } else if let command = session.selectedCommand() {
                 RascAccessibility.announce(title(for: command))
             }
         }
         .onChange(of: session.destructiveConfirmationRequested) { _, requested in
             if requested {
-                RascAccessibility.announce("Press Return again to discard this thought, or Escape to cancel")
+                RascAccessibility.announce(String(localized: "Press Return again to discard this thought, or Escape to cancel"))
             }
         }
         .accessibilityElement(children: .contain)
@@ -86,13 +86,13 @@ struct CommandPaletteView: View {
                         text: $session.commandPaletteQuery,
                         isFocused: $isFocused,
                         focusRequest: session.commandPaletteKeyFocusRequest,
-                        placeholder: "Type a command…",
-                        accessibilityLabel: "Commands",
+                        placeholder: String(localized: "Type a command…"),
+                        accessibilityLabel: String(localized: "Commands"),
                         fontSize: noteTextSize.points(15),
                         onCommand: handlePaletteCommand
                     )
                     if !session.commandPaletteQuery.isEmpty {
-                        RascClearInputButton(label: "Clear commands") {
+                        RascClearInputButton(label: String(localized: "Clear commands")) {
                             session.commandPaletteQuery = ""
                             session.requestCommandPaletteKeyFocus()
                         }
@@ -117,7 +117,7 @@ struct CommandPaletteView: View {
                 .accessibilityLabel(title(for: command))
                 .accessibilityHint(
                     command == .discardNote && session.destructiveConfirmationRequested
-                        ? "Press Return again to discard this note"
+                        ? String(localized: "Press Return again to discard this note")
                         : command.accessibilityHint
                 )
                 .accessibilityAddTraits(index == session.selectedCommandIndex ? .isSelected : [])

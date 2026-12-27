@@ -32,6 +32,16 @@ struct PaletteCommandTests {
     }
 
     @Test
+    func meetingAndFileCommandsKeepTheNamesOfTheirCopy() {
+        #expect(PaletteCommand.startMeeting.title == MeetingCopy.startCommand)
+        #expect(PaletteCommand.stopMeeting.title == MeetingCopy.stopCommand)
+        #expect(PaletteCommand.showTranscript.title == MeetingCopy.showTranscriptCommand)
+        #expect(PaletteCommand.pauseMeeting.title == MeetingCopy.pauseCommand)
+        #expect(PaletteCommand.resumeMeeting.title == MeetingCopy.resumeCommand)
+        #expect(PaletteCommand.transcribeFile.title == FileTranscriptionCopy.command)
+    }
+
+    @Test
     func openHomeKeepsTheDocumentedDefaultAlias() {
         #expect(PaletteCommand.openHome.shortcutLabel == "⌘⌥\\")
     }
@@ -58,7 +68,7 @@ struct PaletteCommandTests {
             "New Scratch",
             "Refine",
             "Keep",
-            "Search thoughts",
+            "Search Thoughts",
             "Command Palette",
             "Settings",
             "Hide Scratchpad",
@@ -68,7 +78,7 @@ struct PaletteCommandTests {
         ])
         #expect(RascShortcutCatalog.insideRasc.allSatisfy { !$0.shortcut.isEmpty })
         #expect(!titles.contains("Unkeep"))
-        #expect(!titles.contains("Copy Note"))
+        #expect(!titles.contains("Copy Thought"))
         #expect(!titles.contains("Toggle Scratchpad"))
         #expect(!titles.contains("Toggle Home"))
     }
@@ -135,7 +145,7 @@ struct PaletteCommandTests {
             includesVoiceCapture: true, includesAddToCustomWords: true
         )
         #expect(PaletteCommand.filtered(by: "custom", in: voice) == [.addToCustomWords, .customWords])
-        #expect(PaletteCommand.filtered(by: "history", in: voice) == [.dictationHistory])
+        #expect(PaletteCommand.filtered(by: "history", in: voice) == [.dictationHistory, .clipboardHistory])
     }
 
     @Test
@@ -153,7 +163,7 @@ struct PaletteCommandTests {
     }
 }
 
-/// What people type when they do not know Rasc's names, in English and Portuguese.
+/// What people type when they do not know Rasc's names, in English, Portuguese and Spanish.
 @MainActor
 struct PaletteSearchTermTests {
     private let draft = PaletteCommand.availableCommands(
@@ -171,7 +181,7 @@ struct PaletteSearchTermTests {
         ("backup", .databaseBackup), ("back up", .databaseBackup), ("update", .checkForUpdates),
         ("feedback", .sendFeedback), ("onboarding", .welcomeGuide), ("login", .launchAtLogin),
         ("vocabulary", .customWords), ("dictionary", .customWords), ("dictation", .dictationHistory),
-        ("history", .dictationHistory), ("voice", .voiceCapture), ("save", .keep), ("clipboard", .copyNote),
+        ("history", .dictationHistory), ("voice", .voiceCapture), ("save", .keep), ("clipboard", .clipboardHistory),
         ("copy", .copyNote), ("new note", .newScratch), ("find", .findNote), ("search", .findNote), ("home", .openHome),
         ("export", .exportThought), ("markdown", .exportThought), ("polish", .refine), ("rewrite", .refine),
         ("translate", .refine), ("fix grammar", .refine), ("ditar", .dictate), ("reunião", .startMeeting),
@@ -188,6 +198,8 @@ struct PaletteSearchTermTests {
         ("biblioteca", .openHome), ("kept", .openHome), ("startup", .launchAtLogin), ("help", .welcomeGuide),
         ("ajuda", .welcomeGuide), ("bug", .sendFeedback), ("dicionario", .customWords), ("REUNIAO", .startMeeting),
         ("histórico", .dictationHistory), ("speech to text", .dictate), ("preferencias", .settings),
+        ("eliminar", .discardNote), ("atajos", .keyboardShortcuts), ("ajustes", .settings), ("compartir", .shareNote),
+        ("portapapeles", .copyNote), ("configuración", .settings), ("grabar", .voiceCapture),
     ]
 
     @Test(arguments: audited + more)
@@ -217,6 +229,6 @@ struct PaletteSearchTermTests {
         // One letter only looks at names: synonyms would match nearly everything.
         #expect(!PaletteCommand.filtered(by: "z", in: draft).contains(.discardNote))
         #expect(PaletteCommand.filtered(by: "xyzzy", in: draft).isEmpty)
-        #expect(PaletteCommand.title(.searchTypedText, typed: " milk ") == "Search thoughts for “milk”")
+        #expect(PaletteCommand.title(.searchTypedText, typed: " milk ") == "Search Thoughts for “milk”")
     }
 }

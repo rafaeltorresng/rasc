@@ -83,7 +83,7 @@ struct MeetingTimeLink: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .help(MeetingCopy.showInTranscript)
-        .accessibilityLabel("\(time). \(MeetingCopy.showInTranscript)")
+        .accessibilityLabel(Text(verbatim: "\(time). \(MeetingCopy.showInTranscript)"))
     }
 }
 
@@ -101,26 +101,42 @@ struct MeetingEditBar: View {
     private var stamp: [String] { [model.lastEdit?.id.uuidString ?? "", message] }
     private var message: String { model.editFailed ? MeetingCopy.changeFailed : model.lastEdit?.message ?? "" }
 
-    var body: some View {
-        HStack(spacing: 6) {
-            Text(message)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(palette.noteText(for: colorScheme))
-                .lineLimit(2)
-                .padding(.trailing, 6)
-            if model.lastEdit != nil {
-                Button(MeetingCopy.undo) { Task { await model.undoLastEdit() } }
+    private var words: some View {
+        Text(message)
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(palette.noteText(for: colorScheme))
+            .lineLimit(2)
+            .padding(.trailing, 6)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        if model.lastEdit != nil {
+            Button(MeetingCopy.undo) { Task { await model.undoLastEdit() } }
+                .buttonStyle(MeetingButtonStyle(isOn: true, height: 26))
+            if model.lastEdit?.word != nil {
+                Button(MeetingCopy.addToCustomWords) { Task { await model.teachCorrectedWord() } }
                     .buttonStyle(MeetingButtonStyle(isOn: true, height: 26))
-                if model.lastEdit?.word != nil {
-                    Button(MeetingCopy.addToCustomWords) { Task { await model.teachCorrectedWord() } }
-                        .buttonStyle(MeetingButtonStyle(isOn: true, height: 26))
-                }
             }
-            Button { model.dismissEdit() } label: {
-                RascInkGlyph(kind: .cross, ink: palette.secondaryText(for: colorScheme), size: 9).frame(width: 22, height: 26)
+        }
+        Button { model.dismissEdit() } label: {
+            RascInkGlyph(kind: .cross, ink: palette.secondaryText(for: colorScheme), size: 9).frame(width: 22, height: 26)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dismiss")
+    }
+
+    var body: some View {
+        // The buttons move under the words when a narrow window can't hold both.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                words.fixedSize()
+                buttons
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss")
+            VStack(alignment: .leading, spacing: 4) {
+                words
+                HStack(spacing: 6) { buttons }
+            }
+            .padding(.vertical, 6)
         }
         .padding(.leading, 14)
         .padding(.trailing, 6)
@@ -133,7 +149,7 @@ struct MeetingEditBar: View {
         .padding(.bottom, 14)
         .accessibilityElement(children: .contain)
         .onChange(of: stamp, initial: true) {
-            RascAccessibility.announce(model.lastEdit == nil ? message : "\(message) Undo is available.")
+            RascAccessibility.announce(model.lastEdit == nil ? message : String(localized: "\(message) Undo is available.", comment: "VoiceOver: what just changed, then that it can be undone"))
         }
         // ⌘Z still works once it leaves.
         .task(id: stamp) {

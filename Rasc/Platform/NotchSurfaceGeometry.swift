@@ -102,6 +102,10 @@ struct NotchSurfaceMetrics: Equatable, Sendable {
     var narrowBodyWidth: CGFloat = 318
     var wideBodyWidth: CGFloat = 436
     var questionBodyWidth: CGFloat = 400
+    var maximumQuestionBodyWidth: CGFloat = 560
+    func questionBody(fitting row: CGFloat) -> CGFloat {
+        min(maximumQuestionBodyWidth, max(questionBodyWidth, 2 * ceil(row / 2)))
+    }
     var bodyRowHeight: CGFloat = 36
     var meetingRowHeight: CGFloat = 48
 
@@ -269,7 +273,9 @@ enum NotchSurfaceGeometry {
 
         switch mode {
         case .notch:
-            return notchLayout(for: kind, screen: screen, notch: notch, labelWidth: labelWidth, metrics: metrics)
+            return notchLayout(
+                for: kind, screen: screen, notch: notch, labelWidth: labelWidth, rowWidth: rowWidth, metrics: metrics
+            )
         case .floatingCapsule:
             return floatingCapsuleLayout(
                 for: kind,
@@ -288,6 +294,7 @@ enum NotchSurfaceGeometry {
         screen: NotchScreenDescriptor,
         notch: CGRect,
         labelWidth: CGFloat,
+        rowWidth: CGFloat,
         metrics: NotchSurfaceMetrics
     ) -> NotchSurfaceLayout {
         let earWidth = metrics.topEarRadius
@@ -330,7 +337,7 @@ enum NotchSurfaceGeometry {
             desiredWing = wing(forBody: metrics.wideBodyWidth)
             dropDownHeight = metrics.bodyRowHeight + metrics.bodyBottomInset
         case .error, .callPrompt:
-            desiredWing = wing(forBody: metrics.questionBodyWidth)
+            desiredWing = wing(forBody: metrics.questionBody(fitting: rowWidth))
             dropDownHeight = metrics.bodyRowHeight + metrics.bodyBottomInset
         case .meetingExpanded:
             desiredWing = wing(forBody: metrics.wideBodyWidth)
@@ -397,7 +404,7 @@ enum NotchSurfaceGeometry {
         case .meetingCompact:
             desiredSize = metrics.meetingCapsuleSize
         case .callPrompt, .error:
-            desiredSize = CGSize(width: metrics.questionBodyWidth, height: metrics.questionCapsuleHeight)
+            desiredSize = CGSize(width: metrics.questionBody(fitting: rowWidth), height: metrics.questionCapsuleHeight)
         case .listening, .transcribing, .confirmation:
             desiredSize = CGSize(width: compactWidth, height: metrics.floatingCapsuleCompactHeight)
         case .listeningControls:

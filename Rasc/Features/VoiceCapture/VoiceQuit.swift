@@ -10,13 +10,13 @@ enum VoiceQuit {
     @MainActor
     static func ask(isSystemQuit: Bool) -> Choice {
         let alert = NSAlert()
-        alert.messageText = "A dictation is still waiting."
+        alert.messageText = String(localized: "A dictation is still waiting.")
         // The clipboard does not outlive a restart.
         alert.informativeText = isSystemQuit
-            ? "Save it as a thought, or it will be lost."
-            : "Copy it, or it will be lost."
-        alert.addButton(withTitle: isSystemQuit ? "Save and quit" : "Copy and quit")
-        alert.addButton(withTitle: "Quit")
+            ? String(localized: "Save it as a thought, or it will be lost.")
+            : String(localized: "Copy it, or it will be lost.")
+        alert.addButton(withTitle: isSystemQuit ? String(localized: "Save and quit") : String(localized: "Copy and quit"))
+        alert.addButton(withTitle: String(localized: "Quit"))
         NSApp.activate(ignoringOtherApps: true)
         guard isSystemQuit else { return alert.runModal() == .alertFirstButtonReturn ? .keep : .discard }
         let timer = Timer(timeInterval: systemAnswerLimit, repeats: false) { _ in

@@ -11,33 +11,33 @@ struct RefineStatusDescription: Equatable, Sendable {
         switch availability {
         case .available:
             RefineStatusDescription(
-                headline: "On-device",
-                detail: "Refine runs on-device with Apple Intelligence when you invoke it."
+                headline: String(localized: "On-device"),
+                detail: String(localized: "Refine runs on-device with Apple Intelligence when you invoke it.")
             )
         case .unavailable(.appleIntelligenceNotEnabled):
             RefineStatusDescription(
-                headline: "Unavailable",
-                detail: "Turn on Apple Intelligence in System Settings to use Refine."
+                headline: String(localized: "Unavailable"),
+                detail: String(localized: "Turn on Apple Intelligence in System Settings to use Refine.")
             )
         case .unavailable(.deviceNotEligible):
             RefineStatusDescription(
-                headline: "Unavailable",
-                detail: "Refine requires a Mac that supports Apple Intelligence."
+                headline: String(localized: "Unavailable"),
+                detail: String(localized: "Refine requires a Mac that supports Apple Intelligence.")
             )
         case .unavailable(.modelNotReady):
             RefineStatusDescription(
-                headline: "Preparing",
-                detail: "Apple Intelligence is still getting ready. Try again in a few minutes."
+                headline: String(localized: "Preparing"),
+                detail: String(localized: "Apple Intelligence is still getting ready. Try again in a few minutes.")
             )
         case .unavailable(.unsupportedEnvironment):
             RefineStatusDescription(
-                headline: "macOS 26 required",
-                detail: "Refine needs macOS 26 or later. Capture and Keep work without it."
+                headline: String(localized: "macOS 26 required"),
+                detail: String(localized: "Refine needs macOS 26 or later. Capture and Keep work without it.")
             )
         case .unavailable(.unknown):
             RefineStatusDescription(
-                headline: "Unavailable",
-                detail: "Refine is currently unavailable on this Mac."
+                headline: String(localized: "Unavailable"),
+                detail: String(localized: "Refine is currently unavailable on this Mac.")
             )
         }
     }
@@ -56,10 +56,10 @@ enum SettingsTab: String, CaseIterable, Hashable {
 
     var title: String {
         switch self {
-        case .general: "General"
-        case .shortcuts: "Shortcuts"
-        case .voice: "Voice"
-        case .refine: "Refine"
+        case .general: String(localized: "General", comment: "Settings tab")
+        case .shortcuts: String(localized: "Shortcuts", comment: "Settings tab: keyboard shortcuts")
+        case .voice: String(localized: "Voice", comment: "Settings tab and command: speech features")
+        case .refine: String(localized: "Refine", comment: "Refine is a product name; do not translate")
         }
     }
 
@@ -104,8 +104,8 @@ struct SettingsView: View {
     @State private var databaseBackupFeedback: String?
     @State private var databaseBackupFailed = false
     @State private var refineStatus = RefineStatusDescription(
-        headline: "Checking…",
-        detail: "Checking Refine availability."
+        headline: String(localized: "Checking…"),
+        detail: String(localized: "Checking Refine availability.")
     )
     @State private var refineAvailability: RefinementAvailability?
     @State private var selectedLanguage: RefineLanguagePickerValue = .matchNote
@@ -255,7 +255,7 @@ struct SettingsView: View {
     private var generalTab: some View {
         settingsPage {
             SettingsSectionCard(
-                title: "Appearance",
+                title: String(localized: "Appearance"),
                 footer: themeStore.preset.caption
             ) {
                 if themeStore.isCustomized || selectedTheme != .system {
@@ -269,8 +269,8 @@ struct SettingsView: View {
                 }
             } content: {
                 SettingsRow(
-                    title: "Mode",
-                    subtitle: "Match macOS or lock Light or Dark."
+                    title: String(localized: "Mode"),
+                    subtitle: String(localized: "Match macOS or lock Light or Dark.")
                 ) {
                     RascSegmentedControl(
                         options: AppTheme.allCases,
@@ -278,7 +278,7 @@ struct SettingsView: View {
                             get: { selectedTheme },
                             set: { selectMode($0) }
                         ),
-                        accessibilityLabel: "Mode",
+                        accessibilityLabel: String(localized: "Mode"),
                         title: \.displayName
                     )
                 }
@@ -286,13 +286,13 @@ struct SettingsView: View {
                 SettingsRowDivider()
 
                 SettingsRow(
-                    title: "Note Text Size",
-                    subtitle: "Applied across Scratchpad, Search, and Cards."
+                    title: String(localized: "Note Text Size"),
+                    subtitle: String(localized: "Applied across Scratchpad, Home, and Quick Search.")
                 ) {
                     RascSegmentedControl(
                         options: NoteTextSize.allCases,
                         selection: $noteTextSize,
-                        accessibilityLabel: "Note Text Size",
+                        accessibilityLabel: String(localized: "Note Text Size"),
                         title: \.title
                     )
                 }
@@ -350,10 +350,10 @@ struct SettingsView: View {
             }
             .id(SettingsNavigation.appearanceID)
 
-            SettingsSectionCard(title: "Startup") {
+            SettingsSectionCard(title: String(localized: "Startup")) {
                 SettingsRow(
-                    title: "Launch at Login",
-                    subtitle: "Keep Rasc ready in the background when you sign in."
+                    title: String(localized: "Launch at Login"),
+                    subtitle: String(localized: "Keep Rasc ready in the background when you sign in.")
                 ) {
                     Toggle("Launch at Login", isOn: Binding(
                         get: { launchAtLogin },
@@ -393,10 +393,10 @@ struct SettingsView: View {
                 if let message { RascAccessibility.announce(message) }
             }
 
-            SettingsSectionCard(title: "Local Storage") {
+            SettingsSectionCard(title: String(localized: "Local Storage")) {
                 SettingsRow(
-                    title: "Database Backup",
-                    subtitle: "Save a copy of all your thoughts wherever you choose."
+                    title: String(localized: "Database Backup"),
+                    subtitle: String(localized: "Save a copy of all your thoughts wherever you choose.")
                 ) {
                     Button("Back Up Database…") {
                         backUpDatabase()
@@ -431,7 +431,10 @@ struct SettingsView: View {
                 if let message { RascAccessibility.announce(message) }
             }
 
-            SettingsSectionCard(title: "About & Privacy") {
+            ClipboardSettingsSection()
+                .id(SettingsNavigation.clipboardID)
+
+            SettingsSectionCard(title: String(localized: "About & Privacy")) {
                 HStack(alignment: .center, spacing: 10) {
                     Image(systemName: "lock.shield")
                         .font(.system(size: 14, weight: .medium))
@@ -449,13 +452,13 @@ struct SettingsView: View {
                 SettingsRowDivider()
 
                 SettingsRow(
-                    title: "Updates",
+                    title: String(localized: "Updates"),
                     subtitle: appVersionSummary
                 ) {
                     HStack(spacing: 8) {
                         if let update = updaterState.availableUpdate {
                             SettingsStatusBadge(
-                                text: "v\(update.displayVersion) available",
+                                text: String(localized: "v\(update.displayVersion) available"),
                                 tone: .neutral
                             )
                             Button("Update…") {
@@ -475,8 +478,8 @@ struct SettingsView: View {
                     SettingsRowDivider()
 
                     SettingsRow(
-                        title: "Check for updates automatically",
-                        subtitle: "Download update info silently in the background."
+                        title: String(localized: "Check for updates automatically"),
+                        subtitle: String(localized: "Download update info silently in the background.")
                     ) {
                         Toggle(
                             "Check for updates automatically",
@@ -494,8 +497,8 @@ struct SettingsView: View {
                 SettingsRowDivider()
 
                 SettingsRow(
-                    title: "Welcome Guide",
-                    subtitle: "Replay the interactive setup and capture walkthrough."
+                    title: String(localized: "Welcome Guide"),
+                    subtitle: String(localized: "Replay the interactive setup and capture walkthrough.")
                 ) {
                     Button("Welcome Guide…") {
                         NotificationCenter.default.post(name: OnboardingCoordinator.replayNotification, object: nil)
@@ -506,8 +509,8 @@ struct SettingsView: View {
                 SettingsRowDivider()
 
                 SettingsRow(
-                    title: "Source Code",
-                    subtitle: "Inspect the open-source Rasc repository."
+                    title: String(localized: "Source Code"),
+                    subtitle: String(localized: "Inspect the open-source Rasc repository.")
                 ) {
                     Link(destination: URL(string: "https://github.com/rafaeltorresng/rasc")!) {
                         HStack(spacing: 4) {
@@ -523,8 +526,8 @@ struct SettingsView: View {
                 SettingsRowDivider()
 
                 SettingsRow(
-                    title: "Licenses & Notices",
-                    subtitle: "Apache License 2.0 and third-party attributions."
+                    title: String(localized: "Licenses & Notices"),
+                    subtitle: String(localized: "Apache License 2.0 and third-party attributions.")
                 ) {
                     Button("View Notices…") {
                         showThirdPartyNotices = true
@@ -541,7 +544,7 @@ struct SettingsView: View {
     private var appVersionSummary: String {
         let short = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.2.2"
         let build = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? ""
-        return build.isEmpty ? "Version \(short)" : "Version \(short) (\(build))"
+        return build.isEmpty ? String(localized: "Version \(short)") : String(localized: "Version \(short) (\(build))")
     }
 
     // MARK: - Shortcuts
@@ -549,8 +552,8 @@ struct SettingsView: View {
     private var shortcutsTab: some View {
         settingsPage {
             SettingsSectionCard(
-                title: "Global",
-                footer: "Works anywhere on your Mac. Click a field and press a key shortcut or tap a single modifier key (⌥, ⌃, ⇧, or ⌘)."
+                title: String(localized: "Global"),
+                footer: String(localized: "Works anywhere on your Mac. Click a field and press a key shortcut or tap a single modifier key (⌥, ⌃, ⇧, or ⌘).")
             ) {
                 EmptyView()
             } content: {
@@ -635,8 +638,8 @@ struct SettingsView: View {
             .id(SettingsNavigation.keyboardShortcutsID)
 
             SettingsSectionCard(
-                title: "Inside Rasc",
-                footer: "Esc, ⌘W, ⌘,, ⌘Q, ⌘H, ⌘M, and editing shortcuts are reserved by macOS."
+                title: String(localized: "Inside Rasc"),
+                footer: String(localized: "Esc, ⌘W, ⌘,, ⌘Q, ⌘H, ⌘M, and editing shortcuts are reserved by macOS.")
             ) {
                 Button("Restore Defaults") {
                     InternalShortcutStore.shared.restoreDefaults()
@@ -723,7 +726,7 @@ struct SettingsView: View {
 
     private var refineTab: some View {
         settingsPage {
-            SettingsSectionCard(title: "Apple Intelligence") {
+            SettingsSectionCard(title: String(localized: "Apple Intelligence")) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 3) {
@@ -759,14 +762,14 @@ struct SettingsView: View {
             }
 
             SettingsSectionCard(
-                title: "Output Language",
+                title: String(localized: "Output Language"),
                 footer: languageHelpText
             ) {
                 EmptyView()
             } content: {
                 SettingsRow(
-                    title: "Language",
-                    subtitle: "Choose whether Refine matches each note or translates into one language."
+                    title: String(localized: "Language"),
+                    subtitle: String(localized: "Choose whether Refine matches each note or translates into one language.")
                 ) {
                     Picker("Language", selection: $selectedLanguage) {
                         Text("Match note language").tag(RefineLanguagePickerValue.matchNote)
@@ -776,7 +779,7 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
-                    .frame(maxWidth: 200, alignment: .trailing)
+                    .frame(maxWidth: 260, alignment: .trailing)
                     .onChange(of: selectedLanguage) { _, value in
                         persistLanguageSelection(value)
                     }
@@ -816,7 +819,8 @@ struct SettingsView: View {
         case SettingsNavigation.customWordsID:
             selectedTab = .voice
             scrollTarget = target
-        case SettingsNavigation.appearanceID, SettingsNavigation.startupID, SettingsNavigation.storageID:
+        case SettingsNavigation.appearanceID, SettingsNavigation.startupID, SettingsNavigation.storageID,
+             SettingsNavigation.clipboardID:
             selectedTab = .general
             scrollTarget = target
         default:
@@ -846,8 +850,8 @@ struct SettingsView: View {
                         get: { customEditingScheme ?? colorScheme },
                         set: { customEditingScheme = $0 }
                     ),
-                    accessibilityLabel: "Custom Palette Appearance",
-                    title: { $0 == .dark ? "Dark" : "Light" }
+                    accessibilityLabel: String(localized: "Custom Palette Appearance"),
+                    title: { $0 == .dark ? String(localized: "Dark", comment: "Appearance") : String(localized: "Light", comment: "Appearance") }
                 )
 
                 Spacer(minLength: 8)
@@ -855,7 +859,7 @@ struct SettingsView: View {
                 HStack(spacing: 5) {
                     Image(systemName: issue == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .font(.system(size: 10.5))
-                    Text(issue ?? "Contrast checked")
+                    Text(issue ?? String(localized: "Contrast checked"))
                         .font(.system(size: 11, weight: .medium))
                 }
                 .foregroundStyle(issue == nil
@@ -866,15 +870,19 @@ struct SettingsView: View {
 
             VStack(alignment: .leading, spacing: 16) {
                 RascSwatchPicker(
-                    title: "Background",
+                    title: String(localized: "Background"),
                     swatches: CustomThemeSwatch.backgroundSwatches(for: scheme),
-                    selection: themeColorBinding(for: scheme, \.background)
+                    selection: themeColorBinding(for: scheme, \.background),
+                    customHelp: String(localized: "Choose any custom background color"),
+                    customLabel: String(localized: "Custom background color")
                 )
 
                 RascSwatchPicker(
-                    title: "Note Text",
+                    title: String(localized: "Note Text"),
                     swatches: CustomThemeSwatch.noteTextSwatches(for: scheme),
-                    selection: themeColorBinding(for: scheme, \.noteText)
+                    selection: themeColorBinding(for: scheme, \.noteText),
+                    customHelp: String(localized: "Choose any custom note text color"),
+                    customLabel: String(localized: "Custom note text color")
                 )
             }
             .id(scheme)
@@ -968,16 +976,16 @@ struct SettingsView: View {
                 .layoutPriority(1)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(entry.title), \(entry.shortcut)")
-        .accessibilityHint(entry.detail.map { "\($0). Not customizable." } ?? "Not customizable.")
+        .accessibilityLabel(Text(verbatim: "\(entry.title), \(entry.shortcut)"))
+        .accessibilityHint(entry.detail.map { String(localized: "\($0). Not customizable.") } ?? String(localized: "Not customizable."))
     }
 
     private var languageHelpText: String {
         switch selectedLanguage {
         case .matchNote:
-            "Match note language keeps each note in its original language."
+            String(localized: "Match note language keeps each note in its original language.")
         case .fixedLocale:
-            "Refine outputs in the selected language. Protected identifiers, URLs, and technical literals stay unchanged."
+            String(localized: "Refine outputs in the selected language. Protected identifiers, URLs, and technical literals stay unchanged.")
         }
     }
 
@@ -989,8 +997,8 @@ struct SettingsView: View {
         } catch {
             refreshLaunchAtLoginState()
             launchAtLoginError = isEnabled
-                ? "Couldn't enable Launch at Login. Check System Settings and try again."
-                : "Couldn't disable Launch at Login. Try again in System Settings."
+                ? String(localized: "Couldn't enable Launch at Login. Check System Settings and try again.")
+                : String(localized: "Couldn't disable Launch at Login. Try again in System Settings.")
         }
     }
 
@@ -1004,8 +1012,8 @@ struct SettingsView: View {
 
     private func backUpDatabase() {
         let panel = NSSavePanel()
-        panel.title = "Back Up Rasc Notes"
-        panel.prompt = "Save Backup"
+        panel.title = String(localized: "Back Up Rasc Notes")
+        panel.prompt = String(localized: "Save Backup")
         panel.canCreateDirectories = true
         panel.allowedContentTypes = [UTType(filenameExtension: "sqlite") ?? .data]
         panel.nameFieldStringValue = "Rasc-Backup-\(Self.backupFilenameDateFormatter.string(from: Date())).sqlite"
@@ -1014,17 +1022,17 @@ struct SettingsView: View {
             guard response == .OK, let url = panel.url else { return }
             guard let performBackup = backupDatabase ?? DatabaseBackupBridge.shared.backupHandler else {
                 databaseBackupFailed = true
-                databaseBackupFeedback = "Local storage is unavailable."
+                databaseBackupFeedback = String(localized: "Local storage is unavailable.")
                 return
             }
             Task { @MainActor in
                 do {
                     try await performBackup(url)
                     databaseBackupFailed = false
-                    databaseBackupFeedback = "Backup saved to \(url.lastPathComponent)."
+                    databaseBackupFeedback = String(localized: "Backup saved to \(url.lastPathComponent).")
                 } catch {
                     databaseBackupFailed = true
-                    databaseBackupFeedback = "Couldn't create backup. Your existing notes were not changed."
+                    databaseBackupFeedback = String(localized: "Couldn't create backup. Your existing notes were not changed.")
                 }
             }
         }
@@ -1170,7 +1178,7 @@ private final class InternalShortcutRecorderModel: ObservableObject {
                 return true
             }
             guard let shortcut = InternalShortcut(event: event) else {
-                errorMessage = "Use a key with ⌘, ⌥, or ⌃."
+                errorMessage = String(localized: "Use a key with ⌘, ⌥, or ⌃.")
                 cancel()
                 return true
             }
@@ -1234,7 +1242,7 @@ private struct InternalShortcutEditor: View {
                 Button {
                     model.toggle()
                 } label: {
-                    Text(model.isRecording ? "Type shortcut…" : store.displayString(for: command))
+                    Text(model.isRecording ? String(localized: "Type shortcut…") : store.displayString(for: command))
                         .font(.system(size: 12, weight: .medium, design: .monospaced))
                         .foregroundStyle(palette.noteText(for: colorScheme))
                         .lineLimit(1)
@@ -1264,7 +1272,7 @@ private struct InternalShortcutEditor: View {
                 .onHover { isHovered = $0 }
                 .animation(RascMotion.micro(reduceMotion: reduceMotion), value: isHovered)
                 .accessibilityLabel("\(command.title) shortcut")
-                .accessibilityValue(model.isRecording ? "Recording" : store.displayString(for: command))
+                .accessibilityValue(model.isRecording ? String(localized: "Recording", comment: "The field is listening for a shortcut") : store.displayString(for: command))
                 .accessibilityHint(model.isRecording ? "Type the new shortcut, or Escape to cancel" : "Activate to record a new shortcut")
             }
 
@@ -1366,6 +1374,7 @@ private struct ThemePresetSwatch: View {
                             : palette.secondaryText(for: environmentScheme)
                     )
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             .frame(maxWidth: .infinity)
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))

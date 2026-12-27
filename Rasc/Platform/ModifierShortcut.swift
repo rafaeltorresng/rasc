@@ -34,10 +34,10 @@ enum ModifierShortcut: String, CaseIterable, Codable, Sendable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .option: "Option (⌥)"
-        case .control: "Control (⌃)"
-        case .shift: "Shift (⇧)"
-        case .command: "Command (⌘)"
+        case .option: String(localized: "Option (⌥)")
+        case .control: String(localized: "Control (⌃)")
+        case .shift: String(localized: "Shift (⇧)")
+        case .command: String(localized: "Command (⌘)")
         }
     }
 
@@ -172,6 +172,9 @@ struct ModifierTapRecognizer: Equatable {
             return interfere()
 
         case .otherInput:
+            // Scrolling or clicking around while talking does not end a hold that is clearly push-to-talk.
+            if isHolding, let candidateStartedAt,
+               candidateStartedAt.duration(to: now) >= VoiceShortcutHold.accidentalWindow { return .none }
             return interfere()
 
         case .escapeKeyDown:
@@ -662,87 +665,5 @@ final class ModifierShortcutMonitor {
 
     private func currentFlags() -> NSEvent.ModifierFlags {
         NSEvent.modifierFlags.intersection(ModifierShortcut.relevantMask)
-    }
-}
-
-/// Records a single modifier in a Settings control without triggering capture.
-@MainActor
-final class ModifierShortcutRecorderModel: ObservableObject {
-    @Published private(set) var isRecording = false
-
-    private nonisolated(unsafe) var monitor: Any?
-    private var onAssign: ((ModifierShortcut?) -> Void)?
-    private var pendingShortcut: ModifierShortcut?
-    private var interfered = false
-
-    deinit {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-    }
-
-    func begin(onAssign: @escaping (ModifierShortcut?) -> Void) {
-        end()
-        isRecording = true
-        self.onAssign = onAssign
-        pendingShortcut = nil
-        interfered = false
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
-            let consume = MainActor.assumeIsolated {
-                self?.handle(event) ?? false
-            }
-            return consume ? nil : event
-        }
-    }
-
-    func end() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
-        isRecording = false
-        onAssign = nil
-        pendingShortcut = nil
-        interfered = false
-    }
-
-    func cancel() { end() }
-
-    func assign(_ shortcut: ModifierShortcut?) {
-        onAssign?(shortcut)
-        end()
-    }
-
-    /// Returns `true` when the event should be consumed while recording.
-    private func handle(_ event: NSEvent) -> Bool {
-        if event.type == .keyDown {
-            if event.keyCode == 53 {
-                cancel()
-                return true
-            }
-            pendingShortcut = nil
-            interfered = true
-            return true
-        }
-
-        let relevant = event.modifierFlags.intersection(ModifierShortcut.relevantMask)
-        if relevant.isEmpty {
-            if !interfered, let pendingShortcut {
-                assign(pendingShortcut)
-                return false
-            }
-            pendingShortcut = nil
-            interfered = false
-            return false
-        }
-
-        if let exclusive = ModifierShortcut.exclusive(in: relevant) {
-            if pendingShortcut == nil && !interfered {
-                pendingShortcut = exclusive
-            } else if pendingShortcut != exclusive {
-                pendingShortcut = nil
-                interfered = true
-            }
-        } else {
-            pendingShortcut = nil
-            interfered = true
-        }
-        return false
     }
 }

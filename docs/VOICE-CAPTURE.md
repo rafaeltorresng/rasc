@@ -57,7 +57,8 @@ can import that same directory through **Choose Model Folder…**.
   limit) it was a tap and the capture keeps recording until the next press; held longer
   while `listening`, release finishes it. A release while still `checking`/`starting` is
   treated as a tap, so a slow keypress on a cold start never cancels. A held capture in
-  which the model finds no words is dismissed without the No Speech issue. Stop rejects a
+  which the model finds no words is dismissed without the No Speech issue when it is under 3 s;
+  a longer one says that no speech was heard. Stop rejects a
   recording by itself only when it is digital silence; anything louder goes to the model,
   because speech near -60 dBFS is transcribed as well as louder speech. Chords
   use the `KeyboardShortcuts` key-up event. Modifier-only triggers cannot start on press
@@ -67,8 +68,8 @@ can import that same directory through **Choose Model Folder…**.
   400 ms otherwise, because Option also types accents and picks up drags. While a recording
   runs it is always 400 ms. A release before 400 ms is still a tap even if the hold had
   begun, so a slow tap keeps recording; input during the hold interrupts
-  it, discarding a capture younger than 1.5 s and otherwise finishing it (quietly if
-  silent). While a hold is active the monitor polls `NSEvent.modifierFlags` every 250 ms
+  it, discarding a capture younger than 1.5 s. After that only a key or another modifier finishes it:
+  a click or scroll does not, so one can look around while talking. While a hold is active the monitor polls `NSEvent.modifierFlags` every 250 ms
   and ends the hold if the release was missed. Esc during a modifier hold cancels through the usual
   confirmation rules. A press while recording still finishes, and all starts go through
   the same `activate` path, so Secure Input refusal and per-start
@@ -82,7 +83,7 @@ can import that same directory through **Choose Model Folder…**.
   without an error. Bluetooth handshake rebuilds reapply the same device.
 - The capsule is a non-activating `.screenSaver`-level HUD during capture, or the
   [notch surface](meetings/NOTCH-SURFACE.md) when Recorder → Position is Notch or Top. It
-  shows a countdown warning during the final 15 s of the **300 s (5-minute)** limit.
+  shows a countdown warning during the final 15 s of the **1,800 s (30-minute)** limit.
 - **Live text (Round 6 go, `Experiments/VoiceCapture/Round6/REPORT.md` §B).** When
   Listening starts, `VoiceModel.startLive` opens a session with two `AsrManager`s on the
   loaded model: `windows` makes exactly the calls the batch path would make, in order;
@@ -283,11 +284,13 @@ can import that same directory through **Choose Model Folder…**.
   latency measured separately in the earlier study. Path and configuration
   affect Core ML's device-specific cache. [Apple Core ML lifecycle](https://developer.apple.com/videos/play/wwdc2023/10049/)
 - Audio up to 15 s uses one Fluid Speech Pro window, of up to 600 tokens (the library stops at 150,
-  which cut the end off fast speech). Longer audio decodes in contiguous
+  which cut the end off fast speech). It gets the same gap retry as the windows of a longer
+  recording, so a soft second sentence is not dropped. Longer audio decodes in contiguous
   windows chosen near pauses, in recording order. A bounded retry can recover a gap
   that contains audio energy. The retry adjusts gain only for wide level differences
   and is accepted only when it accounts for more audio and retains most earlier token IDs.
-  Captures are capped at **300 s (5 minutes)** with streaming `16 kHz` chunk compaction (`MicBuffer`).
+  Captures are capped at **1,800 s (30 minutes)** with streaming `16 kHz` chunk compaction (`MicBuffer`);
+  see *Recordings over 5 minutes* below.
   [Long-form follow-up](../Experiments/VoiceCapture/Round5/REPORT.md#reliability-follow-up-after-5c4e5ad),
   [300 s re-check](../Experiments/VoiceCapture/Round5/REPORT.md#300-s-re-check-after-the-leveled-whole-window-retry-2026-12-09)
 - Each window is read on its own, so the model can close one with a period, or open the next with a
@@ -394,6 +397,34 @@ false insertion; on synthetic pt/en/es voices, 34% to 47% with 0 of 120 control
 sentences changed. Terms Parakeet hears as other real words (async → sync,
 Redis → heads, GitHub → YouTube) are not fixed, by design. The list is compiled into the app: no network, no extra model,
 and it is not written to the notes database, Settings, or logs.
+
+## Recordings over 5 minutes
+
+The limit was 300 s before it was raised to 30 minutes. Up to 300 s nothing below applies: the calls to
+the model and the memory held are those of before.
+
+- **Same text as one decode.** A long recording is read in the same windows, cut at the quietest frame
+  near 15 s, with the same join repair. Nothing new is cut or joined.
+- **Stop stays short** because windows are read while you speak: about 1 s at 30 minutes, most of it
+  cleanup, Custom Words, developer vocabulary and addresses, which run once over the whole text.
+  Reading 30 minutes only after Stop took 16–18 s; that happens if no live session is left, for example
+  after memory pressure in the first 5 minutes.
+- **Memory.** The recording is kept whole, as 16 kHz Float32 (3.8 MB a minute, 110 MB at 30 minutes),
+  so a failed decode can be retried from the start. Past 300 s the live engine lets go of the audio it
+  has read (`releaseReadAudio`), keeping the 7 s a join looks back on, so there is one copy of the
+  recording, not two. It drops whole encoder frames, so later cuts do not move.
+- **Memory pressure and sleep** keep the live session of a recording over 300 s: dropping it would mean
+  decoding everything at once at Stop. A slow live read stops the live words as before, and windows
+  are then still read every 10 s without showing them.
+- **A failed decode**, of any length, does not expire: it waits for Retry or Discard. The shortcut tries
+  it again, Escape leaves one of 30 s or more where it is, and quitting Rasc is refused. A log out or
+  restart does not wait for it, as before.
+- **A slow Mac** is not given up on. The 30 s limit counts from the last sign of work (the model loaded,
+  or one more piece read), not from Stop, and not while the Mac sleeps.
+- **A forgotten recording** ends at 30 minutes like any other and delivers its text. No reminder was
+  added: the capsule and the macOS microphone indicator stay visible, and a locked screen ends it.
+
+Measurements: [`Experiments/VoiceCapture/LongRecording`](../Experiments/VoiceCapture/LongRecording/README.md).
 
 ## Dictate at the cursor
 

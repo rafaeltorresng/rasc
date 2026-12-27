@@ -27,7 +27,9 @@ struct NewThoughtIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let validated = try ExternalThoughtText.validated(text ?? "")
         try await ExternalCommandRouter.shared.perform(.newThought(text: validated))
-        return .result(dialog: validated == nil ? "Opened a new thought in Scratchpad." : "Saved to Thoughts in Rasc.")
+        return .result(dialog: IntentDialog(validated == nil
+            ? LocalizedStringResource("Opened a new thought in Scratchpad.")
+            : LocalizedStringResource("Saved to Thoughts in Rasc.", comment: "Thoughts is a product name")))
     }
 }
 
