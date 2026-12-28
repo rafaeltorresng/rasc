@@ -172,6 +172,9 @@ verify_app() {
     exit 1
   fi
 
+  echo "==> Platform floor"
+  verify_platform_floor "${app_path}/Contents/MacOS/Rasc" || exit 1
+
   echo "==> Gatekeeper assessment"
   spctl --assess --type execute --verbose=4 "${app_path}"
 }
