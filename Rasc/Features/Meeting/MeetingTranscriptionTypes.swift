@@ -1,7 +1,9 @@
 import Foundation
 import RascCore
 
-/// Identifies which audio track produced a meeting segment or transcript line.
+/// Identifies which audio track produced a meeting segment or transcript line. Not a guess at
+/// who is speaking: that merged two people into one in up to a third of recorded calls with two,
+/// and a wrong name is worse than Others.
 enum MeetingSpeaker: String, Codable, Equatable, Sendable, CaseIterable {
     case you
     case others

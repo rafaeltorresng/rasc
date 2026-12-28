@@ -1,8 +1,8 @@
 # Evaluation material
 
 This directory preserves historical Rasc reliability work, corpora, adjudication
-and milestone reports. Start with [current product](../docs/CURRENT-PRODUCT.md), not
-an old experiment, to understand today's implementation.
+and milestone reports. Read the code and its
+tests, not an old experiment, to understand today's implementation.
 
 Checked-in corpora and test fixtures are evaluation inputs. Generated reports
 refer to specific code, prompts, model/environment and dates; they are not claims

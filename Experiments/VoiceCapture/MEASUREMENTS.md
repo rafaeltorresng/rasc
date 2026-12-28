@@ -1,0 +1,47 @@
+# Dictate: measurements with no other copy
+
+Taken from the old voice guide on 2026-12-27. They say what was measured on that day, on an M3 Pro, not how Rasc works now.
+
+## Text while recording
+
+- Validation (2026-12-10, M3 Pro, shipped pack cloned with `cp -c`, engine and batch code
+  copied verbatim from `VoiceModel.swift`): committed text identical to the batch path on
+  **168/168** Round 5 long-form and VoiceArena clips (70 over 15 s, 68 with frozen windows;
+  98 short clips take the batch call directly). Stop→text on the long-form clips:
+  60 s 433–442 → 95–96 ms, 180 s 1,069–1,485 → 43–53 ms, 300 s 793–2,775 → 38–186 ms
+  (accelerated feed). Real-time 180 s mixed EN/PT: Stop→text **1,578 → 62 ms**; CPU while
+  recording **0.24 cores** (batch: ~0); preview lag p50/p95/max 114/138/338 ms; peak
+  process footprint 73.5 vs 56.5 MiB (bench process, not the app). `RascTests`
+  `VoiceIncrementalTranscriptionTests` checks the same equivalence call by call with a
+  deterministic fake model (gap and short-clip retries exercised). Needs manual check:
+  real microphone, HUD layout, VoiceOver, Instruments energy, macOS 15.
+
+## The last word
+
+- **The end of the recording.** Simulated on 85 FLEURS sentence endings (EN/PT; clean, room noise,
+  faded) with the speech model, Stop from 150 ms before to 300 ms after the last word, 20 to 250 ms of
+  delay, idle and busy: last word lost or garbled **14.7% → 0.4%** (built-in microphone on an idle Mac
+  1.8% → 0.3%; 250 ms of delay on a busy Mac 47.8% → 0.4%). Pressing Stop 100 to 300 ms after the last
+  word on a built-in microphone waits about 230 ms instead of 120. Adding silence before decoding was
+  measured and rejected: no reliable gain, and it can invent words. Needs manual check: a real
+  Bluetooth headset, whose reported delay may be wrong.
+- **A word is never left alone after a cut.** A recording over 15 s is read in windows, and the last one
+  used to be as short as 1 s: a single word there was misheard or dropped ("tarde" became "Touch"). Every
+  cut now leaves at least 3 s. With 600 ms of pause before the last word, on 57 FLEURS clips it was kept in
+  44 → 54 at 15.3 s, 41 → 55 at 16 s, 53 → 54 at 16.6 s and 52 → 54 at 30.3 s; word errors overall did not rise.
+- **Slow or busy Macs (2026-12-24).** Speed changes when the text comes, not the text: in 94 real-time
+  recordings of 3 to 60 s under 10 setups (efficiency cores, competing load, CPU or GPU only, up to 2.5 s
+  added to every model call, main thread blocked again and again) the text at Stop was identical to an
+  unhurried decode, including where live reading had stopped. Stop→text was 0.2 to 0.4 s on an M3 Pro
+  and up to 1.4 s on busy efficiency cores. The rest is about the edges: a microphone that sends nothing
+  is said after 1 s and given up after 4 s (it was 850 ms, sooner than macOS may report a changed
+  headset); the model has 90 s to load, and a recording it could not read waits for Retry or Discard;
+  and a modifier tap is timed by when it happened, not by when Rasc got to it. Not
+  run on a real M1.
+
+## macOS 15
+
+- **macOS 15 on real hardware** *(passed, 2026-12-09)*. The maintainer installed the
+  published Rasc 0.2.8 on an Apple-silicon Mac running macOS 15 and reported Rasc,
+  Voice to Scratchpad and Dictate working as expected. This is a manual check: the
+  exact 15.x version and Mac model were not recorded here.

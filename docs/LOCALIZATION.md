@@ -9,8 +9,6 @@ The Mac app is written in English and translated into Brazilian Portuguese (`pt-
 | `InfoPlist.xcstrings` | Microphone and call audio permission texts |
 | `ServicesMenu.xcstrings` | The Services menu item |
 
-`RascCore` is linked into the app, so its `String(localized:)` calls read the app's catalog; it has no resources of its own. `VoiceModelDownloader.xpc` shows no text: the app turns its errors into its own messages.
-
 ## Writing text
 
 SwiftUI literals (`Text("…")`) are already localized. Elsewhere use `String(localized: "…", comment: "…")`. Pass a count as an `Int` inside one string (`"\(count) thoughts"`), never glue sentences, and format dates, numbers and lists with formatters. The headings and speaker labels in copied and exported meetings follow the interface language. Recognition, cleanup, Refine prompts, Custom Words, log text and file and folder names do not.

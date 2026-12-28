@@ -1,7 +1,7 @@
 import RascCore
 import SwiftUI
 
-/// Authorial animated ink mark aligned with Graphite Paper (`docs/BRAND.md`)
+/// Authorial animated ink mark aligned with Graphite Paper
 /// and the editorial ink language on rasc.app (`HeroInkTraces`, `unfinished-thought`).
 enum RascDrawnPhase: Equatable {
     case preparing
@@ -322,7 +322,7 @@ private func buildSmoothInkCurve(through points: [CGPoint]) -> Path {
 // MARK: - Quiet Drawn Vignettes (Empty states & Editorial pauses)
 
 /// Quiet hand-drawn ink vignettes aligned with `HeroInkTraces` and `RoughVignette` on rasc.app.
-/// Static at rest (`Quiet at rest` in DESIGN-SYSTEM.md), rendered crisply via `Canvas`.
+/// Static at rest, rendered crisply via `Canvas`.
 struct RascDrawnVignette: View {
     enum Kind {
         /// Loose coil of ink settling into a calm horizontal line with trailing ink bead.

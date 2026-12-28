@@ -122,7 +122,7 @@ Updates are offered in the app and installed only when you confirm. The [install
 | Quick Search | `⌘P` |
 | Command Palette | `⌘K` |
 
-The global shortcuts can be changed in Settings. Rasc also works with Shortcuts, Spotlight, the Services menu and `rasc://` links; see [integrations](docs/CURRENT-PRODUCT.md#integrations).
+The global shortcuts can be changed in Settings. Rasc also works with Shortcuts, Spotlight, the Services menu and `rasc://` links; see [integrations](docs/INTEGRATIONS.md).
 
 ## Build from source
 
@@ -136,7 +136,7 @@ open Rasc.xcodeproj
 
 Run the **Rasc** scheme. A debug build keeps its notes apart from the installed app’s. [Contributing](CONTRIBUTING.md) has the command-line build and the tests.
 
-Rasc is written in Swift 6 with SwiftUI and AppKit. It stores notes with [GRDB](https://github.com/groue/GRDB.swift), recognizes speech with [Fluid Speech Pro](https://huggingface.co/FluidVoice-Labs/fluid-speech-pro-coreml) through [FluidAudio](https://github.com/altic-dev/FluidAudio), and updates with [Sparkle](https://sparkle-project.org). The [documentation](docs/README.md) explains how each part behaves.
+Rasc is written in Swift 6 with SwiftUI and AppKit. It stores notes with [GRDB](https://github.com/groue/GRDB.swift), recognizes speech with [Fluid Speech Pro](https://huggingface.co/FluidVoice-Labs/fluid-speech-pro-coreml) through [FluidAudio](https://github.com/altic-dev/FluidAudio), and updates with [Sparkle](https://sparkle-project.org). See the [documentation](docs/README.md) for the rest.
 
 ## Contributing
 

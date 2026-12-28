@@ -29,10 +29,8 @@ A build that embeds Sparkle must:
    Library Validation accepts the framework.
 
 Because the link is weak, skipping step 4 does not crash the app: `dyld` skips
-the rejected framework and updates stay unavailable. That is graceful
-degradation, not a working updater. The zero-cost proof is blocked at step 4.
-See
-[`docs/SPARKLE-UPDATES.md`](../../docs/SPARKLE-UPDATES.md) before enabling this.
+the rejected framework and updates stay unavailable.
+`Scripts/release/build-signed-release.sh` does all four steps for a release.
 
 `Package.swift` is retained for reference, but the app links the framework
 manually so Xcode does not automatically embed it.

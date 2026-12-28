@@ -61,6 +61,8 @@ ENTITLEMENTS = {
     "Rasc/Rasc.sparkle.entitlements": {"com.apple.security.device.audio-input", "com.apple.security.cs.disable-library-validation"},
     "VoiceModelDownloader/VoiceModelDownloader.entitlements": {"com.apple.security.app-sandbox", "com.apple.security.network.client"},
 }
+# Every agent reads AGENTS.md in every session. Blind runs did no better with 8 KB of it: Experiments/AgentDocs.
+AGENTS_LIMIT = 2_500
 # Kept as they were written; their links may point at things that are gone.
 HISTORY = ("Experiments/", "Evals/", "docs/releases/", "docs/evidence/", "Vendor/")
 COMMIT = re.compile(r"^(feat|fix|docs|test|chore|refactor|perf|style|build|ci|revert)(\([\w./, -]+\))?!?: \S")
@@ -139,6 +141,17 @@ def check_links():
         for target in re.findall(r"\]\(([^)#\s]+)[^)]*\)", file.read_text()):
             if not re.match(r"[a-z]+:", target) and not (file.parent / target).exists():
                 problem("links", name, f"{target} does not exist.")
+    for name in git("ls-files", "*.swift", "*.sh", "*.py", "*.yml").split("\n"):
+        if name and not name.startswith(HISTORY) and (ROOT / name).exists():
+            for target in set(re.findall(r"(?<![\w/])docs/[\w./-]+\.md\b", (ROOT / name).read_text())):
+                if not (ROOT / target).exists():
+                    problem("links", name, f"{target} does not exist. Say the reason here instead.")
+
+
+def check_agents():
+    size = len((ROOT / "AGENTS.md").read_bytes())
+    if size > AGENTS_LIMIT:
+        problem("agents", "AGENTS.md", f"{size} bytes, over {AGENTS_LIMIT}. Turn a rule into a check or a test, or replace one.")
 
 
 def check_commits(base):
@@ -169,6 +182,7 @@ def main():
     check_project()
     check_migrations(options.release)
     check_links()
+    check_agents()
     if options.commits:
         check_commits(options.commits)
     print("\n".join(problems) or "Rules: OK")

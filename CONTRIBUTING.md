@@ -25,7 +25,12 @@ The **RascMobile** scheme is an iPhone app in development. It is not released.
 ## Test
 
 ```sh
-# Everything without a window: persistence, search, voice, meetings, Refine
+# Seconds: privacy, dependencies, migrations, links, translations
+python3 Scripts/check-rules.py && python3 Scripts/l10n/check.py
+```
+
+```sh
+# Those, and everything without a window: persistence, search, voice, meetings, Refine
 python3 Scripts/test-domain.py
 ```
 
@@ -37,7 +42,7 @@ xcodebuild -project Rasc.xcodeproj -scheme Rasc -configuration Debug \
 ```
 
 Focus, VoiceOver, full-screen Spaces, Stage Manager and several displays need a person at a Mac:
-see [native validation](docs/NATIVE-UI-VALIDATION.md).
+see [what a person has to check](docs/NATIVE-UI-VALIDATION.md).
 
 ## Where things are
 
@@ -47,7 +52,7 @@ see [native validation](docs/NATIVE-UI-VALIDATION.md).
 | `Packages/RascCore` | Notes, search and persistence, shared with the iPhone app |
 | `VoiceModelDownloader` | The sandboxed helper that downloads the speech model |
 | `RascTests` | App tests |
-| `docs` | [How each part behaves](docs/README.md) |
+| `docs` | [Install, privacy, translations, releases](docs/README.md) |
 | `Evals`, `Experiments` | Research and measurements, kept for the record |
 
 [AGENTS.md](AGENTS.md) has the product and engineering rules, for people and coding agents alike.
@@ -56,8 +61,7 @@ see [native validation](docs/NATIVE-UI-VALIDATION.md).
 
 1. Branch from `main` and keep the change to one thing.
 2. Add a test when notes, search, voice, meetings or Refine behave differently.
-3. If people will notice the change, update the [changelog](CHANGELOG.md) and
-   [current product](docs/CURRENT-PRODUCT.md) with it.
+3. If people will notice the change, add a line to the [changelog](CHANGELOG.md).
 4. Use [Conventional Commits](https://www.conventionalcommits.org), such as `fix(voice): …`.
 5. In the pull request, say what was wrong, what happens now and how you checked it. Include
    before and after images for visual changes, and say what you could not check.
