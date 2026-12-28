@@ -2,7 +2,7 @@
 
 Tests cannot see focus, Spaces, other apps, VoiceOver or another Mac. Check what your change touches, on the exact build, and write down the version, the Mac, the macOS and the date. What is not checked is **not verified**: say so. Use invented notes and a test account.
 
-`bash Scripts/test-native.sh` runs the window tests on an unlocked Mac. `Rasc --ui-gallery <folder>` draws every state in light and dark.
+`bash Scripts/test-native.sh` runs the window tests on an unlocked Mac. A Debug build draws every state in light and dark with `Rasc --ui-gallery <folder>`.
 
 ## Windows and focus
 

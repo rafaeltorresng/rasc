@@ -20,14 +20,15 @@ The scripts know the order and check their own work; each one's header says what
 
    If it stops after signing, fix the cause and add `--resume`.
 4. `Scripts/release/publish.sh pr <version> <build>` opens the pull request. The maintainer merges it.
-5. `Scripts/release/publish.sh release <version> <build>` tags, publishes and downloads everything again to compare.
-6. In `rasc-web`, a pull request with the new appcast, `src/content/facts.ts`, `index.html`, `infra/download-tracker/wrangler.toml` and the Releases page. Once merged, `scripts/deploy-site.sh --worker`, with Node from nvm: the one bundled in other apps cannot load its native modules.
-7. In the Homebrew tap, the new version and checksum.
+5. Copy `build/release/<version>/Rasc-<version>.dmg` to a Mac without Rasc, drag the app to Applications and open it from Finder. Do not publish before it opens: what is published stays.
+6. `Scripts/release/publish.sh release <version> <build>` tags, publishes and downloads everything again to compare.
+7. In `rasc-web`, a pull request with the new appcast, `src/content/facts.ts`, `index.html`, `infra/download-tracker/wrangler.toml` and the Releases page. Once merged, `scripts/deploy-site.sh --worker`, with Node from nvm: the one bundled in other apps cannot load its native modules.
+8. The new version and checksum in the Homebrew tap and in `packaging/homebrew/rasc.rb`.
 
 ## What no script proves
 
-- "Run from Xcode" says nothing about the download. On a Mac without Rasc, download the DMG with a browser, drag the app to Applications and open it from Finder. Then update an older copy with **Check for Updates…**.
+- "Run from Xcode" says nothing about the download. Once the site is up, download the DMG with a browser and open the app, and update an older copy with **Check for Updates…**.
 - Published files, tags and appcast entries are never replaced or renamed. A mistake is fixed by a new version.
-- Keep every DMG with its checksum: the next release builds its updates from the last six.
+- Never delete a release's files on GitHub: the next release builds its updates from the last six.
 
 Before 0.2.5 releases were signed ad hoc. That path and its proof are in [Scripts/sparkle-proof](../Scripts/sparkle-proof/README.md).

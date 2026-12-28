@@ -161,7 +161,7 @@ the core loop is solid, or Settings beyond the model (and later the sync toggle)
 
 1. **Build the iPhone app** — approved (2026-12-10). Floor: iOS 18; Refine on iOS 26.
 2. **iCloud sync** — approved (2026-12-10) as described in "Sync decision". When it ships,
-   update the invariants in AGENTS.md and `CURRENT-PRODUCT.md` ("no sync", "network only
+   update the invariants in AGENTS.md and `docs/DATA-AND-PRIVACY.md` ("no sync", "network only
    for Sparkle and the model download", "never send note content off-device") to: sync
    only to the user's private iCloud after an explicit choice, with encrypted note fields.
    Until then the current invariants describe the shipped app.

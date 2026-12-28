@@ -24,6 +24,8 @@ The **RascMobile** scheme is an iPhone app in development. It is not released.
 
 ## Test
 
+Run the build above once first: the tests use the packages it downloads.
+
 ```sh
 # Seconds: privacy, dependencies, migrations, links, translations
 python3 Scripts/check-rules.py && python3 Scripts/l10n/check.py

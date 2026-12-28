@@ -4,7 +4,7 @@
     python3 Scripts/check-rules.py                      # the source tree
     python3 Scripts/check-rules.py --commits origin/main # also the commits since that one
     python3 Scripts/check-rules.py --release            # also: every migration is recorded
-    python3 Scripts/check-rules.py --record-migrations  # after a release: new ones are now shipped
+    python3 Scripts/check-rules.py --record-migrations  # while preparing a release: new ones will ship
 
 A rule that comes up twice in review belongs here, not in a document.
 """
@@ -45,9 +45,10 @@ SOURCE_RULES = [
     ("dictate-focus", r"\b(NSApp|NSApplication\.shared|\w*[aA]pp|\w*[aA]pplication|target)\.activate\(",
      ("Rasc/Platform/VoiceTextInsertion.swift",), (),
      "Dictate writes where the person is and never brings an app forward."),
-    ("copper", r"(?i)copper", APP,
-     ("Rasc/Settings/ThemeSettings.swift", "Rasc/UI/TransientSurfaceStyle.swift", "Rasc/UI/WordDiff.swift",
-      "Rasc/Features/Home/HomeView.swift", "Rasc/Features/Meeting/MeetingView.swift", "Rasc/Features/Meeting/MeetingFirstRunView.swift"),
+    ("copper", r"(?i)copper|\bkeep(Accent|Fill)\b", APP,
+     ("Rasc/UI/TransientSurfaceStyle.swift", "Rasc/Features/Scratchpad/ScratchpadView.swift", "Rasc/Features/Home/HomeView.swift",
+      "Rasc/Features/Home/HomeReturnSection.swift", "Rasc/Features/Search/HistorySearchView.swift", "Rasc/Features/Meeting/MeetingView.swift",
+      "Rasc/Features/Onboarding/OnboardingView.swift", "Rasc/Features/Onboarding/OnboardingScratchpadOverlay.swift"),
      "Copper means Keep and Kept, nothing else. Focus and selection are neutral."),
     ("database-reset", r"eraseDatabaseOnSchemaChange|\.erase\(\)", APP, ("Rasc/Eval/",),
      "Never reset a database to recover from an error. Its notes exist nowhere else."),
@@ -65,7 +66,7 @@ ENTITLEMENTS = {
 AGENTS_LIMIT = 2_500
 # Kept as they were written; their links may point at things that are gone.
 HISTORY = ("Experiments/", "Evals/", "docs/releases/", "docs/evidence/", "Vendor/")
-COMMIT = re.compile(r"^(feat|fix|docs|test|chore|refactor|perf|style|build|ci|revert)(\([\w./, -]+\))?!?: \S")
+COMMIT = re.compile(r"^(?:Revert \"|(feat|fix|docs|test|chore|refactor|perf|style|build|ci|revert)(\([\w./, -]+\))?!?: \S)")
 TRAILER = re.compile(r"(?im)^(co-authored-by:|signed-off-by: .*\b(claude|copilot|bot)\b|.*\b(generated|built|made) with \[)")
 
 problems = []
@@ -88,6 +89,9 @@ def swift_files(folders):
 def check_sources():
     for rule, pattern, folders, allowed, why in SOURCE_RULES:
         expression = re.compile(pattern)
+        for entry in (*folders, *allowed):
+            if not (ROOT / entry).exists():
+                problem(rule, "Scripts/check-rules.py", f"{entry} is gone. Point the rule at where that code lives now.")
         for file in swift_files(folders):
             name = file.relative_to(ROOT).as_posix()
             if any(name == entry or (entry.endswith("/") and name.startswith(entry)) for entry in allowed):
@@ -110,21 +114,25 @@ def check_project():
 
 
 def migrations():
-    """Every migration's name and a hash of its code, spaces aside."""
+    """Every migration's name and a hash of its code, comments and spaces aside."""
     for name in MIGRATIONS:
         source = (ROOT / name).read_text()
-        for match in re.finditer(r'registerMigration\("([^"]+)"\)[^{]*\{', source):
+        for match in re.finditer(r'registerMigration\(\s*"([^"]+)"[^{]*\{', source):
             depth, end = 1, match.end()
             while depth:
                 depth += {"{": 1, "}": -1}.get(source[end], 0)
                 end += 1
-            body = "".join(source[match.end():end].split())
+            code = [line for line in source[match.end():end].splitlines() if not line.lstrip().startswith("//")]
+            body = "".join("".join(code).split())
             yield match[1], hashlib.sha256(body.encode()).hexdigest()[:16]
 
 
+def shipped_migrations():
+    return dict(line.split() for line in SHIPPED_MIGRATIONS.read_text().splitlines() if line.strip())
+
+
 def check_migrations(release):
-    current = dict(migrations())
-    shipped = dict(line.split() for line in SHIPPED_MIGRATIONS.read_text().splitlines() if line.strip())
+    current, shipped = dict(migrations()), shipped_migrations()
     for name, digest in shipped.items():
         if current.get(name) != digest:
             problem("migrations", name, "This migration is on people's Macs. Never change, rename or remove it: add a new one after it.")
@@ -155,18 +163,18 @@ def check_agents():
 
 
 def check_commits(base):
-    changed = git("diff", "--name-only", f"{base}...HEAD").split("\n")
-    kinds = set()
+    noticed = False
     for commit in git("log", "--no-merges", "--format=%h", f"{base}..HEAD").split():
         subject, _, body = git("log", "-1", "--format=%B", commit).partition("\n")
         match = COMMIT.match(subject)
-        kinds.add(match[1] if match else "")
+        files = git("show", "--format=", "--name-only", commit).split("\n")
+        noticed |= bool(match) and match[1] in ("feat", "fix") and any(
+            name.startswith(("Rasc/", "Packages/RascCore/Sources/")) and not name.startswith("Rasc/Eval/") for name in files)
         if not match:
             problem("commits", commit, f"“{subject}” is not a Conventional Commit, such as fix(voice): keep the last word.")
         if TRAILER.search(body):
             problem("commits", commit, "No Co-Authored-By or other attribution lines.")
-    app_changed = any(name.startswith(("Rasc/", "Packages/RascCore/Sources/")) and not name.startswith("Rasc/Eval/") for name in changed)
-    if kinds & {"feat", "fix"} and app_changed and "CHANGELOG.md" not in changed:
+    if noticed and "CHANGELOG.md" not in git("diff", "--name-only", f"{base}...HEAD").split("\n"):
         problem("changelog", "CHANGELOG.md", "People will notice this change: say it under [Unreleased], in their words.")
 
 
@@ -177,7 +185,9 @@ def main():
     parser.add_argument("--record-migrations", action="store_true")
     options = parser.parse_args()
     if options.record_migrations:
-        SHIPPED_MIGRATIONS.write_text("".join(f"{name} {digest}\n" for name, digest in migrations()))
+        # Those already recorded keep their hash, so recording never approves a changed one.
+        recorded = dict(migrations()) | shipped_migrations()
+        SHIPPED_MIGRATIONS.write_text("".join(f"{name} {digest}\n" for name, digest in recorded.items()))
     check_sources()
     check_project()
     check_migrations(options.release)
