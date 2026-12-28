@@ -96,6 +96,8 @@ Chromium and Gecko editors, web apps, and fields without AX text writes. For a
 paste, the transcript is staged on the clipboard as a transient item and the
 previous clipboard contents are restored once the app has read it, at least 300 ms later,
 unless something else was copied in between (or you chose to keep a copy on the clipboard).
+If macOS does not let Rasc read those contents, it cannot restore them: the transcript stays
+there instead, on this Mac only, and Rasc says it was copied.
 If no app reads it within 3 s, the transcript stays on the clipboard as an ordinary copy,
 or waits behind **Copy** when something else was copied during the recording. Return and
 Tab are never synthesized. Secure Input and `AXSecureTextField` targets are

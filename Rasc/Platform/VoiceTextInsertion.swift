@@ -83,7 +83,7 @@ enum VoiceTextInsertion {
     enum Result: Equatable, Sendable {
         /// Text was placed into the focused editor (original clipboard preserved if atomic paste was used).
         case inserted
-        /// Text was inserted and left on the clipboard as requested.
+        /// Text was inserted and left on the clipboard: as requested, or because what was there could not be read.
         case insertedAndCopied
         /// Text was placed on the clipboard instead.
         case copiedToClipboard(Reason)
@@ -671,7 +671,7 @@ enum VoiceTextInsertion {
             try? await Task.sleep(until: max(posted.advanced(by: pasteSettleDelay), .now.advanced(by: pasteSettleDelay / 2)))
             staged.restore()
         }
-        return shouldKeepCopy ? .insertedAndCopied : .inserted
+        return previous == nil ? .insertedAndCopied : .inserted
     }
 
     /// The last paste putting the clipboard back; one at a time, and each new paste waits for it.
@@ -720,11 +720,13 @@ enum VoiceTextInsertion {
         private let pasteboard: NSPasteboard
         private let promise: Promise
         private let restoring: Restore
+        private let isTransient: Bool
         private let changeCount: Int
 
         init(_ text: String, on pasteboard: NSPasteboard, restoring: Restore, isTransient: Bool) {
             self.pasteboard = pasteboard
             self.restoring = restoring
+            self.isTransient = isTransient
             promise = Promise(text)
             // Text that is only passing through stays off the person's other devices, which would also
             // read it and be taken for the app.
@@ -755,7 +757,8 @@ enum VoiceTextInsertion {
             case .text(let text):
                 // Once read, the promised text is on the clipboard for good.
                 guard text != promise.text || !promise.wasRead else { return }
-                copy(text, to: pasteboard)
+                // A copy nobody asked for stays on this Mac.
+                copy(text, to: pasteboard, onThisMacOnly: isTransient)
                 pasteboard.setData(Data(), forType: ClipboardPasteboard.ownType)
             }
             ownRestore = (pasteboard.name, changeCount, pasteboard.changeCount)
@@ -978,8 +981,8 @@ enum VoiceTextInsertion {
 
     @discardableResult
     @MainActor
-    static func copy(_ text: String, to pasteboard: NSPasteboard = .general) -> Bool {
-        pasteboard.clearContents()
+    static func copy(_ text: String, to pasteboard: NSPasteboard = .general, onThisMacOnly: Bool = false) -> Bool {
+        if onThisMacOnly { pasteboard.prepareForNewContents(with: .currentHostOnly) } else { pasteboard.clearContents() }
         return pasteboard.setString(text, forType: .string)
     }
 
