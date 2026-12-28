@@ -61,6 +61,9 @@ jobs:
           python3 Scripts/test-domain.py || status=$?
           kill "$watchdog" 2>/dev/null || true
           exit "$status"
+      - name: Updates, with the real Sparkle
+        timeout-minutes: 5
+        run: python3 Scripts/test-updates/run.py
       - name: Full native test suite
         run: xcodebuild -project Rasc.xcodeproj -scheme Rasc -configuration Debug -derivedDataPath .derivedData/Rasc -destination 'platform=macOS' CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test
       - name: Release build

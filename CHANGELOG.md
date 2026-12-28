@@ -4,6 +4,8 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
+- **Update Rasc offers the newest version.** With Rasc open for days, the menu could offer an update found earlier after a newer one was out, so it took two updates to catch up.
+
 ## [0.4.4] (build 50) — 2026-12-28
 
 - Developer ID signed and Apple-notarized (`Rasc-0.4.4.dmg`, `6.07 MiB`, `16.95 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.

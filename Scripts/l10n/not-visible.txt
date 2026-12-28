@@ -8,6 +8,7 @@ Packages/RascCore/Sources/RascCore/Data/NoteRepository.swift	CASE WHEN notes.ori
 Packages/RascCore/Sources/RascCore/Data/NoteRepository.swift	Development
 Packages/RascCore/Sources/RascCore/Data/NoteRepository.swift	Direct
 Packages/RascCore/Sources/RascCore/Data/NoteRepository.swift	Rasc
+Rasc/App/AppDelegate.swift	Rasc {} is available and waits until it is asked for.
 Rasc/Features/Clipboard/ClipboardItem.swift	-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----
 Rasc/Features/Clipboard/ClipboardPasteboard.swift	Pasteboard generator type
 Rasc/Features/Commands/PaletteCommand.swift	abrir al iniciar sesión
@@ -20,11 +21,13 @@ Rasc/Features/Commands/PaletteCommand.swift	buscar nota
 Rasc/Features/Commands/PaletteCommand.swift	clean up
 Rasc/Features/Commands/PaletteCommand.swift	copia de seguridad
 Rasc/Features/Commands/PaletteCommand.swift	copy history
+Rasc/Features/Commands/PaletteCommand.swift	copy note
 Rasc/Features/Commands/PaletteCommand.swift	copy of everything
 Rasc/Features/Commands/PaletteCommand.swift	corregir gramática
 Rasc/Features/Commands/PaletteCommand.swift	corrigir gramática
 Rasc/Features/Commands/PaletteCommand.swift	cópia de segurança
 Rasc/Features/Commands/PaletteCommand.swift	dark mode
+Rasc/Features/Commands/PaletteCommand.swift	discard note
 Rasc/Features/Commands/PaletteCommand.swift	download model
 Rasc/Features/Commands/PaletteCommand.swift	duplicate text
 Rasc/Features/Commands/PaletteCommand.swift	encerrar reunião
@@ -47,8 +50,6 @@ Rasc/Features/Commands/PaletteCommand.swift	modelo de voz
 Rasc/Features/Commands/PaletteCommand.swift	modo claro
 Rasc/Features/Commands/PaletteCommand.swift	modo escuro
 Rasc/Features/Commands/PaletteCommand.swift	modo oscuro
-Rasc/Features/Commands/PaletteCommand.swift	copy note
-Rasc/Features/Commands/PaletteCommand.swift	discard note
 Rasc/Features/Commands/PaletteCommand.swift	new note
 Rasc/Features/Commands/PaletteCommand.swift	new thought
 Rasc/Features/Commands/PaletteCommand.swift	new version

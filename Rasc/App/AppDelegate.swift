@@ -933,6 +933,19 @@ extension AppDelegate: SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
         }
     }
 
+    /// A background check only names what it found. If Sparkle held on to it, a click days later would offer
+    /// that version, not the newest, and no check would run until then. Ending here, the click looks again.
+    func updater(_ updater: SPUUpdater, shouldProceedWithUpdate item: SUAppcastItem, updateCheck: SPUUpdateCheck) throws {
+        guard updateCheck == .updatesInBackground else { return }
+        AppUpdaterState.shared.markUpdateAvailable(
+            displayVersion: item.displayVersionString,
+            buildVersion: item.versionString
+        )
+        throw NSError(domain: "Rasc.Updates", code: 1, userInfo: [
+            NSLocalizedDescriptionKey: "Rasc \(item.displayVersionString) is available and waits until it is asked for.",
+        ])
+    }
+
     func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
         AppUpdaterState.shared.markUpdateAvailable(
             displayVersion: item.displayVersionString,

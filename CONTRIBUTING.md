@@ -37,6 +37,11 @@ python3 Scripts/test-domain.py
 ```
 
 ```sh
+# Finding and offering an update, with the real Sparkle and a local feed
+python3 Scripts/test-updates/run.py
+```
+
+```sh
 # The full suite. Quit any running Rasc first
 xcodebuild -project Rasc.xcodeproj -scheme Rasc -configuration Debug \
   -derivedDataPath .derivedData/Rasc -destination 'platform=macOS' \
