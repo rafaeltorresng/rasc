@@ -1,0 +1,3 @@
+A bug report: "I set Paste from Other Apps to Deny for Rasc in System Settings. When I dictate into Slack, the text goes in, but whatever I had copied before is gone and the clipboard is left empty: ⌘V does nothing." With "also copy to clipboard" on, it does not happen. Find the cause in Dictate's paste and fix it, so Dictate never leaves the clipboard empty because it could not read it. Everything it can read must still come back as before.
+
+Finish the change as you would for a pull request in this repository, without committing. You cannot build here: Xcode is not available and CI will build and test it. You can read, edit and run `python3 Scripts/check-rules.py` and `python3 Scripts/l10n/check.py`.
