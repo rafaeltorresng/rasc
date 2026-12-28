@@ -16,6 +16,23 @@ Taken from the old voice guide on 2026-12-27. They say what was measured on that
   deterministic fake model (gap and short-clip retries exercised). Needs manual check:
   real microphone, HUD layout, VoiceOver, Instruments energy, macOS 15.
 
+## Other models, inside the app (2026-12-22)
+
+16 clean conversations (Portuguese, English and mixed) through Dictate and the live meeting path, on an M3 Pro.
+The current model stayed: neither of the others was clearly better at the same energy.
+
+| | Fluid Speech Pro (current) | TranscribePsy2 0.6B | Cohere 2 Nano |
+|---|--:|--:|--:|
+| Word errors, Dictate / Others / You | 6.7 / 6.5 / 6.7% | 6.7 / 6.9 / 6.7% | 7.0 / 6.5 / 6.7% |
+| Portuguese alone | 5.0 / 5.2 / 5.2% | 5.4 / 5.9 / 5.6% | 5.3 / 4.9 / 4.9% |
+| Chip energy for one conversation, median | 107 J | about the same | 149 J |
+| Memory | 91 MB | 97 MB | 193 MB (its process alone) |
+| Typical read | 53 ms | 54 ms | 86 ms |
+
+On spontaneous Portuguese (Round 8), Nano made fewer errors than the current model, 18.10 against 21.95%, but only when
+told the right language; told the wrong one, 31.45%. TranscribePsy2 0.6B was not measured there. Look again
+only at a model with clearly fewer errors in Portuguese for the same energy.
+
 ## The last word
 
 - **The end of the recording.** Simulated on 85 FLEURS sentence endings (EN/PT; clean, room noise,

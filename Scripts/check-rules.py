@@ -10,6 +10,7 @@ A rule that comes up twice in review belongs here, not in a document.
 """
 import argparse
 import hashlib
+import json
 import plistlib
 import re
 import subprocess
@@ -106,6 +107,9 @@ def check_project():
     floors = set(re.findall(r"MACOSX_DEPLOYMENT_TARGET = ([\d.]+);", project))
     if floors != {"15.0"}:
         problem("platform-floor", "project.pbxproj", f"Rasc runs on macOS 15.0; found {sorted(floors)}. Gate newer APIs with #available.")
+    versions = set(re.findall(r"MARKETING_VERSION = ([^;]+);", project))
+    if not all(re.fullmatch(r"0\.4\.\d+", version) for version in versions):
+        problem("version", "project.pbxproj", f"The maintainer keeps Rasc on 0.4.x, however much a release adds; found {sorted(versions)}. Raise only the last number.")
     for url in set(re.findall(r'repositoryURL = "([^"]+)"', project)) - PACKAGES:
         problem("dependency", "project.pbxproj", f"{url} is a new dependency. The maintainer decides that; then add it to PACKAGES.")
     for name, expected in ENTITLEMENTS.items():
@@ -156,6 +160,26 @@ def check_links():
                     problem("links", name, f"{target} does not exist. Say the reason here instead.")
 
 
+def shown_text(entry):
+    """Every text in a String Catalog entry, plurals included, without the notes for translators."""
+    if isinstance(entry, dict):
+        for key, value in entry.items():
+            if key == "value" and isinstance(value, str):
+                yield value
+            elif key != "comment":
+                yield from shown_text(value)
+
+
+def check_words():
+    texts = [("README.md", line) for line in (ROOT / "README.md").read_text().splitlines()]
+    for catalog in sorted((ROOT / "Rasc").rglob("*.xcstrings")):
+        for key, entry in json.loads(catalog.read_text())["strings"].items():
+            texts += [(catalog.name, text) for text in (key, *shown_text(entry))]
+    for name, text in texts:
+        if re.search(r"\b(AI|IA)\b", text):
+            problem("words", name, f"“{text[:60]}” says AI. Say what it does for the person instead.")
+
+
 def check_agents():
     size = len((ROOT / "AGENTS.md").read_bytes())
     if size > AGENTS_LIMIT:
@@ -192,6 +216,7 @@ def main():
     check_project()
     check_migrations(options.release)
     check_links()
+    check_words()
     check_agents()
     if options.commits:
         check_commits(options.commits)
