@@ -19,6 +19,7 @@ Behavior is in the code and its tests, not in documents. When a rule can be chec
 - Nothing written, said or copied leaves the Mac without an explicit choice. Privacy promises are in `docs/DATA-AND-PRIVACY.md`: a change there is a product decision.
 - Refine is asked for, one note at a time, and keeps meaning, doubt, names, numbers and dates.
 - No folders, tags, chat, agents, sync, accounts, tasks or summaries. Do not add a setting or a control nobody asked for; removing one is better.
+- One speech model, for many languages, with no picker. A single-language model is out, however accurate; what was measured is in `Experiments/VoiceCapture`.
 - When something is unavailable, say why in plain words and keep the rest working.
 - Native, keyboard-first and quiet. Follow the pattern next door and make the smallest change that solves the task.
 
@@ -28,4 +29,4 @@ Behavior is in the code and its tests, not in documents. When a rule can be chec
 - If people will notice, add a line under `[Unreleased]` in `CHANGELOG.md`, in their words.
 - Say what you did not check. Focus, Spaces, full screen, several displays and other macOS versions need a person at a Mac.
 - Commits read `fix(voice): …`, with no `Co-Authored-By` or other attribution lines.
-- Commit, push, merge or publish only when asked. Everything lands on `main` through a pull request. A release (tag, GitHub Release, appcast, website) needs the maintainer's explicit yes, and published files are never replaced.
+- Commit, push, merge or publish only when asked. Everything lands on `main` through a pull request. The website is another repository, `rasc-web`: when a fact changes here, say so. A release (tag, GitHub Release, appcast, website) needs the maintainer's explicit yes, and published files are never replaced.
