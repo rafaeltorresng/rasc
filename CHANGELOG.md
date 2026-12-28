@@ -4,6 +4,8 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
+- **Dictate says when a copy stayed on the clipboard.** If macOS does not let Rasc read the clipboard, the dictated text stays there after it is inserted. Rasc now says so, and that copy stays on this Mac instead of reaching your other devices.
+
 ## [0.4.3] (build 49) — 2026-12-27
 
 - Developer ID signed and Apple-notarized (`Rasc-0.4.3.dmg`, `6.07 MiB`, `16.95 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.

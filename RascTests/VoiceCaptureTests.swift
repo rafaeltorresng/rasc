@@ -2128,8 +2128,9 @@ struct VoiceCaptureTests {
         )
         await VoiceTextInsertion.clipboardRestored()
 
-        #expect(result == .inserted)
-        #expect(pasteboard.string(forType: .string)?.isEmpty == false)
+        // The person is told a copy stayed, and it is what they said, without the space that fitted the field.
+        #expect(result == .insertedAndCopied)
+        #expect(pasteboard.string(forType: .string) == "ditado")
         withExtendedLifetime(provider) {}
     }
 
