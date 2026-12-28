@@ -325,7 +325,7 @@ private final class StreamingResampler16k: @unchecked Sendable {
 /// under the speech, and the estimate is `reliable` only when the speech stands 20 dB
 /// over the average noise. When it is not, Stop takes the ordinary path, which never
 /// depends on this detector. Round 8's corpus with faded, quiet and noisy endings set
-/// these values; see docs/VOICE-CAPTURE.md.
+/// these values.
 struct VoicePauseDetector: Sendable {
     struct Snapshot: Sendable, Equatable {
         /// 16 kHz samples analyzed so far: whole 10 ms windows × 160.
@@ -495,6 +495,7 @@ struct VoiceStopTail: Sendable {
 }
 
 final class MicBuffer: @unchecked Sendable {
+    /// Only a countdown in the last 15 seconds warns of it: the capsule and the macOS microphone dot stay visible, and the text is delivered.
     static let defaultMaxDurationSeconds: Double = 1_800
     /// A recording up to this long is held exactly as when it was the limit. Past it, more memory is
     /// reserved, the live engine lets go of audio it has read, and the recording is not dropped on its own.

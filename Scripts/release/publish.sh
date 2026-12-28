@@ -37,6 +37,7 @@ preflight() {
   [[ -z "$(git status --porcelain)" ]] || { echo "error: working tree is not clean" >&2; exit 1; }
   [[ -f "${DMG}" && -f "${DMG}.sha256" ]] || { echo "error: missing ${DMG} or its .sha256" >&2; exit 1; }
   (cd "$(dirname "${DMG}")" && shasum -a 256 -c "$(basename "${DMG}").sha256")
+  python3 Scripts/check-rules.py --release
   [[ -f "${NOTES}" ]] || { echo "error: missing ${NOTES}" >&2; exit 1; }
   if grep -q '<!--' "${NOTES}"; then echo "error: ${NOTES} still has an HTML comment/placeholder" >&2; exit 1; fi
   grep -q "MARKETING_VERSION = ${VERSION};" Rasc.xcodeproj/project.pbxproj || { echo "error: MARKETING_VERSION is not ${VERSION}" >&2; exit 1; }

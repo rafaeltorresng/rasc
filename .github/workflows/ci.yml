@@ -11,6 +11,24 @@ concurrency:
   group: native-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # What needs no Mac: seconds, instead of finding out after the build.
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          # A pull request is checked against its base, commit by commit.
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          filter: blob:none
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Rules
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 Scripts/check-rules.py ${BASE:+--commits "$BASE"}
+      - name: Translations
+        run: python3 Scripts/l10n/check.py
   macos:
     runs-on: macos-26
     timeout-minutes: 30

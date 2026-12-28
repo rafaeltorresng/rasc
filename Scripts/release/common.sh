@@ -220,7 +220,7 @@ release_preflight() {
   fi
   local gen="${ROOT_DIR}/build/sparkle-tools/bin/generate_keys"
   if [[ ! -x "${gen}" ]]; then
-    echo "error: Sparkle tools missing at ${gen} (see docs/archive/SPARKLE-RELEASE.md)" >&2
+    echo "error: Sparkle tools missing at ${gen} (see Vendor/Sparkle/README.md)" >&2
     failed=1
   elif ! "${gen}" -p --account "${sparkle_account}" >/dev/null 2>&1; then
     echo "error: Sparkle key '${sparkle_account}' is not readable from the login keychain" >&2
@@ -364,4 +364,24 @@ sign_app_inside_out() {
   if [[ -d "${xpc_path}" ]]; then
     verify_voice_downloader_entitlements "${xpc_path}"
   fi
+}
+
+# The app must open on macOS 15, where FoundationModels does not exist: weak-linked, minos 15.0, in every architecture.
+verify_platform_floor() {
+  local executable="$1" loads minos
+  local framework="/System/Library/Frameworks/FoundationModels.framework"
+  loads="$(otool -l "${executable}" | awk -v fm="${framework}" '
+    /^Load command/ { cmd = "" }
+    $1 == "cmd" { cmd = $2 }
+    $1 == "name" && index($2, fm) == 1 { print cmd }' | sort -u)"
+  if [[ "${loads}" != "LC_LOAD_WEAK_DYLIB" ]]; then
+    echo "error: FoundationModels must be weak-linked in ${executable} (found: ${loads:-no link}); the app would not open on macOS 15" >&2
+    return 1
+  fi
+  minos="$(vtool -show-build "${executable}" | awk '$1 == "minos" { print $2 }' | sort -u)"
+  if [[ "${minos}" != "15.0" ]]; then
+    echo "error: ${executable} needs macOS '${minos:-unknown}', expected 15.0" >&2
+    return 1
+  fi
+  echo "FoundationModels weak-linked; minos ${minos}"
 }

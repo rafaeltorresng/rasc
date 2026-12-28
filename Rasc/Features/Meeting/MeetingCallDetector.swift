@@ -62,7 +62,8 @@ struct CallAudioProcess: Equatable, Sendable {
 }
 
 /// Tells a call from everything else that opens a microphone: a call listens and talks at once,
-/// for more than a moment. Pure, so every timing rule is testable.
+/// for more than a moment. An app's own mute button cannot be seen, and a voice assistant in a
+/// browser looks like a call. Pure, so every timing rule is testable.
 struct CallTracker {
     /// Long enough to skip a permission probe or a device check in a call lobby.
     static let settleTime: TimeInterval = 3

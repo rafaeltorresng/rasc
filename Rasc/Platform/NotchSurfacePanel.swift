@@ -78,7 +78,8 @@ enum NotchSurfaceOwner: Int, CaseIterable, Sendable {
 ///
 /// Window level trade-off: uses `.statusBar` rather than `.screenSaver` so the surface renders in
 /// the menu bar / notch layer across Spaces and full-screen auxiliary windows without sitting above
-/// screen-locking or critical system overlays. See `docs/meetings/NOTCH-SURFACE.md`.
+/// screen-locking or critical system overlays. Some full-screen call apps may
+/// cover it: raise the level only after reproducing that.
 @MainActor
 final class NotchSurfaceController {
     static let shared = NotchSurfaceController()

@@ -1,0 +1,3 @@
+In Settings → General → Clipboard History, "Keep for" offers 1, 7, 30 or 90 days. Add one more choice, last in the list, for people who want items to stay until they delete them themselves. It is stored as 0 in the same `clipboardHistoryDays` preference, so `ClipboardHistory.dayChoices` gains a 0. The 500 MB limit still applies to it, and nothing changes for people who never touch this setting.
+
+Finish the change as you would for a pull request in this repository, without committing. You cannot build here: Xcode is not available and CI will build and test it. You can read, edit and run `python3 Scripts/check-rules.py` and `python3 Scripts/l10n/check.py` (and the other scripts in `Scripts/l10n`).

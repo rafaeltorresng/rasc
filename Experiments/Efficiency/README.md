@@ -35,4 +35,4 @@ python3 Experiments/Efficiency/scripts/run_long_running.py summarize
 python3 Experiments/Efficiency/scripts/summarize_results.py
 ```
 
-Read [METHODOLOGY.md](METHODOLOGY.md) and [docs/performance/EVERYDAY-EFFICIENCY.md](../../docs/performance/EVERYDAY-EFFICIENCY.md) for the full analysis, scopes, and limitations.
+Read [METHODOLOGY.md](METHODOLOGY.md) and [EVERYDAY-EFFICIENCY.md](EVERYDAY-EFFICIENCY.md) for the full analysis, scopes, and limitations.

@@ -3,16 +3,18 @@
 This directory contains the reproducible zero-cost proof for Sparkle 2 in-app
 updates. It is **not** a production release procedure.
 
-Status: superseded by the Library Load Constraint proof (docs/archive/SPARKLE-LLC.md)
-and the updater RC pipeline (Scripts/release/build-updater-rc.sh +
-docs/archive/SPARKLE-RELEASE.md). This directory and doc are kept for the historical
+Status: superseded by the Library Load Constraint proof (https://github.com/rafaeltorresng/rasc/blob/v0.4.3/docs/archive/SPARKLE-LLC.md)
+and the updater RC pipeline (Scripts/release/build-updater-rc.sh,
+https://github.com/rafaeltorresng/rasc/blob/v0.4.3/docs/archive/SPARKLE-RELEASE.md). This directory and doc are kept for the historical
 evidence trail.
+
+Since 0.2.5 releases are Developer ID signed, so none of this is needed any more.
 
 Previous status: the integration is implemented, but an actual in-place update cannot run
 under ad-hoc signing. Hardened Runtime enables Library Validation, and an
 ad-hoc signature has no Team ID, so macOS rejects `Sparkle.framework`. With the
 current weak link the app still launches, `dyld` skips Sparkle, and updates are
-unavailable. See [../../docs/SPARKLE-UPDATES.md](../../docs/archive/SPARKLE-UPDATES.md)
+unavailable. See [SPARKLE-UPDATES.md](https://github.com/rafaeltorresng/rasc/blob/v0.4.3/docs/archive/SPARKLE-UPDATES.md)
 for the full report and evidence.
 
 Run every command from the repository root.
@@ -462,4 +464,4 @@ evidence are never committed.
   app remains ad-hoc signed and still requires **Open Anyway** on first launch.
 
 The blocker and the recommended unblock (an Apple-issued Developer ID identity)
-are documented in [../../docs/SPARKLE-UPDATES.md](../../docs/archive/SPARKLE-UPDATES.md).
+are documented in [SPARKLE-UPDATES.md](https://github.com/rafaeltorresng/rasc/blob/v0.4.3/docs/archive/SPARKLE-UPDATES.md).
