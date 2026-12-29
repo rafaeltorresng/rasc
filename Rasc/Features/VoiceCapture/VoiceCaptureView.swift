@@ -481,14 +481,24 @@ final class VoiceCaptureWindows {
         isLeaving = true
         let origin = CGPoint(x: panel.frame.minX, y: panel.frame.minY - Self.rise / 2)
         move(panel, to: origin, alpha: 0, duration: 0.14, timing: .easeIn) { [weak self, weak panel] in
-            guard let self, let panel, self.visibilityGeneration == generation else { return }
-            self.isLeaving = false
-            panel.orderOut(nil)
-            // Out of sight, so the next recording never opens on the last one's words.
-            self.session.number += 1
-            panel.alphaValue = 1
-            self.scheduleDeferredStatusRelease(generation: generation)
+            self?.finishHiding(panel, generation: generation)
         }
+        // AppKit does not always deliver the animation completion, which left the
+        // capsule on screen at alpha 0: gone to the eye, still ordered in.
+        Task { @MainActor [weak self, weak panel] in
+            try? await Task.sleep(for: .milliseconds(280))
+            self?.finishHiding(panel, generation: generation)
+        }
+    }
+
+    private func finishHiding(_ panel: NSPanel?, generation: Int) {
+        guard let panel, visibilityGeneration == generation, isLeaving else { return }
+        isLeaving = false
+        panel.orderOut(nil)
+        // Out of sight, so the next recording never opens on the last one's words.
+        session.number += 1
+        panel.alphaValue = 1
+        scheduleDeferredStatusRelease(generation: generation)
     }
 
     private func scheduleDeferredStatusRelease(generation: Int) {

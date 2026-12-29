@@ -1065,6 +1065,7 @@ struct VoiceCaptureTests {
         #expect(app.keyWindow === keyWindow)
         #expect(status.collectionBehavior.contains(.fullScreenAuxiliary))
         windows.hideStatus()
+        try await wait { !status.isVisible }
 
         for scheme in [ColorScheme.light, .dark] {
             let renderer = HomeSnapshotTests()

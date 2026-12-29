@@ -1991,8 +1991,12 @@ final class VoiceCapture: ObservableObject {
         clearCancelConfirmation()
         switch interruptionReason {
         case .none where quietly && recordedAudioDuration < .seconds(3): dismiss()
-        case .none, .timeLimit, .sleep: transition(.issue(.noSpeech))
-        case .inputSilence, .hardwareInterrupted: transition(.issue(.microphone))
+        case .none, .timeLimit, .sleep:
+            showStatus()
+            transition(.issue(.noSpeech))
+        case .inputSilence, .hardwareInterrupted:
+            showStatus()
+            transition(.issue(.microphone))
         }
     }
 
