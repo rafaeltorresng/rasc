@@ -27,8 +27,18 @@ struct DictateCapsuleLifecycleTests {
         capture.setDictationDelivery(.clipboard)
         capture.setStandaloneKeepsHistory(false)
 
+        #expect(capture.enabled)
+        try await waitUntilDictationCanStart()
         capture.activate(intent: .dictate, fromShortcut: true)
-        try await wait(for: capture) { capture.phase == .listening && Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase != .idle }
+        try await wait(for: capture) {
+            switch capture.phase {
+            case .listening, .issue: true
+            default: false
+            }
+        }
+        #expect(capture.phase == .listening)
+        try await wait(for: capture) { Self.visibleVoiceCapsule() }
         capture.finish()
         try await wait(for: capture) { capture.phase == .issue(.noSpeech) && Self.visibleVoiceCapsule() }
 
@@ -71,6 +81,7 @@ struct DictateCapsuleLifecycleTests {
         capture.setDictationDelivery(.clipboard)
         capture.setStandaloneKeepsHistory(false)
 
+        try await waitUntilDictationCanStart()
         capture.activate(intent: .dictate, fromShortcut: true)
         try await wait(for: capture) { capture.phase == .listening && Self.visibleVoiceCapsule() }
         capture.finish()
@@ -109,10 +120,12 @@ struct DictateCapsuleLifecycleTests {
                 transcribe: { _, ready in await ready(); return "Hello." },
                 release: {}
             ),
+            issueDismissDelay: .seconds(60),
             pasteboard: fixture.pasteboard
         )
         failing.connect(repository: fixture.repository)
         defer { failing.cancel() }
+        try await waitUntilDictationCanStart()
         failing.activate(intent: .dictate, fromShortcut: true)
         try await wait(for: failing) { failing.phase == .issue(.microphone) && Self.visibleVoiceCapsule() }
     }
@@ -122,6 +135,7 @@ struct DictateCapsuleLifecycleTests {
         defer { fixture.cleanUp() }
         let capture = fixture.capture(presentWindows: true, audible: false)
         defer { capture.cancel() }
+        try await waitUntilDictationCanStart()
         capture.activate(intent: .dictate, fromShortcut: true)
         try await wait(for: capture) { capture.phase == .listening && Self.voiceCapsule()?.isVisible == true }
         capture.finish()
@@ -131,6 +145,13 @@ struct DictateCapsuleLifecycleTests {
         try await wait(for: capture) { capture.phase == .idle }
         try await wait(for: capture) { Self.voiceCapsule()?.isVisible != true }
         #expect(Self.voiceCapsule()?.alphaValue == 1 || Self.voiceCapsule() == nil)
+    }
+
+    /// Other window tests in the full suite can leave a sheet up; Dictate then refuses to start.
+    private func waitUntilDictationCanStart() async throws {
+        try await wait {
+            NSApp.modalWindow == nil && NSApp.keyWindow?.attachedSheet == nil
+        }
     }
 
     private static func visibleVoiceCapsule() -> Bool {
@@ -204,6 +225,7 @@ struct DictateCapsuleLifecycleTests {
                     transcribe: { _, ready in await ready(); return "Hello." },
                     release: {}
                 ),
+                issueDismissDelay: .seconds(60),
                 pasteboard: pasteboard ?? self.pasteboard
             )
             capture.connect(repository: repository)
