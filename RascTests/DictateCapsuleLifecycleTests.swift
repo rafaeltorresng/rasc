@@ -28,25 +28,25 @@ struct DictateCapsuleLifecycleTests {
         capture.setStandaloneKeepsHistory(false)
 
         capture.activate(intent: .dictate, fromShortcut: true)
-        try await wait { capture.phase == .listening && Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase == .listening && Self.visibleVoiceCapsule() }
         capture.finish()
-        try await wait { capture.phase == .issue(.noSpeech) && Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase == .issue(.noSpeech) && Self.visibleVoiceCapsule() }
 
         capture.cancel()
-        try await wait { capture.phase == .idle && !Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase == .idle && !Self.visibleVoiceCapsule() }
 
         let shortPress = ContinuousClock.now
         capture.shortcutPressed(intent: .dictate, at: shortPress)
-        try await wait { capture.phase == .listening && Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase == .listening && Self.visibleVoiceCapsule() }
         capture.shortcutReleased(at: shortPress.advanced(by: .milliseconds(600)))
-        try await wait { capture.phase == .idle && !Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase == .idle && !Self.visibleVoiceCapsule() }
 
         let longPress = ContinuousClock.now
         capture.shortcutPressed(intent: .dictate, at: longPress)
-        try await wait { capture.phase == .listening && Self.visibleVoiceCapsule() }
-        try await wait { capture.recordingElapsedSeconds >= 3 }
+        try await wait(for: capture) { capture.phase == .listening && Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.recordingElapsedSeconds >= 3 }
         capture.shortcutReleased(at: longPress.advanced(by: .seconds(4)))
-        try await wait { capture.phase == .issue(.noSpeech) && Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase == .issue(.noSpeech) && Self.visibleVoiceCapsule() }
         #expect(VoiceHUDPresentation.title(
             phase: capture.phase,
             intent: .dictate,
@@ -72,21 +72,21 @@ struct DictateCapsuleLifecycleTests {
         capture.setStandaloneKeepsHistory(false)
 
         capture.activate(intent: .dictate, fromShortcut: true)
-        try await wait { capture.phase == .listening && Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase == .listening && Self.visibleVoiceCapsule() }
         capture.finish()
-        try await wait { capture.phase == .copied && Self.visibleVoiceCapsule() }
-        try await wait { capture.phase == .idle && !Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase == .copied && Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase == .idle && !Self.visibleVoiceCapsule() }
 
         let pressed = ContinuousClock.now
         capture.shortcutPressed(intent: .dictate, at: pressed)
-        try await wait { capture.phase == .listening && Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase == .listening && Self.visibleVoiceCapsule() }
         capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(800)))
-        try await wait { capture.phase == .copied && Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase == .copied && Self.visibleVoiceCapsule() }
         #expect(pasteboard.string(forType: .string) == "Hello.")
-        try await wait { capture.phase == .idle && !Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase == .idle && !Self.visibleVoiceCapsule() }
 
         capture.activate(intent: .dictate, fromShortcut: true)
-        try await wait { capture.phase == .listening && Self.visibleVoiceCapsule() }
+        try await wait(for: capture) { capture.phase == .listening && Self.visibleVoiceCapsule() }
     }
 
     @Test func microphoneFailureKeepsTheDictateCapsuleVisible() async throws {
@@ -114,7 +114,7 @@ struct DictateCapsuleLifecycleTests {
         failing.connect(repository: fixture.repository)
         defer { failing.cancel() }
         failing.activate(intent: .dictate, fromShortcut: true)
-        try await wait { failing.phase == .issue(.microphone) && Self.visibleVoiceCapsule() }
+        try await wait(for: failing) { failing.phase == .issue(.microphone) && Self.visibleVoiceCapsule() }
     }
 
     @Test func cancellingASilentToggleDictationHidesTheCapsule() async throws {
@@ -123,13 +123,13 @@ struct DictateCapsuleLifecycleTests {
         let capture = fixture.capture(presentWindows: true, audible: false)
         defer { capture.cancel() }
         capture.activate(intent: .dictate, fromShortcut: true)
-        try await wait { capture.phase == .listening && Self.voiceCapsule()?.isVisible == true }
+        try await wait(for: capture) { capture.phase == .listening && Self.voiceCapsule()?.isVisible == true }
         capture.finish()
-        try await wait { capture.phase == .issue(.noSpeech) }
+        try await wait(for: capture) { capture.phase == .issue(.noSpeech) }
         #expect(Self.voiceCapsule()?.isVisible == true)
         capture.cancel()
-        try await wait { capture.phase == .idle }
-        try await wait { Self.voiceCapsule()?.isVisible != true }
+        try await wait(for: capture) { capture.phase == .idle }
+        try await wait(for: capture) { Self.voiceCapsule()?.isVisible != true }
         #expect(Self.voiceCapsule()?.alphaValue == 1 || Self.voiceCapsule() == nil)
     }
 
@@ -148,6 +148,20 @@ struct DictateCapsuleLifecycleTests {
             try await Task.sleep(for: .milliseconds(8))
         }
         try #require(predicate(), "Timed out waiting for the capsule state")
+    }
+
+    private func wait(
+        for capture: VoiceCapture,
+        until predicate: () -> Bool
+    ) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(60))
+        while !predicate(), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(8))
+        }
+        try #require(
+            predicate(),
+            "Timed out in \(capture.phase), elapsed \(capture.recordingElapsedSeconds)s, capsule visible: \(Self.visibleVoiceCapsule())"
+        )
     }
 
     private struct Fixture {
@@ -217,14 +231,16 @@ private final class FeedingMicrophone: @unchecked Sendable {
         let buffer = MicBuffer(rate: 16_000)
         lock.withLock { running = true }
         let sample: Float = audible ? 0.05 : 0
+        // The first block has to be there before the capture decides the microphone opened.
+        Array(repeating: sample, count: 1600).withUnsafeBufferPointer { buffer.append($0) }
         Task.detached { [self] in
-            var frame = 0
+            var frame = 1600
             let started = ContinuousClock.now
             while lock.withLock({ running }) {
                 let chunk = Array(repeating: sample, count: 320)
                 chunk.withUnsafeBufferPointer { buffer.append($0) }
                 frame += 320
-                try? await Task.sleep(until: started.advanced(by: .milliseconds(frame / 16)))
+                try? await Task.sleep(until: started.advanced(by: .milliseconds((frame - 1600) / 16)))
             }
         }
         return buffer
