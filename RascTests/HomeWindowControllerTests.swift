@@ -88,8 +88,10 @@ struct HomeWindowControllerTests {
         defer { home.close() }
 
         home.show(repository: panel.repository, onOpenNote: { _ in }, onNewScratch: {})
-        try await Task.sleep(for: .milliseconds(100))
-        let window = try #require(NSApp.keyWindow)
+        // Opening Home makes its window key asynchronously; a fixed delay flakes on busy runners.
+        let opened = await waitUntil { home.window?.isVisible == true && home.isKeyWindow }
+        #expect(opened)
+        let window = try #require(home.window)
         window.makeFirstResponder(nil)
 
         home.show(repository: panel.repository, onOpenNote: { _ in }, onNewScratch: {})
@@ -107,9 +109,7 @@ struct HomeWindowControllerTests {
         let bootstrap = AppBootstrap()
         bootstrap.start()
 
-        while bootstrap.panelIfReady() == nil {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        #expect(await waitUntil { bootstrap.panelIfReady() != nil })
 
         #expect(!bootstrap.homeIsVisible)
         await bootstrap.toggleHome()
@@ -123,9 +123,7 @@ struct HomeWindowControllerTests {
         let bootstrap = AppBootstrap()
         bootstrap.start()
 
-        while bootstrap.panelIfReady() == nil {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        #expect(await waitUntil { bootstrap.panelIfReady() != nil })
 
         await bootstrap.openHome()
         #expect(bootstrap.homeIsVisible)
@@ -149,11 +147,7 @@ struct HomeWindowControllerTests {
         await coordinator.prepare(bootstrap: bootstrap, forceReset: true)
 
         coordinator.finish()
-        for _ in 0..<100 where !bootstrap.homeIsVisible {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-
-        #expect(bootstrap.homeIsVisible)
+        #expect(await waitUntil { bootstrap.homeIsVisible })
         await bootstrap.toggleHome()
     }
 
@@ -206,16 +200,15 @@ struct HomeWindowControllerTests {
         defer { home.close() }
 
         home.show(repository: panel.repository, onOpenNote: { _ in }, onNewScratch: {})
-        try await Task.sleep(for: .milliseconds(60))
-        #expect(home.isVisible)
-        #expect(home.hasAttachedContentViewController)
+        #expect(await waitUntil { home.isVisible && home.hasAttachedContentViewController })
 
         home.close()
         #expect(!home.isVisible)
         #expect(home.hasAttachedContentViewController)
 
-        try await Task.sleep(for: .milliseconds(40))
         home.show(repository: panel.repository, onOpenNote: { _ in }, onNewScratch: {})
+        #expect(await waitUntil { home.isVisible && home.hasAttachedContentViewController })
+        // Stay inside the 250 ms hidden-release grace so a reopen keeps the cached content.
         try await Task.sleep(for: .milliseconds(260))
 
         #expect(home.isVisible)
@@ -274,7 +267,7 @@ struct HomeWindowControllerTests {
         )
     }
 
-    /// Polls until the predicate holds, up to ~3s; returns the final value.
+    /// Polls until the predicate holds, with a generous deadline; returns the final value.
     private func waitUntil(_ predicate: @MainActor () -> Bool, timeout: Duration = .seconds(60)) async -> Bool {
         let deadline = ContinuousClock.now + timeout
         while ContinuousClock.now < deadline {
