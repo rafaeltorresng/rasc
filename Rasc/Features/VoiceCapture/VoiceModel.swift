@@ -860,7 +860,8 @@ actor VoiceModel {
                 await session.previews.cleanup()
             }
         }
-        loading?.task.cancel()
+        // A meeting's words wait for this very load; cancelled, they would be lost.
+        if !isHeldByMeeting { loading?.task.cancel() }
         let hadModels = models != nil
         models = nil
         expiry?.cancel()

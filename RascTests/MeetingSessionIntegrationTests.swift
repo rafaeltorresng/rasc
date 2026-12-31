@@ -655,6 +655,7 @@ struct MeetingSessionIntegrationTests {
             waiting.forEach { $0.resume() }
             waiting = []
         }
+        func stall() { isOpen = false }
         func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String {
             calls += 1
             if !isOpen { await withCheckedContinuation { waiting.append($0) } }
@@ -684,6 +685,161 @@ struct MeetingSessionIntegrationTests {
         await decoder.open()
         let info = await session.stopAndWait()
         #expect(info?.transcriptLines.count == 4)
+    }
+
+    /// A capture whose `start` does not return until told to, as when macOS holds an audio call.
+    private final class HeldCapture: MeetingAudioCapturing, @unchecked Sendable {
+        private let state = OSAllocatedUnfairLock(initialState: (waiting: CheckedContinuation<Void, Never>?.none, stops: 0))
+        var onEvent: (@Sendable (MeetingAudioCaptureEvent) -> Void)?
+        var isHeld: Bool { state.withLock { $0.waiting != nil } }
+        var stops: Int { state.withLock { $0.stops } }
+        func start(aecEnabled: Bool) async throws {
+            await withCheckedContinuation { continuation in state.withLock { $0.waiting = continuation } }
+        }
+        func letGo() {
+            state.withLock { state in
+                defer { state.waiting = nil }
+                return state.waiting
+            }?.resume()
+        }
+        func stop() { state.withLock { $0.stops += 1 } }
+        func drainChunks() -> [MeetingAudioChunk] { [] }
+        func metricsSnapshot() -> MeetingAudioCaptureMetrics { FakeMeetingAudioCapture().metricsSnapshot() }
+    }
+
+    @MainActor
+    private func makeSession(
+        _ repository: NoteRepository, _ defaults: UserDefaults, captures: [any MeetingAudioCapturing],
+        decoder: any MeetingTranscriptDecoding = FakeMeetingDecoder(),
+        openLimit: Duration = .seconds(60), stuckAfter: Duration = .seconds(60)
+    ) -> MeetingSession {
+        let next = OSAllocatedUnfairLock(initialState: 0)
+        return MeetingSession(
+            repository: repository,
+            makeCapture: { captures[next.withLock { index in defer { index += 1 }; return min(index, captures.count - 1) }] },
+            decoder: decoder,
+            defaults: defaults,
+            microphonePermissionProvider: { .authorized },
+            transcriberConfig: MeetingTranscriber.Config(youDeferralMs: 0),
+            dictionaryLookupProvider: { _ in { _ in false } },
+            drainInterval: .milliseconds(20),
+            tickInterval: .seconds(60),
+            usesNotchSurface: false,
+            listensToMemoryPressure: false,
+            openLimit: openLimit,
+            stuckAfter: stuckAfter
+        )
+    }
+
+    @Test(arguments: [false, true])
+    @MainActor
+    func aMeetingWhoseSoundNeverOpensCanBeStoppedAndStartedAgain(discards: Bool) async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let held = HeldCapture()
+        let session = makeSession(repository, defaults, captures: [held, FakeMeetingAudioCapture()])
+        session.requestStart()
+        #expect(await waitUntil { held.isHeld })
+        #expect(session.state == .preparing)
+
+        // What Quit waits for. Nothing was heard, so nobody waits for macOS.
+        if discards { session.discard() }
+        _ = await session.stopAndWait()
+        #expect(session.state == .idle)
+        #expect(await session.startAndWait())
+
+        // The sound that opens late is closed, and leaves the new meeting alone.
+        held.letGo()
+        #expect(await waitUntil { held.stops > 0 })
+        #expect(session.state == .recording)
+        _ = await session.stopAndWait()
+    }
+
+    @Test
+    @MainActor
+    func aMeetingWhoseSoundNeverOpensSaysSo() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let held = HeldCapture()
+        let session = makeSession(repository, defaults, captures: [held], openLimit: .milliseconds(100))
+        #expect(await !session.startAndWait())
+        guard case .failed = session.state else { Issue.record("still \(session.state)"); return }
+        held.letGo()
+        #expect(await waitUntil { held.stops > 0 })
+    }
+
+    @Test
+    @MainActor
+    func aModelThatStopsAnsweringEndsTheMeetingWithTheWordsItHas() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let capture = FakeMeetingAudioCapture()
+        let decoder = StalledDecoder()
+        await decoder.open()
+        let session = makeSession(
+            repository, defaults, captures: [capture, FakeMeetingAudioCapture()], decoder: decoder, stuckAfter: .milliseconds(500)
+        )
+        #expect(await session.startAndWait())
+        capture.enqueue(speech(.others, hostTimeNs: 100_000_000_000))
+        #expect(await waitUntil { session.transcriptLines.count == 1 })
+        await decoder.stall()
+        let calls = await decoder.calls
+        capture.enqueue(MeetingAudioChunk(
+            track: .others, samples: toneSamples(durationMs: 1_200) + silenceSamples(durationMs: 2_000),
+            startHostTimeNs: 103_000_000_000, sampleRate: 16_000
+        ))
+        #expect(await waitUntil { await decoder.calls > calls })
+
+        let info = await session.stopAndWait()
+        #expect(info?.transcriptLines.count == 1)
+        #expect(session.state == .saved)
+        #expect(session.endedWithFailedTranscription)
+
+        // The next meeting is read as usual, also once the old reading comes back.
+        #expect(await session.startAndWait())
+        await decoder.open()
+        await session.drainAndProcessNow()
+        #expect(session.transcriptLines.isEmpty)
+        #expect(session.state == .recording)
+        _ = await session.stopAndWait()
+        let noteID = try #require(info?.noteID)
+        #expect(try await repository.fetchMeetingSegments(noteID: noteID).count == 1)
+    }
+
+    /// Takes its time over every reading, as a slow Mac does.
+    private actor SlowDecoder: MeetingTranscriptDecoding {
+        func acquire() async throws {}
+        func release() async {}
+        func transcribe(_ samples: [Float], track: MeetingSpeaker) async throws -> String {
+            try? await Task.sleep(for: .milliseconds(500))
+            return "Line."
+        }
+    }
+
+    @Test
+    @MainActor
+    func aSlowMacIsGivenTheTimeItNeeds() async throws {
+        let (repository, cleanupRepo) = try makeIsolatedRepository()
+        defer { cleanupRepo() }
+        let (defaults, cleanupDefaults) = makeIsolatedDefaults()
+        defer { cleanupDefaults() }
+        let capture = FakeMeetingAudioCapture()
+        let session = makeSession(
+            repository, defaults, captures: [capture], decoder: SlowDecoder(), stuckAfter: .seconds(8)
+        )
+        #expect(await session.startAndWait())
+        for i in 0..<24 { capture.enqueue(speech(.others, hostTimeNs: (100 + UInt64(i) * 3) * 1_000_000_000)) }
+        #expect(await waitUntil { !session.transcriptLines.isEmpty })
+        // Longer in all than the limit, which only silence from the model reaches.
+        let info = await session.stopAndWait()
+        #expect(info?.transcriptLines.count == 24)
+        #expect(!session.endedWithFailedTranscription)
     }
 
     @Test(arguments: [true, false])

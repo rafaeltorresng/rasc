@@ -275,6 +275,33 @@ struct ScratchpadSessionTests {
         #expect(try rowCount(at: fixture.databaseURL) == 1)
     }
 
+    @Test(arguments: [true, false])
+    func wordsTypedWhileAThoughtIsKeptOrDiscardedStayWithIt(keeps: Bool) async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let session = ScratchpadSession(repository: fixture.repository, userDefaults: fixture.userDefaults)
+        session.text = "first"
+        try await session.flush()
+        let id = try #require(try await fixture.repository.fetchMostRecent()?.id)
+        session.text = "first words"
+        let action = Task { if keeps { _ = try await session.keepActiveNote() } else { try await session.discardActiveNote() } }
+        // The action is now waiting for the database.
+        await Task.yield()
+        session.text += " and more"
+        session.scheduleAutosave()
+        try await action.value
+
+        #expect(session.text.isEmpty)
+        if keeps {
+            #expect(try await fixture.repository.fetch(id: id)?.content == "first words and more")
+        } else {
+            let receipt = try #require(session.lastDiscard)
+            await session.undoDiscard(receipt)
+            #expect(session.text == "first words and more")
+        }
+        #expect(try rowCount(at: fixture.databaseURL) == 1)
+    }
+
     @Test
     func clearingAKeptNotePreservesKeptState() async throws {
         let fixture = try makeFixture()

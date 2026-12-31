@@ -458,6 +458,9 @@ final class MeetingWindowModel {
             if case let .saved(current) = page, current.noteID == saved.noteID, titleDraft == draft { titleDraft = title }
             try await reload(saved.noteID)
             onChanged()
+        } catch NoteRepository.PersistenceError.staleContent {
+            // Discarded since: there is nothing left to name.
+            if isShowing(saved.noteID) { titleError = false }
         } catch {
             if isShowing(saved.noteID) { titleError = true } else { leftTitles[saved.noteID] = title }
         }

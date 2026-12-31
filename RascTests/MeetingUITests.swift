@@ -354,6 +354,20 @@ struct MeetingUITests {
         #expect(model.page == .unavailable)
     }
 
+    /// What Quit asks of the window: a discarded meeting has nothing left to save.
+    @Test
+    @MainActor
+    func aNameBeingTypedForADiscardedMeetingDoesNotHoldQuit() async throws {
+        let (repository, cleanup) = try makeIsolatedRepository()
+        defer { cleanup() }
+        let id = try await savedMeeting(repository)
+        let model = MeetingWindowModel(session: StubMeetingSessionController(), repository: repository)
+        await model.open(noteID: id)
+        model.titleDraft = "Budget"
+        _ = try await repository.delete(id: id)
+        #expect(await model.flush())
+    }
+
     @Test
     @MainActor
     func notesTypedIntoOlderMeetingsAreShownAndNeverOverwritten() async throws {

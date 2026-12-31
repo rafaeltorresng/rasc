@@ -126,6 +126,9 @@ actor MeetingTranscriber {
         self.glossary = Self.makeGlossary(customWords: customWords, useDeveloperVocabulary: config.useDeveloperVocabulary)
     }
 
+    /// Counts signs of life from the speech model, so that slow can be told from stuck. Readable while a read is stuck.
+    nonisolated let signsOfLife = OSAllocatedUnfairLock(initialState: 0)
+
     // MARK: - Snapshot Diagnostics (no text, no audio)
 
     var metrics: MeetingTranscriptionMetrics { metricsState }
@@ -179,6 +182,7 @@ actor MeetingTranscriber {
     /// Loads the model and holds it for the meeting. Audio may already be coming in: it waits its turn.
     func load() async throws {
         try await decoder.acquire()
+        signsOfLife.withLock { $0 += 1 }
         isStarted = true
     }
 
@@ -395,6 +399,7 @@ actor MeetingTranscriber {
         let heard = context(of: segment)
         conversation[segment.track] = heard
         let earlier = heard.map(\.segment.samples)
+        defer { signsOfLife.withLock { $0 += 1 } }
         do {
             return try await decoder.transcribe(segment.samples, after: earlier, track: segment.track)
         } catch {
