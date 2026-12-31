@@ -28,17 +28,44 @@ extension UIGallery {
             try save("settings-\(tab.rawValue)", CGSize(width: 600, height: 1_800), titled: true, SettingsView(voiceCapture: voice, initialTab: tab))
         }
 
-        let onboarding = OnboardingCoordinator(
-            store: OnboardingStore(userDefaults: defaults),
-            activeNoteStore: ActiveNoteStore(userDefaults: defaults),
-            windowFrameStore: WindowFrameStore(userDefaults: defaults),
-            voiceCapture: voice, isVoiceSupported: true, presentUIWindows: false,
-            microphoneStatus: { .notDetermined }, accessibilityTrusted: { false }, refineAvailabilityCheck: { true },
-            requestMicrophoneAccessHandler: { false }
-        )
+        func makeOnboarding(_ voice: VoiceCapture, isAllowed: Bool = false) -> OnboardingCoordinator {
+            OnboardingCoordinator(
+                store: OnboardingStore(userDefaults: defaults),
+                activeNoteStore: ActiveNoteStore(userDefaults: defaults),
+                windowFrameStore: WindowFrameStore(userDefaults: defaults),
+                voiceCapture: voice, isVoiceSupported: true, presentUIWindows: false,
+                microphoneStatus: { isAllowed ? .authorized : .notDetermined }, accessibilityTrusted: { isAllowed },
+                refineAvailabilityCheck: { true }, requestMicrophoneAccessHandler: { false }
+            )
+        }
+        let onboarding = makeOnboarding(voice)
         for step in [OnboardingStep.welcome, .capturePractice, .voiceSetup, .dictatePractice, .completion] {
             onboarding.previewStep(step)
             try save("onboarding-\(step)", RascWindowMetrics.onboarding, OnboardingView(coordinator: onboarding))
+        }
+
+        // The accurate model on its way, before and after the light one arrives.
+        for hasLight in [false, true] {
+            defaults.set(true, forKey: VoiceCapture.preferenceKey)
+            var speech = VoiceCapture.Speech(assetsAvailable: { false }, download: { report in
+                report(274_000_000, 652_304_885)
+                try await Task.sleep(for: .seconds(3_600))
+            }, prepare: {}, transcribe: { _, _ in "" }, release: {})
+            speech.light.isReady = { hasLight }
+            let waiting = VoiceCapture(
+                preferences: defaults, supported: true, presentWindows: false, speech: speech,
+                languages: VoiceLanguageLibrary(files: .init(added: { hasLight ? VoiceLanguage.needed() : [] })))
+            waiting.checkSetup(downloadIfMissing: true)
+            for _ in 0..<300 {
+                if case .downloading(let done, _) = waiting.setup, done > 0 { break }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            let guide = makeOnboarding(waiting, isAllowed: true)
+            for step in [OnboardingStep.voiceSetup, .dictatePractice, .completion] {
+                guide.previewStep(step)
+                try save("onboarding-\(step)-\(hasLight ? "meanwhile" : "downloading")", RascWindowMetrics.onboarding, OnboardingView(coordinator: guide))
+            }
+            waiting.cancelModelDownload()
         }
 
         let session = ScratchpadSession(repository: repository, userDefaults: defaults)

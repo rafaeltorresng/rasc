@@ -36,7 +36,7 @@ Tap `⌥`, speak, tap again. Your words are typed where your cursor is, in any a
 <img src="docs/images/dictate.jpg" width="100%" alt="The Dictate capsule showing the words as they are heard: “Yes, Thursday works. Tell Anaïs I’ll bring the prints”.">
 
 - Tap to start and stop, or hold to talk. The words appear as you say them.
-- 25 European languages, recognized without choosing one.
+- 25 European languages, recognized without choosing one. You can add Japanese, Chinese, Hindi, Arabic and seven others.
 - **Custom Words** spells your names and terms the way you do.
 - Fillers such as “um” are removed. What you said is not rewritten.
 - The speech model is small and runs on your Mac. In English it gets fewer words wrong than Google’s Gemini Transcribe and OpenAI’s GPT-Transcribe, which run in the cloud. [The numbers and how it was chosen](https://rasc.app/notes/speech-without-the-cloud/).
@@ -106,7 +106,7 @@ Updates are offered in the app and installed only when you confirm. The [install
 | | Needs |
 | --- | --- |
 | **Rasc** | macOS 15 or later on Apple silicon |
-| **Dictate, Voice to Scratchpad, Meetings** | A speech model of about 650 MB, downloaded once if you want voice. Dictations run up to 30 minutes, meetings up to 4 hours |
+| **Dictate, Voice to Scratchpad, Meetings** | A speech model of about 650 MB, downloaded once if you want voice. Dictate and Voice to Scratchpad also work with a light one of about 40 MB, which makes more mistakes. Dictations run up to 30 minutes, meetings up to 4 hours |
 | **Refine** | macOS 26 or later with Apple Intelligence turned on |
 
 ## Shortcuts

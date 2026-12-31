@@ -5,9 +5,10 @@ import Foundation
 
 /// DEBUG-only, on-disk evaluation of the *actual* production voice pipeline.
 ///
-/// Invoked as `Rasc.app/Contents/MacOS/Rasc --run-voice-evals --corpus <manifest.json> --output <dir> [--repetitions N] [--cold] [--languages <dir> [--add <code>]]`.
+/// Invoked as `Rasc.app/Contents/MacOS/Rasc --run-voice-evals --corpus <manifest.json> --output <dir> [--repetitions N] [--cold] [--languages <dir> [--add <pack>] [--light]]`.
 /// `--languages` names a folder with the files of added languages, read through the same helper as the app;
-/// `--add` first downloads one into it, as Settings does.
+/// `--add` first downloads one into it, as Settings does. `--light` reads with the light model alone, following
+/// each recording a second at a time as while a person speaks: the time measured is what Stop waits for.
 ///
 /// Uses `VoiceModel` + `VoiceAudio` exactly as the app does. No private
 /// data, and no network but for `--add`; the caller supplies an explicit corpus manifest. Emits JSONL
@@ -79,16 +80,17 @@ enum VoiceEvalCommandLine {
             let model = VoiceModel()
             let languagesFolder = value("--languages").map { URL(fileURLWithPath: $0) }
             if let languagesFolder, let language = value("--add").flatMap(VoiceLanguage.init(rawValue:)) {
-                try await VoiceLanguageFiles.add(language, in: languagesFolder) { _, _ in }
+                try await VoiceLanguageFiles.add([language], in: languagesFolder) { _, _ in }
             }
             let languages = languagesFolder.map { folder in VoiceLanguageReader(folder: { folder }) }
             // Cold start: release any in-process state, then measure preparation.
             await model.release()
+            let isLight = args.contains("--light")
             let prepareStart = ContinuousClock.now
-            try await model.prepare()
+            if isLight { await languages?.prepare(forLight: true) } else { try await model.prepare() }
             let coldLoadMs = Self.ms(prepareStart.duration(to: .now))
             let warmLoadStart = ContinuousClock.now
-            try await model.prepare()
+            if isLight { await languages?.prepare(forLight: true) } else { try await model.prepare() }
             let warmLoadMs = Self.ms(warmLoadStart.duration(to: .now))
 
             var rows: [ResultRow] = []
@@ -108,9 +110,16 @@ enum VoiceEvalCommandLine {
                         let audio = VoiceAudio(samples: samples, rate: sampleRate, peak: 1, activitySeconds: Double(samples.count) / sampleRate)
 
                         if cold { await model.release() }
+                        let id = UUID()
+                        if isLight, let languages { try await Self.follow(audio, id: id, with: languages) }
                         let transcribeStart = ContinuousClock.now
-                        let heard = try await model.transcribe(audio, modelReady: {})
-                        let text = await languages?.reading.reading(heard, of: audio).text ?? heard.text
+                        let text: String
+                        if isLight {
+                            text = try await requireValue(languages, "--light needs --languages").readLight(id, audio: audio, working: {})
+                        } else {
+                            let heard = try await model.transcribe(audio, modelReady: {})
+                            text = await languages?.reading.reading(heard, of: audio).text ?? heard.text
+                        }
                         let totalMs = Self.ms(transcribeStart.duration(to: .now))
                         let timing = await model.lastTiming
 
@@ -160,6 +169,15 @@ enum VoiceEvalCommandLine {
         } catch {
             FileHandle.standardError.write(Data("voice eval failed: \(error)\n".utf8))
             return 1
+        }
+    }
+
+    private static func follow(_ audio: VoiceAudio, id: UUID, with languages: VoiceLanguageReader) async throws {
+        let samples = try audio.mono16k()
+        let buffer = MicBuffer(rate: 16_000)
+        for from in stride(from: 0, to: samples.count, by: 16_000) {
+            samples[from..<min(from + 16_000, samples.count)].withUnsafeBufferPointer { buffer.append($0) }
+            guard await languages.follow(id, buffer: buffer) != nil else { return }
         }
     }
 

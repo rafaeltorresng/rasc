@@ -11,7 +11,7 @@ struct VoiceLanguageTests {
     private func reading(
         added: [VoiceLanguage] = [.hindi], code: String = "hi", likelihood: Float = 0.9, text: String? = "नमस्ते"
     ) -> VoiceLanguageReading {
-        VoiceLanguageReading(added: { added }, detect: { _, _ in (code, likelihood) }, read: { _, _ in text })
+        VoiceLanguageReading(added: { added }, detect: { _, _ in (code, likelihood) }, read: { _, _, _ in text })
     }
 
     @Test func anAddedLanguageReplacesWhatTheSpeechModelMadeOfIt() async {
@@ -26,14 +26,18 @@ struct VoiceLanguageTests {
         let asked = VoiceLanguageReading(
             added: { [] },
             detect: { _, _ in Issue.record("asked for the language"); return nil },
-            read: { _, _ in Issue.record("read again"); return nil })
+            read: { _, _, _ in Issue.record("read again"); return nil })
         #expect(await asked.reading(Self.sure, of: Self.audio) == Self.sure)
+        // The light model's languages are the accurate one's already.
+        var light = asked
+        light.added = { [.englishSpanishItalianPortuguese] }
+        #expect(await light.reading(Self.sure, of: Self.audio) == Self.sure)
     }
 
     /// The helper ended, stopped answering, or read nothing.
     @Test(arguments: [nil, "", " … "] as [String?]) func whenTheOtherReadingFailsTheWordsAreKept(text: String?) async {
         #expect(await reading(text: text).reading(Self.unsure, of: Self.audio) == Self.unsure)
-        let silent = VoiceLanguageReading(added: { [.hindi] }, detect: { _, _ in nil }, read: { _, _ in "नमस्ते" })
+        let silent = VoiceLanguageReading(added: { [.hindi] }, detect: { _, _ in nil }, read: { _, _, _ in "नमस्ते" })
         #expect(await silent.reading(Self.unsure, of: Self.audio) == Self.unsure)
     }
 
@@ -44,10 +48,46 @@ struct VoiceLanguageTests {
         #expect(!VoiceLanguage.isSpoken(likelihood: 0.59, confidence: 0.7))
     }
 
-    @Test func noAddedLanguageIsOneTheSpeechModelReads() {
-        let read = Set(VoiceLanguage.alreadyRead.split(separator: ",").map(String.init))
-        #expect(read.count == 25)
-        #expect(read.isDisjoint(with: VoiceLanguage.allCases.map(\.rawValue)))
+    @Test func onlyThreeDownloadsAreForTheLightModelAlone() {
+        #expect(VoiceLanguage.alreadyRead.split(separator: ",").count == 25)
+        #expect(VoiceLanguage.allCases.filter(\.isAlreadyRead)
+            == [.englishRussianUkrainian, .englishSpanishItalianPortuguese, .frenchGerman])
+        #expect(VoiceLanguage.allCases.filter { !$0.isAlreadyRead }.allSatisfy { $0.codes.count == 1 })
+    }
+
+    /// The fewest downloads that read the languages of the Mac.
+    @Test(arguments: [
+        (["pt-BR"], [.englishSpanishItalianPortuguese]),
+        (["en-US"], [.englishRussianUkrainian]),
+        (["en-US", "pt-BR"], [.englishSpanishItalianPortuguese]),
+        (["uk-UA", "en-US"], [.englishRussianUkrainian]),
+        (["de-DE", "ja-JP"], [.frenchGerman, .japanese]),
+        (["zh-Hans-CN", "zh-Hant-TW"], [.chinese]),
+        (["pl-PL"], [.englishRussianUkrainian]),
+        ([], [.englishRussianUkrainian])
+    ] as [([String], [VoiceLanguage])]) func theLightModelComesWithTheLanguagesOfTheMac(preferred: [String], needed: [VoiceLanguage]) {
+        #expect(VoiceLanguage.needed(for: preferred) == needed)
+    }
+
+    @Test func aLanguageTheLightModelLacksIsNamed() {
+        #expect(VoiceLanguage.notRead(["pl-PL", "en-US"]) != nil)
+        #expect(VoiceLanguage.notRead(["pt-BR"]) == nil)
+        #expect(VoiceLanguage.notRead([]) == nil)
+    }
+
+    /// A short phrase in Portuguese is easily taken for Spanish.
+    @Test func aDoubtfulLanguageGivesWayToOneOfTheMac() async throws {
+        func found(_ code: String, _ likelihood: Float, preferred: [String]) async -> String? {
+            let reading = VoiceLanguageReading(
+                added: { [.englishSpanishItalianPortuguese] },
+                detect: { _, codes in codes.contains(code) ? (code, likelihood) : (codes[0], 0.9) },
+                read: { _, _, _ in nil })
+            return await reading.lightLanguage(of: [0.1], preferred: preferred)?.code
+        }
+        #expect(await found("es", 0.5, preferred: ["pt", "en"]) == "pt")
+        #expect(await found("es", 0.6, preferred: ["pt", "en"]) == "es")
+        #expect(await found("en", 0.5, preferred: ["pt", "en"]) == "en")
+        #expect(await found("es", 0.5, preferred: ["ja"]) == "es")
     }
 
     /// gzip of "Rasc", as `gzip -n` writes it.
@@ -84,7 +124,7 @@ struct VoiceLanguageTests {
         try place(VoiceLanguageFiles.pack(.korean))
         try place(VoiceLanguageFiles.detector)
         #expect(VoiceLanguageFiles.added(in: folder).isEmpty)
-        #expect(VoiceLanguageFiles.missing(for: .korean, in: folder) == [VoiceLanguageFiles.activity])
+        #expect(VoiceLanguageFiles.missing(for: [.korean], in: folder) == [VoiceLanguageFiles.activity])
         try place(VoiceLanguageFiles.activity)
         #expect(VoiceLanguageFiles.added(in: folder) == [.korean])
         try place(VoiceLanguageFiles.pack(.thai))

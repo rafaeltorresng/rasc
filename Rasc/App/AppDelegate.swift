@@ -412,7 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarControllerDeleg
             guard await bootstrap.awaitPanel() != nil else { throw .storageUnavailable }
             let voice = VoiceCapture.shared
             guard voice.enabled else { throw .voiceOff }
-            switch voice.setup {
+            switch voice.voiceSetup {
             case .installed, .preparing, .unchecked:
                 break
             default:

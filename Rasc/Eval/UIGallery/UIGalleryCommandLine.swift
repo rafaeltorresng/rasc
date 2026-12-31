@@ -428,6 +428,50 @@ enum UIGallery {
         }
         try save("settings-voice-installed", CGSize(width: 550, height: 1_900)) { VoiceCaptureSettings(capture: capture).padding(16) }
 
+        // The two models: each state of the choice.
+        func makeChoice(
+            _ name: String, accurate: Bool, light: Bool, chosen: VoiceReader = .recommended, height: CGFloat = 210,
+            act: (VoiceCapture) -> Void = { _ in }, until: (VoiceCapture) -> Bool = { _ in true }
+        ) async throws {
+            defaults.set(true, forKey: VoiceCapture.preferenceKey)
+            defaults.set(chosen.rawValue, forKey: VoiceCapture.readerPreferenceKey)
+            var speech = VoiceCapture.Speech(assetsAvailable: { accurate }, hasInstalledAssets: { accurate }, download: { report in
+                report(274_000_000, 652_304_885)
+                try await Task.sleep(for: .seconds(3_600))
+            }, prepare: {}, transcribe: { _, _ in "" }, release: {})
+            speech.light.isReady = { light }
+            let choice = VoiceCapture(
+                preferences: defaults, supported: true,
+                input: .init(authorization: { .authorized }, requestAccess: { true }, start: { _, _ in MicBuffer(rate: 16_000) }, stop: { _ in }),
+                presentWindows: false, speech: speech,
+                languages: VoiceLanguageLibrary(files: .init(
+                    added: { light ? VoiceLanguage.needed() : [] },
+                    add: { _, report in
+                        report(12_000_000, 38_100_000)
+                        try await Task.sleep(for: .seconds(3_600))
+                    },
+                    remove: { _ in }))
+            )
+            choice.connect(repository: repository)
+            for _ in 0..<300 where choice.setup == .unchecked { try await Task.sleep(for: .milliseconds(10)) }
+            act(choice)
+            for _ in 0..<300 where !until(choice) { try await Task.sleep(for: .milliseconds(10)) }
+            try save("settings-model-\(name)", CGSize(width: 550, height: height)) { VoiceModelSection(capture: choice).padding(16) }
+            choice.languages.cancel()
+            choice.cancelModelDownload()
+            defaults.removeObject(forKey: VoiceCapture.readerPreferenceKey)
+        }
+        try await makeChoice("none", accurate: false, light: false)
+        try await makeChoice("accurate", accurate: true, light: false)
+        try await makeChoice("both", accurate: true, light: true)
+        try await makeChoice("light", accurate: false, light: true, chosen: .light)
+        try await makeChoice("downloading", accurate: false, light: false, height: 270,
+                             act: { $0.choose(.recommended) }, until: { $0.modelDownloadPercent == 42 })
+        try await makeChoice("meanwhile", accurate: false, light: true, height: 270,
+                             act: { $0.choose(.recommended) }, until: { $0.setup(of: .recommended).isDownloading })
+        try await makeChoice("light-downloading", accurate: true, light: false, height: 260,
+                             act: { $0.choose(.light) }, until: { $0.languages.download?.downloaded == 12_000_000 })
+
         let missing = try await makeCapture(installed: false)
         // Only the first screenful: what a new user sees without scrolling.
         try save("settings-voice-missing", CGSize(width: 550, height: 900)) {

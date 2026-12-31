@@ -1,19 +1,55 @@
 import CryptoKit
 import Foundation
 
-/// Languages the speech model does not read. A person adds the ones they speak; Rasc notices which is being
-/// spoken, so there is nothing to switch.
+/// One download of the light model: a language, or a few that come together. A person adds the ones they
+/// speak; Rasc notices which is being spoken, so there is nothing to switch.
 enum VoiceLanguage: String, CaseIterable, Identifiable, Sendable {
-    case arabic = "ar", bengali = "bn", cantonese = "yue", chinese = "zh", hindi = "hi", indonesian = "id"
+    // Both read English; the first one reads it better.
+    case englishRussianUkrainian = "en-ru-uk", englishSpanishItalianPortuguese = "en-es-it-pt", frenchGerman = "fr-de"
+    case arabic = "ar", bengali = "bn", chinese = "zh", hindi = "hi", indonesian = "id"
     case japanese = "ja", korean = "ko", persian = "fa", thai = "th", turkish = "tr", vietnamese = "vi"
 
     var id: String { rawValue }
 
+    /// As the detector names them.
+    var codes: [String] { rawValue.split(separator: "-").map(String.init) }
+
+    /// "Japanese", "English, Spanish, Italian, and Portuguese".
     var name: String {
-        (Locale.current.localizedString(forLanguageCode: rawValue) ?? rawValue).capitalized(with: .current)
+        let names = codes.map { Locale.current.localizedString(forLanguageCode: $0) ?? $0 }.formatted(.list(type: .and))
+        return names.prefix(1).capitalized(with: .current) + names.dropFirst()
     }
 
-    /// What the speech model reads, as the detector names them.
+    /// The accurate model reads these already, so there they are not something to add.
+    var isAlreadyRead: Bool { Self.alreadyRead.split(separator: ",").contains(Substring(codes[0])) }
+
+    /// The fewest downloads with which the light model reads the languages of this Mac.
+    static func needed(for preferred: [String] = Locale.preferredLanguages) -> [VoiceLanguage] {
+        let wanted = spoken(preferred)
+        var needed: [VoiceLanguage] = []
+        for code in wanted where !needed.contains(where: { $0.codes.contains(code) }) {
+            let fits = allCases.filter { $0.codes.contains(code) }
+            let shared = fits.map { language in wanted.count(where: language.codes.contains) }
+            if let most = shared.max(), let first = shared.firstIndex(of: most) { needed.append(fits[first]) }
+        }
+        return needed.isEmpty ? [.englishRussianUkrainian] : needed
+    }
+
+    /// The languages of this Mac the light model has, as the detector names them, the favorite first.
+    static func spoken(_ preferred: [String] = Locale.preferredLanguages) -> [String] {
+        let all = Set(allCases.flatMap(\.codes))
+        return preferred.compactMap { Locale(identifier: $0).language.languageCode?.identifier }
+            .filter(all.contains).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    /// The first language of this Mac when the light model does not read it, like "Polish".
+    static func notRead(_ preferred: [String] = Locale.preferredLanguages) -> String? {
+        guard let first = preferred.first, spoken([first]).isEmpty,
+              let code = Locale(identifier: first).language.languageCode?.identifier else { return nil }
+        return Locale.current.localizedString(forLanguageCode: code)
+    }
+
+    /// What the accurate model reads, as the detector names them.
     static let alreadyRead = "bg,hr,cs,da,nl,en,et,fi,fr,de,el,hu,it,lv,lt,mt,pl,pt,ro,sk,sl,es,sv,ru,uk"
 
     /// Whether the likeliest language of a recording, an added one, is really what was spoken.
@@ -49,15 +85,21 @@ enum VoiceLanguageFiles {
 
     static func pack(_ language: VoiceLanguage) -> File {
         switch language {
+        case .englishRussianUkrainian:
+            File(name: "en-ru-uk.tzf", packedBytes: 33_400_935, packedSHA256: "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53",
+                 bytes: 38_257_705, sha256: "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69")
+        case .englishSpanishItalianPortuguese:
+            File(name: "en-es-it-pt.tzf", packedBytes: 32_201_841, packedSHA256: "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20",
+                 bytes: 36_923_569, sha256: "93d31b5893148bc52012611ad0075fd84d1b51eee5b32bac8fca39fa1c8afdf3")
+        case .frenchGerman:
+            File(name: "fr-de.tzf", packedBytes: 32_274_593, packedSHA256: "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226",
+                 bytes: 37_013_290, sha256: "18d414e8063fc51930fde88790432d1072043f8a23962c494371471d3cdbb4dc")
         case .arabic:
             File(name: "ar.tzf", packedBytes: 31_288_180, packedSHA256: "ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3",
                  bytes: 47_732_701, sha256: "9d7104277ee5cb5e6e2b66ad135ea1eea841ea43b1eb4108227e1ad47bcfaf41")
         case .bengali:
             File(name: "bn.tzf", packedBytes: 35_834_382, packedSHA256: "acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791",
                  bytes: 40_115_488, sha256: "4ffebaba81f6b29ea4a17e36c7027469b582ef53bd813c640176db3418bb8d04")
-        case .cantonese:
-            File(name: "yue.tzf", packedBytes: 39_728_127, packedSHA256: "8e7cce5aed5c546930259bb7f0eb5073b72194c2a403775b5b30e00c32fec29e",
-                 bytes: 44_359_429, sha256: "a1976fee77ded43003a17bfd6c77645b264c79b3d09543e2bb07d26fa648132c")
         case .chinese:
             File(name: "zh.tzf", packedBytes: 37_248_428, packedSHA256: "533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59",
                  bytes: 49_852_403, sha256: "77e634e6b16298862169df056b9f279dc9d4fd13f982eccc4f690c86a35e1bdd")
@@ -106,8 +148,13 @@ enum VoiceLanguageFiles {
     }
 
     /// What adding `language` still has to download.
-    static func missing(for language: VoiceLanguage, in folder: URL) -> [File] {
-        [detector, activity, pack(language)].filter { !isHere($0, in: folder) }
+    static func missing(for languages: [VoiceLanguage], in folder: URL) -> [File] {
+        ([detector, activity] + languages.map(pack)).filter { !isHere($0, in: folder) }
+    }
+
+    /// The whole download of `languages` on a Mac with none of it.
+    static func packedBytes(_ languages: [VoiceLanguage]) -> Int64 {
+        ([detector, activity] + languages.map(pack)).reduce(0) { $0 + Int64($1.packedBytes) }
     }
 
     static func remove(_ language: VoiceLanguage, in folder: URL) throws {
@@ -143,11 +190,11 @@ enum VoiceLanguageFiles {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Downloads what `language` needs through the same helper as the speech model, after the person asked.
+    /// Downloads what `languages` need through the same helper as the accurate model, after the person asked.
     static func add(
-        _ language: VoiceLanguage, in folder: URL, progress: @escaping @Sendable (Int64, Int64) -> Void
+        _ languages: [VoiceLanguage], in folder: URL, progress: @escaping @Sendable (Int64, Int64) -> Void
     ) async throws {
-        let files = missing(for: language, in: folder)
+        let files = missing(for: languages, in: folder)
         let total = files.reduce(0) { $0 + Int64($1.packedBytes) }
         try VoiceModelFile.requireSpace(
             toDownload: total, toCopy: files.reduce(0) { $0 + Int64($1.bytes) },

@@ -12,7 +12,8 @@ with a Developer ID and notarized by Apple.
 Rasc lives in the menu bar. Press `⌥\` to open the Scratchpad.
 
 Voice is optional. If you choose it, Rasc downloads a speech model of about 650 MB once and then
-works offline. Refine needs macOS 26 or later with Apple Intelligence turned on.
+works offline. A light one of about 40 MB, which makes more mistakes, can be used in its place or
+while that download runs. Refine needs macOS 26 or later with Apple Intelligence turned on.
 
 ## Verify the download
 

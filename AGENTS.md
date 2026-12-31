@@ -19,7 +19,7 @@ Behavior is in the code and its tests, not in documents. When a rule can be chec
 - Nothing written, said or copied leaves the Mac without an explicit choice. Privacy promises are in `docs/DATA-AND-PRIVACY.md`: a change there is a product decision.
 - Refine is asked for, one note at a time, and keeps meaning, doubt, names, numbers and dates.
 - No folders, tags, chat, agents, sync, accounts, tasks or summaries. Do not add a setting or a control nobody asked for; removing one is better.
-- One speech model, for many languages, with no picker. A single-language model is out, however accurate; what was measured is in `Experiments/VoiceCapture`.
+- Two speech models: the accurate one, recommended, and a light one for a small download. No third, and none for a single language; what was measured is in `Experiments/VoiceCapture`.
 - When something is unavailable, say why in plain words and keep the rest working.
 - Native, keyboard-first and quiet. Follow the pattern next door and make the smallest change that solves the task.
 

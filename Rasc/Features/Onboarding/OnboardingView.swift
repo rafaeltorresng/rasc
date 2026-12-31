@@ -45,7 +45,7 @@ struct OnboardingView: View {
     var body: some View {
         let _ = shortcutRevision
         let _ = voiceCapture.enabled
-        let _ = voiceCapture.setup
+        let _ = voiceCapture.voiceSetup
         let _ = globalShortcuts.trigger(for: .toggleScratchpad)
 
         ZStack {
@@ -308,7 +308,7 @@ struct OnboardingView: View {
             .opacity(0)
             .accessibilityHidden(true)
         }
-        .onAppear { speechModelIsHere = voiceCapture.hasSpeechModel }
+        .onAppear { speechModelIsHere = voiceCapture.hasSpeechModel || voiceCapture.languages.isLightReady }
     }
 
     private func welcomeChoice(
@@ -627,7 +627,7 @@ struct OnboardingView: View {
             .onboardingFeatureSurface()
 
             VStack(spacing: 9) {
-                if voiceCapture.enabled || voiceCapture.setup == .installed {
+                if voiceCapture.enabled || voiceCapture.voiceSetup == .installed {
                     Button("Continue") {
                         coordinator.continueFromVoiceSetup()
                     }
@@ -663,7 +663,7 @@ struct OnboardingView: View {
 
         return VStack(spacing: 16) {
             VStack(spacing: 6) {
-                Text("Speak naturally, in 25 languages.")
+                Text(dictatePracticeTitle)
                     .font(.system(size: 24, weight: .medium))
                     .tracking(-0.4)
                     .foregroundStyle(palette.noteText(for: colorScheme))
@@ -850,13 +850,18 @@ struct OnboardingView: View {
         .accessibilityElement(children: .contain)
     }
 
+    private var dictatePracticeTitle: String {
+        voiceCapture.reader == .light ? String(localized: "Speak naturally.") : String(localized: "Speak naturally, in 25 languages.")
+    }
+
     private var dictatePlaygroundPlaceholder: String {
         if globalShortcuts.trigger(for: .voiceDictate) == nil {
             return String(localized: "Set a Dictate shortcut above, then click here and speak.")
         }
-        if voiceCapture.setup != .installed {
+        if voiceCapture.voiceSetup != .installed {
             return String(localized: "Your words appear here once the speech model is ready.")
         }
+        if voiceCapture.reader == .light { return String(localized: "Click here and speak. Your words appear right here.") }
         return String(localized: "Try English, Português, Español, Français, Deutsch…\nYour words appear right here.", comment: "Keep the language names in their own language")
     }
 
@@ -864,7 +869,7 @@ struct OnboardingView: View {
         coordinator.environment.isMicrophoneAuthorized
             && !coordinator.needsAccessibilityForVoiceSetup
             && globalShortcuts.trigger(for: .voiceDictate) != nil
-            && voiceCapture.setup == .installed
+            && voiceCapture.voiceSetup == .installed
     }
 
     private func voiceModeRow(
@@ -916,7 +921,7 @@ struct OnboardingView: View {
 
                 Spacer(minLength: 8)
 
-                switch voiceCapture.setup {
+                switch voiceCapture.voiceSetup {
                 case .installed:
                     statusCapsule(voiceCapture.enabled ? String(localized: "Ready", comment: "Status of the speech model and Voice") : String(localized: "Installed", comment: "Status of the speech model"))
                 case .missing where voiceCapture.enabled:
@@ -947,11 +952,13 @@ struct OnboardingView: View {
     }
 
     private var voiceModelStatusSubtitle: String? {
-        switch voiceCapture.setup {
+        switch voiceCapture.voiceSetup {
+        case .installed where voiceCapture.canUseLightMeanwhile:
+            voiceCapture.setup.isDownloading ? String(localized: "Downloading the speech model. You can keep going.") : nil
         case .installed: String(localized: "The speech model is on this Mac.")
         case .downloading: String(localized: "Downloading the speech model. You can keep going.")
         case .missing, .unchecked:
-            voiceCapture.enabled && voiceCapture.setup == .unchecked
+            voiceCapture.enabled && voiceCapture.voiceSetup == .unchecked
                 ? String(localized: "Checking for the speech model…")
                 : String(localized: "Needs the speech model, a one-time \(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)) download.")
         case .importing, .preparing, .downloadFailed, .failed, .lowDiskSpace: nil
@@ -1026,10 +1033,10 @@ struct OnboardingView: View {
 
             if coordinator.voiceIsPending {
                 VStack(alignment: .leading, spacing: 9) {
-                    Text(voiceCapture.setup.isProblem ? "Voice isn’t ready" : "Voice is on its way")
+                    Text(voiceCapture.voiceSetup.isProblem ? "Voice isn’t ready" : "Voice is on its way")
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(palette.noteText(for: colorScheme))
-                    if voiceCapture.setup == .missing {
+                    if voiceCapture.voiceSetup == .missing {
                         contextualPermissionRow(
                             title: String(localized: "The speech model is not on this Mac."),
                             buttonTitle: String(localized: "Download (\(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)))"),
@@ -1155,7 +1162,7 @@ struct OnboardingView: View {
     }
 
     private var voiceIsReady: Bool {
-        voiceCapture.enabled && voiceCapture.setup == .installed
+        voiceCapture.enabled && voiceCapture.voiceSetup == .installed
     }
 
     private func completionCommandRow(
@@ -1246,7 +1253,7 @@ struct OnboardingView: View {
         case .voiceSetup:
             message = String(localized: "Voice, where you need it.")
         case .dictatePractice:
-            message = String(localized: "Speak naturally, in 25 languages.")
+            message = dictatePracticeTitle
         case .completion:
             message = coordinator.completionTitle
         case .finished:

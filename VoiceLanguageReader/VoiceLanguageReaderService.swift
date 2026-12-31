@@ -35,22 +35,25 @@ final class VoiceLanguageReaderService: NSObject, VoiceLanguageReaderProtocol, @
     private let queue = DispatchQueue(label: "app.rasc.VoiceLanguageReader", qos: .userInitiated)
     private var detector: OpaquePointer?
     private var pack: (file: FileID, models: OpaquePointer)?
+    private var reading: (id: UUID, recording: OpaquePointer, hasWords: Bool)?
 
     private struct FileID: Equatable {
         let device: dev_t
         let node: ino_t
     }
 
+    /// Two are a little slower than four and spend a fifth less energy. Most of a recording is read while it is said.
     private static let threads: UInt32 = {
         var count: Int32 = 0
         var size = MemoryLayout<Int32>.size
         guard sysctlbyname("hw.perflevel0.physicalcpu", &count, &size, nil, 0) == 0 else { return 1 }
-        return UInt32(min(4, max(1, count)))
+        return UInt32(min(2, max(1, count)))
     }()
 
-    func prepare(detector file: FileHandle, activity: FileHandle, reply: @escaping @Sendable () -> Void) {
+    func prepare(detector file: FileHandle, activity: FileHandle, pack: FileHandle?, reply: @escaping @Sendable () -> Void) {
         queue.async {
             _ = self.loadedDetector(file, activity: activity)
+            if let pack, self.reading == nil { _ = self.loadedPack(pack, activity: activity) }
             reply()
         }
     }
@@ -69,45 +72,63 @@ final class VoiceLanguageReaderService: NSObject, VoiceLanguageReaderProtocol, @
         }
     }
 
-    func read(_ samples: Data, language: String, pack file: FileHandle, activity: FileHandle,
-              reply: @escaping @Sendable (String?) -> Void) {
+    func start(_ id: UUID, language: String, isWide: Bool, pack file: FileHandle, activity: FileHandle,
+               reply: @escaping @Sendable (Bool) -> Void) {
         queue.async {
-            guard let models = self.loadedPack(file, activity: activity) else { return reply(nil) }
-            // The wider search sometimes returns nothing for speech the simple one reads.
-            guard let text = Self.read(samples, language: language, models: models, beam: 4) else { return reply(nil) }
-            reply(text.isEmpty ? Self.read(samples, language: language, models: models, beam: 1) : text)
+            self.drop()
+            guard let models = self.loadedPack(file, activity: activity),
+                  let recording = tinyasr_file_new(models, language, isWide ? 4 : 1, nil, 0) else { return reply(false) }
+            // Speech that starts or ends right at the edge is lost without silence around it.
+            tinyasr_file_push(recording, Self.silence, Self.silence.count)
+            self.reading = (id, recording, false)
+            reply(true)
         }
     }
 
-    private static func read(_ samples: Data, language: String, models: OpaquePointer, beam: UInt32) -> String? {
-        guard let file = tinyasr_file_new(models, language, beam, nil, 0) else { return nil }
-        defer { tinyasr_file_free(file) }
-        // Speech that starts or ends right at the edge is lost without silence around it.
-        let silence = [Float](repeating: 0, count: 8_000)
-        var text = ""
-        func drain() {
-            while let piece = tinyasr_file_next(file) {
-                let words = (try? JSONDecoder().decode([Word].self, from: Data(String(cString: piece).utf8))) ?? []
-                for word in words {
-                    if !text.isEmpty, word.join != true { text += " " }
-                    text += word.text
-                }
-            }
+    func push(_ samples: Data, to id: UUID, reply: @escaping @Sendable (String?) -> Void) {
+        queue.async {
+            guard let reading = self.reading, reading.id == id else { return reply(nil) }
+            Self.floats(samples) { audio in _ = tinyasr_file_push(reading.recording, audio.baseAddress, audio.count) }
+            reply(self.newWords())
         }
-        tinyasr_file_push(file, silence, silence.count)
-        floats(samples) { audio in
-            // Half a minute at a time, so a long recording is not held twice.
-            for start in stride(from: 0, to: audio.count, by: 480_000) {
-                tinyasr_file_push(file, audio.baseAddress! + start, min(480_000, audio.count - start))
-                drain()
-            }
-        }
-        tinyasr_file_push(file, silence, silence.count)
-        tinyasr_file_finish(file)
-        drain()
-        // Japanese sentences sometimes end twice.
-        return text.replacingOccurrences(of: "。.", with: "。")
     }
+
+    func finish(_ id: UUID, reply: @escaping @Sendable (String?) -> Void) {
+        queue.async {
+            guard let reading = self.reading, reading.id == id else { return reply(nil) }
+            tinyasr_file_push(reading.recording, Self.silence, Self.silence.count)
+            tinyasr_file_finish(reading.recording)
+            let words = self.newWords()
+            self.drop()
+            reply(words)
+        }
+    }
+
+    func cancel(_ id: UUID) {
+        queue.async { if self.reading?.id == id { self.drop() } }
+    }
+
+    private func drop() {
+        if let reading { tinyasr_file_free(reading.recording) }
+        reading = nil
+    }
+
+    /// What was read since the last time, starting with a space when it follows other words.
+    private func newWords() -> String {
+        guard var reading else { return "" }
+        var text = ""
+        while let piece = tinyasr_file_next(reading.recording) {
+            for word in (try? JSONDecoder().decode([Word].self, from: Data(String(cString: piece).utf8))) ?? [] {
+                if reading.hasWords, word.join != true { text += " " }
+                text += word.text
+                reading.hasWords = true
+            }
+        }
+        self.reading = reading
+        return text
+    }
+
+    private static let silence = [Float](repeating: 0, count: 8_000)
 
     private struct Word: Decodable {
         let text: String
@@ -132,6 +153,7 @@ final class VoiceLanguageReaderService: NSObject, VoiceLanguageReaderProtocol, @
         guard fstat(file.fileDescriptor, &info) == 0 else { return nil }
         let id = FileID(device: info.st_dev, node: info.st_ino)
         if let pack, pack.file == id { return pack.models }
+        drop()
         if let pack { tinyasr_free(pack.models) }
         pack = nil
         guard let model = Self.mapped(file), let voice = Self.mapped(activity) else { return nil }

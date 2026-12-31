@@ -513,9 +513,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-TinyASR (added languages)
--------------------------
+TinyASR (light speech model and added languages)
+------------------------------------------------
 
 https://github.com/dkaraush/tinyasr
 Licensed under the Apache License, Version 2.0, reproduced above. Unchanged.
-The language files are downloaded only when a language is added.
+The language files are downloaded only when a person asks for them.

@@ -89,7 +89,7 @@ final class OnboardingCoordinator {
     }
 
     var voiceIsPending: Bool {
-        voiceCapture.enabled && voiceCapture.setup != .installed && voiceCapture.setup != .unchecked
+        voiceCapture.enabled && voiceCapture.voiceSetup != .installed && voiceCapture.voiceSetup != .unchecked
     }
 
     /// Never claims more than is true: notes work from the first second, Voice needs its model.
@@ -98,11 +98,11 @@ final class OnboardingCoordinator {
     }
 
     var voiceSetupState: VoiceCapture.Setup {
-        voiceCapture.setup
+        voiceCapture.voiceSetup
     }
 
     var voiceDownloadSizeBytes: Int64 {
-        voiceCapture.modelDownloadSizeBytes
+        voiceCapture.downloadBytes(of: voiceCapture.reader)
     }
 
     var dictationDelivery: VoiceDictationDelivery {
@@ -179,7 +179,7 @@ final class OnboardingCoordinator {
 
         let initialEnvironment = OnboardingEnvironment(
             isVoiceSupported: isVoiceSupported,
-            isVoiceModelInstalled: voiceCapture.setup == .installed || voiceCapture.setup == .preparing,
+            isVoiceModelInstalled: voiceCapture.voiceSetup == .installed || voiceCapture.voiceSetup == .preparing,
             microphoneStatus: self.microphoneStatusProvider(),
             isAccessibilityTrusted: accessibilityTrusted(),
             isRefineAvailable: false
@@ -550,7 +550,7 @@ final class OnboardingCoordinator {
     func refreshEnvironmentSync() {
         environment.microphoneStatus = microphoneStatusProvider()
         environment.isAccessibilityTrusted = accessibilityTrusted()
-        environment.isVoiceModelInstalled = voiceCapture.setup == .installed || voiceCapture.setup == .preparing
+        environment.isVoiceModelInstalled = voiceCapture.voiceSetup == .installed || voiceCapture.voiceSetup == .preparing
         voiceCapture.refreshAccessibilityStatus()
         if presentedStep == .completion {
             refreshLoginItemState()
@@ -759,7 +759,7 @@ final class OnboardingCoordinator {
         if presentedStep == .voiceSetup {
             if !showsVoiceStepInFlow {
                 presentedStep = .completion
-            } else if voiceCapture.enabled, voiceCapture.setup == .unchecked {
+            } else if voiceCapture.enabled, voiceCapture.voiceSetup == .unchecked {
                 voiceCapture.checkSetup(prepare: true)
             }
         }
@@ -767,7 +767,7 @@ final class OnboardingCoordinator {
         if presentedStep == .dictatePractice {
             if !showsDictateStepInFlow {
                 presentedStep = .completion
-            } else if voiceCapture.enabled, voiceCapture.setup == .unchecked {
+            } else if voiceCapture.enabled, voiceCapture.voiceSetup == .unchecked {
                 voiceCapture.checkSetup(prepare: true)
             }
         }
@@ -795,7 +795,7 @@ final class OnboardingCoordinator {
             if !isReplaying {
                 store.persistProgress(step: .voiceSetup)
             }
-            if voiceCapture.enabled, voiceCapture.setup == .unchecked {
+            if voiceCapture.enabled, voiceCapture.voiceSetup == .unchecked {
                 voiceCapture.checkSetup(prepare: true)
             }
             presentWindow()

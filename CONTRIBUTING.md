@@ -57,7 +57,8 @@ see [what a person has to check](docs/NATIVE-UI-VALIDATION.md).
 | --- | --- |
 | `Rasc` | The app: `Features`, `Platform` (panels, shortcuts, insertion), `UI` |
 | `Packages/RascCore` | Notes, search and persistence, shared with the iPhone app |
-| `VoiceModelDownloader` | The sandboxed helper that downloads the speech model |
+| `VoiceModelDownloader` | The sandboxed helper that downloads the speech models |
+| `VoiceLanguageReader` | The sandboxed helper, without network, that runs the light speech model |
 | `RascTests` | App tests |
 | `docs` | [Install, privacy, translations, releases](docs/README.md) |
 | `Evals`, `Experiments` | Research and measurements, kept for the record |

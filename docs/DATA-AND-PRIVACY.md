@@ -8,7 +8,7 @@ Direct-distribution builds run without App Sandbox (Hardened Runtime, Developer 
 signed and notarized). Local processing and the absence of telemetry or remote
 inference depend on the app's auditable implementation, not on sandbox network
 restrictions. Only two components use the network: Sparkle update checks
-(`https://rasc.app/appcast.xml`) and the opt-in speech model download, which runs in
+(`https://rasc.app/appcast.xml`) and the opt-in speech model downloads, which run in
 the separate sandboxed `VoiceModelDownloader.xpc` helper.
 
 ## Storage and retention
@@ -70,7 +70,7 @@ engine. Speech is recognized on this Mac while you record and right after. Rasc 
 records microphone input only. The audio is held in memory only; a recording that could not be read
 stays there until you retry, discard it or quit.
 
-Fluid Speech Pro transcribes on this Mac using Core ML. The main app has no
+The accurate model, Fluid Speech Pro, transcribes on this Mac using Core ML. The main app has no
 network client for Voice Capture, no remote fallback and no speech or audio
 telemetry. When you opt in with **Start with Voice** in the Welcome Guide or
 **Download** in Settings, an embedded
@@ -85,6 +85,12 @@ before moving the pack into `~/Library/Application Support/Rasc/Direct/VoiceMode
 transcription runs completely offline, and you can remove the installed model
 from Settings to reclaim storage. A manual **Choose Model Folder…** import path
 also remains available. Model preparation can occur without microphone access.
+
+The light model and the languages you add use TinyASR, and are downloaded only when you ask for
+them, by the same helper and with the same checks, into `VoiceLanguages/` next to `VoiceModels/`.
+A second sandboxed helper (`com.rafaeltorres.rasc.VoiceLanguageReader.xpc`, holding only
+`app-sandbox`, with no network and no access to your files) receives the audio from Rasc in memory,
+returns the text and keeps nothing.
 
 Audio stays in memory. After a recognition failure it waits until you retry or discard it, however long
 that takes. Audio recovery ends when Rasc quits or crashes. For **Voice Capture**, Rasc saves the text as a regular unfinished thought
