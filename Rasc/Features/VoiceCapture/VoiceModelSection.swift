@@ -1,22 +1,33 @@
 import AppKit
 import SwiftUI
 
-/// Settings → Voice → Speech Model: the accurate model, which Rasc recommends, or the light one.
+/// Settings → Voice → Speech Model.
 struct VoiceModelSection: View {
     @ObservedObject var capture: VoiceCapture
+
+    var body: some View {
+        SettingsSectionCard(title: String(localized: "Speech Model"), footer: String(localized: "Both work offline. Nothing you say leaves this Mac.")) {
+            VoiceModelOptions(capture: capture)
+        }
+    }
+}
+
+/// The accurate model, which Rasc recommends, or the light one. Settings and onboarding show the same two.
+struct VoiceModelOptions: View {
+    @ObservedObject var capture: VoiceCapture
+    /// Onboarding has its own margins and main button, and leaves out what is rarely needed.
+    var isInGuide = false
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        SettingsSectionCard(title: String(localized: "Speech Model"), footer: String(localized: "Both work offline. Nothing you say leaves this Mac.")) {
-            VStack(alignment: .leading, spacing: 0) {
-                option(.recommended)
-                SettingsRowDivider()
-                option(.light)
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Speech Model")
+        VStack(alignment: .leading, spacing: 0) {
+            option(.recommended)
+            if !isInGuide { SettingsRowDivider() }
+            option(.light)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Speech Model")
     }
 
     private func option(_ reader: VoiceReader) -> some View {
@@ -75,8 +86,8 @@ struct VoiceModelSection: View {
                 .padding(.leading, 25)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
+        .padding(.horizontal, isInGuide ? 0 : 14)
+        .padding(.vertical, isInGuide ? 5 : 11)
     }
 
     private func radio(isOn: Bool) -> some View {
@@ -89,6 +100,11 @@ struct VoiceModelSection: View {
 
     @ViewBuilder private func control(for reader: VoiceReader) -> some View {
         switch capture.setup(of: reader) {
+        case .unchecked where isInGuide:
+            Text(VoiceModelSize.text(capture.downloadBytes(of: reader)))
+                .font(.system(size: 11.5).monospacedDigit())
+                .foregroundStyle(palette.secondaryText(for: scheme))
+                .padding(.top, 1)
         // Offered next to the download it would wait for.
         case .missing where reader == .light && capture.canUseLightMeanwhile:
             EmptyView()
@@ -97,15 +113,15 @@ struct VoiceModelSection: View {
                 Button("Download (\(VoiceModelSize.text(capture.downloadBytes(of: reader))))") { capture.choose(reader) }
                     .buttonStyle(SettingsPillButtonStyle(tone: isFirstChoice(reader) ? .prominent : .standard))
                     .disabled(!canChoose(reader))
-                if reader == .recommended { more(reader) }
+                if reader == .recommended, !isInGuide { more(reader) }
             }
         case .installed:
             HStack(spacing: 6) {
                 SettingsStatusBadge(text: String(localized: "Ready"), tone: .positive)
-                if canRemove(reader) { more(reader) }
+                if canRemove(reader), !isInGuide { more(reader) }
             }
         case .failed, .lowDiskSpace, .downloadFailed:
-            if reader == .recommended || canRemove(reader) { more(reader) }
+            if !isInGuide, reader == .recommended || canRemove(reader) { more(reader) }
         case .unchecked, .downloading, .importing, .preparing:
             EmptyView()
         }
@@ -154,7 +170,7 @@ struct VoiceModelSection: View {
 
     /// With no model yet, the recommended download stands out.
     private func isFirstChoice(_ reader: VoiceReader) -> Bool {
-        reader == .recommended && !capture.isReady(.light)
+        reader == .recommended && !isInGuide && !capture.isReady(.light)
     }
 
     /// The light model waits for a language that is being added.

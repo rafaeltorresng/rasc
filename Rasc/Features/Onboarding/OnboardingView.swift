@@ -34,7 +34,8 @@ struct OnboardingView: View {
     @State private var dictationPracticeDraft = ""
     @State private var dictationDelivered = false
     @State private var shortcutRevision = 0
-    @State private var speechModelIsHere = false
+    /// Looked at when a step appears: it reads the disk.
+    @State private var modelsHere: [VoiceReader] = []
 
     init(coordinator: OnboardingCoordinator) {
         self.coordinator = coordinator
@@ -244,6 +245,7 @@ struct OnboardingView: View {
             VStack(spacing: 12) {
                 if coordinator.environment.isVoiceSupported {
                     welcomeChoices
+                    if modelsHere.isEmpty, VoiceLanguage.notRead() == nil { welcomeModel }
                 } else {
                     Button("Get started") {
                         coordinator.continueFromWelcome()
@@ -264,6 +266,7 @@ struct OnboardingView: View {
                 }
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(metadataText)
+                .padding(.top, coordinator.environment.isVoiceSupported ? 8 : 0)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Free. Private on this Mac. No account required.")
             }
@@ -291,7 +294,6 @@ struct OnboardingView: View {
             ) { coordinator.startWithNotes() }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.bottom, 8)
         .onMoveCommand { direction in
             if direction == .left { focusedTarget = .welcomeVoice }
             if direction == .right { focusedTarget = .welcomeNotes }
@@ -308,7 +310,33 @@ struct OnboardingView: View {
             .opacity(0)
             .accessibilityHidden(true)
         }
-        .onAppear { speechModelIsHere = voiceCapture.hasSpeechModel || voiceCapture.languages.isLightReady }
+        .onAppear { lookForModel() }
+    }
+
+    private func lookForModel() {
+        modelsHere = VoiceReader.allCases.filter(voiceCapture.isReady)
+    }
+
+    /// The one that Voice would use, so a download is never a surprise.
+    private var speechModelIsHere: Bool { modelsHere.contains(voiceCapture.chosenReader) }
+
+    /// Before anything is downloaded, for who wants only the small model. The Voice step has both side by side.
+    private var welcomeModel: some View {
+        let isLight = voiceCapture.chosenReader == .light
+        let other = voiceCapture.chosenReader.other
+        let size = VoiceModelSize.text(voiceCapture.downloadBytes(of: other))
+        return HStack(spacing: 5) {
+            Text(isLight ? "Makes about twice as many mistakes." : "Prefer a smaller download?")
+                .foregroundStyle(secondaryText)
+            Button { voiceCapture.choose(other) } label: {
+                Text(isLight ? "Use the accurate model (\(size))" : "Use the light model (\(size))")
+                    .fontWeight(.medium)
+                    .underline()
+                    .foregroundStyle(palette.noteText(for: colorScheme))
+            }
+            .buttonStyle(.plain)
+        }
+        .font(.system(size: 12))
     }
 
     private func welcomeChoice(
@@ -611,7 +639,8 @@ struct OnboardingView: View {
                     }
                 }
 
-                if coordinator.needsAccessibilityForVoiceSetup {
+                // One thing at a time: the model first.
+                if coordinator.needsAccessibilityForVoiceSetup, !offersModels {
                     contextualPermissionRow(
                         title: String(localized: "Allow Accessibility so Dictate can type at your cursor or respond to one-key triggers."),
                         buttonTitle: String(localized: "Allow Accessibility…"),
@@ -922,27 +951,37 @@ struct OnboardingView: View {
                 Spacer(minLength: 8)
 
                 switch voiceCapture.voiceSetup {
+                // Each model says its own.
+                case _ where offersModels:
+                    EmptyView()
                 // The status below says what works and what is still to come.
+                case _ where voiceCapture.setup(of: voiceCapture.chosenReader).isDownloading:
+                    Button("Cancel") { voiceCapture.cancelDownload(of: voiceCapture.chosenReader) }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel("Cancel the download of the model \(voiceCapture.chosenReader.title)")
                 case .installed where voiceCapture.canUseLightMeanwhile:
                     EmptyView()
                 case .installed:
                     statusCapsule(voiceCapture.enabled ? String(localized: "Ready", comment: "Status of the speech model and Voice") : String(localized: "Installed", comment: "Status of the speech model"))
-                case .missing where voiceCapture.enabled:
-                    Button("Download (\(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)))") {
-                        coordinator.downloadVoiceModel()
-                    }
-                    .buttonStyle(.bordered)
-                case .missing, .unchecked:
-                    if !voiceCapture.enabled {
-                        statusCapsule(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes))
-                    }
+                case .unchecked:
+                    if !voiceCapture.enabled { statusCapsule(String(localized: "Installed", comment: "Status of the speech model")) }
                 default:
                     EmptyView()
                 }
             }
 
-            VoiceModelStatusView(capture: voiceCapture)
+            if offersModels {
+                VoiceModelOptions(capture: voiceCapture, isInGuide: true)
+            } else {
+                VoiceModelStatusView(capture: voiceCapture)
+            }
         }
+        .onAppear { lookForModel() }
+    }
+
+    /// Until one is on its way. Canceling the download brings the choice back.
+    private var offersModels: Bool {
+        voiceCapture.enabled ? voiceCapture.voiceSetup == .missing : !speechModelIsHere
     }
 
     private func statusCapsule(_ text: String) -> some View {
@@ -958,13 +997,12 @@ struct OnboardingView: View {
         switch voiceCapture.voiceSetup {
         case .installed where voiceCapture.canUseLightMeanwhile:
             voiceCapture.setup.isDownloading ? String(localized: "Downloading the speech model. You can keep going.") : nil
+        case _ where offersModels: String(localized: "Choose a speech model. You can change it later in Settings.")
         case .installed: String(localized: "The speech model is on this Mac.")
         case .downloading: String(localized: "Downloading the speech model. You can keep going.")
-        case .missing, .unchecked:
-            voiceCapture.enabled && voiceCapture.voiceSetup == .unchecked
-                ? String(localized: "Checking for the speech model…")
-                : String(localized: "Needs the speech model, a one-time \(VoiceModelSize.text(coordinator.voiceDownloadSizeBytes)) download.")
-        case .importing, .preparing, .downloadFailed, .failed, .lowDiskSpace: nil
+        case .unchecked:
+            voiceCapture.enabled ? String(localized: "Checking for the speech model…") : String(localized: "The speech model is on this Mac.")
+        case .missing, .importing, .preparing, .downloadFailed, .failed, .lowDiskSpace: nil
         }
     }
 

@@ -44,6 +44,40 @@ extension UIGallery {
             try save("onboarding-\(step)", RascWindowMetrics.onboarding, OnboardingView(coordinator: onboarding))
         }
 
+        // A Mac with no speech model: which one to start with, then only the light one on its way.
+        for isLight in [false, true] {
+            defaults.set(false, forKey: VoiceCapture.preferenceKey)
+            let fresh = VoiceCapture(
+                preferences: defaults, supported: true, presentWindows: false,
+                speech: .init(assetsAvailable: { false }, prepare: {}, transcribe: { _, _ in "" }, release: {}),
+                languages: VoiceLanguageLibrary(files: .init(added: { [] }, add: { _, report in
+                    report(12_000_000, 38_000_000)
+                    try await Task.sleep(for: .seconds(3_600))
+                })))
+            fresh.choose(isLight ? .light : .recommended)
+            let guide = makeOnboarding(fresh)
+            for step in [OnboardingStep.welcome, .voiceSetup] {
+                guide.previewStep(step)
+                try save("onboarding-\(step)-\(isLight ? "light" : "fresh")", RascWindowMetrics.onboarding, OnboardingView(coordinator: guide))
+            }
+            guard isLight else { continue }
+            fresh.enableAndDownloadIfMissing()
+            for _ in 0..<300 {
+                if let download = fresh.languages.download, download.downloaded > 0, fresh.setup == .missing { break }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            for step in [OnboardingStep.voiceSetup, .dictatePractice, .completion] {
+                guide.previewStep(step)
+                try save("onboarding-\(step)-light-downloading", RascWindowMetrics.onboarding, OnboardingView(coordinator: guide))
+            }
+            // Canceled: the choice is back, with everything else the step can show.
+            fresh.cancelDownload(of: .light)
+            guide.previewStep(.voiceSetup)
+            try save("onboarding-voiceSetup-canceled", RascWindowMetrics.onboarding, OnboardingView(coordinator: guide))
+        }
+
+        defaults.removeObject(forKey: VoiceCapture.readerPreferenceKey)
+
         // The accurate model on its way, before and after the light one arrives.
         for hasLight in [false, true] {
             defaults.set(true, forKey: VoiceCapture.preferenceKey)

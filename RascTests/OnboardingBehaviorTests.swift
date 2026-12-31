@@ -290,6 +290,61 @@ struct OnboardingBehaviorTests {
         #expect(!coordinator.showsVoiceModel)
     }
 
+    /// Who wants only the small model says so on the first screen, and the large download never starts.
+    @Test func theLightModelChosenAtWelcomeIsTheOnlyDownload() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let defaults = fixture.userDefaults
+        let large = MicStatusBox(.notDetermined), small = MicStatusBox(.notDetermined)
+        let capture = VoiceCapture(
+            preferences: defaults,
+            supported: true,
+            input: .init(
+                authorization: { .notDetermined }, requestAccess: { false },
+                start: { _, _ in MicBuffer(rate: 16_000) }, stop: { _ in }
+            ),
+            presentWindows: false,
+            speech: .init(
+                assetsAvailable: { false }, download: { _ in large.set(.authorized) },
+                prepare: {}, transcribe: { _, _ in "" }, release: {}
+            ),
+            languages: VoiceLanguageLibrary(files: .init(
+                added: { small.get() == .authorized ? VoiceLanguage.needed() : [] },
+                add: { _, _ in small.set(.authorized) }
+            )),
+            accessibilityTrusted: { false }
+        )
+        let coordinator = OnboardingCoordinator(
+            store: OnboardingStore(userDefaults: defaults),
+            activeNoteStore: ActiveNoteStore(userDefaults: defaults),
+            windowFrameStore: WindowFrameStore(userDefaults: defaults),
+            voiceCapture: capture,
+            shortcutStore: GlobalShortcutStore(userDefaults: defaults, chordBacking: .userDefaultsOnly),
+            isVoiceSupported: true,
+            presentUIWindows: false,
+            microphoneAuthorized: { false },
+            accessibilityTrusted: { false },
+            refineAvailabilityCheck: { false }
+        )
+        coordinator.resetOnboardingStateOnly()
+
+        capture.choose(.light)
+        #expect(coordinator.voiceDownloadSizeBytes == capture.downloadBytes(of: .light))
+        #expect(!capture.enabled)
+        #expect(capture.languages.download == nil, "Choosing is not yet downloading")
+
+        coordinator.startWithVoice()
+        let deadline = ContinuousClock.now + .seconds(60)
+        while capture.voiceSetup != .installed || capture.setup == .unchecked, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(capture.reader == .light)
+        #expect(capture.voiceSetup == .installed)
+        #expect(capture.setup == .missing)
+        #expect(large.get() == .notDetermined)
+        #expect(coordinator.completionTitle == "You’re ready.")
+    }
+
     @Test
     func replayPreservesExistingNotesShortcutsAndPreferences() async throws {
         let fixture = try makeFixture()

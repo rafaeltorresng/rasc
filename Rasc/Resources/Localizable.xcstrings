@@ -3858,6 +3858,22 @@
         }
       }
     },
+    "Choose a speech model. You can change it later in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un modelo de voz. Puedes cambiarlo después en Ajustes."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha um modelo de voz. Dá para mudar depois nos Ajustes."
+          }
+        }
+      }
+    },
     "Choose an audio or video file to transcribe on this Mac." : {
       "localizations" : {
         "es" : {
@@ -9564,6 +9580,22 @@
         }
       }
     },
+    "Makes about twice as many mistakes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comete cerca del doble de errores."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comete cerca do dobro de erros."
+          }
+        }
+      }
+    },
     "Makes the fewest mistakes. Understands 25 languages, even mixed in one sentence. Meetings and files need it." : {
       "localizations" : {
         "es" : {
@@ -10156,22 +10188,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Requer aprovação em Ajustes do Sistema → Itens de Início."
-          }
-        }
-      }
-    },
-    "Needs the speech model, a one-time %@ download." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requiere el modelo de voz: una sola descarga de %@."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requer o modelo de voz, um download único de %@."
           }
         }
       }
@@ -12407,6 +12423,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Posição"
+          }
+        }
+      }
+    },
+    "Prefer a smaller download?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Prefieres una descarga más pequeña?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prefere um download menor?"
           }
         }
       }
@@ -19457,6 +19489,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usar original"
+          }
+        }
+      }
+    },
+    "Use the accurate model (%@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el modelo preciso (%@)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar o modelo preciso (%@)"
+          }
+        }
+      }
+    },
+    "Use the light model (%@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el modelo ligero (%@)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar o modelo leve (%@)"
           }
         }
       }

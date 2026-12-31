@@ -1330,13 +1330,15 @@ final class VoiceCapture: ObservableObject {
     }
 
     /// Downloads the model when it is not here. The other one keeps reading until this one is ready.
+    /// With Voice off it is only remembered: nothing is downloaded before the person turns Voice on.
     func choose(_ new: VoiceReader) {
-        guard support, enabled, phase == .idle else { return }
+        guard support, phase == .idle else { return }
         if new != chosenReader {
             setChosenReader(new)
             if new == .light { shouldDownloadAfterCheck = false }
             if new == .light, setup == .installed { releaseModelWhenSafe() }
         }
+        guard enabled else { return }
         if new == .light {
             languages.addForLight()
         } else if setup == .unchecked {

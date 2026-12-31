@@ -74,6 +74,22 @@ struct VoiceReaderTests {
         #expect(VoiceReader.stored(in: bench.defaults) == .recommended)
     }
 
+    /// Onboarding: the large download was started, and the person wants only the small one after all.
+    @Test func theLargeDownloadCanBeLeftForTheSmallOne() async throws {
+        let bench = try Bench(accurate: false, light: false)
+        defer { bench.cleanUp() }
+        let capture = bench.capture
+        capture.enableAndDownloadIfMissing()
+        try await wait { capture.setup.isDownloading }
+        capture.cancelDownload(of: .recommended)
+        #expect(capture.voiceSetup == .missing, "Both are offered again")
+        capture.choose(.light)
+        bench.models.lightArrives()
+        try await wait { capture.voiceSetup == .installed }
+        #expect(capture.setup == .missing)
+        #expect(try await bench.dictate() == "Light words.")
+    }
+
     /// The large download takes minutes; the light model reads until it is ready, and is not chosen by that.
     @Test func theLightModelReadsWhileTheAccurateOneIsOnItsWay() async throws {
         let bench = try Bench(accurate: false, light: false)

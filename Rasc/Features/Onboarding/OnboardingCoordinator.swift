@@ -102,7 +102,7 @@ final class OnboardingCoordinator {
     }
 
     var voiceDownloadSizeBytes: Int64 {
-        voiceCapture.downloadBytes(of: voiceCapture.reader)
+        voiceCapture.downloadBytes(of: voiceCapture.chosenReader)
     }
 
     var dictationDelivery: VoiceDictationDelivery {
