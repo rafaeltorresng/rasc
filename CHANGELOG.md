@@ -4,9 +4,9 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
-- **A light speech model, for when 652 MB is too much.** It takes 38 MB and is ready in seconds, but makes about twice as many mistakes, so the accurate one is still recommended. Choose in Settings, under Voice Capture. Meetings and files need the accurate one.
-- **No more waiting for the first download.** While the accurate model is on its way, use the light one: Rasc changes to the accurate one by itself when it is ready.
-- **Speak in eleven more languages.** Add Arabic, Bengali, Chinese, Hindi, Indonesian, Japanese, Korean, Persian, Thai, Turkish or Vietnamese in Settings, under Voice Capture. Rasc notices the language by itself, and reads it on this Mac.
+- **A light speech model, for when 652 MB is too much.** It starts at about 38 MB and is ready in seconds, but makes about twice as many mistakes, so the accurate one is still recommended. Choose in Settings, under Voice. Meetings and files need the accurate one.
+- **Speak while the first download runs.** If the light model understands your language, use it until the accurate one arrives: Rasc changes by itself.
+- **Speak in eleven more languages.** Add Arabic, Bengali, Chinese, Hindi, Indonesian, Japanese, Korean, Persian, Thai, Turkish or Vietnamese in Settings, under Voice. Rasc notices the language by itself, and reads it on this Mac.
 
 ## [0.4.5] (build 51) — 2026-12-30
 

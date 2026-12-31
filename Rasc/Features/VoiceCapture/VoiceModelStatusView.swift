@@ -23,7 +23,7 @@ struct VoiceModelStatusView: View {
     @ViewBuilder private var meanwhile: some View {
         let library = capture.languages
         if library.isLightReady {
-            note(String(localized: "Voice already works with the light model. The accurate one takes over when it’s ready."))
+            note(String(localized: "Voice already works with the light model. The accurate model takes over when it’s ready."))
         } else if let download = library.download, download.isForLight {
             if showsLightProgress { note(String(localized: "Light model: \(VoiceModelSize.progress(download.downloaded, of: download.total))", comment: "The placeholder is a progress like 12 of 38 MB")) }
         } else {

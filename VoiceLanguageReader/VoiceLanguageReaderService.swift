@@ -23,7 +23,11 @@ final class VoiceLanguageReaderMain: NSObject, NSXPCListenerDelegate, @unchecked
         // Rasc hangs up when nobody has dictated for a while: the memory goes with the process.
         newConnection.invalidationHandler = { [weak self] in
             guard let self else { return }
-            if self.lock.withLock({ self.connections -= 1; return self.connections == 0 }) { exit(0) }
+            self.lock.withLock { self.connections -= 1 }
+            // Unless it calls again at once.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 1) {
+                if self.lock.withLock({ self.connections == 0 }) { exit(0) }
+            }
         }
         newConnection.resume()
         return true

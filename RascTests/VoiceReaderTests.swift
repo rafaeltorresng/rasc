@@ -82,19 +82,20 @@ struct VoiceReaderTests {
         #expect(notices == 1)
     }
 
-    @Test func choosingTheLightModelStopsTheLargeDownload() async throws {
+    /// It is large, and may be for a meeting: only Cancel stops it.
+    @Test func choosingTheLightModelLeavesTheLargeDownloadGoing() async throws {
         let bench = try Bench(accurate: false, light: false)
         defer { bench.cleanUp() }
-        bench.capture.choose(.recommended)
-        try await wait { bench.capture.isFetchingModel }
-        bench.capture.choose(.light)
-        #expect(bench.capture.setup == .missing)
-        // Unless a meeting waits for it.
-        bench.capture.choose(.recommended)
-        bench.capture.cancelModelDownload()
-        bench.capture.downloadModel(forMeeting: true)
-        bench.capture.choose(.light)
-        #expect(bench.capture.isFetchingModel)
+        let capture = bench.capture
+        capture.choose(.recommended)
+        try await wait { capture.isFetchingModel }
+        capture.choose(.light)
+        bench.models.lightArrives()
+        try await wait { capture.reader == .light }
+        #expect(capture.isFetchingModel)
+        bench.models.accurateArrives()
+        try await wait { capture.hasSpeechModel && capture.setup == .installed }
+        #expect(capture.reader == .light)
     }
 
     @Test func removingOneModelHandsOverToTheOther() async throws {
@@ -151,6 +152,33 @@ struct VoiceReaderTests {
         try await wait { bench.capture.phase == .issue(.speechModelNeeded) }
     }
 
+    @Test func turningVoiceOffStopsTheDownload() async throws {
+        let bench = try Bench(accurate: true, light: false)
+        defer { bench.cleanUp() }
+        bench.capture.choose(.light)
+        #expect(bench.capture.languages.download != nil)
+        bench.capture.setEnabled(false)
+        #expect(bench.capture.languages.download == nil)
+    }
+
+    /// The accurate model arrives while a recording is open: the light one reads until macOS has prepared it.
+    @Test func theAccurateModelIsPreparedAfterTheRecordingItArrivedDuring() async throws {
+        let bench = try Bench(accurate: false, light: true)
+        defer { bench.cleanUp() }
+        let capture = bench.capture
+        bench.models.failsReading = true
+        capture.choose(.recommended)
+        try await wait { capture.isFetchingModel }
+        try await bench.record()
+        try await wait { capture.canRetryAudio }
+        bench.models.accurateArrives()
+        try await wait { capture.setup == .installed }
+        #expect(capture.reader == .light)
+        capture.cancel()
+        try await wait { capture.reader == .recommended }
+        #expect(bench.models.prepares == 1)
+    }
+
     /// Only the accurate model reads meetings and files.
     @Test func theLightModelIsNotEnoughForAMeeting() async throws {
         let bench = try Bench(accurate: false, light: true, chosen: .light)
@@ -192,7 +220,7 @@ struct VoiceReaderTests {
                 downloadSizeBytes: { 652_000_000 },
                 download: { _ in try await models.downloadAccurate() },
                 removeInstalled: { models.isAccurateHere = false },
-                prepare: {},
+                prepare: { models.prepare() },
                 transcribe: { _, ready in
                     await ready()
                     models.add("accurate")
@@ -202,7 +230,7 @@ struct VoiceReaderTests {
             speech.light = .init(
                 isReady: { models.isLightHere },
                 follow: { _, _ in "Light so far" },
-                read: { _, _, working in
+                read: { _, _, _, working in
                     await working()
                     if models.failsReading { throw VoiceModel.PreparationError.unavailable }
                     models.add("light")
@@ -267,7 +295,7 @@ private final class FakeModels: @unchecked Sendable {
     private var _accurate: Bool, _light: Bool
     private var _failsLight = false, _failsReading = false, _hearsNothing = false
     private var _calls: [String] = []
-    private var _forgotten = 0
+    private var _forgotten = 0, _prepares = 0
 
     init(accurate: Bool, light: Bool) { (_accurate, _light) = (accurate, light) }
 
@@ -279,6 +307,8 @@ private final class FakeModels: @unchecked Sendable {
     var calls: [String] { lock.withLock { _calls } }
     var forgotten: Int { lock.withLock { _forgotten } }
     func add(_ call: String) { lock.withLock { _calls.append(call) } }
+    var prepares: Int { lock.withLock { _prepares } }
+    func prepare() { lock.withLock { _prepares += 1 } }
     func forget() { lock.withLock { _forgotten += 1 } }
     func accurateArrives() { isAccurateHere = true }
     func lightArrives() { isLightHere = true }

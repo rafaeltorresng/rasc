@@ -259,7 +259,8 @@ final class VoiceCapture: ObservableObject {
             var warm: @Sendable () async -> Void = {}
             /// Reads along while the person speaks: the text so far, or nil when it cannot go on.
             var follow: @Sendable (UUID, MicBuffer) async -> String? = { _, _ in nil }
-            var read: @Sendable (UUID, VoiceAudio, @escaping Ready) async throws -> String = { _, _, _ in
+            /// `isAlone`: the accurate model is not here to read it instead.
+            var read: @Sendable (UUID, VoiceAudio, _ isAlone: Bool, @escaping Ready) async throws -> String = { _, _, _, _ in
                 throw VoiceModel.PreparationError.unavailable
             }
             var forget: @Sendable (UUID) async -> Void = { _ in }
@@ -305,7 +306,7 @@ final class VoiceCapture: ObservableObject {
                             isReady: { VoiceLanguageLibrary.isLightReady(with: languages.reading.added()) },
                             warm: { await languages.prepare(forLight: true) },
                             follow: { await languages.follow($0, buffer: $1) },
-                            read: { try await languages.readLight($0, audio: $1, working: $2) },
+                            read: { try await languages.readLight($0, audio: $1, isAlone: $2, working: $3) },
                             forget: { await languages.forget($0) }
                         ))
         }
@@ -432,7 +433,6 @@ final class VoiceCapture: ObservableObject {
     private var downloadResume: Task<Void, Never>?
     private var downloadPace = VoiceDownloadPace()
     private var owesReadyNotice = false
-    private var downloadIsForMeeting = false
     private var readyNotice: Task<Void, Never>?
     private var reprepareTask: Task<Void, Never>?
     private var pressure: DispatchSourceMemoryPressure?
@@ -724,6 +724,8 @@ final class VoiceCapture: ObservableObject {
         } else {
             shouldDownloadAfterCheck = false
             forgetDownload()
+            languages.cancel()
+            isPreparingFirstTime = false
             setupTask?.cancel()
             setupTask = nil
             reprepareTask?.cancel()
@@ -1026,9 +1028,9 @@ final class VoiceCapture: ObservableObject {
     func setup(of reader: VoiceReader) -> Setup {
         guard reader == .light else { return setup }
         guard enabled else { return .unchecked }
-        if languages.isLightReady { return .installed }
         if let download = languages.download, download.isForLight { return .downloading(downloaded: download.downloaded, total: download.total) }
-        return languages.lightProblem == nil ? .missing : .downloadFailed
+        if languages.lightProblem != nil { return .downloadFailed }
+        return languages.isLightReady ? .installed : .missing
     }
 
     /// What Voice and Dictate are waiting for, if anything.
@@ -1332,8 +1334,7 @@ final class VoiceCapture: ObservableObject {
         guard support, enabled, phase == .idle else { return }
         if new != chosenReader {
             setChosenReader(new)
-            // Nobody waits any more for a download that only Voice asked for.
-            if new == .light, isFetchingModel, !downloadIsForMeeting { cancelModelDownload() }
+            if new == .light { shouldDownloadAfterCheck = false }
             if new == .light, setup == .installed { releaseModelWhenSafe() }
         }
         if new == .light {
@@ -1355,12 +1356,13 @@ final class VoiceCapture: ObservableObject {
         else { downloadModel() }
     }
 
-    /// The accurate model is still on its way, or could not arrive: the light one can read until then.
+    /// The accurate model is not ready yet, or could not arrive: the light one can read until then.
     var canUseLightMeanwhile: Bool {
         guard enabled, chosenReader == .recommended, VoiceLanguage.notRead() == nil else { return false }
         return switch setup {
         case .downloading, .downloadFailed, .failed, .lowDiskSpace: true
-        case .unchecked, .missing, .importing, .preparing, .installed: false
+        case .preparing: isPreparingFirstTime
+        case .unchecked, .missing, .importing, .installed: false
         }
     }
 
@@ -1384,8 +1386,8 @@ final class VoiceCapture: ObservableObject {
     func remove(_ reader: VoiceReader) {
         guard enabled, phase == .idle else { return }
         if reader == .light {
-            languages.removeLight(for: chosenReader)
-            if chosenReader == .light, !languages.isLightReady, hasSpeechModel { choose(.recommended) }
+            languages.removeLight(keepingAdded: hasSpeechModel)
+            if chosenReader == .light, hasSpeechModel { choose(.recommended) }
         } else {
             removeInstalledModel()
         }
@@ -1402,7 +1404,6 @@ final class VoiceCapture: ObservableObject {
     private func startDownload(forMeeting: Bool, attempt: Int, from start: Int64) {
         guard enabled || forMeeting, setupTask == nil, phase == .idle else { return }
         forgetDownload()
-        downloadIsForMeeting = forMeeting
         setup = .downloading(downloaded: start, total: speech.downloadSizeBytes())
         setupTask = Task {
             do {
@@ -1421,10 +1422,7 @@ final class VoiceCapture: ObservableObject {
                 isPreparingFirstTime = true
                 setup = .installed
                 prepareModel()
-                if setup == .installed {
-                    isPreparingFirstTime = false
-                    noticeReadyModel()
-                }
+                if setup == .installed { noticeReadyModel() }
             } catch is CancellationError {
                 guard !Task.isCancelled else { return }
                 setupTask = nil
@@ -1544,6 +1542,7 @@ final class VoiceCapture: ObservableObject {
                 try Task.checkCancellation()
                 setupTask = nil
                 canRemoveInstalledModel = speech.hasInstalledAssets()
+                isPreparingFirstTime = true
                 setup = .installed
                 prepareModel()
             } catch {
@@ -2308,16 +2307,18 @@ final class VoiceCapture: ObservableObject {
         _ audio: VoiceAudio, owner token: UUID, attempt: UUID, quietIfSilent: Bool
     ) async throws -> String? {
         followedToken = nil
+        let isAlone = await !isAvailable(.recommended)
         do {
-            let text = try await speech.light.read(token, audio) { [weak self] in
+            let text = try await speech.light.read(token, audio, isAlone) { [weak self] in
                 await self?.modelIsWorking(owner: token, attempt: attempt)
             }
-            if !text.isEmpty || quietIfSilent { return text }
-            return await isAvailable(.recommended) ? nil : text
+            guard text.isEmpty, !quietIfSilent, !isAlone else { return text }
         } catch {
-            guard !Task.isCancelled, await isAvailable(.recommended) else { throw error }
-            return nil
+            guard !Task.isCancelled, !isAlone else { throw error }
         }
+        // It may have to load first.
+        if owns(token), decodeID == attempt { armDeadline(modelTimeout, owner: token, attempt: attempt, issue: .modelTimeout) }
+        return nil
     }
 
     /// The model has loaded, or has read one more piece. Only silence from it counts as stuck, so a slow
@@ -2897,6 +2898,8 @@ final class VoiceCapture: ObservableObject {
         switch next {
         case .idle:
             if releaseAfterCapture { releaseModelWhenSafe() }
+            // It arrived during the recording that just ended.
+            else if isPreparingFirstTime, setup == .installed { prepareModel() }
             else if releasedForResourceConstraint { scheduleReprepareAfterConstraint(delay: .seconds(1)) }
         case .issue, .saving, .copied, .inserted, .insertedAndCopied, .copiedFallback:
             if releaseAfterCapture { releaseModelWhenSafe() }

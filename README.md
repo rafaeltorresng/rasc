@@ -39,7 +39,7 @@ Tap `⌥`, speak, tap again. Your words are typed where your cursor is, in any a
 - 25 European languages, recognized without choosing one. You can add Japanese, Chinese, Hindi, Arabic and seven others.
 - **Custom Words** spells your names and terms the way you do.
 - Fillers such as “um” are removed. What you said is not rewritten.
-- The speech model is small and runs on your Mac. In English it gets fewer words wrong than Google’s Gemini Transcribe and OpenAI’s GPT-Transcribe, which run in the cloud. [The numbers and how it was chosen](https://rasc.app/notes/speech-without-the-cloud/).
+- The recommended speech model runs on your Mac. In English it gets fewer words wrong than Google’s Gemini Transcribe and OpenAI’s GPT-Transcribe, which run in the cloud. [The numbers and how it was chosen](https://rasc.app/notes/speech-without-the-cloud/).
 - If the text cannot be inserted, it waits on the clipboard or behind **Copy**.
 
 ## Meetings

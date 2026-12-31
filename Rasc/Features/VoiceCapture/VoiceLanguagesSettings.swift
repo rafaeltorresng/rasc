@@ -47,17 +47,17 @@ final class VoiceLanguageLibrary: ObservableObject {
 
     var isLightReady: Bool { Self.isLightReady(with: added) }
 
-    /// A language added to the accurate model is not yet the light one, unless it is what this Mac speaks.
-    nonisolated static func isLightReady(with added: [VoiceLanguage]) -> Bool {
-        !added.isEmpty && (added.contains(where: \.isAlreadyRead) || VoiceLanguage.needed().contains(where: added.contains))
+    /// A language added to the accurate model is not yet the light one, unless it is the first of this Mac.
+    nonisolated static func isLightReady(with added: [VoiceLanguage], preferred: [String] = Locale.preferredLanguages) -> Bool {
+        added.contains(where: \.isAlreadyRead) || VoiceLanguage.needed(for: preferred).first.map(added.contains) == true
     }
 
     /// What the light model takes to download on this Mac.
     var lightBytes: Int64 { VoiceLanguageFiles.packedBytes(VoiceLanguage.needed()) }
 
     /// What removing the light model gives back.
-    func lightBytesHere(for reader: VoiceReader) -> Int64 {
-        onlyLight(for: reader).reduce(0) { $0 + Int64(VoiceLanguageFiles.pack($1).bytes) }
+    func lightBytesHere(keepingAdded: Bool) -> Int64 {
+        removable(keepingAdded: keepingAdded).reduce(0) { $0 + Int64(VoiceLanguageFiles.pack($1).bytes) }
     }
 
     func added(for reader: VoiceReader) -> [VoiceLanguage] {
@@ -78,8 +78,9 @@ final class VoiceLanguageLibrary: ObservableObject {
     }
 
     func addForLight() {
-        guard !isLightReady else { return }
-        add(VoiceLanguage.needed(), isForLight: true)
+        let missing = VoiceLanguage.needed().filter { !added.contains($0) }
+        guard !missing.isEmpty else { return }
+        add(missing, isForLight: true)
     }
 
     func add(_ language: VoiceLanguage) {
@@ -92,8 +93,9 @@ final class VoiceLanguageLibrary: ObservableObject {
         problem = nil
         lightProblem = nil
         download = Download(languages: languages, isForLight: isForLight, downloaded: 0,
-                            total: isForLight ? lightBytes : languages.reduce(0) { $0 + Int64(VoiceLanguageFiles.pack($1).packedBytes) })
+                            total: isForLight ? VoiceLanguageFiles.packedBytes(languages) : languages.reduce(0) { $0 + Int64(VoiceLanguageFiles.pack($1).packedBytes) })
         let files = self.files
+        let wasReady = isLightReady
         task = Task { [weak self] in
             var failure: Error?
             do {
@@ -108,7 +110,6 @@ final class VoiceLanguageLibrary: ObservableObject {
                 failure = error
             }
             guard !Task.isCancelled, let self else { return }
-            let wasReady = self.isLightReady
             self.refresh()
             if let failure {
                 let message = Self.message(failure, name: isForLight ? nil : languages.first?.name)
@@ -128,7 +129,9 @@ final class VoiceLanguageLibrary: ObservableObject {
         refresh()
     }
 
+    /// Not during a download, which counts on the files they share.
     func remove(_ language: VoiceLanguage) {
+        guard download == nil else { return }
         do {
             try files.remove(language)
             problem = nil
@@ -138,13 +141,14 @@ final class VoiceLanguageLibrary: ObservableObject {
         refresh()
     }
 
-    /// What only the light model uses. Languages added to the accurate one stay, unless `reader` is the light one.
-    func onlyLight(for reader: VoiceReader) -> [VoiceLanguage] {
-        reader == .light ? added : added.filter(\.isAlreadyRead)
+    /// What goes with the light model. The accurate one, when it is here, keeps the languages added to it.
+    func removable(keepingAdded: Bool) -> [VoiceLanguage] {
+        keepingAdded ? added.filter(\.isAlreadyRead) : added
     }
 
-    func removeLight(for reader: VoiceReader) {
-        for language in onlyLight(for: reader) { try? files.remove(language) }
+    func removeLight(keepingAdded: Bool) {
+        guard download == nil else { return }
+        for language in removable(keepingAdded: keepingAdded) { try? files.remove(language) }
         refresh()
     }
 
@@ -167,8 +171,9 @@ struct VoiceLanguagesSection: View {
         let added = library.added(for: reader)
         SettingsSectionCard(
             title: String(localized: "Languages"),
-            footer: library.problem ?? (added.isEmpty ? nil
-                : String(localized: "Rasc notices which language you’re speaking. Use one language per recording."))
+            footer: library.problem ?? (added.isEmpty ? nil : reader == .light
+                ? String(localized: "Rasc notices which language you’re speaking. Use one language per recording.")
+                : String(localized: "Rasc notices when you speak an added language. Don’t mix it with another in the same recording."))
         ) {
             EmptyView()
         } content: {
@@ -196,6 +201,7 @@ struct VoiceLanguagesSection: View {
                 ) {
                     Button("Cancel") { library.cancel() }
                         .buttonStyle(SettingsPillButtonStyle())
+                        .accessibilityLabel("Cancel the download of \(language.name)")
                 }
             }
 
@@ -208,6 +214,7 @@ struct VoiceLanguagesSection: View {
                     if library.canRemove(language, for: reader) {
                         Button("Remove") { library.remove(language) }
                             .buttonStyle(SettingsPillButtonStyle())
+                            .disabled(library.download != nil)
                             .accessibilityLabel("Remove \(language.name)")
                     }
                 }

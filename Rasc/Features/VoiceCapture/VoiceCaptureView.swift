@@ -1280,7 +1280,7 @@ struct VoiceCaptureSettings: View {
 
     /// A missing or failed model is the first thing to fix; once installed it rests at the bottom.
     private var needsModel: Bool {
-        Self.needsModel(capture.voiceSetup)
+        Self.needsModel(capture.setup(of: capture.chosenReader))
     }
 
     static func needsModel(_ setup: VoiceCapture.Setup) -> Bool {

@@ -25,9 +25,9 @@ enum VoiceReader: String, CaseIterable, Identifiable, Sendable {
     var detail: String {
         switch self {
         case .recommended:
-            String(localized: "Makes the fewest mistakes. Reads 25 languages, even mixed in one sentence. Meetings use it too.")
+            String(localized: "Makes the fewest mistakes. Understands 25 languages, even mixed in one sentence. Meetings and files need it.")
         case .light:
-            String(localized: "Small and ready in seconds. Makes about twice as many mistakes, and reads one language per recording.")
+            String(localized: "Small and ready in seconds. Makes about twice as many mistakes, and understands fewer languages, one per recording.")
         }
     }
 }

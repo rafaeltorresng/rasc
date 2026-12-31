@@ -9,9 +9,13 @@ struct VoiceModelSection: View {
 
     var body: some View {
         SettingsSectionCard(title: String(localized: "Speech Model"), footer: String(localized: "Both work offline. Nothing you say leaves this Mac.")) {
-            option(.recommended)
-            SettingsRowDivider()
-            option(.light)
+            VStack(alignment: .leading, spacing: 0) {
+                option(.recommended)
+                SettingsRowDivider()
+                option(.light)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Speech Model")
         }
     }
 
@@ -64,6 +68,7 @@ struct VoiceModelSection: View {
                     if isDownloading(reader) {
                         Button("Cancel") { capture.cancelDownload(of: reader) }
                             .buttonStyle(SettingsPillButtonStyle())
+                            .accessibilityLabel("Cancel the download of the model \(reader.title)")
                             .fixedSize()
                     }
                 }
@@ -125,23 +130,26 @@ struct VoiceModelSection: View {
 
     private func detail(of reader: VoiceReader) -> String {
         guard reader == .light, let language = VoiceLanguage.notRead() else { return reader.detail }
-        return reader.detail + " " + String(localized: "It doesn’t read \(language).", comment: "The placeholder is a language, like Polish")
+        return reader.detail + " " + String(localized: "It doesn’t understand \(language).", comment: "The placeholder is a language, like Polish")
     }
 
     private func status(of reader: VoiceReader) -> String {
         switch capture.setup(of: reader) {
         case .installed: String(localized: "Ready")
         case .missing: String(localized: "Not downloaded")
-        default: ""
+        case .downloading: String(localized: "Downloading, \(capture.modelDownloadText(of: reader) ?? "")", comment: "The placeholder is a progress like 12 of 38 MB")
+        case .importing, .preparing: String(localized: "Getting ready", comment: "Status of a speech model being prepared")
+        case .downloadFailed, .failed, .lowDiskSpace: capture.problem(of: reader) ?? ""
+        case .unchecked: ""
         }
     }
 
     private func bytesHere(of reader: VoiceReader) -> Int64 {
-        reader == .light ? capture.languages.lightBytesHere(for: capture.chosenReader) : capture.modelDownloadSizeBytes
+        reader == .light ? capture.languages.lightBytesHere(keepingAdded: capture.hasSpeechModel) : capture.modelDownloadSizeBytes
     }
 
     private func canRemove(_ reader: VoiceReader) -> Bool {
-        reader == .light ? !capture.languages.onlyLight(for: capture.chosenReader).isEmpty : capture.canRemoveInstalledModel
+        reader == .light ? capture.languages.download == nil && !capture.languages.removable(keepingAdded: capture.hasSpeechModel).isEmpty : capture.canRemoveInstalledModel
     }
 
     /// With no model yet, the recommended download stands out.

@@ -5,8 +5,8 @@ import Foundation
 struct VoiceLanguageReading: Sendable {
     /// Everything downloaded, also what only the light model needs.
     var added: @Sendable () -> [VoiceLanguage]
-    /// The likeliest of these languages. Nil when nobody speaks.
-    var detect: @Sendable ([Float], _ codes: [String]) async -> (code: String, likelihood: Float)?
+    /// The likeliest of these languages. Nil when nobody speaks; throws when the helper could not tell.
+    var detect: @Sendable ([Float], _ codes: [String]) async throws -> (code: String, likelihood: Float)?
     var read: @Sendable ([Float], _ code: String, VoiceLanguage) async -> String?
 
     func reading(_ heard: VoiceReading, of audio: VoiceAudio) async -> VoiceReading {
@@ -23,7 +23,7 @@ struct VoiceLanguageReading: Sendable {
     func addedLanguage(of samples: [Float], confidence: Float?) async -> VoiceLanguage? {
         let others = others
         let codes = VoiceLanguage.alreadyRead.split(separator: ",").map(String.init) + others.map { $0.codes[0] }
-        guard let found = await detect(Self.beginning(samples), codes),
+        guard let found = try? await language(of: samples, among: codes),
               let language = others.first(where: { $0.codes[0] == found.code }),
               VoiceLanguage.isSpoken(likelihood: found.likelihood, confidence: confidence)
         else { return nil }
@@ -34,18 +34,30 @@ struct VoiceLanguageReading: Sendable {
     /// language, so a doubtful guess gives way to the likeliest language of this Mac.
     func lightLanguage(
         of samples: [Float], preferred: [String] = VoiceLanguage.spoken()
-    ) async -> (code: String, isSure: Bool)? {
+    ) async throws -> (code: String, isSure: Bool)? {
         let codes = added().flatMap(\.codes).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        guard let found = await detect(Self.beginning(samples), codes) else { return nil }
+        guard let found = try await language(of: samples, among: codes) else { return nil }
         if found.likelihood >= 0.6 { return (found.code, true) }
         let own = preferred.filter(codes.contains)
-        guard !own.isEmpty, !own.contains(found.code), let likelier = await detect(Self.beginning(samples), own)
+        guard !own.isEmpty, !own.contains(found.code), let likelier = try await language(of: samples, among: own)
         else { return (found.code, false) }
         return (likelier.code, false)
     }
 
-    /// Half a minute is enough to know the language.
-    private static func beginning(_ samples: [Float]) -> [Float] { Array(samples.prefix(480_000)) }
+    /// Half a minute is enough to know the language: the first with speech in it, or the next when that one
+    /// leaves a doubt.
+    private func language(of samples: [Float], among codes: [String]) async throws -> (code: String, likelihood: Float)? {
+        var doubtful: (code: String, likelihood: Float)?
+        for from in stride(from: 0, to: samples.count, by: Self.window) {
+            let found = try await detect(Array(samples[from..<min(from + Self.window, samples.count)]), codes)
+            if let found, found.likelihood >= 0.6 { return found }
+            if let doubtful { return found.map { $0.likelihood > doubtful.likelihood ? $0 : doubtful } ?? doubtful }
+            doubtful = found
+        }
+        return doubtful
+    }
+
+    static let window = 480_000
 }
 
 extension VoiceReading {
@@ -79,11 +91,15 @@ actor VoiceLanguageReader {
 
     private struct Following {
         let id: UUID
-        /// Samples there were when the language was last looked for.
+        /// Nobody spoke before this sample.
+        var searchFrom = 0
+        /// Samples after it when the language was last looked for.
         var checkedAt = 0
         var code: String?
         var pushed = 0
         var text = ""
+        /// The helper ended. The language is still known.
+        var isBroken = false
     }
 
     init(folder: @escaping @Sendable () throws -> URL = { try VoiceLanguageFiles.defaultFolder() }, retention: Duration = .seconds(60)) {
@@ -94,7 +110,7 @@ actor VoiceLanguageReader {
     nonisolated var reading: VoiceLanguageReading {
         VoiceLanguageReading(
             added: { (try? self.folder()).map(VoiceLanguageFiles.added) ?? [] },
-            detect: { await self.detect($0, among: $1) },
+            detect: { try await self.detect($0, among: $1) },
             read: { await self.read($0, in: $1, of: $2) }
         )
     }
@@ -106,19 +122,20 @@ actor VoiceLanguageReader {
               let activity = open(VoiceLanguageFiles.activity) else { return }
         let code = lastCode ?? VoiceLanguage.spoken().first
         let pack = forLight ? (code.flatMap(language) ?? reading.added().first).flatMap { open(VoiceLanguageFiles.pack($0)) } : nil
-        _ = await ask(within: .seconds(5)) { helper, answer in
+        _ = await ask(within: .seconds(20)) { helper, answer in
             helper.prepare(detector: detector, activity: activity, pack: pack) { answer(true) }
         } as Bool?
     }
 
-    func detect(_ samples: [Float], among codes: [String]) async -> (code: String, likelihood: Float)? {
-        guard let detector = open(VoiceLanguageFiles.detector), let activity = open(VoiceLanguageFiles.activity) else { return nil }
+    func detect(_ samples: [Float], among codes: [String]) async throws -> (code: String, likelihood: Float)? {
+        guard let detector = open(VoiceLanguageFiles.detector), let activity = open(VoiceLanguageFiles.activity)
+        else { throw VoiceModel.PreparationError.unavailable }
         let audio = Self.data(samples[...])
-        let found: (String, Float)? = await ask(within: .seconds(5)) { helper, answer in
+        let found: (String, Float)? = await ask(within: .seconds(10)) { helper, answer in
             helper.detect(audio, candidates: codes.joined(separator: ","), detector: detector, activity: activity) { answer(($0, $1)) }
         }
-        guard let found, !found.0.isEmpty else { return nil }
-        return (found.0, found.1)
+        guard let found else { throw VoiceModel.PreparationError.unavailable }
+        return found.0.isEmpty ? nil : (found.0, found.1)
     }
 
     /// The whole recording in one language. Nil when the helper could not read it, empty when it heard no words.
@@ -129,7 +146,7 @@ actor VoiceLanguageReader {
         let id = UUID()
         // The wider search sometimes returns nothing for speech the simple one reads.
         for isWide in [true, false] {
-            guard await start(id, in: code, of: language, isWide: isWide) else { return nil }
+            guard !Task.isCancelled, await start(id, in: code, of: language, isWide: isWide) else { return nil }
             await working()
             var text = ""
             // Half a minute at a time.
@@ -160,13 +177,27 @@ actor VoiceLanguageReader {
 
     private func advance(_ id: UUID, buffer: MicBuffer) async -> String? {
         if following?.id != id { following = Following(id: id) }
-        guard var now = following else { return nil }
+        guard var now = following, !now.isBroken else { return nil }
         if now.code == nil {
-            guard let samples = buffer.liveSamples(from: 0) else { return nil }
+            guard let samples = buffer.liveSamples(from: now.searchFrom) else { return nil }
             // Two seconds are enough to tell most languages apart; a doubtful guess waits for five.
             guard samples.count >= max(32_000, now.checkedAt * 3 / 2) else { return "" }
             following?.checkedAt = samples.count
-            guard let found = await reading.lightLanguage(of: samples), found.isSure || samples.count >= 80_000 else { return "" }
+            let answer: (code: String, isSure: Bool)?
+            do {
+                answer = try await reading.lightLanguage(of: samples)
+            } catch {
+                if following?.id == id { following?.isBroken = true }
+                return nil
+            }
+            guard following?.id == id else { return nil }
+            guard let found = answer, found.isSure || samples.count >= 80_000 else {
+                if answer == nil, samples.count >= VoiceLanguageReading.window {
+                    following?.searchFrom += samples.count - 16_000
+                    following?.checkedAt = 0
+                }
+                return ""
+            }
             guard let language = language(found.code), await start(id, in: found.code, of: language, isWide: true),
                   following?.id == id else { return nil }
             now.code = found.code
@@ -175,7 +206,7 @@ actor VoiceLanguageReader {
         guard let samples = buffer.liveSamples(from: now.pushed) else { return nil }
         guard samples.count >= 8_000 else { return now.text }
         guard let words = await push(samples[...], to: id), following?.id == id else {
-            if following?.id == id { following = nil }
+            if following?.id == id { following?.isBroken = true }
             return nil
         }
         following?.pushed = now.pushed + samples.count
@@ -184,16 +215,25 @@ actor VoiceLanguageReader {
     }
 
     /// The final text: the rest of what was being read while it was said, or the whole recording when that was
-    /// not possible or was in another language. Throws only when the recording could not be read.
-    func readLight(_ id: UUID, audio: VoiceAudio, working: @Sendable () async -> Void) async throws -> String {
+    /// not possible or was in another language. Throws only when the recording could not be read. `isAlone`: no
+    /// other model is here, so a helper that macOS is holding is worth waiting for.
+    func readLight(
+        _ id: UUID, audio: VoiceAudio, isAlone: Bool = true, working: @Sendable () async -> Void
+    ) async throws -> String {
         _ = await step?.value
         step = nil
         let followed = following?.id == id ? following : nil
         following = nil
         let samples = try audio.mono16k()
-        let found = await reading.lightLanguage(of: samples)
+        let found: (code: String, isSure: Bool)?
+        do {
+            found = try await reading.lightLanguage(of: samples)
+        } catch {
+            try await rest(isAlone: isAlone)
+            found = try await reading.lightLanguage(of: samples)
+        }
         try Task.checkCancellation()
-        if let followed, let code = followed.code, followed.pushed <= samples.count, found == nil || found?.code == code {
+        if let followed, !followed.isBroken, let code = followed.code, followed.pushed <= samples.count, found == nil || found?.code == code {
             await working()
             if let words = await push(samples[followed.pushed...], to: id), let rest = await finish(id) {
                 let text = followed.text + words + rest
@@ -202,10 +242,10 @@ actor VoiceLanguageReader {
             }
         }
         // Speech too quiet for the detector is still read, in the first language of this Mac.
-        let code = found?.code ?? VoiceLanguage.spoken().first(where: { language($0) != nil }) ?? reading.added().first?.codes[0]
+        let code = found?.code ?? followed?.code ?? VoiceLanguage.spoken().first(where: { language($0) != nil }) ?? reading.added().first?.codes[0]
         guard let code, let language = language(code) else { throw VoiceModel.PreparationError.unavailable }
         for isLastTry in [false, true] {
-            try await rest()
+            try await rest(isAlone: isAlone)
             if let text = await read(samples, in: code, of: language, working: working) {
                 if !text.isEmpty { lastCode = code }
                 return text
@@ -228,8 +268,10 @@ actor VoiceLanguageReader {
     }
 
     /// Waits until macOS starts the helper again.
-    private func rest() async throws {
-        if let restsUntil, ContinuousClock.now < restsUntil { try await Task.sleep(until: restsUntil, clock: .continuous) }
+    private func rest(isAlone: Bool) async throws {
+        guard let restsUntil, ContinuousClock.now < restsUntil else { return }
+        guard isAlone else { throw VoiceModel.PreparationError.unavailable }
+        try await Task.sleep(until: restsUntil, clock: .continuous)
     }
 
     private static func hasWords(_ text: String) -> Bool { text.contains { $0.isLetter || $0.isNumber } }
@@ -263,8 +305,8 @@ actor VoiceLanguageReader {
         if live?.id != id { live = (id, 0, false) }
         guard let live else { return false }
         if live.isOther { return true }
-        guard !reading.others.isEmpty, let samples = buffer.liveSamples(from: 0),
-              samples.count >= max(32_000, live.checkedAt * 2), samples.count < 960_000 else { return false }
+        guard !reading.others.isEmpty, buffer.pauseState().analyzed < 960_000, let samples = buffer.liveSamples(from: 0),
+              samples.count >= max(32_000, live.checkedAt * 2) else { return false }
         self.live?.checkedAt = samples.count
         let isOther = await reading.addedLanguage(of: samples, confidence: 1) != nil
         if self.live?.id == id { self.live?.isOther = isOther }
@@ -274,7 +316,7 @@ actor VoiceLanguageReader {
     func release() {
         expiry?.cancel()
         expiry = nil
-        following = nil
+        following?.isBroken = true
         connection?.link.invalidate()
         connection = nil
     }
@@ -339,6 +381,7 @@ actor VoiceLanguageReader {
         expiry?.cancel()
         expiry = Task {
             do { try await Task.sleep(for: retention) } catch { return }
+            guard !Task.isCancelled else { return }
             release()
         }
     }

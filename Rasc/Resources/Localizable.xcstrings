@@ -3456,6 +3456,38 @@
         }
       }
     },
+    "Cancel the download of %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar la descarga de %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar o download de %@"
+          }
+        }
+      }
+    },
+    "Cancel the download of the model %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar la descarga del modelo %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar o download do modelo %@"
+          }
+        }
+      }
+    },
     "Cancelled. Nothing was saved." : {
       "localizations" : {
         "es" : {
@@ -6990,18 +7022,18 @@
         }
       }
     },
-    "Download the local speech model in Settings → Voice first." : {
+    "Download the accurate speech model in Settings → Voice first." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Primero descarga el modelo de voz local en Ajustes → Voz."
+            "value" : "Descarga antes el modelo de voz preciso en Ajustes → Voz."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Primeiro baixe o modelo de voz local em Ajustes → Voz."
+            "value" : "Baixe antes o modelo de voz preciso em Ajustes → Voz."
           }
         }
       }
@@ -7082,6 +7114,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Baixando o modelo de voz. Pode seguir em frente."
+          }
+        }
+      }
+    },
+    "Downloading, %@" : {
+      "comment" : "The placeholder is a progress like 12 of 38 MB",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargando, %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baixando, %@"
           }
         }
       }
@@ -7442,18 +7491,18 @@
         }
       }
     },
-    "Files need the speech model" : {
+    "Files need the accurate speech model" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los archivos requieren el modelo de voz"
+            "value" : "Los archivos necesitan el modelo de voz preciso"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arquivos exigem o modelo de voz"
+            "value" : "Os arquivos precisam do modelo de voz preciso"
           }
         }
       }
@@ -7853,6 +7902,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Começar"
+          }
+        }
+      }
+    },
+    "Getting ready" : {
+      "comment" : "Status of a speech model being prepared",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparándose"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando"
           }
         }
       }
@@ -8635,19 +8701,19 @@
         }
       }
     },
-    "It doesn’t read %@." : {
+    "It doesn’t understand %@." : {
       "comment" : "The placeholder is a language, like Polish",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No lee %@."
+            "value" : "No entiende %@."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ele não lê %@."
+            "value" : "Ele não entende %@."
           }
         }
       }
@@ -9498,18 +9564,18 @@
         }
       }
     },
-    "Makes the fewest mistakes. Reads 25 languages, even mixed in one sentence. Meetings use it too." : {
+    "Makes the fewest mistakes. Understands 25 languages, even mixed in one sentence. Meetings and files need it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se equivoca menos. Lee 25 idiomas, incluso mezclados en una misma frase. Las reuniones también usan este."
+            "value" : "Es el que menos errores comete. Entiende 25 idiomas, incluso mezclados en una frase. Es el que usan las reuniones y los archivos."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erra menos. Lê 25 idiomas, até misturados na mesma frase. As reuniões também usam este."
+            "value" : "É o que menos erra. Entende 25 idiomas, até misturados na mesma frase. É o que as reuniões e os arquivos usam."
           }
         }
       }
@@ -9771,18 +9837,18 @@
         }
       }
     },
-    "Meetings need the speech model" : {
+    "Meetings need the accurate speech model" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las reuniones requieren el modelo de voz"
+            "value" : "Las reuniones necesitan el modelo de voz preciso"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reuniões exigem o modelo de voz"
+            "value" : "As reuniões precisam do modelo de voz preciso"
           }
         }
       }
@@ -9939,13 +10005,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Más opciones de %@"
+            "value" : "Más opciones del modelo %@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mais opções de %@"
+            "value" : "Mais opções do modelo %@"
           }
         }
       }
@@ -13390,6 +13456,22 @@
         }
       }
     },
+    "Rasc notices when you speak an added language. Don’t mix it with another in the same recording." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rasc nota cuándo hablas un idioma añadido. No lo mezcles con otro en la misma grabación."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Rasc percebe quando você fala um idioma adicionado. Não o misture com outro na mesma gravação."
+          }
+        }
+      }
+    },
     "Rasc notices which language you’re speaking. Use one language per recording." : {
       "localizations" : {
         "es" : {
@@ -16614,18 +16696,18 @@
         }
       }
     },
-    "Small and ready in seconds. Makes about twice as many mistakes, and reads one language per recording." : {
+    "Small and ready in seconds. Makes about twice as many mistakes, and understands fewer languages, one per recording." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pequeño y listo en segundos. Se equivoca cerca del doble y lee un idioma por grabación."
+            "value" : "Pequeño y listo en segundos. Comete cerca del doble de errores y entiende menos idiomas, uno por grabación."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pequeno e pronto em segundos. Erra cerca de duas vezes mais e lê um idioma por gravação."
+            "value" : "Pequeno e pronto em segundos. Comete cerca do dobro de erros e entende menos idiomas, um por gravação."
           }
         }
       }
@@ -17753,6 +17835,22 @@
         }
       }
     },
+    "The accurate speech model is ready." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modelo de voz preciso está listo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O modelo de voz preciso está pronto."
+          }
+        }
+      }
+    },
     "The app will remain open so you can retry." : {
       "localizations" : {
         "es" : {
@@ -18037,22 +18135,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O modelo de voz está neste Mac."
-          }
-        }
-      }
-    },
-    "The speech model is ready." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El modelo de voz está listo."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O modelo de voz está pronto."
           }
         }
       }
@@ -19530,18 +19612,18 @@
         }
       }
     },
-    "Voice already works with the light model. The accurate one takes over when it’s ready." : {
+    "Voice already works with the light model. The accurate model takes over when it’s ready." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La Voz ya funciona con el modelo ligero. El preciso toma el relevo cuando esté listo."
+            "value" : "La Voz ya funciona con el modelo ligero. El modelo preciso tomará el relevo cuando esté listo."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A Voz já funciona com o modelo leve. O preciso assume quando ficar pronto."
+            "value" : "A Voz já funciona com o modelo leve. O modelo preciso assume quando ficar pronto."
           }
         }
       }

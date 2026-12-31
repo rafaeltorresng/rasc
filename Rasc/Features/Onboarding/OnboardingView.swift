@@ -922,6 +922,9 @@ struct OnboardingView: View {
                 Spacer(minLength: 8)
 
                 switch voiceCapture.voiceSetup {
+                // The status below says what works and what is still to come.
+                case .installed where voiceCapture.canUseLightMeanwhile:
+                    EmptyView()
                 case .installed:
                     statusCapsule(voiceCapture.enabled ? String(localized: "Ready", comment: "Status of the speech model and Voice") : String(localized: "Installed", comment: "Status of the speech model"))
                 case .missing where voiceCapture.enabled:

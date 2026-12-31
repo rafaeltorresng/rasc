@@ -77,17 +77,40 @@ struct VoiceLanguageTests {
 
     /// A short phrase in Portuguese is easily taken for Spanish.
     @Test func aDoubtfulLanguageGivesWayToOneOfTheMac() async throws {
-        func found(_ code: String, _ likelihood: Float, preferred: [String]) async -> String? {
+        func found(_ code: String, _ likelihood: Float, preferred: [String]) async throws -> String? {
             let reading = VoiceLanguageReading(
                 added: { [.englishSpanishItalianPortuguese] },
                 detect: { _, codes in codes.contains(code) ? (code, likelihood) : (codes[0], 0.9) },
                 read: { _, _, _ in nil })
-            return await reading.lightLanguage(of: [0.1], preferred: preferred)?.code
+            return try await reading.lightLanguage(of: [0.1], preferred: preferred)?.code
         }
-        #expect(await found("es", 0.5, preferred: ["pt", "en"]) == "pt")
-        #expect(await found("es", 0.6, preferred: ["pt", "en"]) == "es")
-        #expect(await found("en", 0.5, preferred: ["pt", "en"]) == "en")
-        #expect(await found("es", 0.5, preferred: ["ja"]) == "es")
+        #expect(try await found("es", 0.5, preferred: ["pt", "en"]) == "pt")
+        #expect(try await found("es", 0.6, preferred: ["pt", "en"]) == "es")
+        #expect(try await found("en", 0.5, preferred: ["pt", "en"]) == "en")
+        #expect(try await found("es", 0.5, preferred: ["ja"]) == "es")
+    }
+
+    /// Someone who thinks for a minute before speaking, in half minutes of sound: what each one says.
+    @Test func theLanguageIsLookedForWhereThePersonSpeaks() async throws {
+        func found(_ parts: [(String, Float)?]) async throws -> String? {
+            let reading = VoiceLanguageReading(
+                added: { [.englishSpanishItalianPortuguese] },
+                detect: { samples, _ in parts[Int(samples[0])] },
+                read: { _, _, _ in nil })
+            let samples = parts.indices.flatMap { [Float](repeating: Float($0), count: VoiceLanguageReading.window) }
+            return try await reading.lightLanguage(of: samples, preferred: [])?.code
+        }
+        #expect(try await found([nil, nil, ("es", 0.9)]) == "es")
+        #expect(try await found([("it", 0.4), ("es", 0.9)]) == "es")
+        #expect(try await found([("it", 0.4), nil]) == "it")
+        #expect(try await found([nil, nil]) == nil)
+    }
+
+    /// A helper that ended is not someone who said nothing: the first language of the Mac would be a guess.
+    @Test func aHelperThatCannotTellIsAFailure() async {
+        let reading = VoiceLanguageReading(
+            added: { [.englishSpanishItalianPortuguese] }, detect: { _, _ in throw URLError(.unknown) }, read: { _, _, _ in nil })
+        await #expect(throws: URLError.self) { try await reading.lightLanguage(of: [0.1]) }
     }
 
     /// gzip of "Rasc", as `gzip -n` writes it.
@@ -132,6 +155,30 @@ struct VoiceLanguageTests {
         #expect(VoiceLanguageFiles.added(in: folder) == [.thai])
         try VoiceLanguageFiles.remove(.thai, in: folder)
         #expect(!FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    /// Portuguese speech would be written as Japanese.
+    @Test func oneAddedLanguageIsNotTheLightModel() {
+        #expect(!VoiceLanguageLibrary.isLightReady(with: [.japanese], preferred: ["pt-BR", "ja-JP"]))
+        #expect(VoiceLanguageLibrary.isLightReady(with: [.japanese], preferred: ["ja-JP", "pt-BR"]))
+        #expect(VoiceLanguageLibrary.isLightReady(with: [.frenchGerman], preferred: ["pt-BR"]))
+        #expect(!VoiceLanguageLibrary.isLightReady(with: [], preferred: ["pt-BR"]))
+    }
+
+    /// The download counts on the files all languages share, and removing the last language takes them away.
+    @MainActor @Test func nothingIsRemovedDuringADownload() async throws {
+        let removals = Attempts()
+        let library = VoiceLanguageLibrary(files: .init(
+            added: { [.japanese] },
+            add: { _, _ in try await Task.sleep(for: .seconds(3_600)) },
+            remove: { _ in _ = removals.next() }))
+        library.add(.korean)
+        library.remove(.japanese)
+        library.removeLight(keepingAdded: false)
+        #expect(removals.count == 0)
+        library.cancel()
+        library.remove(.japanese)
+        #expect(removals.count == 1)
     }
 
     @MainActor @Test func aFailedDownloadSaysSoAndCanBeTriedAgain() async throws {
