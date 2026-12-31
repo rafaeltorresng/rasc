@@ -5,6 +5,7 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 ## [Unreleased]
 
 - **Update Rasc offers the newest version.** With Rasc open for days, the menu could offer an update found earlier after a newer one was out, so it took two updates to catch up.
+- **The Dictate capsule leaves after it fades.** Sometimes it finished fading and stayed invisible on screen, so the next dictation could start under a leftover window.
 
 ## [0.4.4] (build 50) — 2026-12-28
 
