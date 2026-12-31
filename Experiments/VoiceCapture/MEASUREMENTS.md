@@ -95,6 +95,36 @@ Thai, and by word in the others. Where the current model does read the language,
   damaged file, the first reading was kept every time and the longest wait was 0.7 s.
 - Not measured: other Macs, a real microphone, two languages in one recording, meetings.
 
+### As a light model for Voice and Dictate (2026-12-31)
+
+TinyASR in place of the current model, through the app's own path: each recording is read a second at a time as it is
+said, and Stop reads what is left. Same 390 clips, same M3 Pro, two threads, the pack `en-es-it-pt` and a Mac in
+Portuguese and English.
+
+| | Fluid Speech Pro (current) | TinyASR, light |
+|---|--:|--:|
+| Download | 652 MB | 38 MB |
+| First time ready, once downloaded | 15.9 s | 0.13 s |
+| Word errors, 390 clips | 8.21% | 16.06% |
+| Portuguese, read | 4.11% | 6.16% |
+| English: read / meetings | 5.81 / 16.7% | 10.36 / 31.1% |
+| Portuguese and English mixed, long | 4.07% | 48.57% |
+| Clips read as nothing | 5 | 32, all but 3 of them of 2 s or less |
+| Wait for 3 / 10 / 60 s, whole recording, median | 42 / 57 / 666 ms | 81 / 105 / 588 ms |
+| Energy above idle for the same clips | 73 J | 72 J |
+
+- **What it is for:** a small download that is ready at once. It is not faster for a short dictation and does not
+  spend less battery, so the app says neither.
+- **Wait after Stop, reading along:** 103 ms median, 281 ms at the 95th percentile, 469 ms at most. A recording of 30
+  minutes, with 40 s of silence first, took 198 ms, and the helper held 257 MB.
+- **Threads.** Four read a short recording in 60 ms but spent 93 J. One spent 76 J and took 127 ms.
+- **Language.** A guess under 60% gives way to the likeliest language of the Mac: 13 of 390 clips were then read in the
+  wrong language, instead of 19. Clips in Spanish and French, on a Mac without them, were still noticed in 40 and 40 of
+  40; German in 34.
+- **When it fails.** Its process was killed twice during 200 readings: all 200 had the same text as undisturbed. The
+  longest wait was 16 s, because macOS holds a process that ended before starting it again.
+- Not measured: other Macs, a real microphone.
+
 ## The last word
 
 - **The end of the recording.** Simulated on 85 FLEURS sentence endings (EN/PT; clean, room noise,
