@@ -82,7 +82,8 @@ enum BoundedWait {
                 race.adopt(
                     work: Task.detached(priority: .userInitiated) { race.end(with: await work()) },
                     timer: Task.detached(priority: .userInitiated) {
-                        do { try await Task.sleep(for: limit) } catch { return }
+                        // Time asleep does not count.
+                        do { try await Task.sleep(for: limit, clock: .suspending) } catch { return }
                         race.end(with: nil)
                     }
                 )

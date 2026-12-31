@@ -406,6 +406,7 @@ final class ScratchpadSession {
         guard hasPersistableContent, let noteID else { return .none }
 
         _ = try await repository.keep(id: noteID)
+        try await flushAllTyped()
         clearActiveScratchSession()
         showTransientFeedback(Self.keptStatus)
         return .keptShouldHide
@@ -605,7 +606,8 @@ final class ScratchpadSession {
 
     func flushForTermination() async throws {
         if let pendingImageImport {
-            _ = try? await pendingImageImport.value
+            // An image on a disk that stopped answering does not keep Rasc open.
+            _ = await BoundedWait.run(.seconds(10)) { try? await pendingImageImport.value }
             self.pendingImageImport = nil
         }
         try await flushCurrentContent()
@@ -629,16 +631,20 @@ final class ScratchpadSession {
         }
     }
 
-    func startNewScratch(with newText: String = "") async throws {
-        dismissTransientSurfaces(except: nil)
-        editorSelection = nil
-        editorHasMultipleSelections = false
-        // What is typed while the last words are being saved belongs to this thought too.
+    /// What is typed while the last words are being saved belongs to this thought too.
+    private func flushAllTyped() async throws {
         var saved: Int
         repeat {
             saved = contentRevision
             try await flush()
         } while contentRevision != saved
+    }
+
+    func startNewScratch(with newText: String = "") async throws {
+        dismissTransientSurfaces(except: nil)
+        editorSelection = nil
+        editorHasMultipleSelections = false
+        try await flushAllTyped()
         resetSearchState()
         resetCommandPaletteState()
         clearDisplayedIdentity()
@@ -1723,10 +1729,14 @@ final class ScratchpadSession {
         try await acceptanceTask?.value
         cancelRefinement()
         clearMessage(returnToEditor: true)
-        try await flush()
+        try await flushAllTyped()
     }
 
     private func clearActiveScratchSession() {
+        // A save still waiting would bring the words back as another thought.
+        autosaveTask?.cancel()
+        autosaveTask = nil
+        unsavedSince = nil
         clearDisplayedIdentity()
         text = ""
         editorSelection = nil

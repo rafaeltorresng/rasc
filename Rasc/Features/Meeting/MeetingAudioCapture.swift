@@ -339,7 +339,7 @@ final class MeetingMicSource: @unchecked Sendable {
     }
 
     func stop() {
-        stateQueue.sync {
+        MeetingAudioCapture.close(on: stateQueue) { [self] in
             isRunning = false
             pendingRestartWorkItem?.cancel()
             pendingRestartWorkItem = nil
@@ -754,6 +754,7 @@ final class MeetingSystemSource: @unchecked Sendable {
     private let checkQueue = DispatchQueue(label: "app.rasc.meeting.system.check", qos: .userInitiated)
     /// While refused, how often to look again, so allowing Rasc in Settings takes effect by itself.
     private static let deniedRecheckInterval: DispatchTimeInterval = .seconds(2)
+    private static let answerLimit: DispatchTimeInterval = .seconds(10)
     /// A tap rests while nothing plays. While something does, this long without sound means it is dead.
     static let stalledAfterNs: UInt64 = 5_000_000_000
     private static let stallRetryNs: UInt64 = 30_000_000_000
@@ -787,8 +788,15 @@ final class MeetingSystemSource: @unchecked Sendable {
     }
 
     /// A tap that cannot start is tried again like one that is lost: the microphone's side goes on meanwhile.
+    /// It goes on too while macOS asks whether Rasc may record this Mac's sound, or never answers.
     func start() {
-        stateQueue.sync {
+        let hasAnswered = OSAllocatedUnfairLock(initialState: false)
+        let onEvent = self.onEvent
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + Self.answerLimit) {
+            if !hasAnswered.withLock({ $0 }) { onEvent(.warning(code: "system_tap_restart_failed")) }
+        }
+        stateQueue.async { [self] in
+            defer { hasAnswered.withLock { $0 = true } }
             guard !isRunning else { return }
             isRunning = true
             installDefaultOutputListenerLocked()
@@ -873,7 +881,7 @@ final class MeetingSystemSource: @unchecked Sendable {
     }
 
     func stop() {
-        stateQueue.sync {
+        MeetingAudioCapture.close(on: stateQueue) { [self] in
             isRunning = false
             isDenied = false
             pendingRestartWorkItem?.cancel()
@@ -1214,6 +1222,14 @@ final class MeetingAudioCapture: @unchecked Sendable {
     /// Quick at first, for headphones that are connecting, then every 8 s for as long as the meeting runs.
     static func restartRetryMs(afterFailures count: Int) -> Int {
         min(8_000, 250 << min(5, max(0, count - 1)))
+    }
+
+    /// Closing is immediate, unless macOS holds an audio call: the queue then closes once it is let go,
+    /// and nobody waits for that.
+    static func close(on queue: DispatchQueue, _ work: @escaping @Sendable () -> Void) {
+        let item = DispatchWorkItem(block: work)
+        queue.async(execute: item)
+        _ = item.wait(timeout: .now() + .milliseconds(1_500))
     }
 
     private struct CoordinatorState: Sendable {

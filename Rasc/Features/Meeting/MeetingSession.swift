@@ -176,6 +176,8 @@ final class MeetingSession: MeetingSessionControlling {
     @ObservationIgnored private let nowProvider: @Sendable () -> Date
     @ObservationIgnored private let clockProvider: @Sendable () -> ContinuousClock.Instant
     @ObservationIgnored private let sleepNotifications: NotificationCenter
+    @ObservationIgnored private let openLimit: Duration
+    @ObservationIgnored private let stuckAfter: Duration
 
     /// A real microphone never delivers less than its own noise, about -90 dBFS at the very quietest, so a
     /// peak under -120 dBFS means muted or dead hardware, not a quiet room.
@@ -214,6 +216,7 @@ final class MeetingSession: MeetingSessionControlling {
     @ObservationIgnored private var activeStartedAt: Date?
     @ObservationIgnored private var activeStartClock: ContinuousClock.Instant?
     @ObservationIgnored private var startTask: Task<Void, Never>?
+    @ObservationIgnored private var startToken: UUID?
     @ObservationIgnored private var stopTask: Task<MeetingPostCallInfo?, Never>?
     @ObservationIgnored private var drainTask: Task<Void, Never>?
     /// Serializes drain cycles: the loop, `drainAndProcessNow` and Stop must not interleave at their
@@ -269,6 +272,8 @@ final class MeetingSession: MeetingSessionControlling {
         nowProvider: @escaping @Sendable () -> Date = { Date() },
         clockProvider: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
         sleepNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter,
+        openLimit: Duration = .seconds(30),
+        stuckAfter: Duration = .seconds(90),
         onNotesMutated: (@MainActor () -> Void)? = nil,
         onShowTranscript: (@MainActor (_ takingFocus: Bool) -> Void)? = nil,
         onSyncNotch: (@MainActor (MeetingSession) -> Void)? = nil
@@ -288,6 +293,8 @@ final class MeetingSession: MeetingSessionControlling {
         self.nowProvider = nowProvider
         self.clockProvider = clockProvider
         self.sleepNotifications = sleepNotifications
+        self.openLimit = openLimit
+        self.stuckAfter = stuckAfter
         self.onShowTranscript = onShowTranscript
         self.onNotesMutated = onNotesMutated
         self.onSyncNotch = onSyncNotch
@@ -451,6 +458,8 @@ final class MeetingSession: MeetingSessionControlling {
         isAwaitingSave = false
         state = .idle
         hideNotchSurface()
+        // A start that is late sees that it is not wanted, and closes what it opened.
+        startTask = nil
 
         isStopping = true
         stopTask = Task { @MainActor [weak self] () -> MeetingPostCallInfo? in
@@ -459,8 +468,6 @@ final class MeetingSession: MeetingSessionControlling {
                 self.stopTask = nil
                 self.isStopping = false
             }
-            await self.startTask?.value
-            await self.resumeTask?.value
             if let noteID = self.activeNoteID {
                 // Saved first, so that bringing it back brings everything.
                 await self.saveUnsaved()
@@ -656,9 +663,10 @@ final class MeetingSession: MeetingSessionControlling {
         state = .preparing
         syncNotchSurface()
 
+        startToken = token
         startTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            defer { self.startTask = nil }
+            defer { if self.startToken == token { self.startTask = nil } }
             await self.performStart(token: token)
         }
     }
@@ -902,7 +910,7 @@ final class MeetingSession: MeetingSessionControlling {
         captureGeneration += 1
         let capture = makeWiredCapture(token: token, generation: captureGeneration)
         do {
-            try await capture.start(aecEnabled: true)
+            try await open(capture)
         } catch {
             guard activeSessionToken == token, !isStopping else { return }
             Self.logger.error("meeting audio capture start failed")
@@ -981,11 +989,14 @@ final class MeetingSession: MeetingSessionControlling {
             syncNotchSurface()
         }
 
-        if let startTask {
-            await startTask.value
-        }
-        await resumeTask?.value
+        // Also tells a microphone still opening that it is not wanted. Nobody waits for it: it may never open.
         captureGeneration += 1
+        var isRead = true
+        if state == .preparing {
+            startTask = nil
+        } else if let startTask {
+            isRead = await finishes(reading: activeTranscriber) { await startTask.value }
+        }
 
         if activeNoteID == nil, activeTranscriber != nil, let token = activeSessionToken {
             await createNote(token: token)
@@ -1001,7 +1012,8 @@ final class MeetingSession: MeetingSessionControlling {
             }
         }
 
-        let token = activeSessionToken
+        if !isRead { giveUpReading(activeTranscriber) }
+        var token = activeSessionToken
         let capture = activeCapture
         let transcriber = activeTranscriber
         let noteID = activeNoteID
@@ -1028,18 +1040,24 @@ final class MeetingSession: MeetingSessionControlling {
         levels = .silent
         syncNotchSurface()
 
-        await drainChain?.value
-
-        // Push the last audio into the transcriber before flushing.
-        if let capture, let transcriber {
-            await serializedDrainCycle(capture: capture, transcriber: transcriber)
-        }
-        await waitForProcessing()
-
-        // Flush trailing speech, persist every remaining segment, and release the ASR model.
-        if let transcriber {
-            _ = await transcriber.stop(nowMs: nowMs)
-            endedWithFailedTranscription = await transcriber.metrics.failedSegments > 0
+        if isRead {
+            isRead = await finishes(reading: transcriber) { [weak self] in
+                await self?.drainChain?.value
+                // Push the last audio into the transcriber before flushing.
+                if let capture, let transcriber {
+                    await self?.serializedDrainCycle(capture: capture, transcriber: transcriber)
+                }
+                await self?.waitForProcessing()
+                guard !Task.isCancelled else { return }
+                // Flush trailing speech, persist every remaining segment, and release the ASR model.
+                _ = await transcriber?.stop(nowMs: nowMs)
+            }
+            if !isRead {
+                giveUpReading(transcriber)
+                token = nil
+            } else if let transcriber {
+                endedWithFailedTranscription = await transcriber.metrics.failedSegments > 0
+            }
         }
 
         if activeSessionToken == token { liveLines = [] }
@@ -1277,12 +1295,72 @@ final class MeetingSession: MeetingSessionControlling {
         return capture
     }
 
+    private enum Opening { case waiting, opened, abandoned }
+
+    /// macOS can hold an audio call for ever, so this never waits without a limit. One that opens after
+    /// that is closed at once.
+    private func open(_ capture: any MeetingAudioCapturing) async throws {
+        // The first time, macOS asks for the microphone, and people take their time to answer.
+        let limit = microphonePermissionProvider() == .notDetermined ? max(openLimit, .seconds(600)) : openLimit
+        let opening = OSAllocatedUnfairLock(initialState: Opening.waiting)
+        let result = await BoundedWait.run(limit) { () -> Result<Void, any Error> in
+            do { try await capture.start(aecEnabled: true) } catch { return .failure(error) }
+            let isLate = opening.withLock { state in
+                if state == .abandoned { return true }
+                state = .opened
+                return false
+            }
+            if isLate { capture.stop() }
+            return .success(())
+        }
+        if let result { return try result.get() }
+        Self.logger.error("meeting audio capture never opened")
+        let didOpen = opening.withLock { state in
+            defer { state = .abandoned }
+            return state == .opened
+        }
+        if didOpen { capture.stop() }
+        throw MeetingAudioCaptureError.microphoneUnavailable("")
+    }
+
+    /// Waits for `work` however slow the Mac is, for as long as the speech model gives signs of life. False
+    /// when it gave none for `stuckAfter`: `work` is then left to end by itself.
+    private func finishes(
+        reading transcriber: MeetingTranscriber?, _ work: @escaping @MainActor @Sendable () async -> Void
+    ) async -> Bool {
+        let task = Task { @MainActor in await work() }
+        var seen = transcriber?.signsOfLife.withLock { $0 }
+        // The first load after an update can take minutes on an older Mac, and says nothing until it ends.
+        while await BoundedWait.run(seen == 0 ? stuckAfter * 4 : stuckAfter, { await task.value }) == nil {
+            let now = transcriber?.signsOfLife.withLock { $0 }
+            guard now != seen else {
+                task.cancel()
+                return false
+            }
+            seen = now
+        }
+        return true
+    }
+
+    /// The speech model stopped answering. The meeting ends with the words it has, and lets go of the rest.
+    private func giveUpReading(_ transcriber: MeetingTranscriber?) {
+        Self.logger.error("meeting ended with speech that was never read")
+        endedWithFailedTranscription = true
+        activeSessionToken = nil
+        canReadSpeech = false
+        startTask = nil
+        drainChain = nil
+        processingTask?.cancel()
+        processingTask = nil
+        if let transcriber { Task { await transcriber.handleSystemSleep() } }
+    }
+
     private func reopenCapture(token: UUID, generation: Int) async {
         func isWanted() -> Bool { activeSessionToken == token && captureGeneration == generation && !isStopping }
         guard isWanted() else { return }
         let capture = makeWiredCapture(token: token, generation: generation)
         do {
-            try await capture.start(aecEnabled: true)
+            try await open(capture)
         } catch {
             capture.stop()
             guard isWanted() else { return }
@@ -1415,6 +1493,8 @@ final class MeetingSession: MeetingSessionControlling {
         processingTask = Task { @MainActor [weak self] in
             guard let self else { return }
             _ = await transcriber.processReady(nowMs: self.currentElapsedMs())
+            // The meeting ended without waiting for this.
+            guard !Task.isCancelled else { return }
             // While paused nothing else looks.
             await self.checkBacklog(transcriber)
             let failing = await transcriber.consecutiveFailures >= Self.failuresBeforeWarning
@@ -1423,7 +1503,9 @@ final class MeetingSession: MeetingSessionControlling {
                 self.syncNotchSurface()
             }
             if self.readsAhead { await transcriber.previewSpeech() }
-            self.show(await transcriber.speechInProgress)
+            let speech = await transcriber.speechInProgress
+            guard !Task.isCancelled else { return }
+            self.show(speech)
             self.processingTask = nil
         }
     }

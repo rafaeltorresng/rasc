@@ -188,6 +188,16 @@ final class FileTranscription {
         await releaseModel()
     }
 
+    /// A load that fails for no known reason is tried once more, as in a meeting.
+    private func acquireModel() async throws {
+        do {
+            try await decoder.acquire()
+        } catch where !(error is VoiceModel.PreparationError) {
+            try Task.checkCancellation()
+            try await decoder.acquire()
+        }
+    }
+
     private func transcribe(_ url: URL, generation: Int) async throws -> Transcript {
         let reader = AudioFileReader(url: url)
         let duration: Double
@@ -210,7 +220,7 @@ final class FileTranscription {
         while true {
             try await waitForTurn()
             // Cheap when the model is loaded. A meeting that ran meanwhile has let go of it.
-            do { try await decoder.acquire() } catch {
+            do { try await acquireModel() } catch {
                 try Task.checkCancellation()
                 throw FileTranscriptionFailure.model
             }

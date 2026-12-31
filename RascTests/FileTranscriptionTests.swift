@@ -13,12 +13,18 @@ private actor FileDecoder: MeetingTranscriptDecoding {
     var heard: [Int] = []
     var failsToLoad = false
     var failsToRead = false
+    private var interruptedLoads = 0
 
     func failLoading() { failsToLoad = true }
+    func interruptLoading(times: Int) { interruptedLoads = times }
     func failReading() { failsToRead = true }
 
     func acquire() async throws {
         if failsToLoad { throw VoiceModel.PreparationError.unavailable }
+        if interruptedLoads > 0 {
+            interruptedLoads -= 1
+            throw CancellationError()
+        }
         acquired += 1
     }
 
@@ -170,6 +176,17 @@ struct FileTranscriptionTests {
         await transcribe(url, with: files)
         #expect(files.phase == .failed(.model))
         #expect(try await repository.fetchAllNonDeleted().isEmpty)
+    }
+
+    /// A Mac short of memory can stop a load halfway; the file is not to blame.
+    @Test
+    func aModelLoadCutShortIsTriedAgain() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let decoder = FileDecoder()
+        let (files, _) = try make(decoder)
+        await decoder.interruptLoading(times: 1)
+        await transcribe(try wave("talk.wav"), with: files)
+        guard case .saved = files.phase else { Issue.record("not saved: \(files.phase)"); return }
     }
 
     @Test

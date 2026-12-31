@@ -4,6 +4,11 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
+- **A meeting never gets stuck.** If macOS or the speech model stopped answering, the capsule could stay at the top of the screen for good, and Rasc would not quit. Stop now works at once while a meeting is starting, and one that cannot be finished ends with the words it has and says that some speech was not read. A slow Mac still gets the time it needs.
+- **A meeting starts with your voice** even while macOS is still asking about this Mac's audio.
+- **A Mac short of memory no longer loses a sentence** of a meeting, or a file's transcript, because the speech model was being loaded at that moment.
+- **Words typed right as you Keep or Discard a thought** stay with it, instead of vanishing or coming back as another thought.
+- **Quit is no longer refused** over the name of a transcript that was already discarded.
 - **Update Rasc offers the newest version.** With Rasc open for days, the menu could offer an update found earlier after a newer one was out, so it took two updates to catch up.
 - **The Dictate capsule leaves after it fades.** Sometimes it finished fading and stayed invisible on screen, so the next dictation could start under a leftover window.
 
