@@ -33,6 +33,98 @@ On spontaneous Portuguese (Round 8), Nano made fewer errors than the current mod
 told the right language; told the wrong one, 31.45%. TranscribePsy2 0.6B was not measured there. Look again
 only at a model with clearly fewer errors in Portuguese for the same energy.
 
+## TinyASR (2026-12-30)
+
+Telegram's TinyASR (commit `c2e03f2`, pack `en-es-it-pt`), through its own C interface, against the app's current code
+on the 390 clips of Round 8, on an M3 Pro. The current model stayed: TinyASR made about twice the errors.
+
+| | Fluid Speech Pro (current) | TinyASR, told the language | TinyASR, choosing Portuguese or English |
+|---|--:|--:|--:|
+| Word errors, 390 clips | 8.21% | 16.67% | 16.92% |
+| Portuguese: read / spontaneous | 4.11 / 22.08% | 6.79 / 27.09% | 6.79 / 30.30% |
+| English: read / dictation / meetings | 5.81 / 8.37 / 16.73% | 10.36 / 12.40 / 40.35% | 10.36 / 12.40 / 40.55% |
+| Portuguese and English mixed: short / long | 8.67 / 4.07% | 22.41 / 55.71% | 23.47 / 55.71% |
+| Clips read as nothing | 5 | 39 | 46 |
+| Text invented on 50 recorded noises | 1 | 0 | 0 |
+| Wait for 3 / 10 / 60 s, whole recording, median | 52 / 69 / 686 ms | 61 / 91 / 338 ms | 59 / 121 / 492 ms |
+| Chip energy for the same 26 minutes, median of 3 | 146 J | not measured | 205 J (175 J on one thread) |
+| Process memory, peak | 73 MB | 166 MB | 228 MB |
+| Model on disk | 623 MiB | 37 MiB | 42 MiB |
+
+- It takes one language per recording. Told the wrong one, it wrote almost nothing right (94.53%). Its own detector
+  was right on every read or dictated clip, and wrong on 9 of 64 short turns of spontaneous Portuguese.
+- The use of it was checked against its published FLEURS numbers: 6.79 here and 6.5 there in Portuguese, 7.54 and 7.8
+  in English with the pack `en-ru-uk`. That pack was still behind in English: 7.54 / 11.62 / 29.72%.
+- A second of silence on each side, its live mode and a wider search did not close the gap.
+- Neural Engine memory is not charged to the process, so the current model's memory is an underestimate. Energy is the
+  whole machine on battery, idle use included. The live reading that shortens the wait in the app was off.
+- Two known bugs were worked around in a second pass: half a second of silence on each side, and a second reading
+  with the simplest search when the first returned nothing. Errors went from 16.67 to 16.30%, and clips read as
+  nothing from 39 to 26. The conclusion is the same.
+
+### Languages the current model does not read
+
+40 FLEURS clips each, with the two workarounds. Errors are by character in Chinese, Cantonese, Japanese, Korean and
+Thai, and by word in the others. Where the current model does read the language, it is better: Spanish 3.2 against
+4.5%, French 4.6 against 8.8%, German 3.2 against 7.6%.
+
+| | TinyASR | Fluid Speech Pro | In the app, noticed by itself | Noticed at 4 s | at 2 s |
+|---|--:|--:|--:|--:|--:|
+| Korean | 3.4% | 190% | 3.4% | 39 of 40 | 35 of 40 |
+| Indonesian | 4.7% | 93% | 4.7% | 36 | 28 |
+| Arabic | 5.4% | 122% | 5.4% | 39 | 34 |
+| Vietnamese | 6.2% | 99% | 6.2% | 40 | 35 |
+| Japanese | 7.0% | 174% | 7.0% | 35 | 13 |
+| Persian | 7.1% | 101% | 7.1% | 35 | 17 |
+| Cantonese | 8.9% | 210% | 24.7% | 39 | 35 |
+| Thai | 9.2% | 101% | 9.2% | 39 | 35 |
+| Chinese | 10.9% | 144% | 10.9% | 40 | 36 |
+| Hindi | 10.9% | 99.7% | 16.7% | 37 | 27 |
+| Turkish | 12.3% | 97% | 12.3% | 38 | 22 |
+| Bengali | 12.4% | 102% | 12.4% | 40 | 36 |
+| Hebrew | 25.1% | 108% | not tried | | |
+
+- **Noticing the language.** The detector picks the likeliest of the current model's 25 languages and the added ones.
+  An added one counts when it is at least 60% likely, or when the current model was less than 70% sure of its own
+  words, on average. "In the app" is the prototype with all 12 added at once: none of the 390 clips in Portuguese and
+  English was taken for another language. With one language added, 2-second and 4-second cuts of them were, at most
+  2 of 390. Three of 40 whole recordings in Cantonese, and three in Hindi, were taken for another language.
+- **The wait.** Adding Japanese made a Portuguese or English recording of about 10 s wait 96 ms instead of 54
+  (median), with the same text in 60 of 60. A Japanese one of 12 s took 312 ms.
+- **When it fails.** The reader runs in its own process, without network. Killed twice during 240 readings, and with a
+  damaged file, the first reading was kept every time and the longest wait was 0.7 s.
+- Not measured: other Macs, a real microphone, two languages in one recording, meetings.
+
+### As a light model for Voice and Dictate (2026-12-31)
+
+TinyASR in place of the current model, through the app's own path: each recording is read a second at a time as it is
+said, and Stop reads what is left. Same 390 clips, same M3 Pro, two threads, the pack `en-es-it-pt` and a Mac in
+Portuguese and English.
+
+| | Fluid Speech Pro (current) | TinyASR, light |
+|---|--:|--:|
+| Download | 652 MB | 38 MB |
+| First time ready, once downloaded | 15.9 s | 0.13 s |
+| Word errors, 390 clips | 8.21% | 16.06% |
+| Portuguese, read | 4.11% | 6.16% |
+| English: read / meetings | 5.81 / 16.7% | 10.36 / 31.1% |
+| Portuguese and English mixed, long | 4.07% | 48.57% |
+| Clips read as nothing | 5 | 32, all but 3 of them of 2 s or less |
+| Wait for 3 / 10 / 60 s, whole recording, median | 42 / 57 / 666 ms | 81 / 105 / 588 ms |
+| Energy above idle for the same clips | 73 J | 72 J |
+
+- **What it is for:** a small download that is ready at once. It is not faster for a short dictation and does not
+  spend less battery, so the app says neither.
+- **Wait after Stop, reading along:** 103 ms median, 281 ms at the 95th percentile, 469 ms at most. A recording of 30
+  minutes, with 40 s of silence first, took 198 ms, and the helper held 257 MB.
+- **Threads.** Four read a short recording in 60 ms but spent 93 J. One spent 76 J and took 127 ms.
+- **Language.** A guess under 60% gives way to the likeliest language of the Mac: 13 of 390 clips were then read in the
+  wrong language, instead of 19. Clips in Spanish and French, on a Mac without them, were still noticed in 40 and 40 of
+  40; German in 34.
+- **When it fails.** Its process was killed twice during 200 readings: all 200 had the same text as undisturbed. The
+  longest wait was 16 s, because macOS holds a process that ended before starting it again.
+- Not measured: other Macs, a real microphone.
+
 ## The last word
 
 - **The end of the recording.** Simulated on 85 FLEURS sentence endings (EN/PT; clean, room noise,
