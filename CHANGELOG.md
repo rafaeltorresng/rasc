@@ -4,6 +4,8 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
+- **Speak in twelve more languages.** Add Arabic, Bengali, Cantonese, Chinese, Hindi, Indonesian, Japanese, Korean, Persian, Thai, Turkish or Vietnamese in Settings, under Voice Capture. Rasc notices the language by itself, and reads it on this Mac.
+
 ## [0.4.5] (build 51) — 2026-12-30
 
 - Developer ID signed and Apple-notarized (`Rasc-0.4.5.dmg`, `6.08 MiB`, `16.98 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
