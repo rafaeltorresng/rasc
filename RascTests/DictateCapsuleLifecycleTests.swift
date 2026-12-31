@@ -46,14 +46,12 @@ struct DictateCapsuleLifecycleTests {
         try await wait(for: capture) { capture.phase == .idle && !Self.visibleVoiceCapsule() }
 
         let shortPress = ContinuousClock.now
-        capture.shortcutPressed(intent: .dictate, at: shortPress)
-        try await wait(for: capture) { capture.phase == .listening && Self.visibleVoiceCapsule() }
+        try await press(capture, at: shortPress)
         capture.shortcutReleased(at: shortPress.advanced(by: .milliseconds(600)))
         try await wait(for: capture) { capture.phase == .idle && !Self.visibleVoiceCapsule() }
 
         let longPress = ContinuousClock.now
-        capture.shortcutPressed(intent: .dictate, at: longPress)
-        try await wait(for: capture) { capture.phase == .listening && Self.visibleVoiceCapsule() }
+        try await press(capture, at: longPress)
         try await wait(for: capture) { capture.recordingElapsedSeconds >= 3 }
         capture.shortcutReleased(at: longPress.advanced(by: .seconds(4)))
         try await wait(for: capture) { capture.phase == .issue(.noSpeech) && Self.visibleVoiceCapsule() }
@@ -89,15 +87,16 @@ struct DictateCapsuleLifecycleTests {
         try await wait(for: capture) { capture.phase == .idle && !Self.visibleVoiceCapsule() }
 
         let pressed = ContinuousClock.now
-        capture.shortcutPressed(intent: .dictate, at: pressed)
-        try await wait(for: capture) { capture.phase == .listening && Self.visibleVoiceCapsule() }
+        try await press(capture, at: pressed)
         capture.shortcutReleased(at: pressed.advanced(by: .milliseconds(800)))
         try await wait(for: capture) { capture.phase == .copied && Self.visibleVoiceCapsule() }
         #expect(pasteboard.string(forType: .string) == "Hello.")
         try await wait(for: capture) { capture.phase == .idle && !Self.visibleVoiceCapsule() }
 
-        capture.activate(intent: .dictate, fromShortcut: true)
-        try await wait(for: capture) { capture.phase == .listening && Self.visibleVoiceCapsule() }
+        try await wait(for: capture) {
+            if capture.phase == .idle { capture.activate(intent: .dictate, fromShortcut: true) }
+            return capture.phase == .listening && Self.visibleVoiceCapsule()
+        }
     }
 
     @Test func microphoneFailureKeepsTheDictateCapsuleVisible() async throws {
@@ -145,6 +144,15 @@ struct DictateCapsuleLifecycleTests {
         try await wait(for: capture) { capture.phase == .idle }
         try await wait(for: capture) { Self.voiceCapsule()?.isVisible != true }
         #expect(Self.voiceCapsule()?.alphaValue == 1 || Self.voiceCapsule() == nil)
+    }
+
+    /// Presses until Rasc listens. Two presses within 180 ms count as one, and without the closing
+    /// animation (Reduce Motion, as on the test servers) the last dictation can be that recent.
+    private func press(_ capture: VoiceCapture, at instant: ContinuousClock.Instant) async throws {
+        try await wait(for: capture) {
+            if capture.phase == .idle { capture.shortcutPressed(intent: .dictate, at: instant) }
+            return capture.phase == .listening && Self.visibleVoiceCapsule()
+        }
     }
 
     /// Other window tests in the full suite can leave a sheet up; Dictate then refuses to start.

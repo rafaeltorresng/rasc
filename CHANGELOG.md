@@ -4,6 +4,11 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
+## [0.4.5] (build 51) — 2026-12-30
+
+- Developer ID signed and Apple-notarized (`Rasc-0.4.5.dmg`, `6.08 MiB`, `16.98 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.
+- Release notes: [v0.4.5](docs/releases/v0.4.5.md)
+
 - **A meeting never gets stuck.** If macOS or the speech model stopped answering, the capsule could stay at the top of the screen for good, and Rasc would not quit. Stop now works at once while a meeting is starting, and one that cannot be finished ends with the words it has and says that some speech was not read. A slow Mac still gets the time it needs.
 - **A meeting starts with your voice** even while macOS is still asking about this Mac's audio.
 - **A Mac short of memory no longer loses a sentence** of a meeting, or a file's transcript, because the speech model was being loaded at that moment.
