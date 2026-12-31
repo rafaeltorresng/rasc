@@ -147,6 +147,7 @@ final class VoiceCapture: ObservableObject {
     static let recorderPositionPreferenceKey = "voiceRecorderPosition"
     static let recorderStylePreferenceKey = "voiceRecorderStyle"
     static let recorderShowsWordsPreferenceKey = "voiceRecorderShowsWords"
+    nonisolated static let readerPreferenceKey = "voiceReader"
     nonisolated static let isSupported: Bool = {
         #if arch(arm64)
         return true
@@ -218,6 +219,7 @@ final class VoiceCapture: ObservableObject {
         case failed
         case lowDiskSpace
 
+        var isDownloading: Bool { if case .downloading = self { true } else { false } }
         var isProblem: Bool { self == .downloadFailed || self == .failed || self == .lowDiskSpace }
     }
 
@@ -247,11 +249,28 @@ final class VoiceCapture: ObservableObject {
         var decodeLive: @Sendable (UUID, MicBuffer) async -> (text: String, count: Int)? = { _, _ in nil }
         /// The kept decode when it covers at least that many samples of this recording; nil otherwise.
         var commitLive: @Sendable (UUID, VoiceAudio, Int) async -> VoiceReading? = { _, _, _ in nil }
+        /// The same recording in a language the person added, or what the speech model read.
+        var inAddedLanguage: @Sendable (VoiceReading, VoiceAudio) async -> VoiceReading = { reading, _ in reading }
+        /// The light model. Everything above is the accurate one.
+        var light = Light()
+
+        struct Light: Sendable {
+            var isReady: @Sendable () -> Bool = { false }
+            var warm: @Sendable () async -> Void = {}
+            /// Reads along while the person speaks: the text so far, or nil when it cannot go on.
+            var follow: @Sendable (UUID, MicBuffer) async -> String? = { _, _ in nil }
+            /// `isAlone`: the accurate model is not here to read it instead.
+            var read: @Sendable (UUID, VoiceAudio, _ isAlone: Bool, @escaping Ready) async throws -> String = { _, _, _, _ in
+                throw VoiceModel.PreparationError.unavailable
+            }
+            var forget: @Sendable (UUID) async -> Void = { _ in }
+        }
 
         static func local() -> Self {
             // Keep Core ML ASR models unloaded at rest and release them 60s after
             // use (re-warmed in parallel on mic open) to keep standby footprint minimal.
             let model = VoiceModel(retention: .seconds(60))
+            let languages = VoiceLanguageReader(retention: .seconds(60))
             return Self(assetsAvailable: { (try? VoiceModelAssets.availableFolder()) != nil },
                         hasInstalledAssets: { VoiceModelAssets.hasInstalledFolder() },
                         downloadSizeBytes: { VoiceModelAssets.totalManifestBytes() },
@@ -259,17 +278,37 @@ final class VoiceCapture: ObservableObject {
                         waitForNetwork: { await VoiceModelNetwork.waitUntilOnline(attempt: $0) },
                         removeInstalled: { try VoiceModelAssets.removeInstalled() },
                         prepare: { try await model.prepare() },
-                        warmIfNeeded: { await model.warmIfNeeded() },
+                        warmIfNeeded: {
+                            async let other: Void = languages.prepare()
+                            await model.warmIfNeeded()
+                            await other
+                        },
                         transcribe: { try await model.transcribe($0, modelReady: $1) },
-                        release: { await model.releaseForMemoryPressure() },
+                        release: {
+                            await model.releaseForMemoryPressure()
+                            await languages.release()
+                        },
                         startLive: { await model.startLive(id: $0) },
-                        previewLive: { await model.previewLive(id: $0, from: $1) },
+                        previewLive: { id, buffer in
+                            // The speech model's words for a language it does not know are not worth showing.
+                            guard let text = await model.previewLive(id: id, from: buffer),
+                                  await !languages.isOther(id, buffer: buffer) else { return nil }
+                            return text
+                        },
                         endLive: { await model.endLive(id: $0) },
                         acquireMeetingSession: { try await model.acquireMeetingSession() },
                         transcribeMeetingSegment: { try await model.transcribeMeetingSegment($0, after: $1) },
                         releaseMeetingSession: { await model.releaseMeetingSession() },
                         decodeLive: { await model.decodeLive(id: $0, from: $1) },
-                        commitLive: { await model.commitLive(id: $0, audio: $1, minimumCount: $2) })
+                        commitLive: { await model.commitLive(id: $0, audio: $1, minimumCount: $2) },
+                        inAddedLanguage: { await languages.reading.reading($0, of: $1) },
+                        light: Light(
+                            isReady: { VoiceLanguageLibrary.isLightReady(with: languages.reading.added()) },
+                            warm: { await languages.prepare(forLight: true) },
+                            follow: { await languages.follow($0, buffer: $1) },
+                            read: { try await languages.readLight($0, audio: $1, isAlone: $2, working: $3) },
+                            forget: { await languages.forget($0) }
+                        ))
         }
     }
 
@@ -304,6 +343,12 @@ final class VoiceCapture: ObservableObject {
     @Published private(set) var setup: Setup = .unchecked {
         didSet { if !setup.isProblem, modelProblem != nil { modelProblem = nil } }
     }
+    /// The model the person wants for Voice and Dictate; `reader` is the one that reads now. Meetings and files
+    /// always use the accurate one, whose state is `setup`.
+    @Published private(set) var chosenReader: VoiceReader
+    /// macOS takes up to a minute to prepare a model that just arrived.
+    @Published private var isPreparingFirstTime = false
+    let languages: VoiceLanguageLibrary
     /// The reason behind a failed `setup`, shown with Retry wherever the model is.
     @Published private(set) var modelProblem: VoiceModelProblem?
     /// Called once after a download, when the model can be used and nothing is being recorded.
@@ -403,6 +448,9 @@ final class VoiceCapture: ObservableObject {
     private var meter: Task<Void, Never>?
     private var livePreview: (token: UUID, task: Task<Void, Never>)?
     private var liveSessionToken: UUID?
+    /// The recording the light model reads along with.
+    private var followedToken: UUID?
+    private var languagesObserver: AnyCancellable?
     /// The speech end the latest pause decode of this recording was started for.
     private var pauseDecodedSpeechEnd: (token: UUID, speechEnd: Int)?
     private var cancelConfirmationTimeoutTask: Task<Void, Never>?
@@ -466,6 +514,7 @@ final class VoiceCapture: ObservableObject {
         input: Input = .microphone(),
         presentWindows: Bool = true,
         speech: Speech = .local(),
+        languages: VoiceLanguageLibrary? = nil,
         modelTimeout: Duration = .seconds(90),
         stopTail: VoiceStopTail = VoiceStopTail(),
         cancelConfirmationThreshold: Duration = .seconds(30),
@@ -512,6 +561,8 @@ final class VoiceCapture: ObservableObject {
         self.input = input
         self.presentWindows = presentWindows
         self.speech = speech
+        self.languages = languages ?? (preferences === UserDefaults.standard ? .shared : VoiceLanguageLibrary(files: .none))
+        chosenReader = VoiceReader.stored(in: preferences)
         self.modelTimeout = modelTimeout
         self.stopTail = stopTail
         self.cancelConfirmationThreshold = cancelConfirmationThreshold
@@ -564,6 +615,8 @@ final class VoiceCapture: ObservableObject {
         if initialOutput != .scratchpad && preferences.string(forKey: Self.dictationDeliveryPreferenceKey) == nil {
             legacyDefaultIntent = .dictate
         }
+        languagesObserver = self.languages.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+        self.languages.onLightReady = { [weak self] in self?.lightModelArrived() }
         #if DEBUG
         // Deterministic delivery harness for real-app validation. It exercises
         // the production destination capture and delivery path with a fixed
@@ -653,7 +706,7 @@ final class VoiceCapture: ObservableObject {
         refreshModifierShortcut()
         modelUpkeep.start { [weak self] in
             // Turning Voice on, or downloading the model, prepares it anyway.
-            guard let self, self.enabled, self.setup != .missing else { return true }
+            guard let self, self.enabled, self.setup != .missing, self.chosenReader == .recommended else { return true }
             guard self.setup == .installed, self.phase == .idle, !self.isMeetingActive() else { return false }
             self.prepareModel()
             return true
@@ -671,6 +724,8 @@ final class VoiceCapture: ObservableObject {
         } else {
             shouldDownloadAfterCheck = false
             forgetDownload()
+            languages.cancel()
+            isPreparingFirstTime = false
             setupTask?.cancel()
             setupTask = nil
             reprepareTask?.cancel()
@@ -969,17 +1024,38 @@ final class VoiceCapture: ObservableObject {
         return String(localized: "Allow Accessibility to use \(modifier.displayString)…")
     }
 
-    /// Download progress of the speech model, when one is running.
+    /// The state of either model. With Voice off, nothing has been looked at.
+    func setup(of reader: VoiceReader) -> Setup {
+        guard reader == .light else { return setup }
+        guard enabled else { return .unchecked }
+        if let download = languages.download, download.isForLight { return .downloading(downloaded: download.downloaded, total: download.total) }
+        if languages.lightProblem != nil { return .downloadFailed }
+        return languages.isLightReady ? .installed : .missing
+    }
+
+    /// What Voice and Dictate are waiting for, if anything. One more language on its way is nothing to wait for.
+    var voiceSetup: Setup { enabled && reader == .light && languages.isLightReady ? .installed : setup(of: reader) }
+
+    func problem(of reader: VoiceReader) -> String? {
+        reader == .light ? languages.lightProblem : modelProblem?.message
+    }
+
+    func downloadBytes(of reader: VoiceReader) -> Int64 {
+        reader == .light ? languages.lightBytes : speech.downloadSizeBytes()
+    }
+
+    /// Download progress of the model Voice uses, when one is running.
     var modelDownloadPercent: Int? {
-        guard case .downloading(let downloaded, let total) = setup else { return nil }
+        guard case .downloading(let downloaded, let total) = voiceSetup else { return nil }
         return total > 0 ? Int(min(downloaded, total) * 100 / total) : 0
     }
 
-    /// "274 of 652 MB · about 2 min left", while the model downloads.
-    var modelDownloadText: String? {
-        guard case .downloading(let downloaded, let total) = setup else { return nil }
+    /// "274 of 652 MB · about 2 min left", while a model downloads.
+    func modelDownloadText(of reader: VoiceReader) -> String? {
+        guard case .downloading(let downloaded, let total) = setup(of: reader) else { return nil }
         let size = VoiceModelSize.progress(downloaded, of: total)
-        return modelDownloadTimeLeft.map { "\(size) · \($0)" } ?? size
+        guard reader == .recommended, let left = modelDownloadTimeLeft else { return size }
+        return "\(size) · \(left)"
     }
 
     private var modelDownloadTimeLeft: String? {
@@ -990,15 +1066,16 @@ final class VoiceCapture: ObservableObject {
     /// One line for the menu bar while the model is on its way.
     var modelMenuTitle: String? {
         switch setup {
-        case .downloading:
-            if let timeLeft = modelDownloadTimeLeft {
-                String(localized: "Speech model: \(modelDownloadPercent ?? 0)%, \(timeLeft)")
+        case .downloading(let downloaded, let total):
+            let percent = total > 0 ? Int(min(downloaded, total) * 100 / total) : 0
+            return if let timeLeft = modelDownloadTimeLeft {
+                String(localized: "Speech model: \(percent)%, \(timeLeft)")
             } else {
-                String(localized: "Speech model: \(modelDownloadPercent ?? 0)%")
+                String(localized: "Speech model: \(percent)%")
             }
-        case .preparing where owesReadyNotice: String(localized: "Getting the speech model ready…")
-        case .downloadFailed where modelProblem == .connection: String(localized: "Speech model: waiting for the internet")
-        default: nil
+        case .preparing where owesReadyNotice: return String(localized: "Getting the speech model ready…")
+        case .downloadFailed where modelProblem == .connection: return String(localized: "Speech model: waiting for the internet")
+        default: return modelDownloadPercent.map { String(localized: "Speech model: \($0)%") }
         }
     }
 
@@ -1181,7 +1258,12 @@ final class VoiceCapture: ObservableObject {
             preferences.set(true, forKey: Self.preferenceKey)
             refreshShortcut()
             onRefreshGlobalModifiers?()
-            checkSetup(prepare: true, downloadIfMissing: true)
+            checkSetup(prepare: true, downloadIfMissing: chosenReader == .recommended)
+            if chosenReader == .light { languages.addForLight() }
+            return
+        }
+        if chosenReader == .light {
+            languages.addForLight()
             return
         }
         switch setup {
@@ -1218,11 +1300,98 @@ final class VoiceCapture: ObservableObject {
             setupTask = nil
             canRemoveInstalledModel = installed
             setup = available ? .installed : .missing
-            if available, prepare {
+            if available, prepare, chosenReader == .recommended {
                 prepareModel()
             } else if !available, downloadPending {
                 downloadModel()
             }
+        }
+    }
+
+    // MARK: The accurate or the light model
+
+    /// The model that reads Voice now: the chosen one, or the other while the chosen one is not ready.
+    var reader: VoiceReader {
+        isUsable(chosenReader) || !isUsable(chosenReader.other) ? chosenReader : chosenReader.other
+    }
+
+    private func isUsable(_ reader: VoiceReader) -> Bool {
+        guard reader == .recommended else { return languages.isLightReady }
+        return switch setup {
+        // Until it is looked at, the usual case is that it is here.
+        case .unchecked: true
+        case .installed, .preparing: !isPreparingFirstTime
+        case .missing, .importing, .downloading, .downloadFailed, .failed, .lowDiskSpace: false
+        }
+    }
+
+    func isReady(_ reader: VoiceReader) -> Bool {
+        reader == .light ? languages.isLightReady : hasSpeechModel
+    }
+
+    /// Downloads the model when it is not here. The other one keeps reading until this one is ready.
+    /// With Voice off it is only remembered: nothing is downloaded before the person turns Voice on.
+    func choose(_ new: VoiceReader) {
+        guard support, phase == .idle else { return }
+        if new != chosenReader {
+            setChosenReader(new)
+            if new == .light { shouldDownloadAfterCheck = false }
+            if new == .light, setup == .installed { releaseModelWhenSafe() }
+        }
+        guard enabled else { return }
+        if new == .light {
+            languages.addForLight()
+        } else if setup == .unchecked {
+            checkSetup(prepare: true, downloadIfMissing: true)
+        } else if speech.assetsAvailable() {
+            prepareModel()
+        } else if !isFetchingModel {
+            downloadModel()
+        }
+    }
+
+    /// Tries again to get a model ready, without choosing it.
+    func retry(_ reader: VoiceReader) {
+        if reader == .light { languages.addForLight() }
+        else if !enabled { enableAndDownloadIfMissing() }
+        else if speech.assetsAvailable() { prepareModel() }
+        else { downloadModel() }
+    }
+
+    /// The accurate model is not ready yet, or could not arrive: the light one can read until then.
+    var canUseLightMeanwhile: Bool {
+        guard enabled, chosenReader == .recommended, VoiceLanguage.notRead() == nil else { return false }
+        return switch setup {
+        case .downloading, .downloadFailed, .failed, .lowDiskSpace: true
+        case .preparing: isPreparingFirstTime
+        case .unchecked, .missing, .importing, .installed: false
+        }
+    }
+
+    private func setChosenReader(_ new: VoiceReader) {
+        chosenReader = new
+        preferences.set(new.rawValue, forKey: Self.readerPreferenceKey)
+    }
+
+    private func lightModelArrived() {
+        guard enabled, reader == .light, !hasSpeechModel else { return }
+        owesReadyNotice = true
+        noticeReadyModel()
+    }
+
+    func cancelDownload(of reader: VoiceReader) {
+        if reader == .light { languages.cancel() } else { cancelModelDownload() }
+        if chosenReader == reader, isReady(reader.other) { setChosenReader(reader.other) }
+    }
+
+    /// Removes one of the two. With the other one here, it takes over.
+    func remove(_ reader: VoiceReader) {
+        guard enabled, phase == .idle else { return }
+        if reader == .light {
+            languages.removeLight(keepingAdded: hasSpeechModel)
+            if chosenReader == .light, hasSpeechModel { choose(.recommended) }
+        } else {
+            removeInstalledModel()
         }
     }
 
@@ -1250,7 +1419,9 @@ final class VoiceCapture: ObservableObject {
                 try Task.checkCancellation()
                 setupTask = nil
                 canRemoveInstalledModel = speech.hasInstalledAssets()
-                owesReadyNotice = enabled
+                // With the light model here, Voice was ready before.
+                owesReadyNotice = enabled && !languages.isLightReady
+                isPreparingFirstTime = true
                 setup = .installed
                 prepareModel()
                 if setup == .installed { noticeReadyModel() }
@@ -1350,6 +1521,7 @@ final class VoiceCapture: ObservableObject {
                 setupTask = nil
                 canRemoveInstalledModel = false
                 setup = .missing
+                if languages.isLightReady, !speech.assetsAvailable() { setChosenReader(.light) }
             } catch {
                 guard !Task.isCancelled else { return }
                 setupTask = nil
@@ -1372,6 +1544,7 @@ final class VoiceCapture: ObservableObject {
                 try Task.checkCancellation()
                 setupTask = nil
                 canRemoveInstalledModel = speech.hasInstalledAssets()
+                isPreparingFirstTime = true
                 setup = .installed
                 prepareModel()
             } catch {
@@ -1394,13 +1567,16 @@ final class VoiceCapture: ObservableObject {
                 try await speech.prepare()
                 try Task.checkCancellation()
                 setup = .installed
+                isPreparingFirstTime = false
                 noticeReadyModel()
                 modelUpkeep.modelLoaded()
             } catch is CancellationError {
                 guard !Task.isCancelled else { return }
                 setup = .installed
+                isPreparingFirstTime = false
             } catch {
                 guard !Task.isCancelled else { return }
+                isPreparingFirstTime = false
                 fail(VoiceModelProblem(prepareError: error))
             }
             setupTask = nil
@@ -1483,7 +1659,7 @@ final class VoiceCapture: ObservableObject {
         reprepareTask = Task {
             do { try await Task.sleep(for: delay) } catch { return }
             reprepareTask = nil
-            guard enabled, releasedForResourceConstraint, phase == .idle, setup == .installed else { return }
+            guard enabled, releasedForResourceConstraint, phase == .idle, setup == .installed, chosenReader == .recommended else { return }
             prepareModel()
         }
     }
@@ -1651,11 +1827,20 @@ final class VoiceCapture: ObservableObject {
         // The capsule takes 12–17 ms to build, and up to 200 the first time, so the
         // microphone starts first and the capsule is drawn while it opens.
         operation = Task {
-            let available = await Task.detached(operation: speech.assetsAvailable).value
+            var reader = self.reader
+            var available = await isAvailable(reader)
             guard owns(token) else { return }
+            if !available {
+                if reader == .light { languages.refresh() }
+                else if case .downloading = setup { } else if !setup.isProblem { setup = .missing }
+                if self.reader != reader {
+                    reader = self.reader
+                    available = await isAvailable(reader)
+                    guard owns(token) else { return }
+                }
+            }
             guard available else {
                 showStatus()
-                if case .downloading = setup { } else if !setup.isProblem { setup = .missing }
                 transition(.issue(.speechModelNeeded))
                 return
             }
@@ -1699,13 +1884,14 @@ final class VoiceCapture: ObservableObject {
                 let audio = try await opening
                 guard owns(token) else { await input.stop(token); return }
                 buffer = audio
-                monitor(audio, owner: token)
+                monitor(audio, owner: token, reader: reader)
                 // Mic readiness takes priority over a cold encoder specialization;
                 // once open, re-warm expired Core ML models while the user speaks. The user is
                 // waiting on this load: at .utility, a few reloads on battery took 1.4–4 s and
                 // were still running at Stop (Experiments/VoiceCapture/Round8).
                 let speech = self.speech
-                Task(priority: .userInitiated) { await speech.warmIfNeeded() }
+                let warm = reader == .light ? speech.light.warm : speech.warmIfNeeded
+                Task(priority: .userInitiated) { await warm() }
                 if activeIntent == .dictate { await VoiceTextInsertion.warmTextFitting() }
             } catch {
                 if owns(token) {
@@ -1716,7 +1902,11 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
-    private func monitor(_ audio: MicBuffer, owner token: UUID) {
+    private func isAvailable(_ reader: VoiceReader) async -> Bool {
+        await Task.detached(operation: reader == .light ? speech.light.isReady : speech.assetsAvailable).value
+    }
+
+    private func monitor(_ audio: MicBuffer, owner token: UUID, reader: VoiceReader) {
         let started = ContinuousClock.now
         meter = Task {
             while owns(token) {
@@ -1728,8 +1918,12 @@ final class VoiceCapture: ObservableObject {
                     recordingStartedAt = .now
                     recordingElapsedSeconds = 0
                     transition(.listening)
-                    prepareModel()
-                    startLivePreview(audio, owner: token)
+                    if reader == .light {
+                        followWithLight(audio, owner: token)
+                    } else {
+                        prepareModel()
+                        startLivePreview(audio, owner: token)
+                    }
                 }
                 if phase == .starting, started.duration(to: .now) > .seconds(5.5) {
                     interruptInput()
@@ -1864,6 +2058,28 @@ final class VoiceCapture: ObservableObject {
         livePreview = (token, task)
     }
 
+    /// The light model reads each phrase once, soon after it is said: Stop has only the last one left to read.
+    private func followWithLight(_ audio: MicBuffer, owner token: UUID) {
+        stopLivePreview(endingSession: true)
+        followedToken = token
+        let follow = speech.light.follow
+        let task = Task { [weak self] in
+            while let self, self.owns(token), self.phase == .listening {
+                do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+                guard self.owns(token), self.phase == .listening else { return }
+                guard let raw = await follow(token, audio) else { break }
+                guard self.owns(token), self.phase == .listening else { return }
+                let text = self.isSecureFieldOrInputActive() ? "" : Self.partialTail(raw)
+                if text != self.livePartial {
+                    self.livePartial = text
+                    self.livePartialAccessibilityValue = text
+                }
+            }
+            if let self, self.livePreview?.token == token { self.clearLivePartial() }
+        }
+        livePreview = (token, task)
+    }
+
     /// Past 5 minutes Stop cannot read a whole recording in a moment, so after the live words stop, on a
     /// slow read, its windows are still read, without showing them.
     private func keepReading(_ audio: MicBuffer, owner token: UUID) async {
@@ -1884,10 +2100,15 @@ final class VoiceCapture: ObservableObject {
             preview.task.cancel()
         }
         clearLivePartial()
-        if endingSession, let sessionToken = liveSessionToken {
+        guard endingSession else { return }
+        let speech = self.speech
+        if let sessionToken = liveSessionToken {
             liveSessionToken = nil
-            let speech = self.speech
             Task { await speech.endLive(sessionToken) }
+        }
+        if let followed = followedToken {
+            followedToken = nil
+            Task { await speech.light.forget(followed) }
         }
     }
 
@@ -2005,6 +2226,8 @@ final class VoiceCapture: ObservableObject {
     private func transcribe(
         _ audio: VoiceAudio, owner token: UUID, reusingDecodeCovering minimumCount: Int? = nil, quietIfSilent: Bool = false
     ) {
+        // What read along finishes, even if the other model became ready meanwhile. Retry starts over.
+        let isLight = liveSessionToken != token && (followedToken == token || reader == .light)
         // `speech.transcribe` takes ownership of the live session for this recording.
         if liveSessionToken == token { liveSessionToken = nil }
         let attempt = UUID()
@@ -2022,8 +2245,12 @@ final class VoiceCapture: ObservableObject {
         armDeadline(modelTimeout, owner: token, attempt: attempt, issue: .modelTimeout)
         operation = Task {
             do {
-                let reading: VoiceReading
-                if let minimumCount, let kept = await speech.commitLive(token, audio, minimumCount) {
+                var reading: VoiceReading
+                var needsAddedLanguage = true
+                if isLight, let text = try await readWithLight(audio, owner: token, attempt: attempt, quietIfSilent: quietIfSilent) {
+                    reading = VoiceReading(text)
+                    needsAddedLanguage = false
+                } else if let minimumCount, let kept = await speech.commitLive(token, audio, minimumCount) {
                     reading = kept
                 } else {
                     reading = try await speech.transcribe(audio) { [weak self] in
@@ -2031,7 +2258,12 @@ final class VoiceCapture: ObservableObject {
                     }
                 }
                 guard owns(token), decodeID == attempt else { return }
+                // The words are here. What follows has its own time limit and gives them back if it fails.
                 clearDecodeTimers()
+                if needsAddedLanguage {
+                    reading = await speech.inAddedLanguage(reading, audio)
+                    guard owns(token) else { return }
+                }
                 releaseAudio()
                 var text = VoiceTranscriptSanitizer.clean(reading.text)
                 if let glossary {
@@ -2071,13 +2303,33 @@ final class VoiceCapture: ObservableObject {
         }
     }
 
+    /// Nil when the light model failed, or heard no words in a recording meant to have some, and the accurate
+    /// one is here to read it.
+    private func readWithLight(
+        _ audio: VoiceAudio, owner token: UUID, attempt: UUID, quietIfSilent: Bool
+    ) async throws -> String? {
+        followedToken = nil
+        let isAlone = await !isAvailable(.recommended)
+        do {
+            let text = try await speech.light.read(token, audio, isAlone) { [weak self] in
+                await self?.modelIsWorking(owner: token, attempt: attempt)
+            }
+            guard text.isEmpty, !quietIfSilent, !isAlone else { return text }
+        } catch {
+            guard !Task.isCancelled, !isAlone else { throw error }
+        }
+        // It may have to load first.
+        if owns(token), decodeID == attempt { armDeadline(modelTimeout, owner: token, attempt: attempt, issue: .modelTimeout) }
+        return nil
+    }
+
     /// The model has loaded, or has read one more piece. Only silence from it counts as stuck, so a slow
     /// Mac may take as long as it needs.
     private func modelIsWorking(owner token: UUID, attempt: UUID) {
         guard owns(token), decodeID == attempt else { return }
         slowPreparation?.cancel()
         slowPreparation = nil
-        if setup == .failed || setup == .lowDiskSpace { setup = .installed }
+        if reader == .recommended, setup == .failed || setup == .lowDiskSpace { setup = .installed }
         if phase != .transcribing { transition(.transcribing) }
         armDeadline(readingTimeout, owner: token, attempt: attempt, issue: .transcription)
     }
@@ -2648,6 +2900,8 @@ final class VoiceCapture: ObservableObject {
         switch next {
         case .idle:
             if releaseAfterCapture { releaseModelWhenSafe() }
+            // It arrived during the recording that just ended.
+            else if isPreparingFirstTime, setup == .installed { prepareModel() }
             else if releasedForResourceConstraint { scheduleReprepareAfterConstraint(delay: .seconds(1)) }
         case .issue, .saving, .copied, .inserted, .insertedAndCopied, .copiedFallback:
             if releaseAfterCapture { releaseModelWhenSafe() }

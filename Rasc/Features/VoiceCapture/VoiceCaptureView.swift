@@ -1145,7 +1145,6 @@ struct VoiceCaptureSettings: View {
     @ObservedObject private var shortcutStore = GlobalShortcutStore.shared
     @Environment(\.rascPalette) private var palette
     @Environment(\.colorScheme) private var scheme
-    @State private var modelDisclosureExpanded = false
     @StateObject private var inputDevices = VoiceInputDeviceList()
 
     var body: some View {
@@ -1178,7 +1177,7 @@ struct VoiceCaptureSettings: View {
                 }
 
                 if capture.enabled {
-                    if needsModel { modelSection }
+                    if needsModel { VoiceModelSection(capture: capture) }
 
                     if needsContextualAccessibilityPrompt { permissionsSection }
 
@@ -1251,7 +1250,11 @@ struct VoiceCaptureSettings: View {
                         }
                     }
 
-                    if !needsModel { modelSection }
+                    if !needsModel { VoiceModelSection(capture: capture) }
+
+                    if capture.voiceSetup == .installed || capture.voiceSetup == .preparing {
+                        VoiceLanguagesSection(reader: capture.reader, library: capture.languages)
+                    }
                 }
 
                 MeetingSettingsSection()
@@ -1277,19 +1280,13 @@ struct VoiceCaptureSettings: View {
 
     /// A missing or failed model is the first thing to fix; once installed it rests at the bottom.
     private var needsModel: Bool {
-        Self.needsModel(capture.setup)
+        Self.needsModel(capture.setup(of: capture.chosenReader))
     }
 
     static func needsModel(_ setup: VoiceCapture.Setup) -> Bool {
         switch setup {
         case .unchecked, .preparing, .installed: false
         case .missing, .downloading, .importing, .downloadFailed, .failed, .lowDiskSpace: true
-        }
-    }
-
-    private var modelSection: some View {
-        SettingsSectionCard(title: String(localized: "Speech Model")) {
-            setupRows
         }
     }
 
@@ -1489,149 +1486,11 @@ struct VoiceCaptureSettings: View {
         }
     }
 
-    @ViewBuilder private var setupRows: some View {
-        switch capture.setup {
-        case .unchecked:
-            modelProgress(String(localized: "Checking…"))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-        case .missing:
-            VStack(alignment: .leading, spacing: 10) {
-                detail(String(localized: "Downloads once for offline, on-device transcription. Nothing leaves this Mac."))
-                HStack(spacing: 8) {
-                    Button("Download Speech Model (\(formattedSize(capture.modelDownloadSizeBytes)))") {
-                        capture.downloadModel()
-                    }
-                    .buttonStyle(SettingsPillButtonStyle(tone: .prominent))
-
-                    Button("Choose Model Folder…") { importModel() }
-                        .buttonStyle(SettingsPillButtonStyle())
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-        case .downloading, .downloadFailed, .failed, .lowDiskSpace:
-            VStack(alignment: .leading, spacing: 10) {
-                VoiceModelStatusView(capture: capture)
-                HStack(spacing: 8) {
-                    if capture.isFetchingModel {
-                        Button("Cancel Download") { capture.cancelModelDownload() }
-                    } else {
-                        Button("Choose Model Folder…") { importModel() }
-                    }
-                }
-                .buttonStyle(SettingsPillButtonStyle())
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-        case .importing, .preparing:
-            VoiceModelStatusView(capture: capture)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-        case .installed:
-            VStack(alignment: .leading, spacing: 0) {
-                Button {
-                    modelDisclosureExpanded.toggle()
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(palette.metadataText(for: scheme))
-                            .rotationEffect(.degrees(modelDisclosureExpanded ? 90 : 0))
-                            .frame(width: 12)
-
-                        Text("Speech model")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(palette.noteText(for: scheme))
-
-                        Spacer(minLength: 8)
-
-                        SettingsStatusBadge(
-                            text: capture.canRemoveInstalledModel
-                                ? String(localized: "Ready (\(formattedSize(capture.modelDownloadSizeBytes)))")
-                                : String(localized: "Ready"),
-                            tone: .positive
-                        )
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 11)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Speech model")
-                .accessibilityValue(modelDisclosureValue)
-
-                if modelDisclosureExpanded {
-                    SettingsRowDivider()
-                    if capture.canRemoveInstalledModel {
-                        SettingsRow(
-                            title: String(localized: "Disk Space"),
-                            subtitle: formattedSize(capture.modelDownloadSizeBytes)
-                        ) {
-                            Button("Remove Speech Model", role: .destructive) {
-                                capture.removeInstalledModel()
-                            }
-                            .buttonStyle(SettingsPillButtonStyle(tone: .destructive))
-                            .disabled(capture.phase != .idle)
-                        }
-                    } else {
-                        detail(String(localized: "Managed locally inside Application Support."))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                    }
-                }
-            }
-        }
-    }
-
-    private var modelDisclosureValue: String {
-        [
-            String(localized: "Ready"),
-            capture.canRemoveInstalledModel ? formattedSize(capture.modelDownloadSizeBytes) : nil,
-            modelDisclosureExpanded ? String(localized: "Expanded") : String(localized: "Collapsed")
-        ].compactMap { $0 }.joined(separator: ", ")
-    }
-
-    private func formattedSize(_ bytes: Int64) -> String {
-        VoiceModelSize.text(bytes)
-    }
-
-    private func modelProgress(_ text: String) -> some View {
-        HStack(spacing: 8) {
-            Text("Status")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(palette.noteText(for: scheme))
-            Spacer(minLength: 8)
-            ProgressView().controlSize(.small).accessibilityHidden(true)
-            Text(text)
-                .font(.system(size: 12))
-                .foregroundStyle(palette.secondaryText(for: scheme))
-        }
-        .accessibilityElement(children: .combine)
-    }
-
     private func detail(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 11.5))
             .foregroundStyle(palette.secondaryText(for: scheme))
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func importModel() {
-        let panel = NSOpenPanel()
-        panel.title = String(localized: "Choose Speech Model Folder")
-        panel.prompt = String(localized: "Use Model")
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        let selected: (NSApplication.ModalResponse) -> Void = { response in
-            if response == .OK, let folder = panel.url { capture.importModel(from: folder) }
-        }
-        if let window = NSApp.keyWindow {
-            panel.beginSheetModal(for: window, completionHandler: selected)
-        } else {
-            panel.begin(completionHandler: selected)
-        }
     }
 }
 

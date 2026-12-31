@@ -1747,7 +1747,7 @@ final class MeetingSession: MeetingSessionControlling {
         case .lowDiskSpace:
             String(localized: "Free up disk space before transcribing a meeting.")
         case .unavailable:
-            String(localized: "Download the local speech model in Settings → Voice first.")
+            String(localized: "Download the accurate speech model in Settings → Voice first.")
         case nil:
             String(localized: "Couldn't load the local speech model.")
         }

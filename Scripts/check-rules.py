@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = ("Rasc", "Packages/RascCore/Sources")
+APP = ("Rasc", "Packages/RascCore/Sources", "VoiceLanguageReader")
 TESTS = ("RascTests", "Packages/RascCore/Tests")
 SHIPPED_MIGRATIONS = ROOT / "Scripts/shipped-migrations.txt"
 MIGRATIONS = (
@@ -62,6 +62,7 @@ ENTITLEMENTS = {
     "Rasc/Rasc.entitlements": {"com.apple.security.device.audio-input"},
     "Rasc/Rasc.sparkle.entitlements": {"com.apple.security.device.audio-input", "com.apple.security.cs.disable-library-validation"},
     "VoiceModelDownloader/VoiceModelDownloader.entitlements": {"com.apple.security.app-sandbox", "com.apple.security.network.client"},
+    "VoiceLanguageReader/VoiceLanguageReader.entitlements": {"com.apple.security.app-sandbox"},
 }
 # Every agent reads AGENTS.md in every session. Blind runs did no better with 8 KB of it: Experiments/AgentDocs.
 AGENTS_LIMIT = 2_500

@@ -67,6 +67,38 @@
         }
       }
     },
+    "%@ couldn’t be removed. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo quitar %@. Inténtalo de nuevo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível remover %@. Tente de novo."
+          }
+        }
+      }
+    },
+    "%@ didn’t finish downloading. Check your connection and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La descarga de %@ no terminó. Revisa la conexión e inténtalo de nuevo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O download de %@ não terminou. Confira a conexão e tente de novo."
+          }
+        }
+      }
+    },
     "%@ is using the mic" : {
       "comment" : "The placeholder is the name of a call app",
       "localizations" : {
@@ -166,6 +198,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, texto ao vivo oculto"
+          }
+        }
+      }
+    },
+    "%@, recommended" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, recomendado"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, recomendado"
           }
         }
       }
@@ -2075,6 +2123,23 @@
         }
       }
     },
+    "Accurate" : {
+      "comment" : "Name of the more accurate of two speech models",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preciso"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preciso"
+          }
+        }
+      }
+    },
     "Action available: %@" : {
       "localizations" : {
         "es" : {
@@ -2151,6 +2216,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adicionar app…"
+          }
+        }
+      }
+    },
+    "Add a language" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir un idioma"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar um idioma"
           }
         }
       }
@@ -3182,6 +3263,22 @@
         }
       }
     },
+    "Both work offline. Nothing you say leaves this Mac." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los dos funcionan sin internet. Nada de lo que dices sale de este Mac."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dois funcionam sem internet. Nada do que você diz sai deste Mac."
+          }
+        }
+      }
+    },
     "Bottom" : {
       "localizations" : {
         "es" : {
@@ -3295,22 +3392,6 @@
         }
       }
     },
-    "Cancel Download" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancelar descarga"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancelar download"
-          }
-        }
-      }
-    },
     "Cancel Recording" : {
       "localizations" : {
         "es" : {
@@ -3371,6 +3452,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancelar refinamento (Esc)"
+          }
+        }
+      }
+    },
+    "Cancel the download of %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar la descarga de %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar o download de %@"
+          }
+        }
+      }
+    },
+    "Cancel the download of the model %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar la descarga del modelo %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar o download do modelo %@"
           }
         }
       }
@@ -3745,6 +3858,22 @@
         }
       }
     },
+    "Choose a speech model. You can change it later in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un modelo de voz. Puedes cambiarlo después en Ajustes."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha um modelo de voz. Dá para mudar depois nos Ajustes."
+          }
+        }
+      }
+    },
     "Choose an audio or video file to transcribe on this Mac." : {
       "localizations" : {
         "es" : {
@@ -4047,6 +4176,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limpar…"
+          }
+        }
+      }
+    },
+    "Click here and speak. Your words appear right here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic aquí y habla. Tus palabras aparecen aquí mismo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique aqui e fale. Suas palavras aparecem aqui mesmo."
           }
         }
       }
@@ -6763,22 +6908,6 @@
         }
       }
     },
-    "Disk Space" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espacio en disco"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espaço em disco"
-          }
-        }
-      }
-    },
     "Dismiss" : {
       "localizations" : {
         "es" : {
@@ -6909,34 +7038,18 @@
         }
       }
     },
-    "Download Speech Model (%@)" : {
+    "Download the accurate speech model in Settings → Voice first." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Descargar modelo de voz (%@)"
+            "value" : "Descarga antes el modelo de voz preciso en Ajustes → Voz."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Baixar modelo de voz (%@)"
-          }
-        }
-      }
-    },
-    "Download the local speech model in Settings → Voice first." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Primero descarga el modelo de voz local en Ajustes → Voz."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Primeiro baixe o modelo de voz local em Ajustes → Voz."
+            "value" : "Baixe antes o modelo de voz preciso em Ajustes → Voz."
           }
         }
       }
@@ -7021,18 +7134,19 @@
         }
       }
     },
-    "Downloads once for offline, on-device transcription. Nothing leaves this Mac." : {
+    "Downloading, %@" : {
+      "comment" : "The placeholder is a progress like 12 of 38 MB",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se descarga una vez para transcribir en el Mac y sin conexión. Nada sale de este Mac."
+            "value" : "Descargando, %@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um único download, para transcrever offline no próprio Mac. Nada sai deste Mac."
+            "value" : "Baixando, %@"
           }
         }
       }
@@ -7393,18 +7507,18 @@
         }
       }
     },
-    "Files need the speech model" : {
+    "Files need the accurate speech model" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los archivos requieren el modelo de voz"
+            "value" : "Los archivos necesitan el modelo de voz preciso"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arquivos exigem o modelo de voz"
+            "value" : "Os arquivos precisam do modelo de voz preciso"
           }
         }
       }
@@ -7804,6 +7918,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Começar"
+          }
+        }
+      }
+    },
+    "Getting ready" : {
+      "comment" : "Status of a speech model being prepared",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparándose"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando"
           }
         }
       }
@@ -8586,6 +8717,23 @@
         }
       }
     },
+    "It doesn’t understand %@." : {
+      "comment" : "The placeholder is a language, like Polish",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No entiende %@."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ele não entende %@."
+          }
+        }
+      }
+    },
     "It needs a Mac that supports Apple Intelligence. Capture and Keep still work." : {
       "localizations" : {
         "es" : {
@@ -8960,6 +9108,22 @@
         }
       }
     },
+    "Languages" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idiomas"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idiomas"
+          }
+        }
+      }
+    },
     "Large" : {
       "comment" : "Note text size",
       "localizations" : {
@@ -9153,6 +9317,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claro"
+          }
+        }
+      }
+    },
+    "Light model: %@" : {
+      "comment" : "The placeholder is a progress like 12 of 38 MB",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo ligero: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo leve: %@"
           }
         }
       }
@@ -9399,18 +9580,34 @@
         }
       }
     },
-    "Managed locally inside Application Support." : {
+    "Makes about twice as many mistakes." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se gestiona localmente en Application Support."
+            "value" : "Comete cerca del doble de errores."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gerenciado localmente em Application Support."
+            "value" : "Comete cerca do dobro de erros."
+          }
+        }
+      }
+    },
+    "Makes the fewest mistakes. Understands 25 languages, even mixed in one sentence. Meetings and files need it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es el que menos errores comete. Entiende 25 idiomas, incluso mezclados en una frase. Es el que usan las reuniones y los archivos."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "É o que menos erra. Entende 25 idiomas, até misturados na mesma frase. É o que as reuniões e os arquivos usam."
           }
         }
       }
@@ -9672,18 +9869,18 @@
         }
       }
     },
-    "Meetings need the speech model" : {
+    "Meetings need the accurate speech model" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las reuniones requieren el modelo de voz"
+            "value" : "Las reuniones necesitan el modelo de voz preciso"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reuniões exigem o modelo de voz"
+            "value" : "As reuniões precisam do modelo de voz preciso"
           }
         }
       }
@@ -9835,6 +10032,22 @@
         }
       }
     },
+    "More for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más opciones del modelo %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais opções do modelo %@"
+          }
+        }
+      }
+    },
     "More meeting actions" : {
       "localizations" : {
         "es" : {
@@ -9975,22 +10188,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Requer aprovação em Ajustes do Sistema → Itens de Início."
-          }
-        }
-      }
-    },
-    "Needs the speech model, a one-time %@ download." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requiere el modelo de voz: una sola descarga de %@."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requer o modelo de voz, um download único de %@."
           }
         }
       }
@@ -10538,6 +10735,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não personalizável."
+          }
+        }
+      }
+    },
+    "Not downloaded" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin descargar"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não baixado"
           }
         }
       }
@@ -12214,6 +12427,22 @@
         }
       }
     },
+    "Prefer a smaller download?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Prefieres una descarga más pequeña?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prefere um download menor?"
+          }
+        }
+      }
+    },
     "Preparing" : {
       "localizations" : {
         "es" : {
@@ -12695,6 +12924,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Área do notch do Rasc"
+          }
+        }
+      }
+    },
+    "Rasc already understands English, Spanish, Portuguese and 22 other European languages." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rasc ya entiende español, inglés, portugués y otros 22 idiomas europeos."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Rasc já entende português, inglês, espanhol e outros 22 idiomas europeus."
           }
         }
       }
@@ -13243,6 +13488,38 @@
         }
       }
     },
+    "Rasc notices when you speak an added language. Don’t mix it with another in the same recording." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rasc nota cuándo hablas un idioma añadido. No lo mezcles con otro en la misma grabación."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Rasc percebe quando você fala um idioma adicionado. Não o misture com outro na mesma gravação."
+          }
+        }
+      }
+    },
+    "Rasc notices which language you’re speaking. Use one language per recording." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rasc reconoce en qué idioma hablas. Usa un idioma por grabación."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Rasc percebe em que idioma você está falando. Use um idioma por gravação."
+          }
+        }
+      }
+    },
     "Rasc saves what you copy on this Mac so you can find it again. Nothing is sent anywhere. It is not encrypted. Items marked private by password managers are skipped, but some secrets may still be saved." : {
       "localizations" : {
         "es" : {
@@ -13404,22 +13681,6 @@
         }
       }
     },
-    "Ready (%@)" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Listo (%@)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pronto (%@)"
-          }
-        }
-      }
-    },
     "Recent" : {
       "comment" : "Heading over the latest thoughts",
       "localizations" : {
@@ -13433,6 +13694,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recentes"
+          }
+        }
+      }
+    },
+    "Recommended" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendado"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendado"
           }
         }
       }
@@ -14286,18 +14563,18 @@
         }
       }
     },
-    "Remove Speech Model" : {
+    "Remove from This Mac (%@)" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quitar modelo de voz"
+            "value" : "Eliminar de este Mac (%@)"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remover modelo de voz"
+            "value" : "Remover deste Mac (%@)"
           }
         }
       }
@@ -15489,22 +15766,6 @@
         }
       }
     },
-    "Search thoughts (%@)" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar pensamientos (%@)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar pensamentos (%@)"
-          }
-        }
-      }
-    },
     "Search thoughts…" : {
       "localizations" : {
         "es" : {
@@ -16467,6 +16728,22 @@
         }
       }
     },
+    "Small and ready in seconds. Makes about twice as many mistakes, and understands fewer languages, one per recording." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pequeño y listo en segundos. Comete cerca del doble de errores y entiende menos idiomas, uno por grabación."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pequeno e pronto em segundos. Comete cerca do dobro de erros e entende menos idiomas, um por gravação."
+          }
+        }
+      }
+    },
     "Some speech couldn't be read, so words may be missing." : {
       "localizations" : {
         "es" : {
@@ -16627,6 +16904,22 @@
         }
       }
     },
+    "Speak naturally." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Habla con naturalidad."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fale naturalmente."
+          }
+        }
+      }
+    },
     "Speaker name" : {
       "localizations" : {
         "es" : {
@@ -16688,22 +16981,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O modelo está demorando"
-          }
-        }
-      }
-    },
-    "Speech model" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modelo de voz"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modelo de voz"
           }
         }
       }
@@ -16967,22 +17244,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inicialização"
-          }
-        }
-      }
-    },
-    "Status" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estado"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Status"
           }
         }
       }
@@ -17606,6 +17867,22 @@
         }
       }
     },
+    "The accurate speech model is ready." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modelo de voz preciso está listo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O modelo de voz preciso está pronto."
+          }
+        }
+      }
+    },
     "The app will remain open so you can retry." : {
       "localizations" : {
         "es" : {
@@ -17750,6 +18027,38 @@
         }
       }
     },
+    "The light model didn’t finish downloading. Check your connection and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modelo ligero no terminó de descargarse. Revisa tu conexión e inténtalo de nuevo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O modelo leve não terminou de baixar. Verifique sua conexão e tente de novo."
+          }
+        }
+      }
+    },
+    "The light model understands the languages below." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modelo ligero entiende los idiomas de abajo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O modelo leve entende os idiomas abaixo."
+          }
+        }
+      }
+    },
     "The microphone changed, so the end may be missing." : {
       "localizations" : {
         "es" : {
@@ -17858,22 +18167,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O modelo de voz está neste Mac."
-          }
-        }
-      }
-    },
-    "The speech model is ready." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El modelo de voz está listo."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O modelo de voz está pronto."
           }
         }
       }
@@ -19200,6 +19493,54 @@
         }
       }
     },
+    "Use the accurate model (%@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el modelo preciso (%@)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar o modelo preciso (%@)"
+          }
+        }
+      }
+    },
+    "Use the light model (%@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el modelo ligero (%@)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar o modelo leve (%@)"
+          }
+        }
+      }
+    },
+    "Use the light model meanwhile (%@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el modelo ligero mientras tanto (%@)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar o modelo leve enquanto isso (%@)"
+          }
+        }
+      }
+    },
     "Use your own words" : {
       "localizations" : {
         "es" : {
@@ -19331,6 +19672,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A captura de voz ainda está em andamento"
+          }
+        }
+      }
+    },
+    "Voice already works with the light model. The accurate model takes over when it’s ready." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La Voz ya funciona con el modelo ligero. El modelo preciso tomará el relevo cuando esté listo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Voz já funciona com o modelo leve. O modelo preciso assume quando ficar pronto."
           }
         }
       }
@@ -20430,6 +20787,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "soa como %@"
+          }
+        }
+      }
+    },
+    "speechModel.light" : {
+      "comment" : "Name of the smaller of two speech models",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Light"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligero"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leve"
           }
         }
       }

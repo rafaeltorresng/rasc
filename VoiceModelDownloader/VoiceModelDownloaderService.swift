@@ -24,7 +24,12 @@ final class VoiceModelDownloaderMain: NSObject, NSXPCListenerDelegate {
 }
 
 final class VoiceModelDownloaderService: NSObject, VoiceModelDownloaderProtocol, @unchecked Sendable {
-    private static let modelRepo = "FluidVoice-Labs/fluid-speech-pro-coreml"
+    private static func repository(of revision: String) -> String {
+        revision == VoiceModelDownloaderConstants.languageRevision
+            ? "TelegramMessenger/TinyASR"
+            : "FluidVoice-Labs/fluid-speech-pro-coreml"
+    }
+
     private let lock = NSLock()
     private weak var connection: NSXPCConnection?
     private var activeTasks: [Int: DownloadState] = [:]
@@ -224,7 +229,7 @@ final class VoiceModelDownloaderService: NSObject, VoiceModelDownloaderProtocol,
         guard let encodedPath = relativePath.addingPercentEncoding(withAllowedCharacters: allowed) else {
             return nil
         }
-        return URL(string: "https://huggingface.co/\(modelRepo)/resolve/\(revision)/\(encodedPath)?download=true")
+        return URL(string: "https://huggingface.co/\(repository(of: revision))/resolve/\(revision)/\(encodedPath)?download=true")
     }
 }
 

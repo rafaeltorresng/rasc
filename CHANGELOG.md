@@ -4,6 +4,10 @@ All notable releases of Rasc are documented here and in [docs/releases](docs/rel
 
 ## [Unreleased]
 
+- **A light speech model, for when 652 MB is too much.** It starts at about 38 MB and is ready in seconds, but makes about twice as many mistakes, so the accurate one is still recommended. Choose it on the first screen, before anything is downloaded, or in Settings, under Voice. Meetings and files need the accurate one.
+- **Speak while the first download runs.** If the light model understands your language, use it until the accurate one arrives: Rasc changes by itself.
+- **Speak in eleven more languages.** Add Arabic, Bengali, Chinese, Hindi, Indonesian, Japanese, Korean, Persian, Thai, Turkish or Vietnamese in Settings, under Voice. Rasc notices the language by itself, and reads it on this Mac.
+
 ## [0.4.5] (build 51) — 2026-12-30
 
 - Developer ID signed and Apple-notarized (`Rasc-0.4.5.dmg`, `6.08 MiB`, `16.98 MiB` app bundle), with Sparkle deltas and `sparkle:minimumSystemVersion` `15.0`.

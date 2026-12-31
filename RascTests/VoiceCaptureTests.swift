@@ -2801,6 +2801,27 @@ struct VoiceCaptureTests {
         try await wait { probe.ended.contains(session) }
     }
 
+    /// Whether the words come from the pause or from the whole recording.
+    @Test(arguments: [true, false]) func anAddedLanguageIsWhatDictateDelivers(fromThePause: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let microphone = SpeakingMicrophone([(-70, 300), (-20, 600), (-70, nil)])
+        let probe = PauseReuseProbe(acceptsCommit: fromThePause)
+        var speech = probe.speech()
+        speech.inAddedLanguage = { heard, _ in VoiceReading("नमस्ते, " + heard.text) }
+        let capture = fixture.capture(presentWindows: false, speech: speech, input: microphone.input(), pasteboard: pasteboard)
+        capture.setOutput(.clipboard)
+        capture.setStandaloneKeepsHistory(false)
+        capture.activate()
+        try await wait { !probe.decodes.isEmpty }
+        capture.finish()
+        try await wait { capture.phase == .copied }
+        #expect(pasteboard.string(forType: .string) == (fromThePause ? "नमस्ते, The kept pause decode." : "नमस्ते, The batch text."))
+        #expect(probe.transcribes == (fromThePause ? 0 : 1))
+    }
+
     @Test func stopCommitsThePauseDecodeWhenNothingWasSaidAfterIt() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

@@ -145,11 +145,11 @@ enum MeetingCopy {
 
     static let openMicrophoneSettings = String(localized: "Open System Settings")
 
-    static let modelTitle = String(localized: "Meetings need the speech model")
+    static let modelTitle = String(localized: "Meetings need the accurate speech model")
     static let modelBody = String(localized: "It reads speech on this Mac, so audio is never sent anywhere. You download it once.")
     static let modelDownload = String(localized: "Download")
     static let modelCancel = String(localized: "Cancel")
-    static let modelReady = String(localized: "The speech model is ready.")
+    static let modelReady = String(localized: "The accurate speech model is ready.")
     static let modelFailed = String(localized: "The download didn't finish. Check your connection and try again.")
 
     static let endedBySleep = String(localized: "Stopped when this Mac went to sleep")

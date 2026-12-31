@@ -8,7 +8,7 @@ enum FileTranscriptionCopy {
     static let command = String(localized: "Transcribe File…")
     static let discardCommand = String(localized: "Discard Transcript")
     static let discardQuestion = String(localized: "Discard this transcript?")
-    static let modelTitle = String(localized: "Files need the speech model")
+    static let modelTitle = String(localized: "Files need the accurate speech model")
     static let startAfterDownload = String(localized: "Transcribe File")
     static let duringMeeting = String(localized: "Stop the meeting before transcribing a file.")
     static let cancelled = String(localized: "Cancelled. Nothing was saved.")

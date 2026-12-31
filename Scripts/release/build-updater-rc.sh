@@ -305,6 +305,7 @@ echo "==> Copying app to ${RC_APP_PATH}..."
 ditto "${BUILT_APP}" "${RC_APP_PATH}"
 
 sign_voice_downloader_xpc "${RC_APP_PATH}" "${SIGNING_IDENTITY}"
+sign_voice_reader_xpc "${RC_APP_PATH}" "${SIGNING_IDENTITY}"
 
 embed_and_sign_sparkle() {
   local app="$1"

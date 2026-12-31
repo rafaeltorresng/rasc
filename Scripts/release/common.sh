@@ -16,6 +16,8 @@ BUNDLE_ID="com.rafaeltorres.rasc"
 ENTITLEMENTS_PATH="${ROOT_DIR}/Rasc/Rasc.entitlements"
 VOICE_DOWNLOADER_ENTITLEMENTS="${ROOT_DIR}/VoiceModelDownloader/VoiceModelDownloader.entitlements"
 VOICE_DOWNLOADER_XPC_REL="Contents/XPCServices/com.rafaeltorres.rasc.VoiceModelDownloader.xpc"
+VOICE_READER_ENTITLEMENTS="${ROOT_DIR}/VoiceLanguageReader/VoiceLanguageReader.entitlements"
+VOICE_READER_XPC_REL="Contents/XPCServices/com.rafaeltorres.rasc.VoiceLanguageReader.xpc"
 SHARED_SOURCE_PACKAGES_DIR="${ROOT_DIR}/.derivedData/Rasc/SourcePackages"
 
 SHARED_SOURCE_PACKAGES_ARGS=()
@@ -272,6 +274,25 @@ sign_voice_downloader_xpc() {
   verify_voice_downloader_entitlements "${xpc_path}"
 }
 
+# It hears recordings, so it must not reach the network, the microphone or a file of the person's.
+verify_voice_reader_entitlements() {
+  local ent_out
+  ent_out="$(codesign -d --entitlements :- "$1" 2>/dev/null)"
+  if ! grep -q 'com.apple.security.app-sandbox' <<< "${ent_out}" \
+    || grep -Eq 'com.apple.security.(network|device|files)' <<< "${ent_out}"; then
+    echo "error: VoiceLanguageReader.xpc must be sandboxed, with nothing else" >&2
+    exit 1
+  fi
+}
+
+sign_voice_reader_xpc() {
+  local xpc_path="$1/${VOICE_READER_XPC_REL}"
+  [[ -d "${xpc_path}" ]] || return 0
+  echo "==> Signing VoiceLanguageReader.xpc inside-out..."
+  codesign_with_identity "${2:--}" --entitlements "${VOICE_READER_ENTITLEMENTS}" "${xpc_path}"
+  verify_voice_reader_entitlements "${xpc_path}"
+}
+
 # Removes Mach-O slices outside the shipped architectures from every file under
 # a directory. Run before signing: thinning invalidates existing signatures.
 thin_macho_to_archs() {
@@ -350,6 +371,7 @@ sign_app_inside_out() {
   local llc_plist="${4:-}"
 
   sign_voice_downloader_xpc "${app_path}" "${identity}"
+  sign_voice_reader_xpc "${app_path}" "${identity}"
   sign_loose_framework_dylibs "${app_path}" "${identity}"
   sign_resource_bundles "${app_path}" "${identity}"
 
@@ -363,6 +385,9 @@ sign_app_inside_out() {
   local xpc_path="${app_path}/${VOICE_DOWNLOADER_XPC_REL}"
   if [[ -d "${xpc_path}" ]]; then
     verify_voice_downloader_entitlements "${xpc_path}"
+  fi
+  if [[ -d "${app_path}/${VOICE_READER_XPC_REL}" ]]; then
+    verify_voice_reader_entitlements "${app_path}/${VOICE_READER_XPC_REL}"
   fi
 }
 
