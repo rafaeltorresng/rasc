@@ -55,20 +55,26 @@ verify_app() {
   local team_id
   team_id="$(sed -n 's/^TeamIdentifier=//p' <<<"${signature}" | head -n 1)"
 
-  local xpc_path="${app_path}/${VOICE_DOWNLOADER_XPC_REL}"
-  if [[ -d "${xpc_path}" ]]; then
-    echo "==> Verifying VoiceModelDownloader.xpc signature and entitlements"
+  local xpc_rel xpc_path xpc_name xpc_sig
+  for xpc_rel in "${VOICE_DOWNLOADER_XPC_REL}" "${VOICE_READER_XPC_REL}"; do
+    xpc_path="${app_path}/${xpc_rel}"
+    [[ -d "${xpc_path}" ]] || continue
+    xpc_name="$(basename "${xpc_path}")"
+    echo "==> Verifying ${xpc_name} signature and entitlements"
     codesign --verify --strict --verbose=2 "${xpc_path}"
-    local xpc_sig
     xpc_sig="$(codesign --display --verbose=4 "${xpc_path}" 2>&1)"
     if ! grep -q "^TeamIdentifier=${team_id}$" <<<"${xpc_sig}" \
       || ! grep -Eq '^.*flags=.*runtime' <<<"${xpc_sig}" \
       || ! grep -q '^Timestamp=' <<<"${xpc_sig}"; then
-      echo "error: VoiceModelDownloader.xpc must be timestamped with TeamIdentifier=${team_id} and hardened runtime" >&2
+      echo "error: ${xpc_name} must be timestamped with TeamIdentifier=${team_id} and hardened runtime" >&2
       exit 1
     fi
-    verify_voice_downloader_entitlements "${xpc_path}"
-  fi
+    if [[ "${xpc_rel}" == "${VOICE_READER_XPC_REL}" ]]; then
+      verify_voice_reader_entitlements "${xpc_path}"
+    else
+      verify_voice_downloader_entitlements "${xpc_path}"
+    fi
+  done
 
   local sparkle_path="${app_path}/Contents/Frameworks/Sparkle.framework"
   if [[ -d "${sparkle_path}" ]]; then

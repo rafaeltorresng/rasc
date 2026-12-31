@@ -18,3 +18,7 @@ Updater-enabled distributions embed **Sparkle** (`Vendor/Sparkle/Sparkle.xcframe
 Rasc uses the [FluidAudio maintainer fork](https://github.com/altic-dev/FluidAudio/tree/386f7195670b77f2954c7ee143ec63fcb50b6c3b) (Apache 2.0) for local inference. The Xcode lockfile pins the Swift dependency graph. Runtime and applicable dependency notices appear in the bundled `ThirdPartyNotices.txt`.
 
 The optional `VoiceModel` folder contains the unchanged INT8 [Fluid Speech Pro Core ML components](https://huggingface.co/FluidVoice-Labs/fluid-speech-pro-coreml/tree/3b9d38a93d606f84011e5a0a669b7ea146375a22) by FluidVoice Labs, built on [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) and [Moondream Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra). All three are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rasc pins the converted assets by revision, size and SHA-256.
+
+## Added languages
+
+`VoiceLanguageReader.xpc` links [TinyASR](https://github.com/dkaraush/tinyasr) (Apache 2.0, commit `c2e03f26442ab2e4b9e14c3919a85eede2f86d84`, unchanged source, built by `Vendor/TinyASR/build.sh`). When a person adds a language, Rasc downloads its files from [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239) (Apache 2.0), pinned by revision, size and SHA-256. One of them is [Silero VAD](https://github.com/snakers4/silero-vad) (MIT).

@@ -364,6 +364,12 @@ enum UIGallery {
             for scheme in [ColorScheme.light, .dark] {
                 try render(VoiceStatusView(capture: capture), size: CGSize(width: 472, height: 78), scheme: scheme, to: directory.appending(path: "voice-\(style)-\(scheme == .dark ? "dark" : "light").png"))
                 try render(MeetingSettingsSection().padding(16), size: CGSize(width: 550, height: 130), scheme: scheme, to: directory.appending(path: "settings-meetings-\(scheme == .dark ? "dark" : "light").png"))
+                let languages = VoiceLanguageLibrary(files: .init(
+                    added: { [.japanese, .hindi] },
+                    add: { _, _ in try await Task.sleep(for: .seconds(3_600)) },
+                    remove: { _ in }))
+                languages.add(.korean)
+                try render(VoiceLanguagesSection(library: languages).padding(16), size: CGSize(width: 550, height: 290), scheme: scheme, to: directory.appending(path: "settings-languages-\(scheme == .dark ? "dark" : "light").png"))
                 try render(VoiceRecorderSettingsSection(capture: capture, hasNotch: true).padding(16), size: CGSize(width: 550, height: 420), scheme: scheme, to: directory.appending(path: "settings-section-\(style)-\(scheme == .dark ? "dark" : "light").png"))
                 count += 2
             }

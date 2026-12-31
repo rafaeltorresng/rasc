@@ -247,11 +247,14 @@ final class VoiceCapture: ObservableObject {
         var decodeLive: @Sendable (UUID, MicBuffer) async -> (text: String, count: Int)? = { _, _ in nil }
         /// The kept decode when it covers at least that many samples of this recording; nil otherwise.
         var commitLive: @Sendable (UUID, VoiceAudio, Int) async -> VoiceReading? = { _, _, _ in nil }
+        /// The same recording in a language the person added, or what the speech model read.
+        var inAddedLanguage: @Sendable (VoiceReading, VoiceAudio) async -> VoiceReading = { reading, _ in reading }
 
         static func local() -> Self {
             // Keep Core ML ASR models unloaded at rest and release them 60s after
             // use (re-warmed in parallel on mic open) to keep standby footprint minimal.
             let model = VoiceModel(retention: .seconds(60))
+            let languages = VoiceLanguageReader(retention: .seconds(60))
             return Self(assetsAvailable: { (try? VoiceModelAssets.availableFolder()) != nil },
                         hasInstalledAssets: { VoiceModelAssets.hasInstalledFolder() },
                         downloadSizeBytes: { VoiceModelAssets.totalManifestBytes() },
@@ -259,17 +262,30 @@ final class VoiceCapture: ObservableObject {
                         waitForNetwork: { await VoiceModelNetwork.waitUntilOnline(attempt: $0) },
                         removeInstalled: { try VoiceModelAssets.removeInstalled() },
                         prepare: { try await model.prepare() },
-                        warmIfNeeded: { await model.warmIfNeeded() },
+                        warmIfNeeded: {
+                            async let other: Void = languages.prepare()
+                            await model.warmIfNeeded()
+                            await other
+                        },
                         transcribe: { try await model.transcribe($0, modelReady: $1) },
-                        release: { await model.releaseForMemoryPressure() },
+                        release: {
+                            await model.releaseForMemoryPressure()
+                            await languages.release()
+                        },
                         startLive: { await model.startLive(id: $0) },
-                        previewLive: { await model.previewLive(id: $0, from: $1) },
+                        previewLive: { id, buffer in
+                            // The speech model's words for a language it does not know are not worth showing.
+                            guard let text = await model.previewLive(id: id, from: buffer),
+                                  await !languages.isOther(id, buffer: buffer) else { return nil }
+                            return text
+                        },
                         endLive: { await model.endLive(id: $0) },
                         acquireMeetingSession: { try await model.acquireMeetingSession() },
                         transcribeMeetingSegment: { try await model.transcribeMeetingSegment($0, after: $1) },
                         releaseMeetingSession: { await model.releaseMeetingSession() },
                         decodeLive: { await model.decodeLive(id: $0, from: $1) },
-                        commitLive: { await model.commitLive(id: $0, audio: $1, minimumCount: $2) })
+                        commitLive: { await model.commitLive(id: $0, audio: $1, minimumCount: $2) },
+                        inAddedLanguage: { await languages.reading.reading($0, of: $1) })
         }
     }
 
@@ -2022,7 +2038,7 @@ final class VoiceCapture: ObservableObject {
         armDeadline(modelTimeout, owner: token, attempt: attempt, issue: .modelTimeout)
         operation = Task {
             do {
-                let reading: VoiceReading
+                var reading: VoiceReading
                 if let minimumCount, let kept = await speech.commitLive(token, audio, minimumCount) {
                     reading = kept
                 } else {
@@ -2031,7 +2047,10 @@ final class VoiceCapture: ObservableObject {
                     }
                 }
                 guard owns(token), decodeID == attempt else { return }
+                // The words are here. What follows has its own time limit and gives them back if it fails.
                 clearDecodeTimers()
+                reading = await speech.inAddedLanguage(reading, audio)
+                guard owns(token) else { return }
                 releaseAudio()
                 var text = VoiceTranscriptSanitizer.clean(reading.text)
                 if let glossary {

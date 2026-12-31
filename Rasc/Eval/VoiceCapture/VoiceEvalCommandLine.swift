@@ -5,10 +5,12 @@ import Foundation
 
 /// DEBUG-only, on-disk evaluation of the *actual* production voice pipeline.
 ///
-/// Invoked as `Rasc.app/Contents/MacOS/Rasc --run-voice-evals --corpus <manifest.json> --output <dir> [--repetitions N] [--cold]`.
+/// Invoked as `Rasc.app/Contents/MacOS/Rasc --run-voice-evals --corpus <manifest.json> --output <dir> [--repetitions N] [--cold] [--languages <dir> [--add <code>]]`.
+/// `--languages` names a folder with the files of added languages, read through the same helper as the app;
+/// `--add` first downloads one into it, as Settings does.
 ///
-/// Uses `VoiceModel` + `VoiceAudio` exactly as the app does. No network, no
-/// private data; the caller supplies an explicit corpus manifest. Emits JSONL
+/// Uses `VoiceModel` + `VoiceAudio` exactly as the app does. No private
+/// data, and no network but for `--add`; the caller supplies an explicit corpus manifest. Emits JSONL
 /// per clip and a `summary.json`, plus a `run.json` recording app version,
 /// commit, machine, model revision, Core ML configuration and timings. Never
 /// writes to the note database.
@@ -75,6 +77,11 @@ enum VoiceEvalCommandLine {
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
             let model = VoiceModel()
+            let languagesFolder = value("--languages").map { URL(fileURLWithPath: $0) }
+            if let languagesFolder, let language = value("--add").flatMap(VoiceLanguage.init(rawValue:)) {
+                try await VoiceLanguageFiles.add(language, in: languagesFolder) { _, _ in }
+            }
+            let languages = languagesFolder.map { folder in VoiceLanguageReader(folder: { folder }) }
             // Cold start: release any in-process state, then measure preparation.
             await model.release()
             let prepareStart = ContinuousClock.now
@@ -102,7 +109,8 @@ enum VoiceEvalCommandLine {
 
                         if cold { await model.release() }
                         let transcribeStart = ContinuousClock.now
-                        let text = try await model.transcribe(audio, modelReady: {}).text
+                        let heard = try await model.transcribe(audio, modelReady: {})
+                        let text = await languages?.reading.reading(heard, of: audio).text ?? heard.text
                         let totalMs = Self.ms(transcribeStart.duration(to: .now))
                         let timing = await model.lastTiming
 

@@ -1243,6 +1243,8 @@ struct VoiceCaptureSettings: View {
                     VoiceCustomWordsSection(capture: capture)
                         .id(SettingsNavigation.customWordsID)
 
+                    VoiceLanguagesSection()
+
                     if showsStatusSection {
                         SettingsSectionCard(title: String(localized: "Session")) {
                             recordingActions

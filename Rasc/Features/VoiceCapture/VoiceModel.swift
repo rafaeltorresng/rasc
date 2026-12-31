@@ -41,7 +41,7 @@ enum VoiceModelAssets {
         return isComplete(installed, expected: expected)
     }
 
-    private static func storage() throws -> URL {
+    static func storage() throws -> URL {
         try NoteRepository.defaultDatabaseURL.deletingLastPathComponent().appending(path: "VoiceModels")
     }
 
@@ -166,24 +166,7 @@ enum VoiceModelAssets {
             try await withTaskCancellationHandler {
                 for (path, file) in entries {
                     try Task.checkCancellation()
-                    let handle: FileHandle = try await withCheckedThrowingContinuation { continuation in
-                        let proxy = box.connection.remoteObjectProxyWithErrorHandler { error in
-                            continuation.resume(throwing: error)
-                        } as? VoiceModelDownloaderProtocol
-                        guard let proxy else {
-                            continuation.resume(throwing: Issue.missing)
-                            return
-                        }
-                        proxy.downloadFile(revision: revision, relativePath: path, expectedBytes: Int64(file.bytes)) { fileHandle, error in
-                            if let error {
-                                continuation.resume(throwing: error)
-                            } else if let fileHandle {
-                                continuation.resume(returning: fileHandle)
-                            } else {
-                                continuation.resume(throwing: Issue.invalid)
-                            }
-                        }
-                    }
+                    let handle = try await box.download(revision: revision, path: path, bytes: Int64(file.bytes))
                     defer { try? handle.close() }
                     try Task.checkCancellation()
 
@@ -214,16 +197,16 @@ enum VoiceModelAssets {
                 (box.connection.remoteObjectProxy as? VoiceModelDownloaderProtocol)?.cancelDownload()
             }
         } catch Issue.invalid {
-            await clearDownloaderCacheAsync(using: box.connection)
+            await box.clearCache(revision: revision)
             throw Issue.invalid
         } catch let error as NSError where
             (error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError)
             || (error.domain == NSPOSIXErrorDomain && error.code == Int(ENOSPC)) {
-            await clearDownloaderCacheAsync(using: box.connection)
+            await box.clearCache(revision: revision)
             throw VoiceModel.PreparationError.lowDiskSpace
         }
 
-        await clearDownloaderCacheAsync(using: box.connection)
+        await box.clearCache(revision: revision)
     }
 
     private static func downloadedBytes(using connection: NSXPCConnection) async -> Int64 {
@@ -236,21 +219,6 @@ enum VoiceModelAssets {
                 return
             }
             proxy.downloadedBytes(revision: revision) { continuation.resume(returning: $0) }
-        }
-    }
-
-    private static func clearDownloaderCacheAsync(using connection: NSXPCConnection) async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let proxy = connection.remoteObjectProxyWithErrorHandler { _ in
-                continuation.resume()
-            } as? VoiceModelDownloaderProtocol
-            guard let proxy else {
-                continuation.resume()
-                return
-            }
-            proxy.clearCache(revision: revision) {
-                continuation.resume()
-            }
         }
     }
 
@@ -273,7 +241,7 @@ enum VoiceModelAssets {
     }
 }
 
-private final class DownloaderConnectionBox: @unchecked Sendable {
+final class DownloaderConnectionBox: @unchecked Sendable {
     let connection: NSXPCConnection
 
     init(serviceName: String, receiver: VoiceModelDownloadProgressReceiver?) {
@@ -286,9 +254,45 @@ private final class DownloaderConnectionBox: @unchecked Sendable {
         connection.resume()
         self.connection = connection
     }
+
+    func download(revision: String, path: String, bytes: Int64) async throws -> FileHandle {
+        try await withCheckedThrowingContinuation { continuation in
+            let proxy = connection.remoteObjectProxyWithErrorHandler { error in
+                continuation.resume(throwing: error)
+            } as? VoiceModelDownloaderProtocol
+            guard let proxy else {
+                continuation.resume(throwing: VoiceModelAssets.Issue.missing)
+                return
+            }
+            proxy.downloadFile(revision: revision, relativePath: path, expectedBytes: bytes) { handle, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if let handle {
+                    continuation.resume(returning: handle)
+                } else {
+                    continuation.resume(throwing: VoiceModelAssets.Issue.invalid)
+                }
+            }
+        }
+    }
+
+    func clearCache(revision: String) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let proxy = connection.remoteObjectProxyWithErrorHandler { _ in
+                continuation.resume()
+            } as? VoiceModelDownloaderProtocol
+            guard let proxy else {
+                continuation.resume()
+                return
+            }
+            proxy.clearCache(revision: revision) {
+                continuation.resume()
+            }
+        }
+    }
 }
 
-private final class VoiceModelDownloadProgressReceiver: NSObject, VoiceModelDownloadProgressProtocol, @unchecked Sendable {
+final class VoiceModelDownloadProgressReceiver: NSObject, VoiceModelDownloadProgressProtocol, @unchecked Sendable {
     private let lock = NSLock()
     private let totalBytes: Int64
     private let onProgress: @Sendable (Int64, Int64) -> Void

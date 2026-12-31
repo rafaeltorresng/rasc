@@ -1,0 +1,6 @@
+module TinyASR {
+    header "tinyasr.h"
+    header "tinylid.h"
+    link "tinyasr"
+    export *
+}

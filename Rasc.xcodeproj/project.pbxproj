@@ -13,6 +13,7 @@
 		F10000000000000000000001 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000002 /* FluidAudio */; };
 		010000000000000000000041 /* RascCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000004 /* RascCore */; };
 		F40000000000000000000004 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		F50000000000000000000004 /* com.rafaeltorres.rasc.VoiceLanguageReader.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = F50000000000000000000014 /* com.rafaeltorres.rasc.VoiceLanguageReader.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		B11000000000000000000001 /* RascCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000004 /* RascCore */; };
 		B11000000000000000000002 /* RascCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0D0000000000000000000004 /* RascCore */; };
 /* End PBXBuildFile section */
@@ -32,6 +33,13 @@
 			remoteGlobalIDString = F40000000000000000000020;
 			remoteInfo = VoiceModelDownloader;
 		};
+		F50000000000000000000005 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 090000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F50000000000000000000020;
+			remoteInfo = VoiceLanguageReader;
+		};
 		B17000000000000000000001 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 090000000000000000000001 /* Project object */;
@@ -49,6 +57,7 @@
 			dstSubfolderSpec = 1;
 			files = (
 				F40000000000000000000004 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc in Embed XPC Services */,
+				F50000000000000000000004 /* com.rafaeltorres.rasc.VoiceLanguageReader.xpc in Embed XPC Services */,
 			);
 			name = "Embed XPC Services";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -59,6 +68,7 @@
 		020000000000000000000003 /* Rasc.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Rasc.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		020000000000000000000004 /* RascTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RascTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */ = {isa = PBXFileReference; explicitFileType = wrapper.xpc-service; includeInIndex = 0; path = com.rafaeltorres.rasc.VoiceModelDownloader.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
+		F50000000000000000000014 /* com.rafaeltorres.rasc.VoiceLanguageReader.xpc */ = {isa = PBXFileReference; explicitFileType = wrapper.xpc-service; includeInIndex = 0; path = com.rafaeltorres.rasc.VoiceLanguageReader.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 		B12000000000000000000001 /* RascMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RascMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B12000000000000000000002 /* RascMobileTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RascMobileTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -84,6 +94,14 @@
 			);
 			target = F40000000000000000000020 /* VoiceModelDownloader */;
 		};
+		E20000000000000000000003 /* Exceptions for "VoiceLanguageReader" folder in "VoiceLanguageReader" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				VoiceLanguageReader.entitlements,
+			);
+			target = F50000000000000000000020 /* VoiceLanguageReader */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
@@ -94,6 +112,13 @@
 				Features/VoiceCapture/VoiceModelDownloadProtocol.swift,
 			);
 		};
+		E30000000000000000000002 /* Exceptions for "Rasc" folder in "Compile Sources" phase from "VoiceLanguageReader" target */ = {
+			isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
+			buildPhase = F50000000000000000000017 /* Sources */;
+			membershipExceptions = (
+				Features/VoiceCapture/VoiceLanguageReaderProtocol.swift,
+			);
+		};
 /* End PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -102,6 +127,7 @@
 			exceptions = (
 				E20000000000000000000001 /* Exceptions for "Rasc" folder in "Rasc" target */,
 				E30000000000000000000001 /* Exceptions for "Rasc" folder in "Compile Sources" phase from "VoiceModelDownloader" target */,
+				E30000000000000000000002 /* Exceptions for "Rasc" folder in "Compile Sources" phase from "VoiceLanguageReader" target */,
 			);
 			explicitFileTypes = {
 			};
@@ -129,6 +155,18 @@
 			explicitFolders = (
 			);
 			path = VoiceModelDownloader;
+			sourceTree = "<group>";
+		};
+		F50000000000000000000015 /* VoiceLanguageReader */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E20000000000000000000003 /* Exceptions for "VoiceLanguageReader" folder in "VoiceLanguageReader" target */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = VoiceLanguageReader;
 			sourceTree = "<group>";
 		};
 		B13000000000000000000001 /* RascMobile */ = {
@@ -178,6 +216,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F50000000000000000000016 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B14000000000000000000001 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -203,6 +248,7 @@
 				050000000000000000000002 /* Rasc */,
 				050000000000000000000003 /* RascTests */,
 				F40000000000000000000015 /* VoiceModelDownloader */,
+				F50000000000000000000015 /* VoiceLanguageReader */,
 				B13000000000000000000001 /* RascMobile */,
 				B13000000000000000000002 /* RascMobileTests */,
 				050000000000000000000004 /* Products */,
@@ -215,6 +261,7 @@
 				020000000000000000000003 /* Rasc.app */,
 				020000000000000000000004 /* RascTests.xctest */,
 				F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */,
+				F50000000000000000000014 /* com.rafaeltorres.rasc.VoiceLanguageReader.xpc */,
 				B12000000000000000000001 /* RascMobile.app */,
 				B12000000000000000000002 /* RascMobileTests.xctest */,
 			);
@@ -237,6 +284,7 @@
 			);
 			dependencies = (
 				F40000000000000000000021 /* PBXTargetDependency */,
+				F50000000000000000000021 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				050000000000000000000002 /* Rasc */,
@@ -292,6 +340,25 @@
 			name = VoiceModelDownloader;
 			productName = VoiceModelDownloader;
 			productReference = F40000000000000000000014 /* com.rafaeltorres.rasc.VoiceModelDownloader.xpc */;
+			productType = "com.apple.product-type.xpc-service";
+		};
+		F50000000000000000000020 /* VoiceLanguageReader */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F50000000000000000000024 /* Build configuration list for PBXNativeTarget "VoiceLanguageReader" */;
+			buildPhases = (
+				F50000000000000000000017 /* Sources */,
+				F50000000000000000000016 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F50000000000000000000015 /* VoiceLanguageReader */,
+			);
+			name = VoiceLanguageReader;
+			productName = VoiceLanguageReader;
+			productReference = F50000000000000000000014 /* com.rafaeltorres.rasc.VoiceLanguageReader.xpc */;
 			productType = "com.apple.product-type.xpc-service";
 		};
 		B10000000000000000000001 /* RascMobile */ = {
@@ -394,6 +461,7 @@
 				080000000000000000000001 /* Rasc */,
 				080000000000000000000002 /* RascTests */,
 				F40000000000000000000020 /* VoiceModelDownloader */,
+				F50000000000000000000020 /* VoiceLanguageReader */,
 				B10000000000000000000001 /* RascMobile */,
 				B10000000000000000000002 /* RascMobileTests */,
 			);
@@ -453,6 +521,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F50000000000000000000017 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B15000000000000000000001 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -479,6 +554,11 @@
 			isa = PBXTargetDependency;
 			target = F40000000000000000000020 /* VoiceModelDownloader */;
 			targetProxy = F40000000000000000000005 /* PBXContainerItemProxy */;
+		};
+		F50000000000000000000021 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F50000000000000000000020 /* VoiceLanguageReader */;
+			targetProxy = F50000000000000000000005 /* PBXContainerItemProxy */;
 		};
 		B17000000000000000000002 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -720,6 +800,30 @@
 			};
 			name = Debug;
 		};
+		F50000000000000000000022 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGN_ENTITLEMENTS = VoiceLanguageReader/VoiceLanguageReader.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 50;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = VoiceLanguageReader/Info.plist;
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/Vendor/TinyASR";
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.4.4;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rafaeltorres.rasc.VoiceLanguageReader;
+				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Vendor/TinyASR/include";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
 		F40000000000000000000023 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -736,6 +840,30 @@
 				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		F50000000000000000000023 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGN_ENTITLEMENTS = VoiceLanguageReader/VoiceLanguageReader.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 50;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = VoiceLanguageReader/Info.plist;
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/Vendor/TinyASR";
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.4.4;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rafaeltorres.rasc.VoiceLanguageReader;
+				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Vendor/TinyASR/include";
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 			};
@@ -869,6 +997,15 @@
 			buildConfigurations = (
 				F40000000000000000000022 /* Debug */,
 				F40000000000000000000023 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F50000000000000000000024 /* Build configuration list for PBXNativeTarget "VoiceLanguageReader" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F50000000000000000000022 /* Debug */,
+				F50000000000000000000023 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

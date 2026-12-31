@@ -20,6 +20,8 @@ import Foundation
 
 enum VoiceModelDownloaderConstants {
     static let serviceName = "com.rafaeltorres.rasc.VoiceModelDownloader"
+    /// The one revision of TinyASR whose files the helper downloads. Any other is the speech model's.
+    static let languageRevision = "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239"
     static let errorDomain = "app.rasc.VoiceModelDownloader"
     static let invalidRequestCode = 1
     static let invalidResponseCode = 2
