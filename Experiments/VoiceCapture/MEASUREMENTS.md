@@ -58,7 +58,42 @@ on the 390 clips of Round 8, on an M3 Pro. The current model stayed: TinyASR mad
 - A second of silence on each side, its live mode and a wider search did not close the gap.
 - Neural Engine memory is not charged to the process, so the current model's memory is an underestimate. Energy is the
   whole machine on battery, idle use included. The live reading that shortens the wait in the app was off.
-- Not measured: its other languages, other Macs, a real microphone.
+- Two known bugs were worked around in a second pass: half a second of silence on each side, and a second reading
+  with the simplest search when the first returned nothing. Errors went from 16.67 to 16.30%, and clips read as
+  nothing from 39 to 26. The conclusion is the same.
+
+### Languages the current model does not read
+
+40 FLEURS clips each, with the two workarounds. Errors are by character in Chinese, Cantonese, Japanese, Korean and
+Thai, and by word in the others. Where the current model does read the language, it is better: Spanish 3.2 against
+4.5%, French 4.6 against 8.8%, German 3.2 against 7.6%.
+
+| | TinyASR | Fluid Speech Pro | In the app, noticed by itself | Noticed at 4 s | at 2 s |
+|---|--:|--:|--:|--:|--:|
+| Korean | 3.4% | 190% | 3.4% | 39 of 40 | 35 of 40 |
+| Indonesian | 4.7% | 93% | 4.7% | 36 | 28 |
+| Arabic | 5.4% | 122% | 5.4% | 39 | 34 |
+| Vietnamese | 6.2% | 99% | 6.2% | 40 | 35 |
+| Japanese | 7.0% | 174% | 7.0% | 35 | 13 |
+| Persian | 7.1% | 101% | 7.1% | 35 | 17 |
+| Cantonese | 8.9% | 210% | 24.7% | 39 | 35 |
+| Thai | 9.2% | 101% | 9.2% | 39 | 35 |
+| Chinese | 10.9% | 144% | 10.9% | 40 | 36 |
+| Hindi | 10.9% | 99.7% | 16.7% | 37 | 27 |
+| Turkish | 12.3% | 97% | 12.3% | 38 | 22 |
+| Bengali | 12.4% | 102% | 12.4% | 40 | 36 |
+| Hebrew | 25.1% | 108% | not tried | | |
+
+- **Noticing the language.** The detector picks the likeliest of the current model's 25 languages and the added ones.
+  An added one counts when it is at least 60% likely, or when the current model was less than 70% sure of its own
+  words, on average. "In the app" is the prototype with all 12 added at once: none of the 390 clips in Portuguese and
+  English was taken for another language. With one language added, 2-second and 4-second cuts of them were, at most
+  2 of 390. Three of 40 whole recordings in Cantonese, and three in Hindi, were taken for another language.
+- **The wait.** Adding Japanese made a Portuguese or English recording of about 10 s wait 96 ms instead of 54
+  (median), with the same text in 60 of 60. A Japanese one of 12 s took 312 ms.
+- **When it fails.** The reader runs in its own process, without network. Killed twice during 240 readings, and with a
+  damaged file, the first reading was kept every time and the longest wait was 0.7 s.
+- Not measured: other Macs, a real microphone, two languages in one recording, meetings.
 
 ## The last word
 
