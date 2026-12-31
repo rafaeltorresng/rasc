@@ -1,6 +1,6 @@
 cask "rasc" do
-  version "0.4.4"
-  sha256 "aaa1287a562f5ea285661a53cb62b9dfa25cffba55456ae7fee9ec941c424bf7"
+  version "0.4.5"
+  sha256 "48d59f0ad8929d51ce6b05ab8ef16a44610b9b6435ca543ae2720b997d7c4988"
 
   url "https://github.com/rafaeltorresng/rasc/releases/download/v#{version}/Rasc-#{version}.dmg"
   name "Rasc"
