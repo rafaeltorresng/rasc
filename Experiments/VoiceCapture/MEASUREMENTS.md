@@ -33,6 +33,33 @@ On spontaneous Portuguese (Round 8), Nano made fewer errors than the current mod
 told the right language; told the wrong one, 31.45%. TranscribePsy2 0.6B was not measured there. Look again
 only at a model with clearly fewer errors in Portuguese for the same energy.
 
+## TinyASR (2026-12-30)
+
+Telegram's TinyASR (commit `c2e03f2`, pack `en-es-it-pt`), through its own C interface, against the app's current code
+on the 390 clips of Round 8, on an M3 Pro. The current model stayed: TinyASR made about twice the errors.
+
+| | Fluid Speech Pro (current) | TinyASR, told the language | TinyASR, choosing Portuguese or English |
+|---|--:|--:|--:|
+| Word errors, 390 clips | 8.21% | 16.67% | 16.92% |
+| Portuguese: read / spontaneous | 4.11 / 22.08% | 6.79 / 27.09% | 6.79 / 30.30% |
+| English: read / dictation / meetings | 5.81 / 8.37 / 16.73% | 10.36 / 12.40 / 40.35% | 10.36 / 12.40 / 40.55% |
+| Portuguese and English mixed: short / long | 8.67 / 4.07% | 22.41 / 55.71% | 23.47 / 55.71% |
+| Clips read as nothing | 5 | 39 | 46 |
+| Text invented on 50 recorded noises | 1 | 0 | 0 |
+| Wait for 3 / 10 / 60 s, whole recording, median | 52 / 69 / 686 ms | 61 / 91 / 338 ms | 59 / 121 / 492 ms |
+| Chip energy for the same 26 minutes, median of 3 | 146 J | not measured | 205 J (175 J on one thread) |
+| Process memory, peak | 73 MB | 166 MB | 228 MB |
+| Model on disk | 623 MiB | 37 MiB | 42 MiB |
+
+- It takes one language per recording. Told the wrong one, it wrote almost nothing right (94.53%). Its own detector
+  was right on every read or dictated clip, and wrong on 9 of 64 short turns of spontaneous Portuguese.
+- The use of it was checked against its published FLEURS numbers: 6.79 here and 6.5 there in Portuguese, 7.54 and 7.8
+  in English with the pack `en-ru-uk`. That pack was still behind in English: 7.54 / 11.62 / 29.72%.
+- A second of silence on each side, its live mode and a wider search did not close the gap.
+- Neural Engine memory is not charged to the process, so the current model's memory is an underestimate. Energy is the
+  whole machine on battery, idle use included. The live reading that shortens the wait in the app was off.
+- Not measured: its other languages, other Macs, a real microphone.
+
 ## The last word
 
 - **The end of the recording.** Simulated on 85 FLEURS sentence endings (EN/PT; clean, room noise,
