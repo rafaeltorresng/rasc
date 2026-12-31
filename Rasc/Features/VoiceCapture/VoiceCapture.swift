@@ -1033,8 +1033,8 @@ final class VoiceCapture: ObservableObject {
         return languages.isLightReady ? .installed : .missing
     }
 
-    /// What Voice and Dictate are waiting for, if anything.
-    var voiceSetup: Setup { setup(of: reader) }
+    /// What Voice and Dictate are waiting for, if anything. One more language on its way is nothing to wait for.
+    var voiceSetup: Setup { enabled && reader == .light && languages.isLightReady ? .installed : setup(of: reader) }
 
     func problem(of reader: VoiceReader) -> String? {
         reader == .light ? languages.lightProblem : modelProblem?.message
@@ -1657,7 +1657,7 @@ final class VoiceCapture: ObservableObject {
         reprepareTask = Task {
             do { try await Task.sleep(for: delay) } catch { return }
             reprepareTask = nil
-            guard enabled, releasedForResourceConstraint, phase == .idle, setup == .installed, reader == .recommended else { return }
+            guard enabled, releasedForResourceConstraint, phase == .idle, setup == .installed, chosenReader == .recommended else { return }
             prepareModel()
         }
     }

@@ -42,6 +42,18 @@ struct VoiceReaderTests {
         #expect(try await bench.dictate() == "Light words.")
     }
 
+    /// One of its languages did not arrive: the others can be spoken, and Settings still offers Retry.
+    @Test func theLightModelWorksWithoutOneOfItsLanguages() async throws {
+        let bench = try Bench(accurate: false, light: true, chosen: .light, lightLacksOne: true)
+        defer { bench.cleanUp() }
+        try await wait { bench.capture.setup == .missing }
+        bench.models.failsLight = true
+        bench.capture.retry(.light)
+        try await wait { bench.capture.setup(of: .light) == .downloadFailed }
+        #expect(bench.capture.voiceSetup == .installed)
+        #expect(try await bench.dictate() == "Light words.")
+    }
+
     @Test func aFailedDownloadLeavesTheOldModelReading() async throws {
         let bench = try Bench(accurate: true, light: false)
         defer { bench.cleanUp() }
@@ -206,7 +218,7 @@ struct VoiceReaderTests {
         private let folder = FileManager.default.temporaryDirectory.appending(path: "VoiceReaderTests-\(UUID())")
         private let repository: NoteRepository
 
-        init(accurate: Bool, light: Bool, chosen: VoiceReader? = nil) throws {
+        init(accurate: Bool, light: Bool, chosen: VoiceReader? = nil, lightLacksOne: Bool = false) throws {
             let models = FakeModels(accurate: accurate, light: light)
             self.models = models
             defaults = UserDefaults(suiteName: suite)!
@@ -247,7 +259,8 @@ struct VoiceReaderTests {
                 presentWindows: false,
                 speech: speech,
                 languages: VoiceLanguageLibrary(files: .init(
-                    added: { models.isLightHere ? VoiceLanguage.needed() : [] },
+                    // Another light download than this Mac's makes it ready too, with something left to download.
+                    added: { !models.isLightHere ? [] : lightLacksOne ? Self.anotherOne : VoiceLanguage.needed() },
                     add: { _, _ in try await models.downloadLight() },
                     remove: { _ in models.isLightHere = false })),
                 stopTail: VoiceStopTail(limit: .milliseconds(120)),
@@ -257,6 +270,8 @@ struct VoiceReaderTests {
             capture.setStandaloneKeepsHistory(false)
             capture.connect(repository: repository)
         }
+
+        nonisolated private static let anotherOne = VoiceLanguage.allCases.filter { $0.isAlreadyRead && !VoiceLanguage.needed().contains($0) }.prefix(1).map { $0 }
 
         func cleanUp() {
             capture.cancel()

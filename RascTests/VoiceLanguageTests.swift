@@ -103,6 +103,7 @@ struct VoiceLanguageTests {
         #expect(try await found([nil, nil, ("es", 0.9)]) == "es")
         #expect(try await found([("it", 0.4), ("es", 0.9)]) == "es")
         #expect(try await found([("it", 0.4), nil]) == "it")
+        #expect(try await found([("it", 0.4), nil, ("es", 0.9)]) == "es")
         #expect(try await found([nil, nil]) == nil)
     }
 

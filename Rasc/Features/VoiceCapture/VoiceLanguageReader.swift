@@ -48,11 +48,12 @@ struct VoiceLanguageReading: Sendable {
     /// leaves a doubt.
     private func language(of samples: [Float], among codes: [String]) async throws -> (code: String, likelihood: Float)? {
         var doubtful: (code: String, likelihood: Float)?
-        for from in stride(from: 0, to: samples.count, by: Self.window) {
+        // Less than a second at the end says nothing.
+        for from in stride(from: 0, to: samples.count, by: Self.window) where from == 0 || samples.count - from >= 16_000 {
             let found = try await detect(Array(samples[from..<min(from + Self.window, samples.count)]), codes)
             if let found, found.likelihood >= 0.6 { return found }
-            if let doubtful { return found.map { $0.likelihood > doubtful.likelihood ? $0 : doubtful } ?? doubtful }
-            doubtful = found
+            if let doubtful, let found { return found.likelihood > doubtful.likelihood ? found : doubtful }
+            doubtful = doubtful ?? found
         }
         return doubtful
     }
@@ -229,7 +230,7 @@ actor VoiceLanguageReader {
         do {
             found = try await reading.lightLanguage(of: samples)
         } catch {
-            try await rest(isAlone: isAlone)
+            try await rest(isAlone: isAlone, working: working)
             found = try await reading.lightLanguage(of: samples)
         }
         try Task.checkCancellation()
@@ -245,7 +246,7 @@ actor VoiceLanguageReader {
         let code = found?.code ?? followed?.code ?? VoiceLanguage.spoken().first(where: { language($0) != nil }) ?? reading.added().first?.codes[0]
         guard let code, let language = language(code) else { throw VoiceModel.PreparationError.unavailable }
         for isLastTry in [false, true] {
-            try await rest(isAlone: isAlone)
+            try await rest(isAlone: isAlone, working: working)
             if let text = await read(samples, in: code, of: language, working: working) {
                 if !text.isEmpty { lastCode = code }
                 return text
@@ -268,10 +269,13 @@ actor VoiceLanguageReader {
     }
 
     /// Waits until macOS starts the helper again.
-    private func rest(isAlone: Bool) async throws {
+    private func rest(isAlone: Bool, working: @Sendable () async -> Void) async throws {
         guard let restsUntil, ContinuousClock.now < restsUntil else { return }
         guard isAlone else { throw VoiceModel.PreparationError.unavailable }
+        // A wait with an end, not a reader that stopped.
+        await working()
         try await Task.sleep(until: restsUntil, clock: .continuous)
+        await working()
     }
 
     private static func hasWords(_ text: String) -> Bool { text.contains { $0.isLetter || $0.isNumber } }

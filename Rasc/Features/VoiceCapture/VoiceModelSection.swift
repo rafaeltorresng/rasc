@@ -105,7 +105,7 @@ struct VoiceModelSection: View {
                 if canRemove(reader) { more(reader) }
             }
         case .failed, .lowDiskSpace, .downloadFailed:
-            if reader == .recommended { more(reader) }
+            if reader == .recommended || canRemove(reader) { more(reader) }
         case .unchecked, .downloading, .importing, .preparing:
             EmptyView()
         }
